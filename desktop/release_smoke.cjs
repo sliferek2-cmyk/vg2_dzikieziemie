@@ -18,6 +18,7 @@ assert.equal(require('node:crypto').createHash('sha256').update(snapshot).digest
 const oldHasHUD=fs.readFileSync(path.join(base,'Dzikie_Ziemie_Native.html'),'utf8').includes('id="gamePanel"');
 const newHasHUD=fs.readFileSync(path.join(source,'Dzikie_Ziemie_Native.html'),'utf8').includes('id="gamePanel"');
 const oldHasCraft=fs.readFileSync(path.join(base,'Dzikie_Ziemie_Native.html'),'utf8').includes('const MOD_RECIPES=');
+const newHasAdmin=fs.readFileSync(path.join(source,'Dzikie_Ziemie_Native.html'),'utf8').includes('id="localModeSelect"');
 const newHasCraft=fs.readFileSync(path.join(source,'Dzikie_Ziemie_Native.html'),'utf8').includes('const MOD_RECIPES=');
 const key=mod.id+'--'+mod.commit;
 const received=[];
@@ -102,6 +103,37 @@ async function exerciseMods(){
  await run("document.getElementById('closeMods').click();true");
  console.log('PASS isolated MOD install, independent save, reopen, confirmed removal, clean reinstall');
 }
+/** Select an independent mode in the actual stable creator and resume the renderer. */
+async function chooseStable(kind){
+ await run('(()=>{const s=document.getElementById("localModeSelect");s.value='+JSON.stringify(kind)+';s.dispatchEvent(new Event("change",{bubbles:true}));document.getElementById("joinBtn").click();return true})()');
+ await until(()=>run('document.getElementById("joinModal").hidden&&!!me()'),'stable mode selected');
+ assert.equal(await run('G.admin(state,me())'),kind==='admin');
+}
+/** Exercise Admin on the freshly updated stable game and preserve the original survival save. */
+async function exerciseStableAdmin(){
+ assert.equal(await run('G.admin(state,me())'),false);
+ assert.equal(await run('me().pack.wood'),9);
+ await run('document.getElementById("localModeBtn").click();true');await chooseStable('admin');
+ assert.equal(await run('Object.keys(G.L.WEIGHTS).every(k=>me().pack[k]===1000)&&G.packLimit(state,me())===Infinity'),true);
+ await run('document.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyB",key:"b"}));document.querySelector("#side [data-mode=build][data-item=woodtable]").click();true');
+ assert.equal(await run('view.cameraMode==="third"&&document.getElementById("gamePanel").hidden'),true);
+ const point=await run('(()=>{view.camera(me());const p=view.project([17,height(17,14)+.015,14]),r=canvas.getBoundingClientRect();return {x:Math.round(p.x+r.left),y:Math.round(p.y+r.top)};})()');
+ stable.webContents.sendInputEvent({type:'mouseMove',...point});stable.webContents.sendInputEvent({type:'mouseDown',button:'left',clickCount:1,...point});stable.webContents.sendInputEvent({type:'mouseUp',button:'left',clickCount:1,...point});
+ await until(()=>run('G.cell(state,17,14).structure==="woodtable"'),'stable Admin mouse construction');
+ assert.equal(await run('me().pack.wood'),997);
+ await run('document.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyB",key:"b"}));document.querySelector("#side [data-mode=build][data-item=stonewall]").click();document.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyB",key:"b"}));document.querySelector("#adminPlacementGrid [data-place-x=\\"18\\"][data-place-y=\\"13\\"]").click();true');
+ await until(()=>run('G.cell(state,18,13).structure==="stonewall"'),'stable Admin grid construction');
+ await run('document.getElementById("adminSupply").click();true');await until(()=>run('me().pack.wood===1000'),'stable restock');
+ await run('document.getElementById("localModeBtn").click();true');await chooseStable('survival');
+ assert.equal(await run('me().pack.wood===9&&!G.cell(state,17,14).structure&&!G.cell(state,18,13).structure&&G.packLimit(state,me())===600'),true);
+ await run('document.getElementById("localModeBtn").click();true');await chooseStable('admin');
+ assert.equal(await run('me().pack.wood===1000&&G.cell(state,17,14).structure==="woodtable"&&G.cell(state,18,13).structure==="stonewall"'),true);
+ await run('document.getElementById("localModeBtn").click();true');await chooseStable('survival');
+ assert.equal(await run('me().pack.wood'),9);
+ assert.equal(await run('me().pack.brick_q1===2&&me().specialty==="ceramics"&&me().practice.ceramics===8'),true);
+ assert.equal(await run('JSON.parse(localStorage.getItem(ADMIN_SAVE)).adminSandbox===true&&!JSON.parse(localStorage.getItem(SAVE)).adminSandbox'),true);
+ console.log('PASS stable Admin: real mouse and grid construction, restock, switch, persistent isolated saves');
+}
 /** Test the stable launcher, migration and rollback across separate Electron processes. */
 async function stablePage(){
  try{
@@ -136,7 +168,7 @@ async function stablePage(){
      await run("me().practice.ceramics=8;me().specialty='ceramics';me().pack.brick_q1=2;me().thirst=60;save(true);true");
     }
    }
-   if(phase==='restored'&&newHasCraft&&!oldHasCraft){
+   if(phase==='restored'&&newHasCraft){
     assert.equal(await run('me().pack.brick_q1'),2);assert.equal(await run('me().specialty'),'ceramics');
    }
    const hasHUD=phase==='updated'?newHasHUD:oldHasHUD;
@@ -148,6 +180,7 @@ async function stablePage(){
     await run("document.dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',key:'Escape'}));true");
     assert.equal(await run("document.getElementById('gamePanel').hidden"),true);
    }
+   if(phase==='updated'&&newHasAdmin)await exerciseStableAdmin();
    stable.webContents.session.flushStorageData();
    await run("document.dispatchEvent(new KeyboardEvent('keydown',{code:'F10',key:'F10'}));true");
   }else{
