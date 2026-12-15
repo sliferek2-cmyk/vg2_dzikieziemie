@@ -2,8 +2,46 @@
 (function(root){
 'use strict';
 const STEP=1/120, GRAVITY=9.81, RELEASE=.48, CUT=.17;
-/** Shared continuous terrain height, in world units. */
-function terrainHeight(x,z){const edge=Math.min(1,Math.max(0,(Math.hypot(x-17,z-13)-4.5)/6));const h=(Math.sin(x*.31)*Math.cos(z*.27)*.62+Math.sin(z*.45+x*.18)*.33+Math.cos(x*.17-z*.24)*.42);const lake=Math.max(0,1-((x-7)**2/18+(z-20)**2/11));return h*edge-lake*.55;}
+/** Original dry terrain before adding permanent rain-collecting depressions. */
+function baseTerrainHeight(x,z){const edge=Math.min(1,Math.max(0,(Math.hypot(x-17,z-13)-4.5)/6));const h=(Math.sin(x*.31)*Math.cos(z*.27)*.62+Math.sin(z*.45+x*.18)*.33+Math.cos(x*.17-z*.24)*.42);const lake=Math.max(0,1-((x-7)**2/18+(z-20)**2/11));return h*edge-lake*.55;}
+const BASINS=new Map();
+/** Fixed basin floor and spill rim; computed from dry topography, independent of rain or world state. */
+function basin(x,z){
+ if(!Number.isInteger(x)||!Number.isInteger(z)||x<1||z<1||x>34||z>24||Math.hypot(x-17,z-13)<2.6||((x-7)**2/18+(z-20)**2/11)<1.5)return null;
+ const key=x+','+z;if(BASINS.has(key))return BASINS.get(key);
+ const wet=(Math.sin(x*.91+z*.67)+Math.cos(x*.53-z*.91)+.42)/1.8;
+ const rim=[];for(let dz=-.5;dz<=.5;dz+=.5)for(let dx=-.5;dx<=.5;dx+=.5)if(dx||dz)rim.push(baseTerrainHeight(x+dx,z+dz));
+ const low=Math.min(...rim),span=Math.max(...rim)-low,center=baseTerrainHeight(x,z);
+ const result=wet>.40&&span<.20?Object.freeze({x,z,rim:low,floor:Math.min(center,low)-(.09+.07*Math.min(1,wet)),capacity:low-(Math.min(center,low)-(.09+.07*Math.min(1,wet)))}):null;
+ BASINS.set(key,result);return result;
+}
+/** Sample the very same half-unit grid vertex that the terrain mesh uses. */
+function terrainVertex(x,z){const b=basin(x,z);return b?b.floor:baseTerrainHeight(x,z);}
+/** Piecewise planar ground shared by collision, actors, trees and both landscape meshes. */
+function terrainHeight(x,z){
+ const x0=Math.floor(x*2)/2,z0=Math.floor(z*2)/2,u=(x-x0)*2,v=(z-z0)*2;
+ const a=terrainVertex(x0,z0),b=terrainVertex(x0+.5,z0),c=terrainVertex(x0+.5,z0+.5),d=terrainVertex(x0,z0+.5);
+ return u+v<=1?a+(b-a)*u+(d-a)*v:c+(d-c)*(1-u)+(b-c)*(1-v);
+}
+/** Return the eight exact terrain triangles inside a tile, with the landscape's winding. */
+function terrainTriangles(x,z){
+ const triangles=[],p=(a,b)=>[a,terrainVertex(a,b),b];
+ for(let dz=-.5;dz<.5;dz+=.5)for(let dx=-.5;dx<.5;dx+=.5){
+ const a=p(x+dx,z+dz),b=p(x+dx+.5,z+dz),c=p(x+dx+.5,z+dz+.5),d=p(x+dx,z+dz+.5);
+ triangles.push([a,d,b],[b,d,c]);
+ }return triangles;
+}
+/** Clip the real terrain triangles against a horizontal water plane, then flatten the wetted area. */
+function puddleTriangles(x,z,level){
+ const b=basin(x,z);if(!b||!Number.isFinite(level)||level<=b.floor)return [];
+ level=Math.min(level,b.rim);const out=[];
+ for(const tri of terrainTriangles(x,z)){
+ const poly=[];for(let i=0;i<3;i++){const a=tri[i],c=tri[(i+1)%3],inside=a[1]<level,next=c[1]<level;
+ if(inside)poly.push([a[0],level,a[2]]);
+ if(inside!==next){const t=(level-a[1])/(c[1]-a[1]);poly.push([a[0]+(c[0]-a[0])*t,level,a[2]+(c[2]-a[2])*t]);}}
+ for(let i=1;i+1<poly.length;i++)out.push([poly[0],poly[i],poly[i+1]]);
+ }return out;
+}
 /** Clamp a scalar. */
 function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
 /** Elevation under a body in its chosen vertical fall plane. */
@@ -33,5 +71,5 @@ function substep(b,terrain=terrainHeight){if(b.phase==='rest')return b;b.age+=ST
  if(b.contact){b.vu*=.99;b.omega*=.985;}const speed=Math.hypot(b.vu,b.vh)+Math.abs(b.omega)*b.length/2;b.rest=b.contact&&speed<.13?b.rest+STEP:0;if(b.rest>=.24){b.phase='rest';b.vu=b.vh=b.omega=0;}return b;}
 /** Accumulate variable frame durations into identical fixed simulation steps. */
 function advance(b,dt,terrain=terrainHeight){if(b.phase==='rest'||!Number.isFinite(dt)||dt<=0)return b;b.accumulator+=Math.min(dt,.5);while(b.accumulator+1e-10>=STEP&&b.phase!=='rest'){b.accumulator=Math.max(0,b.accumulator-STEP);substep(b,terrain);}if(b.phase==='rest')b.accumulator=0;return b;}
-const api={STEP,GRAVITY,RELEASE,CUT,terrainHeight,ground,create,hingePose,pose,samples,contact,penetration,impulse,resolveVelocity,resolvePosition,substep,advance};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.TreePhysics=api;
+const api={STEP,GRAVITY,RELEASE,CUT,baseTerrainHeight,basin,terrainVertex,terrainHeight,terrainTriangles,puddleTriangles,ground,create,hingePose,pose,samples,contact,penetration,impulse,resolveVelocity,resolvePosition,substep,advance};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.TreePhysics=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

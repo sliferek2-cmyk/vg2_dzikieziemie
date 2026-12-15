@@ -56,11 +56,9 @@ function nativeRockDebris(m,n){for(let i=0;i<(n.fragments||[]).length;i++){const
 function nativeCell(m,x,z,c){if(c.node){if(c.node.type==='tree')nativeForestryCell(m,x,z,c);else if(c.node.type==='rock')nativeRock(m,x,z,c.node);else resource(m,x,z,c);}if(c.structure||c.floor||c.roof||c.dug)structure(m,x,z,c);if(c.crop)crops(m,x,z,c.crop);}
 /** Identify only visual changes, quantizing plant growth to avoid per-frame mesh rebuilds. */
 function cellVisualKey(c){return JSON.stringify([c.node?.type,!!c.node?.amount,G.treeStage(c.node),['tree','rock'].includes(c.node?.type)?c.node.amount:null,G.rockStage(c.node),G.rockStage(c.node)==='rubble'?c.node.fragments:null,c.node?.dir,G.treeStage(c.node)==='fallen'?c.node?.physics:null,c.node?.loot,c.structure,c.floor,c.roof,c.rot,c.dug,c.raked,c.crop?.type,Math.floor((c.crop?.progress||0)*12)]);}
-/** Terrain-conforming shallow pools use the shared animated water material. */
-function nativePuddle(m,x,z,depth){
- const r=.12+.32*Math.sqrt(depth/.12),n=14,center=[x,height(x,z)+.025,z];
- const ring=i=>{const a=i*TAU/n,k=.85+.15*G.hash(x,z,i+271),xx=x+Math.cos(a)*r*k,zz=z+Math.sin(a)*r*k*.78;return [xx,height(xx,zz)+.025,zz];};
- m.material=2;for(let i=0;i<n;i++)m.tri(center,ring((i+1)%n),ring(i),rgb('628f9d'),[0,1,0]);m.material=0;
+/** Horizontal water surface clipped against exactly the same triangles as terrain collision. */
+function nativePuddle(m,x,z,level){
+ m.material=2;for(const [a,b,c] of G.puddleTriangles(x,z,level))m.tri(a,b,c,rgb('628f9d'),[0,1,0]);m.material=0;
 }
 /** Raised snow banks taper to terrain, with a wind-shaped ridge and a distinct snow material. */
 function nativeDrift(m,x,z,h){
@@ -77,7 +75,7 @@ function nativeBloom(m,x,z,density){
 }
 /** Emit only visible features; shared geometry is consumed by CPU and GPU renderers. */
 function nativeWeatherCell(m,x,z,e){
- if(e.puddleDepth>.008)nativePuddle(m,x,z,e.puddleDepth);
+ if(e.puddleDepth>.008)nativePuddle(m,x,z,e.waterLevel);
  if(e.driftHeight>.045)nativeDrift(m,x,z,e.driftHeight);
  if(e.vegetation>.10)nativeBloom(m,x,z,e.vegetation);
 }
@@ -110,7 +108,7 @@ class NativeChunks{
 function nativeVisible(mesh,cam){if(!mesh.center)return true;const d=V.sub(mesh.center,cam.eye),f=V.dot(d,cam.forward),r=mesh.radius;if(f < -r||f>85+r)return false;const hor=Math.abs(V.dot(d,cam.right)),vert=Math.abs(V.dot(d,cam.up));return hor*cam.lens[0] <= f+r*Math.hypot(1,cam.lens[0])&&vert*cam.lens[1] <= f+r*Math.hypot(1,cam.lens[1]);}
 /** More rounded, articulated human proportions and separate leather and cloth surfaces. */
 function nativeHuman(m,a,angle,time,tool,player=false){
- const x=a.x,z=a.y,y=height(x,z),moving=a.path?.length>0,step=moving?Math.sin(time*10)*.13:0,coat=player?rgb('746048'):a.name==='Mira'?rgb('93684a'):rgb('64774d'),skin=rgb('be9576'),pants=rgb('4e493d'),leather=rgb('453326'),hair=rgb('3e2d24'),metal=rgb('a69d87');
+ const x=a.x,z=a.y,y=height(x,z),moving=a.path?.length>0,step=moving?Math.sin(time*10)*.13:0,wet=G.Climate.clampWetness(a.clothingWetness)/100,coat=shade(player?rgb('746048'):a.name==='Mira'?rgb('93684a'):rgb('64774d'),1-.24*wet),skin=rgb('be9576'),pants=shade(rgb('4e493d'),1-.24*wet),leather=shade(rgb('453326'),1-.18*wet),hair=rgb('3e2d24'),metal=rgb('a69d87');
  const p=(xx,yy,zz)=>[x+xx*Math.cos(angle)+zz*Math.sin(angle),y+yy,z-xx*Math.sin(angle)+zz*Math.cos(angle)];
  const rod=(a,b,r1,r2,c,n=10)=>m.rod(p(...a),p(...b),r1,r2,c,n),blob=(a,rx,ry,rz,c,n=14,r=8,seed=5)=>m.blob(...p(...a),rx,ry,rz,c,n,r,seed),box=(a,w,h,d,c)=>m.box(...p(...a),w,h,d,c,angle);
  m.material=6;

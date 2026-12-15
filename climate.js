@@ -50,9 +50,10 @@ function site(x,y,height=()=>0){
 /** Resolve exposed surface effects, measured in world units; built and occupied tiles stay clear. */
 function surface(profile,biome,cell={},location={},water=false){
  const clear=water||cell.roof||cell.floor||cell.structure||cell.crop||(cell.node?.amount>0&&cell.node.type!=='bush');
- if(clear)return {puddleDepth:0,driftHeight:0,vegetation:0};
+ if(clear)return {puddleDepth:0,waterLevel:null,driftHeight:0,vegetation:0};
  const wet=biome==='jungle'?profile.junglePool:biome==='desert'?profile.desertPool:profile.puddle;
- return {puddleDepth:.12*unit(wet||0)*unit(location.pool||0),
+ const puddleDepth=Math.min(.12,location.capacity??.12)*unit(wet||0)*unit(location.pool||0);
+ return {puddleDepth,waterLevel:puddleDepth>0&&Number.isFinite(location.floor)?location.floor+puddleDepth:null,
   driftHeight:biome==='forest'?1.05*unit(profile.snow)*unit(location.drift||0):0,
   vegetation:biome==='desert'?0:unit(profile.bloom||0)*unit(location.plants||0)*(biome==='forest'?1-unit(profile.snow):1)};
 }
@@ -72,7 +73,19 @@ function local(profile,biome,baseTemperature,cell={},location={},water=false){
  return {...profile,...w,...features,weather,heat,temperature,frozen,snow,sheltered,rain,
   evaporation:sheltered?0:w.evaporation,growth,movement:(1-groundPenalty)*(1-windPenalty)*(1-localPenalty)};
 }
-/** Quantize visual snow only; gameplay always uses the continuous cover fraction. */
+/** Validate a saved clothing wetness percentage. */
+function clampWetness(value){return Number.isFinite(value)?100*unit(value/100):0;}
+/** Resolve one interval of wetting or drying. Actual liquid contact wets clothing immediately. */
+function wetClothing(value,e,depth,dt){
+ value=clampWetness(value);if(!Number.isFinite(dt)||dt<=0)return value;
+ if(depth>.004)return clampWetness(Math.max(value,25+25*unit(depth/.12))+(12+28*unit(depth/.12))*dt);
+ if(!e.sheltered&&e.weather==='rain')return clampWetness(value+1.8*dt);
+ const drying=e.frozen?.12:e.sheltered?2.2:e.weather==='wind'?2.4:e.night?.4:1.8;
+ return clampWetness(value-drying*dt);
+}
+/** A stable player-facing clothing status derived from the authoritative percentage. */
+function wetStatus(value){const n=clampWetness(value);return n>=70?'Przemoczone':n>=25?'Mokre':n>0?'Wilgotne':'Suche';}
+/** Quantize visual surface fractions only; gameplay uses continuous values. */
 function visualProfile(time){
  const p=at(time),q=v=>Math.round(v*10)/10,snow=q(p.snow),puddle=q(p.puddle),junglePool=q(p.junglePool),desertPool=q(p.desertPool),bloom=q(p.bloom);
  return {...p,snow,puddle,junglePool,desertPool,bloom,key:[p.season,snow,puddle,junglePool,desertPool,bloom].join(':')};
@@ -91,6 +104,6 @@ function tint(color,p,biome,tag){
 }
 /** Format a nonnegative remaining duration for the HUD. */
 function countdown(seconds){const n=Math.max(0,Math.ceil(seconds-1e-8));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');}
-const api={PHASE_SECONDS,DAY_SECONDS,SNOW_SECONDS,SEASONS,WEATHER,at,seasonalSurface,site,surface,local,visualProfile,tint,countdown};
+const api={PHASE_SECONDS,DAY_SECONDS,SNOW_SECONDS,SEASONS,WEATHER,at,seasonalSurface,site,surface,local,clampWetness,wetClothing,wetStatus,visualProfile,tint,countdown};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Climate=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

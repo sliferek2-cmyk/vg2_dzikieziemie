@@ -44,7 +44,7 @@ function gain(a,name,amount=3){a.skills[name]=(a.skills[name]||0)+amount;a.xp+=a
 /** Add a message to the bounded shared event history. */
 function log(s,text){s.events.unshift({time:s.time,text});s.events.length=Math.min(18,s.events.length);}
 /** Create a skill-capable actor. */
-function actor(id,name,x,y,npc=false){return {id,name,x,y,xp:0,skills:{gather:0,mine:0,farm:0,craft:0,build:0,herd:0},talents:{},tools:Object.keys(TOOLS),equipped:'axe',bucket:0,hunger:100,energy:100,path:[],task:null,carry:null,npc,priorities:{gather:2,mine:3,farm:1,herd:2,craft:3},status:'Odpoczywa',lastError:''};}
+function actor(id,name,x,y,npc=false){return {id,name,x,y,xp:0,skills:{gather:0,mine:0,farm:0,craft:0,build:0,herd:0},talents:{},tools:Object.keys(TOOLS),equipped:'axe',bucket:0,clothingWetness:0,hunger:100,energy:100,path:[],task:null,carry:null,npc,priorities:{gather:2,mine:3,farm:1,herd:2,craft:3},status:'Odpoczywa',lastError:''};}
 /** Create the shared world with a clearing, starter supplies, and varied resources. */
 function createWorld({demo=false}={}){const s={version:4,treeRevision:0,time:0,climate:Climate.at(0),weather:'sun',weatherIndex:0,cells:{},stock:{wood:42,bark:0,stick:0,leaf:0,stone:24,fiber:14,seed:12,food:32,egg:0,coin:25,tool:0,clay:0},grain:[0,0,0,0],players:{},npcs:{},orders:0,events:[],nextNpc:3};
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(water(x,y)||Math.hypot(x-17,y-13)<4.4)continue;const b=biome(x,y),r=hash(x,y,1);const tree=b==='desert'?.055:b==='forest'?.18:.26;const rock=b==='desert'?.12:.07; if(r<tree)editCell(s,x,y).node={type:'tree',amount:3,regen:0};else if(r<tree+rock)editCell(s,x,y).node={type:'rock',amount:3,regen:0};else if(r<tree+rock+.08)editCell(s,x,y).node={type:'bush',amount:2,regen:0};}
@@ -99,7 +99,35 @@ function walkable(s,x,y){if(!inside(x,y)||water(x,y))return false;const c=cell(s
 /** Compute a shortest orthogonal path, optionally to an adjacent tile. */
 function pathfind(s,from,tx,ty,near=false){if(!inside(tx,ty))return null;const sx=clamp(Math.round(from.x),0,W-1),sy=clamp(Math.round(from.y),0,H-1);const done=(x,y)=>near?Math.abs(x-tx)+Math.abs(y-ty)<=1:x===tx&&y===ty;if(done(sx,sy))return [];const q=[[sx,sy]],seen=new Map([[key(sx,sy),null]]);let end=null;for(let i=0;i<q.length;i++){const [x,y]=q[i];for(const [dx,dy] of [[1,0],[0,1],[-1,0],[0,-1]]){const nx=x+dx,ny=y+dy,k=key(nx,ny);if(seen.has(k)||!walkable(s,nx,ny))continue;seen.set(k,[x,y]);if(done(nx,ny)){end=[nx,ny];break;}q.push([nx,ny]);}if(end)break;}if(!end)return null;const path=[];while(end&&!(end[0]===sx&&end[1]===sy)){path.unshift({x:end[0],y:end[1]});end=seen.get(key(...end));}return path;}
 /** Move an actor along its current path using continuous positions. */
-function advance(s,a,dt){if(!a.path.length)return;const t=a.path[0];if(!walkable(s,t.x,t.y)){a.path=[];if(a.npc)a.task=null;else a.pending=null;return;}const d=dist(a,t),step=dt*(a.npc?2.45:4.7)*environment(s,t.x,t.y).movement;if(d<=step){a.x=t.x;a.y=t.y;a.path.shift();}else{a.x+=(t.x-a.x)/d*step;a.y+=(t.y-a.y)/d*step;}}
+/** Sample actual terrain and puddle depth at a continuous position; lakes remain non-walkable. */
+function waterContact(s,x,y,profile=climateProfile(s)){
+ const e=environment(s,x,y,profile),floor=P.terrainHeight(x,y),tileX=Math.round(x),tileY=Math.round(y);
+ const level=water(tileX,tileY)?-.16:e.waterLevel;
+ return Number.isFinite(level)?Math.max(0,level-floor):0;
+}
+/** Apply wetting/drying along the travelled segment, including stationary time at its end. */
+function updateWetness(s,a,dt,from={x:a.x,y:a.y},travelTime=0){
+ if(!Number.isFinite(dt)||dt<=0)return;
+ const profile=climateProfile(s),distance=dist(from,a),duration=clamp(travelTime,0,dt);
+ const sample=(x,y,h)=>{const e=environment(s,x,y,profile);a.clothingWetness=Climate.wetClothing(a.clothingWetness,e,waterContact(s,x,y,profile),h);};
+ if(duration>0&&distance>0){const count=Math.max(1,Math.ceil(distance/.06),Math.ceil(duration/.1));for(let i=0;i<count;i++){const t=(i+.5)/count;sample(from.x+(a.x-from.x)*t,from.y+(a.y-from.y)*t,duration/count);}}
+ if(dt>duration||distance===0)sample(a.x,a.y,distance===0?dt:dt-duration);
+}
+/** Calculate movement from the slowest of the current and destination terrain, including crouching. */
+function movementSpeed(s,a,t){
+ const current=environment(s,a.x,a.y),next=environment(s,t.x,t.y),base=a.npc?2.45:a.crouching?1.95:4.7;
+ return base*Math.min(current.movement,next.movement);
+}
+/** Move one authoritative route segment and integrate clothing state even when stationary. */
+function advance(s,a,dt){
+ if(!Number.isFinite(dt)||dt<=0)return;
+ const from={x:a.x,y:a.y},t=a.path[0];
+ if(!t){updateWetness(s,a,dt);return;}
+ if(!walkable(s,t.x,t.y)){a.path=[];if(a.npc)a.task=null;else a.pending=null;updateWetness(s,a,dt);return;}
+ const d=dist(a,t),speed=movementSpeed(s,a,t),step=dt*speed;
+ if(d<=step){a.x=t.x;a.y=t.y;a.path.shift();}else{a.x+=(t.x-a.x)/d*step;a.y+=(t.y-a.y)/d*step;}
+ updateWetness(s,a,dt,from,Math.min(dt,d/speed));
+}
 /** Schedule a move without performing its future work prematurely. */
 function route(s,a,x,y,near){const p=pathfind(s,a,x,y,near);if(p===null)return false;const anchor={x:Math.round(a.x),y:Math.round(a.y)};if(dist(a,anchor)>.001&&walkable(s,anchor.x,anchor.y))p.unshift(anchor);a.path=p;return true;}
 /** Create a crop with local soil and moisture. */
@@ -164,11 +192,14 @@ function climateProfile(s){return s.climate?.elapsed===s.time&&Number.isFinite(s
 /** Publish the common calendar and notify players only at five-minute boundaries. */
 function syncClimate(s,announce=true){const p=Climate.at(s.time),changed=s.weatherIndex!==p.index;s.climate=p;s.weatherIndex=p.index;s.weather=p.weather;if(changed&&announce)log(s,`Pora roku: ${p.seasonName}. Pogoda: ${WEATHER[p.weather].name.toLowerCase()}.`);return p;}
 /** Compute the environment of one cell; shelter and biome affect the local result. */
-function environment(s,x,y,profile=climateProfile(s)){const b=biome(x,y);return Climate.local(profile,b,BIOMES[b].temp,cell(s,x,y),Climate.site(x,y,P.terrainHeight),water(x,y));}
+function environment(s,x,y,profile=climateProfile(s)){
+ x=Math.round(x);y=Math.round(y);const b=biome(x,y),basin=P.basin(x,y),site=Climate.site(x,y,P.baseTerrainHeight);
+ return Climate.local(profile,b,BIOMES[b].temp,cell(s,x,y),{...site,pool:basin?1:0,capacity:basin?.capacity??0,floor:basin?.floor},water(x,y));
+}
 /** The visual sun and HUD share the five-minute day and five-minute night clock. */
 function dayHour(s){return climateProfile(s).hour;}
 /** Preserve old inventories and initialise the new schema when loading a previous world. */
-function upgradeWorld(s){s.scenario=s.scenario||'demo';delete s.dayOffset;for(const a of Object.values(s.players||{}))if(!Object.hasOwn(a,'equipped'))a.equipped='axe';for(const k of ['bark','stick','leaf'])s.stock[k]=s.stock[k]||0;for(const [k,c] of Object.entries(s.cells)){if(c.node?.type==='tree'){const [x,y]=k.split(',').map(Number);migrateTree(s,x,y,c.node);}}s.version=survival(s)?5:4;s.treeRevision=s.treeRevision||0;if(survival(s)){for(const a of Object.values(s.players))a.pack=a.pack||L.empty();for(const t of stores(s))t.c.inventory=t.c.inventory||L.empty();syncStock(s);}syncClimate(s,false);return s;}
+function upgradeWorld(s){s.scenario=s.scenario||'demo';delete s.dayOffset;for(const a of [...Object.values(s.players||{}),...Object.values(s.npcs||{})])a.clothingWetness=Climate.clampWetness(a.clothingWetness);for(const a of Object.values(s.players||{}))if(!Object.hasOwn(a,'equipped'))a.equipped='axe';for(const k of ['bark','stick','leaf'])s.stock[k]=s.stock[k]||0;for(const [k,c] of Object.entries(s.cells)){if(c.node?.type==='tree'){const [x,y]=k.split(',').map(Number);migrateTree(s,x,y,c.node);}}s.version=survival(s)?5:4;s.treeRevision=s.treeRevision||0;if(survival(s)){for(const a of Object.values(s.players))a.pack=a.pack||L.empty();for(const t of stores(s))t.c.inventory=t.c.inventory||L.empty();syncStock(s);}syncClimate(s,false);return s;}
 /** Validate and place a single modular construction component. */
 function build(s,a,x,y,id,rot=0){const def=Object.hasOwn(BUILD,id)?BUILD[id]:null;if(!def||!inside(x,y)||water(x,y))return 'Nie można budować w tym miejscu.';const c=cell(s,x,y);if(level(a.xp)<def.level)return `Wymagany poziom ${def.level}.`;if(c.node?.amount||treeOccupied(c)||rockOccupied(c)||c.wanderer||c.encounter)return 'Najpierw usuń przeszkodę.';if(c[def.layer])return 'To miejsce jest już zajęte.';if(id==='roof'&&!c.floor&&!c.structure)return 'Dach wymaga elementu podparcia.';if(def.solid&&[...Object.values(s.players),...Object.values(s.npcs)].some(p=>dist(p,{x,y})<.65))return 'Ktoś stoi w miejscu budowy.';if(!actorSpend(s,a,def.cost))return 'Brak surowców w ekwipunku.';const e=editCell(s,x,y);e[def.layer]=def.layer==='structure'?id:true;if(def.layer==='structure')e.rot=rot%2;if(id==='storage'&&survival(s)){e.inventory=L.empty();syncStock(s);}if(id==='pen')e.pen={feed:survival(s)?0:55,progress:0,eggs:0};gain(a,'build',5);log(s,`${a.name}: ${def.name} — zbudowano.`);return '';}
 /** Remove the topmost built layer and refund part of its material cost. */
@@ -248,5 +279,5 @@ function tick(s,dt){dt=clamp(dt,0,.5);s.time+=dt;syncClimate(s);for(const [k,c] 
  for(const a of Object.values(s.npcs)){a.hunger=clamp(a.hunger-dt*.16,0,100);a.energy=clamp(a.energy-dt*(a.task?.type==='rest'?0:.22),0,100);advance(s,a,dt);if(a.path.length)continue;if(a.task){if(Math.abs(a.x-a.task.x)+Math.abs(a.y-a.task.y)>1.01){a.task=null;continue;}a.task.remaining-=dt;if(a.task.remaining<=0)finishTask(s,a);}else chooseTask(s,a);}}
 /** A compact time-of-day display; trial starts at 06:00. */
 function clock(s){const m=Math.floor(dayHour(s)*60+1e-8)%1440;return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;}
-const api={L,Climate,climateProfile,syncClimate,environment,nearMarket,survival,stores,syncStock,carried,actorSpend,canCarry,receive,transferStock,deliverCargo,capture,releaseEscort,beginTraining,updateTraining,W,H,START,RES,TREE,ROCK,DAY_SECONDS,dayHour,rockStage,rockOccupied,makeRockFragments,advanceRockFragment,strikeRock,takeRockLoot,updateRock,treeStage,treeOccupied,forestryTarget,touchTree,fallDirection,treeLength,treePose,treeLootOrigin,beginTreeFall,migrateTree,terrainHeight:P.terrainHeight,markSwing,chopTree,takeTreeLoot,updateTree,upgradeWorld,TOOLS,SKILLS,JOBS,BIOMES,WEATHER,CROPS,QUAL,PRICES,BUILD,clamp,key,hash,inside,biome,water,cell,editCell,dist,level,skill,gain,log,actor,createWorld,join,afford,spend,walkable,pathfind,advance,route,makeCrop,suitability,grow,harvestResult,deposit,gather,build,demolish,plant,irrigate,reap,targets,closest,assign,chooseTask,finishTask,market,useTool,perform,command,tick,clock};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Game=api;
+const api={L,Climate,climateProfile,syncClimate,environment,waterContact,updateWetness,movementSpeed,nearMarket,survival,stores,syncStock,carried,actorSpend,canCarry,receive,transferStock,deliverCargo,capture,releaseEscort,beginTraining,updateTraining,W,H,START,RES,TREE,ROCK,DAY_SECONDS,dayHour,rockStage,rockOccupied,makeRockFragments,advanceRockFragment,strikeRock,takeRockLoot,updateRock,treeStage,treeOccupied,forestryTarget,touchTree,fallDirection,treeLength,treePose,treeLootOrigin,beginTreeFall,migrateTree,terrainHeight:P.terrainHeight,terrainBasin:P.basin,terrainTriangles:P.terrainTriangles,puddleTriangles:P.puddleTriangles,markSwing,chopTree,takeTreeLoot,updateTree,upgradeWorld,TOOLS,SKILLS,JOBS,BIOMES,WEATHER,CROPS,QUAL,PRICES,BUILD,clamp,key,hash,inside,biome,water,cell,editCell,dist,level,skill,gain,log,actor,createWorld,join,afford,spend,walkable,pathfind,advance,route,makeCrop,suitability,grow,harvestResult,deposit,gather,build,demolish,plant,irrigate,reap,targets,closest,assign,chooseTask,finishTask,market,useTool,perform,command,tick,clock};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Game=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

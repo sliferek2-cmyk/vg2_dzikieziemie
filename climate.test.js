@@ -45,7 +45,7 @@ test('integration: frost pauses crops, exposed rain hydrates and snow slows both
  const a={x:17,y:13,path:[{x:18,y:13}],npc:false},n={x:17,y:13,path:[{x:18,y:13}],npc:true};
  s.time=150;G.syncClimate(s,false);G.advance(s,a,.1);G.advance(s,n,.1);const dry=[a.x-17,n.x-17];
  a.x=n.x=17;a.path=[{x:18,y:13}];n.path=[{x:18,y:13}];s.time=750;G.syncClimate(s,false);G.advance(s,a,.1);G.advance(s,n,.1);
- const movement=G.environment(s,18,13).movement;assert.ok(Math.abs((a.x-17)/dry[0]-movement)<1e-8);assert.ok(Math.abs((n.x-17)/dry[1]-movement)<1e-8);
+ const movement=Math.min(G.environment(s,17,13).movement,G.environment(s,18,13).movement);assert.ok(Math.abs((a.x-17)/dry[0]-movement)<1e-8);assert.ok(Math.abs((n.x-17)/dry[1]-movement)<1e-8);
 });
 test('integration: renderer recolors a mesh without changing position, normals, water or original colors',()=>{
  const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');

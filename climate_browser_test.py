@@ -55,6 +55,10 @@ def run(gpu=False):
         assert abs(colors[5] - colors[0]) < 1e-6
         page.evaluate("state.time=750;G.syncClimate(state,false);save(true);startLocal(false);refresh(true)")
         assert 'Zima' in page.locator('#worldinfo').inner_text()
+        page.evaluate("""()=>{state.time=975;G.syncClimate(state,false);for(let y=1;y<G.H-1;y++)for(let x=1;x<G.W-1;x++){
+            const b=G.terrainBasin(x,y);if(b&&G.walkable(state,x,y)&&G.environment(state,x,y).puddleDepth>.03){me().x=x;me().y=y;me().path=[];G.tick(state,.25);refresh(true);return;}}throw Error('missing puddle');}""")
+        assert 'Mokre' in page.locator('#status').inner_text() or 'Przemoczone' in page.locator('#status').inner_text()
+        assert page.evaluate('me().clothingWetness>=25 && G.waterContact(state,me().x,me().y)>0')
         assert not errors, errors
         assert not [r for r in requests if r.startswith(('http://', 'https://'))], requests
         browser.close()
