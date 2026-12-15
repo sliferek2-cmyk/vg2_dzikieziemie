@@ -56,11 +56,55 @@ function nativeRockDebris(m,n){for(let i=0;i<(n.fragments||[]).length;i++){const
 function nativeCell(m,x,z,c){if(c.node){if(c.node.type==='tree')nativeForestryCell(m,x,z,c);else if(c.node.type==='rock')nativeRock(m,x,z,c.node);else resource(m,x,z,c);}if(c.structure||c.floor||c.roof||c.dug)structure(m,x,z,c);if(c.crop)crops(m,x,z,c.crop);}
 /** Identify only visual changes, quantizing plant growth to avoid per-frame mesh rebuilds. */
 function cellVisualKey(c){return JSON.stringify([c.node?.type,!!c.node?.amount,G.treeStage(c.node),['tree','rock'].includes(c.node?.type)?c.node.amount:null,G.rockStage(c.node),G.rockStage(c.node)==='rubble'?c.node.fragments:null,c.node?.dir,G.treeStage(c.node)==='fallen'?c.node?.physics:null,c.node?.loot,c.structure,c.floor,c.roof,c.rot,c.dug,c.raked,c.crop?.type,Math.floor((c.crop?.progress||0)*12)]);}
+/** Terrain-conforming shallow pools use the shared animated water material. */
+function nativePuddle(m,x,z,depth){
+ const r=.12+.32*Math.sqrt(depth/.12),n=14,center=[x,height(x,z)+.025,z];
+ const ring=i=>{const a=i*TAU/n,k=.85+.15*G.hash(x,z,i+271),xx=x+Math.cos(a)*r*k,zz=z+Math.sin(a)*r*k*.78;return [xx,height(xx,zz)+.025,zz];};
+ m.material=2;for(let i=0;i<n;i++)m.tri(center,ring((i+1)%n),ring(i),rgb('628f9d'),[0,1,0]);m.material=0;
+}
+/** Raised snow banks taper to terrain, with a wind-shaped ridge and a distinct snow material. */
+function nativeDrift(m,x,z,h){
+ const n=12,r=.42,top=[x+.10,height(x+.10,z)+h,z];
+ const ring=(i,f,y)=>{const a=i*TAU/n,xx=x+Math.cos(a)*r*f,zz=z+Math.sin(a)*r*f*.86;return [xx,height(xx,zz)+y,zz];};
+ m.material=6;for(let i=0;i<n;i++){const j=(i+1)%n,a=ring(i,.57,h*.62),b=ring(j,.57,h*.62),c=ring(j,1,.012),d=ring(i,1,.012);m.tri(top,b,a,rgb('f2f7fa'));m.quad(a,b,c,d,rgb('dce9f1'));}m.material=0;
+}
+/** Extra spring grasses and wildflowers are decorative, never harvestable resource nodes. */
+function nativeBloom(m,x,z,density){
+ const count=Math.ceil(density*6);for(let k=0;k<count;k++){const xx=x+(G.hash(x,z,k+302)-.5)*.8,zz=z+(G.hash(x,z,k+311)-.5)*.8,yy=height(xx,zz)+.014,h=.16+density*.22+G.hash(x,z,k+320)*.1;
+ m.material=8;for(let j=0;j<3;j++){const a=j*TAU/3+k,dx=Math.cos(a),dz=Math.sin(a);m.tri([xx-dz*.026,yy,zz+dx*.026],[xx+dz*.026,yy,zz-dx*.026],[xx+dx*.10,yy+h,zz+dz*.10],rgb('60a43b'),[0,1,0]);}
+ if(G.hash(x,z,k+330)<density*.65){m.material=8;m.tri([xx-.013,yy,zz],[xx+.013,yy,zz],[xx,yy+h+.08,zz],rgb('55943a'),[0,1,0]);m.material=6;const y=yy+h+.08,col=G.hash(x,z,k+340)<.5?rgb('f4d15d'):rgb('eeb6dc');for(let j=0;j<5;j++){const a=j*TAU/5,b=a+.66;m.tri([xx,y,zz],[xx+Math.cos(a)*.075,y+.015,zz+Math.sin(a)*.075],[xx+Math.cos(b)*.075,y+.015,zz+Math.sin(b)*.075],col,[0,1,0]);}}
+ }m.material=0;
+}
+/** Emit only visible features; shared geometry is consumed by CPU and GPU renderers. */
+function nativeWeatherCell(m,x,z,e){
+ if(e.puddleDepth>.008)nativePuddle(m,x,z,e.puddleDepth);
+ if(e.driftHeight>.045)nativeDrift(m,x,z,e.driftHeight);
+ if(e.vegetation>.10)nativeBloom(m,x,z,e.vegetation);
+}
+/** Combine immutable static and seasonal geometry while preserving material tags. */
+function mergeWeatherMesh(base,extra){
+ if(!extra.a.length)return base;const a=new Float32Array(base.a.length+extra.a.length),tags=new Uint8Array(base.tags.length+extra.tags.length);
+ a.set(base.a);a.set(extra.a,base.a.length);tags.set(base.tags);tags.set(extra.tags,base.tags.length);return {a,tags};
+}
 /** Cache chunks and regenerate only those whose visual state changed. */
 class NativeChunks{
  constructor(size=5){this.size=size;this.chunks=new Map();}
  /** Return active mesh chunks; unchanged buffers retain their identity. */
- refresh(s,profile=G.Climate.visualProfile(s.time)){const groups=new Map();for(const [k,c] of Object.entries(s.cells)){const [x,z]=k.split(',').map(Number),gx=Math.floor(x/this.size),gz=Math.floor(z/this.size),key=gx+','+gz;let g=groups.get(key);if(!g){g={x:gx*this.size+(this.size-1)/2,z:gz*this.size+(this.size-1)/2,items:[],sig:[]};groups.set(key,g);}g.items.push([x,z,c]);g.sig.push(k+cellVisualKey(c));}for(const key of this.chunks.keys())if(!groups.has(key))this.chunks.delete(key);for(const [key,g] of groups){const sig=g.sig.join('|'),old=this.chunks.get(key);if(old?.sig===sig&&old.climateKey===profile.key)continue;let base=old?.sig===sig?old.base:null;if(!base){const m=new NativeMesh();for(const [x,z,c] of g.items)nativeCell(m,x,z,c);base=compileNative(m);}this.chunks.set(key,{...climateMesh(base,profile),base,sig,climateKey:profile.key,center:[g.x,1.3,g.z],radius:this.size*.81+4.0});}return [...this.chunks.values()];}
+ refresh(s,profile=G.Climate.visualProfile(s.time)){
+ const groups=new Map();
+ /** Find or create a chunk, including empty world tiles with seasonal geometry. */
+ const group=(x,z)=>{const gx=Math.floor(x/this.size),gz=Math.floor(z/this.size),key=gx+','+gz;let g=groups.get(key);if(!g){g={x:gx*this.size+(this.size-1)/2,z:gz*this.size+(this.size-1)/2,items:[],sig:[],seasonal:[]};groups.set(key,g);}return g;};
+ for(const [k,c] of Object.entries(s.cells)){const [x,z]=k.split(',').map(Number),g=group(x,z);g.items.push([x,z,c]);g.sig.push(k+cellVisualKey(c));}
+ if(profile.puddle||profile.junglePool||profile.desertPool||profile.snow||profile.bloom){
+  for(let z=0;z<G.H;z++)for(let x=0;x<G.W;x++){const e=G.environment(s,x,z,profile);if(e.puddleDepth>.008||e.driftHeight>.045||e.vegetation>.10)group(x,z).seasonal.push([x,z,e]);}
+ }
+ for(const key of this.chunks.keys())if(!groups.has(key))this.chunks.delete(key);
+ for(const [key,g] of groups){const sig=g.sig.join('|'),old=this.chunks.get(key);if(old?.sig===sig&&old.climateKey===profile.key)continue;
+  let base=old?.sig===sig?old.base:null;if(!base){const m=new NativeMesh();for(const [x,z,c] of g.items)nativeCell(m,x,z,c);base=compileNative(m);}
+  const weather=new NativeMesh(),surfaceCounts={puddles:0,drifts:0,plants:0};for(const [x,z,e] of g.seasonal){nativeWeatherCell(weather,x,z,e);if(e.puddleDepth>.008)surfaceCounts.puddles++;if(e.driftHeight>.045)surfaceCounts.drifts++;if(e.vegetation>.10)surfaceCounts.plants++;}
+  this.chunks.set(key,{...mergeWeatherMesh(climateMesh(base,profile),compileNative(weather)),base,sig,climateKey:profile.key,surfaceCounts,center:[g.x,1.3,g.z],radius:this.size*.81+4.0});
+ }return [...this.chunks.values()];
+ }
 }
 /** Conservative sphere/frustum test; keep partially visible chunks. */
 function nativeVisible(mesh,cam){if(!mesh.center)return true;const d=V.sub(mesh.center,cam.eye),f=V.dot(d,cam.forward),r=mesh.radius;if(f < -r||f>85+r)return false;const hor=Math.abs(V.dot(d,cam.right)),vert=Math.abs(V.dot(d,cam.up));return hor*cam.lens[0] <= f+r*Math.hypot(1,cam.lens[0])&&vert*cam.lens[1] <= f+r*Math.hypot(1,cam.lens[1]);}
@@ -109,7 +153,7 @@ function nativeActors(s,id,tool,heading,time,target,cam=null,cameraMode="third")
 /** Build an efficient immutable typed-array representation. */
 function compileNative(mesh){return{a:new Float32Array(mesh.a),tags:new Uint8Array(mesh.tags)};}
 /** Recolor a shared CPU/GPU mesh without changing vertices, normals, topology or the cached original. */
-function climateMesh(mesh,profile){if(profile.season==='summer'&&profile.snow===0)return mesh;const a=new Float32Array(mesh.a);for(let i=0,t=0;i<a.length;i+=27,t++){const tag=mesh.tags[t];if(tag!==1&&tag!==3&&tag!==8)continue;const x=Math.round((a[i]+a[i+9]+a[i+18])/3),z=Math.round((a[i+2]+a[i+11]+a[i+20])/3),b=G.biome(x,z);if(b!=='forest')continue;for(let k=0;k<27;k+=9){const j=i+k+6,c=G.Climate.tint([a[j],a[j+1],a[j+2]],profile,b,tag);a.set(c,j);}}return {...mesh,a};}
+function climateMesh(mesh,profile){if(profile.season==='summer'&&profile.snow===0&&!profile.bloom)return mesh;const a=new Float32Array(mesh.a);for(let i=0,t=0;i<a.length;i+=27,t++){const tag=mesh.tags[t];if(tag!==1&&tag!==3&&tag!==8)continue;const x=Math.round((a[i]+a[i+9]+a[i+18])/3),z=Math.round((a[i+2]+a[i+11]+a[i+20])/3),b=G.biome(x,z);if(b!=='forest')continue;for(let k=0;k<27;k+=9){const j=i+k+6,c=G.Climate.tint([a[j],a[j+1],a[j+2]],profile,b,tag);a.set(c,j);}}return {...mesh,a};}
 /** Refresh terrain colors only when the seasonal/quantized snow key changes. */
 function updateTerrainClimate(view,profile){if(view.terrainClimateKey===profile.key)return false;view.terrainBase=view.terrainBase||view.terrain;view.terrain=climateMesh(view.terrainBase,profile);view.terrainClimateKey=profile.key;return true;}
 /** Light changes continuously with the authoritative game clock. */

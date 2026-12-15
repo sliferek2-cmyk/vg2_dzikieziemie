@@ -25,10 +25,39 @@ function at(time){
  const within=Math.max(0,elapsed-index*PHASE_SECONDS),season=SEASONS[index%SEASONS.length],night=index%2===1;
  const snow=season.id==='winter'?unit(within/SNOW_SECONDS):season.id==='spring'?unit(1-within/SNOW_SECONDS):0;
  return {elapsed,index,season:season.id,seasonName:season.name,weather:season.weather,night,
-  hour:((night?18:6)+within*12/PHASE_SECONDS)%24,snow,remainingSeconds:Math.max(0,PHASE_SECONDS-within)};
+  hour:((night?18:6)+within*12/PHASE_SECONDS)%24,snow,...seasonalSurface(season.id,within,index,snow),remainingSeconds:Math.max(0,PHASE_SECONDS-within)};
+}
+/** Model rain accumulation, runoff, snowmelt and spring bloom without mutable per-tile state. */
+function seasonalSurface(season,t,index,snow){
+ const rain=unit(t/90),melt=unit(t/SNOW_SECONDS)*unit(1-Math.max(0,t-SNOW_SECONDS)/100);
+ const puddle=season==='autumn'?rain:season==='spring'?melt:0;
+ const junglePool=season==='winter'?1:season==='spring'?unit(1-t/100):puddle;
+ const desertPool=season==='autumn'?rain*.45:season==='winter'?unit(1-t/45)*.45:0;
+ const bloom=season==='spring'?unit((t-35)/120):season==='summer'&&index>0?unit(1-t/90):0;
+ return {puddle,junglePool,desertPool,bloom};
+}
+/** Derive stable, spatially correlated pooling, drifting and plant patches from tile and terrain. */
+function site(x,y,height=()=>0){
+ x=Math.round(x);y=Math.round(y);
+ const center=height(x,y),neighbors=[height(x-1,y),height(x+1,y),height(x,y-1),height(x,y+1)];
+ const slope=Math.max(...neighbors.map(h=>Math.abs(h-center)));
+ const low=unit(.64+(neighbors.reduce((a,b)=>a+b,0)/4-center)*4-slope*1.6);
+ const wet=unit((Math.sin(x*.91+y*.67)+Math.cos(x*.53-y*.91)+.42)/1.8);
+ const drift=unit((Math.sin(x*.81+y*.47)+Math.cos(y*.96-x*.28)-.12)/1.5);
+ const plants=unit((Math.sin(x*.61-y*.54)+Math.cos(x*.47+y*.83)+.8)/2);
+ return {pool:wet*low,drift,plants};
+}
+/** Resolve exposed surface effects, measured in world units; built and occupied tiles stay clear. */
+function surface(profile,biome,cell={},location={},water=false){
+ const clear=water||cell.roof||cell.floor||cell.structure||cell.crop||(cell.node?.amount>0&&cell.node.type!=='bush');
+ if(clear)return {puddleDepth:0,driftHeight:0,vegetation:0};
+ const wet=biome==='jungle'?profile.junglePool:biome==='desert'?profile.desertPool:profile.puddle;
+ return {puddleDepth:.12*unit(wet||0)*unit(location.pool||0),
+  driftHeight:biome==='forest'?1.05*unit(profile.snow)*unit(location.drift||0):0,
+  vegetation:biome==='desert'?0:unit(profile.bloom||0)*unit(location.plants||0)*(biome==='forest'?1-unit(profile.snow):1)};
 }
 /** Resolve local biome, shelter, frost, crop growth and traversability from a shared calendar. */
-function local(profile,biome,baseTemperature,cell={}){
+function local(profile,biome,baseTemperature,cell={},location={},water=false){
  const season=SEASONS[profile.index%SEASONS.length];
  const weather=profile.weather==='snow'&&biome!=='forest'?(biome==='jungle'?'rain':'wind'):profile.weather;
  const w=WEATHER[weather],sheltered=Boolean(cell.roof),snow=biome==='forest'&&!sheltered?profile.snow:0;
@@ -38,14 +67,15 @@ function local(profile,biome,baseTemperature,cell={}){
  const rain=sheltered||frozen?0:w.rain+melt;
  const growth=frozen?0:(profile.night?.55:1)*(weather==='rain'?.8:1);
  const groundPenalty=sheltered||cell.floor?0:Math.max(.35*snow,weather==='rain'?.15:0);
- const windPenalty=!sheltered&&weather==='wind'?.10:0;
- return {...profile,...w,weather,heat,temperature,frozen,snow,sheltered,rain,
-  evaporation:sheltered?0:w.evaporation,growth,movement:(1-groundPenalty)*(1-windPenalty)};
+ const windPenalty=!sheltered&&weather==='wind'?.10:0,features=surface(profile,biome,cell,location,water);
+ const localPenalty=Math.max(.12*features.puddleDepth/.12,.15*features.driftHeight/1.05);
+ return {...profile,...w,...features,weather,heat,temperature,frozen,snow,sheltered,rain,
+  evaporation:sheltered?0:w.evaporation,growth,movement:(1-groundPenalty)*(1-windPenalty)*(1-localPenalty)};
 }
 /** Quantize visual snow only; gameplay always uses the continuous cover fraction. */
 function visualProfile(time){
- const p=at(time),snow=Math.round(p.snow*10)/10;
- return {...p,snow,key:p.season+':'+snow};
+ const p=at(time),q=v=>Math.round(v*10)/10,snow=q(p.snow),puddle=q(p.puddle),junglePool=q(p.junglePool),desertPool=q(p.desertPool),bloom=q(p.bloom);
+ return {...p,snow,puddle,junglePool,desertPool,bloom,key:[p.season,snow,puddle,junglePool,desertPool,bloom].join(':')};
 }
 /** Interpolate RGB channels without mutating their original material. */
 function mix(color,target,amount){return color.map((v,i)=>v+(target[i]-v)*amount);}
@@ -53,7 +83,7 @@ function mix(color,target,amount){return color.map((v,i)=>v+(target[i]-v)*amount
 function tint(color,p,biome,tag){
  if(biome!=='forest'||![1,3,8].includes(tag))return color;
  let result=color;
- if(p.season==='spring')result=mix(result,[.34,.57,.20],.24);
+ if(p.season==='spring'||p.bloom>0)result=mix(result,[.24,.64,.14],.20+.36*(p.bloom||0));
  if(p.season==='autumn')result=mix(result,[.59,.34,.15],tag===3?.65:.40);
  if(p.season==='winter')result=mix(result,[.53,.52,.45],.35);
  if(p.snow>0)result=mix(result,[.91,.95,.98],p.snow*(tag===3?.73:.97));
@@ -61,6 +91,6 @@ function tint(color,p,biome,tag){
 }
 /** Format a nonnegative remaining duration for the HUD. */
 function countdown(seconds){const n=Math.max(0,Math.ceil(seconds-1e-8));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');}
-const api={PHASE_SECONDS,DAY_SECONDS,SNOW_SECONDS,SEASONS,WEATHER,at,local,visualProfile,tint,countdown};
+const api={PHASE_SECONDS,DAY_SECONDS,SNOW_SECONDS,SEASONS,WEATHER,at,seasonalSurface,site,surface,local,visualProfile,tint,countdown};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Climate=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

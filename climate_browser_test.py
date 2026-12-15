@@ -29,6 +29,7 @@ def run(gpu=False):
                   (750, 'snow', 'Zima', 'Dzień'), (925, 'wind', 'Wiosna', 'Noc'),
                   (1000, 'wind', 'Wiosna', 'Noc'), (1350, 'sun', 'Lato', 'Dzień')]
         colors = []
+        surface_counts = []
         for t, weather, season, day in phases:
             page.evaluate("""t=>{state.time=t;G.syncClimate(state,false);view.dirty=true;
                 view.draw(state,playerId,null,heading,t,null);refresh(true)}""", t)
@@ -36,6 +37,7 @@ def run(gpu=False):
             assert season in page.locator('#worldinfo').inner_text()
             assert day in page.locator('#worldinfo').inner_text()
             assert page.evaluate('view.visibleTriangles>100')
+            surface_counts.append(page.evaluate("""()=>view.model.reduce((a,m)=>{for(const k of Object.keys(a))a[k]+=m.surfaceCounts[k];return a},{puddles:0,drifts:0,plants:0})"""))
             if gpu:
                 assert page.evaluate('view.gl.getError()===0')
             else:
@@ -44,6 +46,10 @@ def run(gpu=False):
                 if(m.tags[k]===1&&Math.round(m.a[i])===17&&Math.round(m.a[i+2])===13)return m.a[i+6];}throw Error('missing terrain sample');}"""))
             if t == 750:
                 assert 'Śnieg 100%' in page.locator('#worldinfo').inner_text()
+        assert surface_counts[1]['puddles'] > 0
+        assert surface_counts[2]['drifts'] > 0
+        assert surface_counts[4]['plants'] > 0
+        assert surface_counts[5] == {'puddles': 0, 'drifts': 0, 'plants': 0}
         assert colors[2] > colors[0] + .25
         assert colors[3] > colors[4]
         assert abs(colors[5] - colors[0]) < 1e-6

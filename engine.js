@@ -160,11 +160,11 @@ function takeRockLoot(s,a,c){const n=c.node;if(rockStage(n)!=='rubble')return nu
 /** Keep fragment motion authoritative and regenerate the site only after collection. */
 function updateRock(s,c,x,y,dt){const n=c.node,stage=rockStage(n);if(stage==='breaking'){for(const f of n.fragments)advanceRockFragment(f,dt);if(n.fragments.every(f=>f.rest)){n.stage='rubble';touchTree(s);}}else if(stage==='depleted'&&n.regen<=s.time&&!c.structure&&!c.floor&&!c.roof){c.node={type:'rock',amount:ROCK.hits,regen:0};touchTree(s);}}
 /** Return a climate profile derived from authoritative simulation time, even in migrated saves. */
-function climateProfile(s){return s.climate?.elapsed===s.time?s.climate:Climate.at(s.time);}
+function climateProfile(s){return s.climate?.elapsed===s.time&&Number.isFinite(s.climate.puddle)?s.climate:Climate.at(s.time);}
 /** Publish the common calendar and notify players only at five-minute boundaries. */
 function syncClimate(s,announce=true){const p=Climate.at(s.time),changed=s.weatherIndex!==p.index;s.climate=p;s.weatherIndex=p.index;s.weather=p.weather;if(changed&&announce)log(s,`Pora roku: ${p.seasonName}. Pogoda: ${WEATHER[p.weather].name.toLowerCase()}.`);return p;}
 /** Compute the environment of one cell; shelter and biome affect the local result. */
-function environment(s,x,y){const b=biome(x,y);return Climate.local(climateProfile(s),b,BIOMES[b].temp,cell(s,x,y));}
+function environment(s,x,y,profile=climateProfile(s)){const b=biome(x,y);return Climate.local(profile,b,BIOMES[b].temp,cell(s,x,y),Climate.site(x,y,P.terrainHeight),water(x,y));}
 /** The visual sun and HUD share the five-minute day and five-minute night clock. */
 function dayHour(s){return climateProfile(s).hour;}
 /** Preserve old inventories and initialise the new schema when loading a previous world. */

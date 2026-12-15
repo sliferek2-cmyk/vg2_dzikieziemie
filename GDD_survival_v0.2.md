@@ -199,4 +199,4 @@ Kontrakt rozgrywki:
 
 
 ### Prototyp W-04 — klimat demonstracyjny
-Fazy 300 s: lato/słońce/dzień → jesień/deszcz/noc → zima/śnieg/dzień → wiosna/wiatr/noc. Cykl 1200 s. Doba 600 s. Zegar i lokalne warunki wynikają z czasu symulacji, wspólnego w LAN. Śnieg narasta i topnieje przez 75 s w lesie; zmienia materiały gruntu i roślin, ruch oraz wzrost upraw, bez modyfikowania wysokości/kolizji. Pustynia i dżungla mają inne warunki zimowe. Parametry próbne, nie docelowy balans.
+Fazy 300 s: lato/słońce/dzień → jesień/deszcz/noc → zima/śnieg/dzień → wiosna/wiatr/noc. Cykl 1200 s. Doba 600 s. Zegar i lokalne warunki wynikają z czasu symulacji, wspólnego w LAN. Śnieg narasta i topnieje przez 75 s w lesie; zmienia materiały gruntu i roślin, ruch oraz wzrost upraw, bez modyfikowania wysokości/kolizji. Pustynia i dżungla mają inne warunki zimowe. Kałuże do 0,12 j., zaspy do 1,05 j. i bujna wiosenna roślinność są wyprowadzane deterministycznie z czasu i miejsca. Wspólne modele CPU/WebGL 2, lokalne kary ruchu, brak nowych zasobów, bez blokowania ruchu zaspami. Parametry próbne, nie docelowy balans.
