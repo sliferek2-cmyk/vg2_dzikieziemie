@@ -23,9 +23,9 @@ main section .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 </style><link rel="stylesheet" href="field.css"></head>
 <body><canvas></canvas><div class="veil"></div><main>
 <em><svg width="42" height="42" viewBox="0 0 48 48" fill="none" stroke="currentColor" style="vertical-align:middle;margin-right:14px" aria-hidden="true"><circle cx="24" cy="24" r="18"/><path d="M24 1L30 18 47 24 30 30 24 47 18 30 1 24 18 18Z"/><path d="M24 6L24 24 18 28Z M24 42V24L30 20Z" fill="currentColor"/></svg>GŁUSZA　 /　 WYPRAWA</em><h1>Dzikie Ziemie</h1><h2>Zapomniane przejście</h2>
-<section><button id="solo">Graj solo　→</button><button id="host">Utwórz świat LAN</button>
+<section><div class="pair"><button id="solo">Graj solo</button><button id="newGame">Nowa gra</button></div><button id="host">Utwórz świat LAN</button>
 <div><input aria-label="Adres IPv4 gospodarza" id="ip" placeholder="Adres IPv4 gospodarza"><button id="join">Dołącz</button></div>
-<label>Grafika<select id="quality"><option value="auto">Głusza · Auto</option><option value="lite">Głusza · Lekka</option><option value="native">Klasyczna · WebGL</option><option value="cpu">Klasyczna · CPU</option></select></label>
+<label>Grafika<select id="quality"><option value="auto">Głusza · Auto</option><option value="high">Głusza · Wysoka</option><option value="lite">Głusza · Lekka</option><option value="native">Klasyczna · WebGL</option><option value="cpu">Klasyczna · CPU</option></select></label>
 <div class="pair"><button id="library">Zapisy gry</button><button id="optionsBtn">Ustawienia</button></div><div class="pair"><button id="bugBtn">Zgłoś błąd</button><button id="quit">Wyjdź z gry</button></div><p id="info"></p></section></main>
 <section id="sync" aria-label="Aktualizacje gry">
 <small id="version">GITHUB　/　AKTUALIZACJE</small>

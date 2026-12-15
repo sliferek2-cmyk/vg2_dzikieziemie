@@ -128,3 +128,10 @@ body.hud-panel-open #notice{z-index:8;left:18px;bottom:110px;transform:none;max-
 #side .placeCell.free{background:#365c40;border-color:#789975;color:#d9f0c3}
 #side .placeCell.blocked{background:#493731;border-color:#866659;color:#f1c2a8}
 #side .placeCell:hover,#side .placeCell:focus-visible{background:#806a40;color:#fff4d3;border-color:#f6dfa9}
+
+/* Keep the expanded solo toolbar clear of camera controls on narrow displays. */
+@media(max-width:720px){
+ .headerBtns{min-width:0;max-width:100%;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scrollbar-width:thin}
+ .headerBtns button{flex:none;white-space:nowrap}
+ #gamePanel{top:54px}
+}

@@ -1,8 +1,15 @@
 # Dzikie Ziemie • Głusza i zapomniane przejście
 
-## Aktualizacje z GitHuba • 0.11.3
 
-**Płynność gry.** Gra przechowuje geometrię nieruchomych złóż i roślin, ponownie wykorzystuje bufory animacji i upraszcza odległe drzewa, krzewy i postacie. Głusza preferuje wydajny układ graficzny i ogranicza liczbę pikseli sceny do odpowiednika 2560 × 1440. Przy spadkach płynności wybierz w menu **Głusza · Lekka** i wejdź ponownie do świata. Ten tryb wyłącza wielopróbkowanie i cienie dynamiczne. Tryb CPU automatycznie dostosowuje skalę obrazu. HUD, zasięg działań, fizyka i zapisy pozostają niezależne od poziomu szczegółów.
+## 0.12.0 • Światy, admin i grafika
+
+- **Nowa gra** w menu lub w **Esc → Zapisy gry** losuje rozmieszczenie drzew, skał, złóż, jaskiń, roślin i zwierząt. Granice biomów, obóz startowy i punkt powrotu pozostają stałe. Numer świata jest widoczny przy zapisie. Przed zmianą gra kopiuje bieżącą wyprawę do pierwszego wolnego miejsca 01–03. Gdy wszystkie są zajęte, najpierw zwolnij jedno miejsce.
+- **Admin → Włącz admina** w solo zachowuje postać i świat. Plecak i narzędzia testowe są tymczasowe. Budowa, postępy, przeniesione przedmioty i zmiany w świecie pozostają w zapisie. W panelu Admin ustaw godzinę, tempo doby (pauza, ×1, ×10, ×60) oraz pogodę. Zatwierdź przyciskiem **Zastosuj czas i pogodę**. Zmiana godziny nie przewija symulacji. Blokada pogody i tempo wygasają po wyłączeniu admina lub wczytaniu świata. Starsze zapisy Admin/Test otwiera **Postać i zapisy → Osobna piaskownica**.
+- **Esc → Grafika → Zastosuj zmiany** przełącza renderer bez ponownego wchodzenia do świata. **Głusza · Wysoka** używa cieni 2048 i podwyższonej rozdzielczości do 8,3 mln pikseli. Obciąża GPU mocniej od Auto. **Lekka** wyłącza dynamiczne cienie i ogranicza szerokość obrazu do 720 pikseli.
+
+## Aktualizacje z GitHuba • 0.12.0
+
+**Płynność gry.** Gra przechowuje geometrię nieruchomych złóż i roślin, ponownie wykorzystuje bufory animacji i upraszcza odległe drzewa, krzewy i postacie. Głusza preferuje wydajny układ graficzny i w trybie Auto ogranicza liczbę pikseli sceny do odpowiednika 2560 × 1440. Przy spadkach płynności wybierz w menu **Głusza · Lekka** i zastosuj zmiany. Ten tryb wyłącza wielopróbkowanie i cienie dynamiczne. Tryb CPU automatycznie dostosowuje skalę obrazu. HUD, zasięg działań, fizyka i zapisy pozostają niezależne od poziomu szczegółów.
 
 **Budowa i przyroda** jest dostępna w grze głównej. W menu wybierz **Sprawdź i pobierz**, a po pobraniu **Uruchom ponownie**. Do gry LAN zaktualizuj wszystkie stanowiska.
 

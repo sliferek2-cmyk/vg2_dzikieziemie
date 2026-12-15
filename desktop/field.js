@@ -65,6 +65,7 @@ const Field=(()=>{
   }
   const out=Array.isArray(values)?el('output',row,input.value+suffix):null;
   input.oninput=()=>{
+   if(name==='quality')return;
    cfg[name]=!values?input.checked:typeof defaults[name]==='number'?Number(input.value):input.value;
    if(out)out.textContent=input.value+suffix;
    apply();if(name==='camera'&&game)setCamera(cfg.camera);
@@ -104,6 +105,38 @@ const Field=(()=>{
    if(error){sessionStorage.removeItem(pending);msg.textContent=error;}
   }catch{msg.textContent='Nie udało się wczytać zapisu.';}
  }
+ /** Reserve an empty manual slot before starting a new solo world. */
+ function newGame(){
+  if(game&&(online||localMode!=='survival'))return;
+  try{
+   const previous=game?JSON.stringify(G.snapshot(state)):localStorage.getItem(byMode.survival);
+   const slot=previous?[1,2,3].find(n=>localStorage.getItem(byMode.survival+'.'+n)===null):0;
+   if(slot===undefined){msg.textContent='Zwolnij jedno miejsce na kopię obecnego świata.';return;}
+   confirmAction('Rozpocząć nową grę z losowym rozmieszczeniem zasobów i zwierząt?'+(slot?' Obecny świat trafi do miejsca 0'+slot+'.':''),async()=>{
+    try{
+     if(slot){
+      const key=byMode.survival+'.'+slot;
+      if(localStorage.getItem(key)!==null)throw Error();
+      localStorage.setItem(key,previous);
+     }
+     if(game)return generate();
+     sessionStorage.setItem(pending,'new');
+     const error=await shell.play('solo','',cfg.quality);
+     if(error){sessionStorage.removeItem(pending);msg.textContent=error;}
+    }catch{sessionStorage.removeItem(pending);msg.textContent='Nie można rozpocząć gry. Sprawdź wolne miejsce.';}
+   });
+  }catch{msg.textContent='Brak dostępu do zapisów.';}
+ }
+ function generate(){
+  const seed=crypto.getRandomValues(new Uint32Array(1))[0]||1;
+  const next=G.newExpedition(seed);
+  G.join(next,'local','Wędrowiec');
+  localStorage.setItem(byMode.survival,JSON.stringify(G.snapshot(next)));
+  if(processingTarget)closeProcessing();
+  state=next;localMode='survival';joined=true;hover=mouse=gridTarget=null;rot=0;
+  setPanel(false);beginQuest();view.dirty=true;setCamera(cfg.camera);refresh(true);
+  dialog.close();openCreator();
+ }
  /** Render the current world and three independent snapshots. */
  function slots(){
   if(game&&online){el('p',pane,'Świat LAN działa w pamięci gospodarza do zakończenia sesji. Zapisy lokalne są dostępne w grze solo.');return;}
@@ -117,14 +150,14 @@ const Field=(()=>{
    el('strong',info,n?'Zapis 0'+n:'Bieżący świat');
    let saved,bad=false;
    try{saved=readSlot(kind,n);}catch{bad=true;}
-   el('small',info,bad?'Uszkodzony zapis':saved?saved.players.local.name+' · '+(saved.savedAt?new Date(saved.savedAt).toLocaleString('pl-PL'):'starszy zapis'):'Puste miejsce');
+   el('small',info,bad?'Uszkodzony zapis':saved?saved.players.local.name+(saved.seed?" · świat "+saved.seed:"")+' · '+(saved.savedAt?new Date(saved.savedAt).toLocaleString('pl-PL'):'starszy zapis'):'Puste miejsce');
    if(saved)el('button',row,'Wczytaj',()=>game?confirmAction('Wczytać ten świat? Niezapisane zmiany zostaną utracone.',()=>load(n)):load(n));
    if(n&&game){
     /** Persist a separate snapshot without changing the automatic save. */
     const write=()=>{
      try{
-      if(G.admin(state,me())!==(kind==='admin'))throw Error();
-      localStorage.setItem(storageKey,JSON.stringify({...state,savedAt:Date.now()}));
+      if((state.adminSandbox===true&&G.admin(state,me()))!==(kind==='admin'))throw Error();
+      localStorage.setItem(storageKey,JSON.stringify(G.snapshot(state)));
       open('save');msg.textContent='Zapisano świat w miejscu 0'+n+'.';
      }catch{msg.textContent='Zapis nieudany. Sprawdź wolne miejsce.';}
     };
@@ -132,6 +165,7 @@ const Field=(()=>{
    }
    if(n&&(saved||bad))el('button',row,'Usuń',()=>confirmAction('Usunąć zapis 0'+n+'?',()=>{localStorage.removeItem(storageKey);open('save');}));
   }
+  if(kind==='survival')el('button',pane,'Nowa gra',newGame).className='gold';
   el('p',pane,'Bieżący świat obejmuje szybki zapis i autozapis. Miejsca 01–03 zmieniasz ręcznie.');
  }
  /** Local-only feedback form. Keep the draft on failure. */
@@ -172,10 +206,22 @@ const Field=(()=>{
    el('p',pane,'Przy wyjściu gra zapisuje bieżący świat solo także przy wyłączonym autozapisie.');
   }
   if(page==='video'){
-   option('Tryb renderowania','quality',{auto:'Głusza · Auto',lite:'Głusza · Lekka',native:'Klasyczna · WebGL',cpu:'Klasyczna · CPU'});
-   el('p',pane,'Tryb renderowania obowiązuje po wejściu z menu głównego. F11 przełącza pełny ekran.');
+   option('Tryb renderowania','quality',{auto:'Głusza · Auto',high:'Głusza · Wysoka',lite:'Głusza · Lekka',native:'Klasyczna · WebGL',cpu:'Klasyczna · CPU'});
+   el('p',pane,game?'Aktywny renderer · '+view.backend:'Wysoka poprawia ostrość i cienie. Lekka ogranicza obciążenie GPU.');
    option('Jasność','light',[60,150]);option('Kontrast','contrast',[65,145]);
    option('Limit klatek','fps',{0:'Bez limitu',30:'30 FPS',60:'60 FPS',90:'90 FPS',120:'120 FPS'});
+   const button=el('button',pane,'Zastosuj zmiany',async()=>{
+    const quality=id('pref-quality').value;
+    button.disabled=true;
+    try{
+     if(game&&quality!==cfg.quality)await changeRenderer(quality);
+     cfg.quality=quality;apply();
+     if(game){dialog.close();notice('Zastosowano · '+view.backend);}
+     else msg.textContent='Zapisano ustawienia grafiki.';
+    }catch(err){msg.textContent=err.message;}
+    finally{button.disabled=false;}
+   });
+   button.className='gold';button.id='applyVideo';
   }
   if(page==='audio'){
    option('Wycisz wszystko','mute');option('Głośność główna','volume',[0,100]);
@@ -200,15 +246,44 @@ const Field=(()=>{
   if(game&&!online&&joined&&!save(true)){open('save');msg.textContent='Nie udało się zapisać świata. Pozostań w grze lub usuń zbędny zapis.';return;}
   shell.home();
  }
+ /** Local testing changes the clock without skipping simulation ticks. */
+ function adminPanel(){
+  if(online)return;
+  const active=G.admin(state,me());
+  if(localMode==='survival'){
+   el('p',pane,'Testujesz na obecnej postaci. Budowle i zmiany świata zostają. Po wyłączeniu admina lub wczytaniu zapisu wróci Twój zwykły plecak i zestaw narzędzi.');
+   el('button',pane,active?'Wyłącz admina':'Włącz admina',()=>{
+    if(!G.toggleAdmin(state,!active)){msg.textContent='Admin wymaga wyprawy solo.';return;}
+    setPanel(false);beginQuest();refresh(true);open('admin');
+   }).id='toggleAdmin';
+  }
+  if(!active)return;
+  const test=G.climate(state);
+  const time=el('input',el('label',pane,'Godzina'));
+  time.type='time';time.id='adminClock';time.value=G.clock(state);
+  const speed=el('select',el('label',pane,'Tempo doby'));
+  for(const n of [0,1,10,60])el('option',speed,n?n+'×':'Zatrzymaj').value=n;
+  speed.value=test.speed;speed.id='adminSpeed';
+  const weather=el('select',el('label',pane,'Pogoda'));
+  el('option',weather,'Zmienna').value='auto';
+  for(const [k,v] of Object.entries(G.WEATHER))el('option',weather,v.name).value=k;
+  weather.value=test.weather;weather.id='adminWeather';
+  el('button',pane,'Zastosuj czas i pogodę',()=>{
+   const [h,m]=time.value.split(':').map(Number);
+   if(!G.setClimate(state,h*60+m,Number(speed.value),weather.value)){msg.textContent='Sprawdź godzinę.';return;}
+   view.dirty=true;view.lastShadow=-Infinity;refresh(true);dialog.close();
+   notice(G.clock(state)+' · '+G.WEATHER[state.weather].name);
+  }).className='gold';
+ }
  /** Open a modal over gameplay or the forest launcher. */
  function open(next='general'){
   waiting=null;page=next;
   if(game){pressed.clear();drag=null;if(document.pointerLockElement)document.exitPointerLock();}
   if(!dialog.open)dialog.showModal();
-  if(game&&!online)dialog.querySelector('nav small').textContent=localMode==='admin'?'PAUZA · ADMIN/TEST':'PAUZA · SURVIVAL';
+  if(game&&!online)dialog.querySelector('nav small').textContent=G.admin(state,me())?'PAUZA · ADMIN/TEST':'PAUZA · SURVIVAL';
   dialog.querySelector('h2').textContent=tabs[page];pane.replaceChildren();msg.textContent='';
   for(const b of dialog.querySelectorAll('[data-page]'))b.setAttribute('aria-current',String(b.dataset.page===page));
-  if(page==='save')slots();else if(page==='bug')bug();else settings();
+  if(page==='admin'&&game)adminPanel();else if(page==='save')slots();else if(page==='bug')bug();else settings();
   pane.scrollTop=0;dialog.querySelector('[aria-current=true]').focus();
  }
  /** Scope keyboard capture to the dialog and preserve existing panel dismissal. */
@@ -235,6 +310,10 @@ const Field=(()=>{
    const saved=JSON.parse(localStorage.getItem(profile));
    if(saved){cfg={...defaults,...saved.cfg};keys=saved.keys||{};}
   }catch{}
+  if(game){
+   cfg.quality=requestedQuality();
+   if(!online)tabs.admin='Admin';
+  }
   dialog=el('dialog',document.body);dialog.id='field';dialog.setAttribute('aria-labelledby','field-title');
   const nav=el('nav',dialog);el('small',nav,game?(online?'LAN · ŚWIAT AKTYWNY':'GRA WSTRZYMANA'):'DZIKIE ZIEMIE');
   for(const [k,title] of Object.entries(tabs))el('button',nav,title,()=>open(k)).dataset.page=k;
@@ -253,7 +332,7 @@ const Field=(()=>{
    window.addEventListener('blur',()=>{if(cfg.blur&&!online&&!dialog.open&&id('joinModal').hidden)open();});
    if(!online&&shell){
     const request=sessionStorage.getItem(pending);sessionStorage.removeItem(pending);
-    if(request)try{restore(...JSON.parse(request));}catch{notice('Nie udało się przywrócić zapisu.',true);}
+    if(request)try{if(request==='new')generate();else restore(...JSON.parse(request));}catch{notice('Nie udało się przywrócić zapisu.',true);}
    }
    setCamera(cfg.camera);
   }else id('quality').onchange=()=>{cfg.quality=id('quality').value;apply();};
@@ -264,6 +343,6 @@ const Field=(()=>{
   if(cfg.fps&&now-lastDraw<1000/cfg.fps-.7)return false;
   lastDraw=now;return true;
  }
- return {init,open,home,key,draw,cue,active:()=>!!dialog?.open,interval:()=>cfg.interval*1000||Infinity,
+ return {init,open,newGame,home,key,draw,cue,active:()=>!!dialog?.open,interval:()=>cfg.interval*1000||Infinity,
   x:()=>cfg.sensitivity/100,y:()=>cfg.sensitivity/100*(cfg.invert?-1:1)};
 })();
