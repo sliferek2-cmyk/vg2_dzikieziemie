@@ -11,7 +11,7 @@ def render_scene(page, specimen, gpu):
     return page.evaluate(
         """({specimen,gpu})=>{
           const {x,z}=specimen,p=me();p.x=x;p.y=z+2.6;p.path=[];
-          state.npcs={};state.time=40;state.weather='sun';
+          state.npcs={};
           view.yaw=0;view.pitch=.20;view.distance=2.9;view.dirty=true;
           view.draw(state,playerId,null,0,state.time,null);
           const canvas=view.canvas,w=canvas.width,h=canvas.height;
@@ -58,6 +58,7 @@ def run(gpu=False):
         page.set_content(html.replace('<head>', '<head>' + shim, 1),
                          wait_until='domcontentloaded')
         page.wait_for_function('typeof view!=="undefined" && me()')
+        page.evaluate("state.npcs={};state.time=28;state.weatherIndex=0;state.weather='sun'")
         specimens = page.evaluate("""()=>{
           const found={};
           for(const [key,c] of Object.entries(state.cells)){
