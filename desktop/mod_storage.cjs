@@ -1,12 +1,11 @@
 /* Transfer localStorage only between two isolated, validated MOD revisions. */
 'use strict';
-const {BrowserWindow,session}=require('electron');
 const {partition,allowedModRequest,modKey,compatibleUpdate}=require('./mods.cjs');
 const MAX_SAVE_BYTES=16*1024*1024,MAX_ENTRIES=1024;
 /** Clear a validated MOD partition, never the default or stable browser profile. */
 async function clearModPartition(name){
  if(typeof name!=='string'||!/^persist:dz-mod-[a-z0-9][a-z0-9-]{0,47}--[a-f0-9]{40}$/.test(name))throw Error('Nieprawidłowa partycja MOD.');
- const ses=session.fromPartition(name);await ses.clearStorageData();await ses.clearCache();
+ const {session}=require('electron'),ses=session.fromPartition(name);await ses.clearStorageData();await ses.clearCache();
 }
 /** Limit the transferred storage and reject malformed key/value pairs. */
 function validateStorage(items){
@@ -21,7 +20,7 @@ function validateStorage(items){
 }
 /** Open an exact local snapshot with scripting disabled; use Chromium's storage protocol, not game code. */
 async function withStorage(snapshot,operation){
- const ses=session.fromPartition(partition(snapshot.key));
+ const {BrowserWindow,session}=require('electron'),ses=session.fromPartition(partition(snapshot.key));
  ses.setPermissionRequestHandler((wc,p,cb)=>cb(false));ses.setPermissionCheckHandler(()=>false);
  ses.webRequest.onBeforeRequest((details,cb)=>cb({cancel:!allowedModRequest(details.url,snapshot.file)}));
  const win=new BrowserWindow({show:false,webPreferences:{session:ses,sandbox:true,contextIsolation:true,nodeIntegration:false,javascript:false,webSecurity:true,backgroundThrottling:false}});

@@ -10,7 +10,7 @@
     "desktop/lan.cjs": "34afb763f95800a0e54d51c86331bbca5db26f5530acab6ec97c86d29484e768",
     "desktop/menu.html": "cd510723c03dfa87834e4b5e92c6697dea4cbbbfe5913b892182822fe18b3353",
     "desktop/menu.js": "44adbcca370bc4899de4b37a9946ab96b11c11370128277083de6029650bad32",
-    "desktop/mod_storage.cjs": "9f3e862c8c7e3953417891ed00e7306af238ea2fcd717623536409f52b3e3a50",
+    "desktop/mod_storage.cjs": "9897f300adf2063a7b56af8ee9413aa23af896ee11cf515db097d63868434cf1",
     "desktop/mods.cjs": "46b89b538dc25e4d92508466afb96a443b7d8d35001f964acaf8523f4b91cd7d",
     "desktop/preload.cjs": "56448051f6bd76deef2a71c00f3fa5d9752e133f260d724afabcfd982ee56187",
     "desktop/window.cjs": "4acd87a636664b19cf5a7a664994368e521d065277fc74b05f8d18ef79851d4f",

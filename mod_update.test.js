@@ -3,6 +3,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {validateEntry,validateCatalog,compatibleUpdate,findUpdate,modKey,partition,digest,createMods}=require('./desktop/mods.cjs');
+const {validateStorage,sameStorage,clearModPartition,copyModStorage}=require('./desktop/mod_storage.cjs');
 const oldBytes=Buffer.from('<html>old</html>'),newBytes=Buffer.from('<html>new</html>');
 const old={id:'weather-test',title:'Weather',description:'Original',commit:'a'.repeat(40),sha256:digest(oldBytes),testOnly:true,promotable:false};
 const next={...old,commit:'b'.repeat(40),sha256:digest(newBytes),revision:2,updatesFrom:[old.commit]};
@@ -78,4 +79,12 @@ test('existing target is never overwritten; operations are serialized',async t=>
  while(!resume)await new Promise(r=>setImmediate(r));
  assert.equal(f.manager.status().busy,true);assert.throws(()=>f.manager.launch(f.oldKey));assert.ok((await f.manager.remove(f.oldKey,f.clear)).busy);assert.ok((await f.manager.update(f.oldKey,f.copy,f.clear)).busy);
  resume();await pending;assert.ok(f.manager.launch(f.oldKey));assert.ok(f.manager.launch(f.nextKey));
+});
+
+test('storage transfer validates strings, unique keys, size and equality without executing data',async()=>{
+ const items=[['save','{"name":"żółć"}'],['x','<script>throw 1</script>']];
+ assert.deepEqual(validateStorage(items),items);assert.equal(sameStorage(items,[...items].reverse()),true);assert.equal(sameStorage(items,[['save','other'],items[1]]),false);assert.equal(sameStorage(items,[]),false);
+ for(const invalid of [null,[['x',{}]],[['x','a'],['x','b']],[['x','a'.repeat(16*1024*1024)]],Array.from({length:1025},(_,i)=>[String(i),'x'])])assert.throws(()=>validateStorage(invalid));
+ await assert.rejects(clearModPartition('default'),/partycja/);
+ await assert.rejects(copyModStorage({key:modKey(old),meta:old},{key:modKey(old),meta:old}),/partycje/);
 });

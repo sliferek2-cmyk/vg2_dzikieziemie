@@ -1,0 +1,100 @@
+# Verify the desktop manager without publishing any MOD revision or stable release.
+name: MOD update verification
+on:
+  push:
+    branches:
+      - chatgpt/aktualizacje-modow
+permissions:
+  contents: read
+concurrency:
+  group: mod-update-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify build and manifest
+        run: |
+          node build.js
+          cmp Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
+          git diff --exit-code -- Dzikie_Ziemie.html Dzikie_Ziemie_Native.html desktop/update.json
+          node -e "const fs=require('node:fs'),cp=require('node:child_process'),crypto=require('node:crypto'),catalog=require('./desktop/mods.json'); for(const m of require('./desktop/mods.cjs').validateCatalog(catalog)){const bytes=cp.execFileSync('git',['show',m.commit+':Dzikie_Ziemie_Native.html'],{maxBuffer:33554432}); if(crypto.createHash('sha256').update(bytes).digest('hex')!==m.sha256)throw Error('MOD hash mismatch'); if(m.id==='weather-time-pr22')fs.writeFileSync(process.env.RUNNER_TEMP+'/weather-snapshot.html',bytes);}"
+      - name: Unit, integration, LAN and update tests
+        run: node --test *.test.js
+      - name: Build and verify Windows starter archive
+        run: |
+          python desktop/starter.py
+          python desktop/starter_test.py
+      - name: Install Chromium and Electron
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          if [ ! -x /usr/bin/chromium ]; then
+            sudo ln -s "$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" /usr/bin/chromium
+          fi
+          command -v xvfb-run || sudo apt-get install -y xvfb
+          npm install --prefix "$RUNNER_TEMP/electron" electron@45.7.0 --no-audit --no-fund
+      - name: Stage candidate and unchanged bootstrap
+        run: |
+          mkdir -p "$RUNNER_TEMP/old-source"
+          git archive 735c6fd75c76274f4809edea830e401d32229534 | tar -x -C "$RUNNER_TEMP/old-source"
+          python "$RUNNER_TEMP/old-source/desktop/pack.py" --stage "$RUNNER_TEMP/old-app"
+          python desktop/pack.py --stage "$RUNNER_TEMP/new-app"
+      - name: Real Electron revision update with separate saves and rollback
+        run: xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/mod_update_smoke.cjs "$RUNNER_TEMP/new-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-mod-update" "$RUNNER_TEMP/weather-snapshot.html"
+      - name: Existing Electron solo and LAN host
+        run: xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/smoke.cjs "$RUNNER_TEMP/new-app"
+      - name: Existing bootstrap update, MOD lifecycle and rollback
+        run: |
+          for phase in install updated restored; do
+            xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/release_smoke.cjs "$RUNNER_TEMP/old-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-release" "$phase"
+          done
+      - name: Browser regressions
+        run: |
+          status=0
+          for script in processing_browser_test.py expedition_browser_test.py browser_test.py forestry_browser_test.py camera_mining_browser_test.py survival_browser_test.py; do
+            python "$script" || status=1
+          done
+          exit "$status"
+      - name: Save tested release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-mod-update-starter
+          path: |
+            desktop/Dzikie-Ziemie-Start.zip
+            desktop/update.json
+          if-no-files-found: error
+  commit-starter:
+    needs: verify
+    if: github.ref == 'refs/heads/chatgpt/aktualizacje-modow'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-mod-update-starter
+          path: desktop
+      - name: Commit only the verified starter to this review branch
+        run: |
+          git diff --exit-code -- desktop/update.json
+          git add desktop/Dzikie-Ziemie-Start.zip
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "build: regenerate verified MOD update starter"
+          git push origin HEAD:refs/heads/chatgpt/aktualizacje-modow
