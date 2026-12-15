@@ -117,7 +117,10 @@ Przed wejściem do świata ustaw imię, twarz, odcień skóry, fryzurę, kolor w
 - Buforowanie fragmentów świata i odrzucanie niewidocznych fragmentów. CPU i WebGL 2 używają tych samych modeli.
 
 ## Sterowanie
-C — zmiana kamery; WASD / strzałki — ruch; PPM + przeciągnięcie — obrót kamery; rolka — zoom w widoku z przodu lub zza pleców; LPM — akcja lub cel. F — interakcja. R — obrót elementu budowlanego. 1–6 — siekiera, kilof, łopata, motyka, grabie, wiadro. 0 lub Esc — wolne ręce.
+
+**HUD survivalowy (kandydat MOD):** świat zajmuje całe okno; panel jest zamknięty domyślnie. Tab lub I — plecak, J — wyprawa, B — budowa, O — osada, U — uprawy, K — postać, L — las. Ponowne naciśnięcie skrótu lub Esc zamyka panel; wybór narzędzia lub elementu budowlanego wraca do gry. Podczas otwartego panelu nie są wysyłane nowe klawiaturowe komendy ruchu, lecz świat i kolejki produkcji działają dalej. W FPP pozostaje mały celownik; zniknęła przestrzenna ramka terenu. Kontekstowe opisy pojawiają się przy istotnych celach i w trybach pracy. Nieposiadane narzędzia to puste miejsca hotbara. Pełne instrukcje i wybór kamery są w menu Pomoc / Panel, C nadal przełącza kamery.
+
+C — zmiana kamery; WASD / strzałki — ruch; PPM + przeciągnięcie — obrót kamery; rolka — zoom w widoku z przodu lub zza pleców; LPM — akcja lub cel. F — interakcja. R — obrót elementu budowlanego. 1–6 — siekiera, kilof, łopata, motyka, grabie, wiadro. 0 — wolne ręce; Esc zamyka panel, a w świecie wybiera wolne ręce.
 
 Motyką przygotuj grunt, grabiami popraw glebę, posadź nasiona z zakładki Uprawy, napełnij wiadro przy studni i podlewaj. W zakładkach Osada i Budowa zmienisz priorytety NPC i postawisz elementy budowlane. Zapis offline jest przechowywany w localStorage, jeżeli przeglądarka go zezwala. Wersja 0.6 zachowuje klucz zapisu 0.4 i migruje strukturę stanu drzewa oraz dodatkowe typy zapasów. Zapisy starsze niż 0.4 nie są importowane automatycznie.
 
