@@ -239,6 +239,6 @@ Gracz otwiera menu w czasie wyprawy klawiszem Esc lub przyciskiem w HUD. W solo 
 
 Zakres 0.11.0 zachowuje autorytatywną symulację 0.10.6, modele drzew CC0 i ręczny ruch; menu nie wysyła ruchu, LAN nie jest zatrzymywany. Esc w otwartym świecie otwiera menu, 0 wybiera wolne ręce. Profil Ultra z #48 poza zakresem.
 
-## Podgląd budowy i przyroda · migawka testowa
+## Podgląd budowy i przyroda · 0.11.2
 
 Wybrany element jest rysowany tą samą funkcją co gotowa konstrukcja. Walidacja zasięgu, kosztu, terenu i przeszkód jest wykonywana przy wskazywaniu, a następnie ponownie przy faktycznym poleceniu. Podgląd jest prywatny dla gracza. Serwer zachowuje kontrolę nad budową. Przyroda w promieniu siedmiu pól korzysta z czasu świata, biomów i wolnych pól. Nie zmienia kolizji, zbiorów, gospodarki ani formatu zapisów.
