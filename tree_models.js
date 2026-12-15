@@ -77,7 +77,7 @@ const TreeModels=(()=>{
   /** Reuse unchanged matrices; only dynamic falling trees require a per-frame refresh. */
   update(state){
    const game=this.game,entries=Object.entries(state.cells).filter(([,c])=>fullTree(c.node,game));
-   const signature=entries.map(([key,c])=>key+':'+game.treeStage(c.node)).join('|');
+   const signature=entries.map(([key,c])=>key+':'+game.treeStage(c.node)+(game.treeStage(c.node)==='fallen'?JSON.stringify(c.node.physics||c.node.dir):'')).join('|');
    const moving=entries.some(([,c])=>game.treeStage(c.node)==='falling');
    if(signature===this.signature&&!moving&&!this.moving)return;
    this.signature=signature;this.moving=moving;

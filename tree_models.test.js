@@ -35,6 +35,6 @@ test('real Three.js transform follows authoritative pivot and axis during fall',
  assert.ok(v[0]<1e-7,JSON.stringify(v));
 });
 test('native path keeps the complete tree; imported path suppresses only duplicate geometry',()=>{
- const v=run(`(()=>{const s=G.createWorld({demo:true}),p=G.join(s,'local'),c=G.cell(s,13,14),m=new NativeMesh(),e=new NativeMesh(),r=TreeModels.dimensions(TreeModels.assetFor(13,14),G.treeLength(13,14)).rootRadius;nativeCell(m,13,14,c);nativeCell(e,13,14,c,r);const standing=m.tags.length>e.tags.length&&m.tags.includes(3)&&!e.tags.includes(3);G.beginTreeFall(s,p,13,14,c.node);const before=JSON.stringify(s),a=nativeActors(s,'local',null,0,0),b=nativeActors(s,'local',null,0,0,null,'third',true);return [standing,a.tags.length>b.tags.length,before===JSON.stringify(s),e.a.every(Number.isFinite)];})()`);
+ const v=run(`(()=>{const s=G.createWorld({demo:true}),p=G.join(s,'local'),c=G.cell(s,13,14),m=new NativeMesh(),e=new NativeMesh(),r=TreeModels.dimensions(TreeModels.assetFor(13,14),G.treeLength(13,14)).rootRadius;nativeCell(m,13,14,c);nativeCell(e,13,14,c,r);const standing=m.tags.length>e.tags.length&&m.tags.includes(3)&&!e.tags.includes(3);G.beginTreeFall(s,p,13,14,c.node);const before=JSON.stringify(s),a=nativeActors(s,'local',null,0,0),b=nativeActors(s,'local',null,0,0,null,null,'third',true);return [standing,a.tags.length>b.tags.length,before===JSON.stringify(s),e.a.every(Number.isFinite)];})()`);
  assert.deepEqual(v,[true,true,true,true]);
 });
