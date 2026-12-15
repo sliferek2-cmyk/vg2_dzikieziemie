@@ -84,7 +84,7 @@ async function modAction(action,key,quality){
   if(action==='launch')await openMod(key,quality);
   if(action==='remove'&&!modWindow&&!mods.status().busy&&mods.status().items.some(m=>m.key===key&&m.installed)){
    const {response}=await dialog.showMessageBox(win,{message:'Usunąć MOD i jego osobny zapis testowy?',detail:'Stabilna wersja gry i jej zapisy pozostaną bez zmian.',buttons:['Anuluj','Usuń MOD'],cancelId:0,defaultId:0});
-   if(response===1)await mods.remove(key,async name=>{const ses=session.fromPartition(name);await ses.clearStorageData();await ses.clearCache();});
+   if(response===1&&!modWindow&&!server&&!busy)await mods.remove(key,async name=>{const ses=session.fromPartition(name);await ses.clearStorageData();await ses.clearCache();});
   }
   return modStatus();
  }catch(e){return modStatus(e.message);}

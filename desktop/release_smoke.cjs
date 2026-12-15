@@ -1,0 +1,130 @@
+/* Test the actual unmodified 0.9.1 bootstrap against the integrated release in three processes. */
+'use strict';
+const {app,dialog}=require('electron'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const [oldDir,newDir,profile,phase]=process.argv.slice(-4);
+const base=path.resolve(oldDir),source=path.resolve(newDir);
+assert.ok(['install','updated','restored'].includes(phase));
+assert.ok(path.basename(profile).startsWith('test-sync-'));
+fs.mkdirSync(profile,{recursive:true});
+app.setPath('userData',path.resolve(profile));
+const oldMeta=JSON.parse(fs.readFileSync(path.join(base,'desktop/update.json')));
+const meta=JSON.parse(fs.readFileSync(path.join(source,'desktop/update.json')));
+const catalog=JSON.parse(fs.readFileSync(path.join(source,'desktop/mods.json')));
+const mod=catalog.mods.find(m=>m.id==='production-pr16');
+assert.equal(oldMeta.version,'0.9.1');assert.equal(meta.version,'0.10.0');assert.ok(mod);
+const key=mod.id+'--'+mod.commit;
+const received=[];
+/** Supply the exact release and pinned snapshot bytes, without touching live main during tests. */
+global.fetch=async url=>{
+ const prefix='https://raw.githubusercontent.com/sliferek2-cmyk/vg2_dzikieziemie/';
+ assert.ok(url.startsWith(prefix),url);
+ const name=url.slice(prefix.length);received.push(name);
+ if(name==='main/desktop/update.json')return new Response(JSON.stringify(meta));
+ if(name==='main/desktop/mods.json')return new Response(JSON.stringify(catalog));
+ if(name===mod.commit+'/Dzikie_Ziemie_Native.html')return new Response(fs.readFileSync(path.join(source,'Dzikie_Ziemie_Native.html')));
+ const relative=name.replace(/^main\//,'');
+ if(name.startsWith('main/')&&Object.hasOwn(meta.files,relative))return new Response(fs.readFileSync(path.join(source,relative)));
+ throw Error('Unexpected request: '+url);
+};
+const guard=setTimeout(()=>{console.error('Release smoke timeout',phase);app.exit(1);},150000);
+let stable,child,pages=0,confirmCount=0;
+/** Simulate the affirmative click in the native deletion confirmation dialog. */
+dialog.showMessageBox=async(win,options)=>{
+ assert.equal(win,stable);assert.match(options.message,/Usunąć MOD/);assert.equal(options.defaultId,0);confirmCount++;
+ return {response:1,checkboxChecked:false};
+};
+/** Poll the actual Electron page, tolerating navigation during window creation. */
+async function until(predicate,label){
+ for(let i=0;i<200;i++){
+  try{const result=await predicate();if(result)return result;}catch{/* Page still loading. */}
+  await new Promise(resolve=>setTimeout(resolve,100));
+ }
+ throw Error('Timed out: '+label);
+}
+/** Evaluate a script in the stable renderer only. */
+function run(code){return stable.webContents.executeJavaScript(code,true);}
+/** Evaluate a script in the separate mod window. */
+function modRun(code){return child.webContents.executeJavaScript(code,true);}
+/** Wait for the mod's actual world and profile, then complete the character creator. */
+async function launchMod(){
+ child=null;
+ await run("document.querySelector('[data-mod-action=launch]').click();true");
+ await until(()=>child&&!child.isDestroyed()&&!child.webContents.isLoading()&&modRun('typeof me==="function"&&!!me()'),'MOD world');
+ assert.notEqual(child.webContents.session,stable.webContents.session);
+ assert.equal(await modRun('typeof desktopGame'),'undefined');
+ assert.equal(await modRun('typeof require'),'undefined');
+ assert.equal(await modRun('online'),false);
+ await modRun("if(!document.getElementById('joinModal').hidden)document.getElementById('joinBtn').click();true");
+}
+/** Close the test window without stopping the stable application. */
+async function closeMod(){
+ child.close();
+ await until(()=>run('desktopGame.mods("status").then(s=>!s.running)'),'MOD closed');
+}
+/** Download a snapshot using the real menu button. */
+async function installMod(){
+ await until(()=>run("!!document.querySelector('[data-mod-action=install]')&&!document.querySelector('[data-mod-action=install]').disabled"),'MOD install button');
+ await run("document.querySelector('[data-mod-action=install]').click();true");
+ await until(()=>run("!!document.querySelector('[data-mod-action=launch]')&&!document.querySelector('[data-mod-action=launch]').disabled"),'MOD installed');
+}
+/** Exercise the confirmation UI, storage deletion and removal of the local snapshot. */
+async function removeMod(){
+ await until(()=>run("!!document.querySelector('[data-mod-action=remove]')&&!document.querySelector('[data-mod-action=remove]').disabled"),'MOD remove button');
+ await run("document.querySelector('[data-mod-action=remove]').click();true");
+ await until(()=>run("desktopGame.mods('status').then(s=>s.items.some(m=>m.key==="+JSON.stringify(key)+"&&!m.installed))"),'MOD removed');
+ assert.equal(fs.existsSync(path.join(profile,'game-mods',key)),false);
+}
+/** Drive a complete install/play/save/reopen/remove/reinstall cycle in the real UI. */
+async function exerciseMods(){
+ await run("document.querySelector('#quality').value='cpu';document.getElementById('openMods').click();true");
+ await installMod();
+ await launchMod();assert.notEqual(await modRun('me().pack.wood'),9);
+ await modRun('me().pack.wood=42;save(true);true');
+ child.webContents.session.flushStorageData();
+ await closeMod();
+ await launchMod();assert.equal(await modRun('me().pack.wood'),42);
+ await closeMod();await removeMod();assert.equal(confirmCount,1);
+ await installMod();await launchMod();assert.notEqual(await modRun('me().pack.wood'),42);
+ await closeMod();await removeMod();assert.equal(confirmCount,2);
+ await run("document.getElementById('closeMods').click();true");
+ console.log('PASS isolated MOD install, independent save, reopen, confirmed removal, clean reinstall');
+}
+/** Test the stable launcher, migration and rollback across separate Electron processes. */
+async function stablePage(){
+ try{
+  pages++;
+  if(pages===1){
+   const status=await run('desktopGame.updates("status")');
+   assert.equal(status.version,phase==='updated'?meta.version:oldMeta.version);
+   if(phase==='install'){
+    await until(()=>run('desktopGame.updates("status").then(s=>s.pending)'),'download verified');
+    for(const name of ['Dzikie_Ziemie_Native.html','engine.js','processing.js','desktop/mods.cjs'])assert.ok(received.includes('main/'+name),name);
+    assert.ok(!received.includes('main/vendor/maps.js'));
+    assert.ok(!received.includes('main/desktop/main.cjs'));
+   }
+   if(phase==='restored')assert.equal(status.auto,false);
+   if(phase==='updated'){assert.ok(status.back);await exerciseMods();}
+   await run("document.querySelector('#quality').value='cpu';document.getElementById('solo').click();true");
+  }else if(pages===2){
+   await run("if(!document.getElementById('joinModal').hidden)document.getElementById('joinBtn').click();true");
+   await until(()=>run('!!me()&&joined&&frameCount>0'),'stable world');
+   if(phase==='install')await run('me().pack.wood=9;save(true);true');
+   assert.equal(await run('me().pack.wood'),9);
+   if(phase==='updated')assert.equal(await run("typeof G.Processing.enqueue"),'function');
+   stable.webContents.session.flushStorageData();
+   await run("document.dispatchEvent(new KeyboardEvent('keydown',{code:'F10',key:'F10'}));true");
+  }else{
+   if(phase==='updated'){
+    await run("document.getElementById('back').click();true");
+    await until(()=>run('desktopGame.updates("status").then(s=>s.pending)'),'rollback staged');
+   }
+   clearTimeout(guard);console.log('PASS actual release',phase,'stable save preserved, menu and world');stable.close();
+  }
+ }catch(e){console.error(e);clearTimeout(guard);app.exit(1);}
+}
+app.on('browser-window-created',(_,win)=>{
+ if(!stable){stable=win;win.webContents.on('did-finish-load',stablePage);}
+ else child=win;
+});
+require(path.join(base,'desktop/main.cjs'));
