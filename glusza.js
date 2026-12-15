@@ -251,7 +251,7 @@ function convert(source,materials){
  for(const [id,b] of bins){
   const geo=new T.BufferGeometry();
   for(const [key,data] of Object.entries({position:b.pos,normal:b.n,color:b.col,uv:b.uv}))geo.setAttribute(key,new T.Float32BufferAttribute(data,key==='uv'?2:3));
-  const mesh=new T.Mesh(geo,materials[id]);mesh.castShadow=id!==1&&id!==8;mesh.receiveShadow=true;group.add(mesh);
+  const mesh=new T.Mesh(geo,materials[id]);mesh.castShadow=id!==1&&id!==8&&id!==12;mesh.receiveShadow=true;group.add(mesh);
  }
  return group;
 }
@@ -285,7 +285,7 @@ class Wilderness{
   scene.add(this.sun,this.sun.target,this.ambient,this.gateLight);
   const Surface=this.lite?T.MeshLambertMaterial:T.MeshStandardMaterial;
   const opts={side:T.DoubleSide,vertexColors:true};
-  this.materials={0:new Surface(opts),1:new Surface({...opts,map:texture('ground'),normalMap:this.lite?null:texture('normal'),normalScale:new T.Vector2(.65,.65)}),4:new Surface({...opts,map:texture('bark')}),5:new Surface({...opts,map:texture('rock')}),8:new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}),11:new Surface({...opts,map:shrubTexture()})};
+  this.materials={12:new T.MeshBasicMaterial({...opts,transparent:true,opacity:.63,depthWrite:false}),0:new Surface(opts),1:new Surface({...opts,map:texture('ground'),normalMap:this.lite?null:texture('normal'),normalScale:new T.Vector2(.65,.65)}),4:new Surface({...opts,map:texture('bark')}),5:new Surface({...opts,map:texture('rock')}),8:new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}),11:new Surface({...opts,map:shrubTexture()})};
   const terrain=nativeLandscape();
   // Fine, curved grass in the foreground between the larger clumps.
   const rand=randomGenerator(81);

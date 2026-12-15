@@ -55,3 +55,9 @@ Aktualizacje 0.11.0
 Menu Esc zatrzymuje grę solo (LAN nadal działa). 0 wybiera wolne ręce.
 Ustawienia grafiki, dźwięku i sterowania; trzy ręczne zapisy dla każdego trybu solo.
 Raporty błędów TXT pozostają w Dokumenty/Dzikie Ziemie/raport błędów.
+
+0.11.2 • Budowa i przyroda
+B otwiera budowanie. Wybierz element i wskaż teren. Zielony model pozwala
+budować, czerwony oznacza blokadę. R obraca ściany, mur, drzwi i płot.
+LPM stawia element, 0 anuluje wybór. W lesie wypatruj zajęcy, na pustyni
+jaszczurek, a w dżungli motyli. Te zwierzęta i dzikie rośliny są dekoracją.

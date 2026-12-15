@@ -1,6 +1,8 @@
 # Dzikie Ziemie • Głusza i zapomniane przejście
 
-## Aktualizacje z GitHuba • 0.11.0
+## Aktualizacje z GitHuba • 0.11.2
+
+**Budowa i przyroda** jest dostępna w grze głównej. W menu wybierz **Sprawdź i pobierz**, a po pobraniu **Uruchom ponownie**. Do gry LAN zaktualizuj wszystkie stanowiska.
 
 **Jeżeli masz już 0.9**, zamknij grę i rozpakuj nowy ZIP do tego samego katalogu nadrzędnego. Połącz foldery Dzikie-Ziemie i zezwól na zastąpienie plików gry. Folder `resources` ma leżeć obok dotychczasowego `DzikieZiemie.exe`. Uruchom ten EXE. Nie musisz drugi raz pobierać Electron. W menu pojawi się panel GitHub z numerem wersji i identyfikatorem kompilacji.
 
@@ -213,3 +215,11 @@ Do testu okna uruchom Electron z argumentami `desktop/field_smoke.cjs <ścieżka
 
 
 Wydanie 0.11.0 łączy #47 z opublikowaną 0.10.6 (#43), w tym pojedyncze kroki WASD, akcje tylko w zasięgu, modele drzew CC0 oraz istniejące zapisy. Bez profilu Ultra z #48 i bez zmian modelu człowieka. Fizyczny GPU i Windows wymagają osobnej próby.
+
+## Budowa i przyroda • 0.11.2
+
+W panelu **B** wybierz element, zamknij panel i wskaż teren. Zielony model pozwala budować. Czerwony sygnalizuje blokadę, a podpowiedź wskazuje przyczynę. Podejdź do pola klawiszami WASD. **R** obraca ściany, mur, drzwi i płot, **LPM** stawia element, a **0** anuluje wybór. W trybie Admin/Test można również wskazać pole na siatce. Podgląd w Three.js jest półprzezroczysty. Pozostałe renderery używają barwionego modelu.
+
+W lesie wypatruj zajęcy i kwiatów, na pustyni jaszczurek i kwitnących kaktusów, a w dżungli motyli i tropikalnych liści. To dekoracje reagujące na zajęcie terenu. Nie są przedmiotami do zebrania ani zwierzętami hodowlanymi. Ich położenie zależy od współrzędnych i czasu świata. Testy są w nature.test.js i nature_browser_test.py.
+
+[Widok budowy w grze](nature-preview.png). Dotychczasowe zapisy Survival i Admin/Test pozostają w oddzielnych miejscach.

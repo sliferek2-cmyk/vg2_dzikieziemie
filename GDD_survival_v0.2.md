@@ -238,3 +238,7 @@ Ruch przez WASD/strzałki: autorytatywny pojedynczy krok do sąsiedniego dostęp
 Gracz otwiera menu w czasie wyprawy klawiszem Esc lub przyciskiem w HUD. W solo zatrzymuje to symulację i wejście postaci. LAN nadal odbiera stan serwera. Ustawienia interfejsu, grafiki, dźwięku i sterowania należą do profilu aplikacji. Survival i Admin/Test mają osobne bieżące światy oraz po trzy miejsca na ręczne kopie. Raporty błędów trafiają do lokalnych plików tekstowych w folderze „raport błędów” w Dokumentach gry. Izolowane MOD-y zachowują własne dane i nie uzyskują dostępu do plików aplikacji.
 
 Zakres 0.11.0 zachowuje autorytatywną symulację 0.10.6, modele drzew CC0 i ręczny ruch; menu nie wysyła ruchu, LAN nie jest zatrzymywany. Esc w otwartym świecie otwiera menu, 0 wybiera wolne ręce. Profil Ultra z #48 poza zakresem.
+
+## Podgląd budowy i przyroda · 0.11.2
+
+Wybrany element jest rysowany tą samą funkcją co gotowa konstrukcja. Walidacja zasięgu, kosztu, terenu i przeszkód jest wykonywana przy wskazywaniu, a następnie ponownie przy faktycznym poleceniu. Podgląd jest prywatny dla gracza. Serwer zachowuje kontrolę nad budową. Przyroda w promieniu siedmiu pól korzysta z czasu świata, biomów i wolnych pól. Nie zmienia kolizji, zbiorów, gospodarki ani formatu zapisów.
