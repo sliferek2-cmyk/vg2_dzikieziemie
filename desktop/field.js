@@ -3,7 +3,7 @@ const Field=(()=>{
  'use strict';
  const id=name=>document.getElementById(name),game=!!id('game'),shell=window.desktopGame;
  const profile='dz-field-v1',pending='dz-open-save';
- const defaults={interval:12,camera:'first',map:true,tips:true,blur:false,quality:'auto',light:100,fps:0,contrast:100,
+ const defaults={windowMode:'window',resolution:'auto',interval:12,camera:'first',map:true,tips:true,blur:false,quality:'auto',light:100,fps:0,contrast:100,
   volume:60,effects:70,wind:25,mute:false,sensitivity:100,invert:false};
  const names={w:'Naprzód',s:'Wstecz',a:'W lewo',d:'W prawo',q:'Kucanie',c:'Kamera',r:'Obrót',f:'Interakcja',i:'Plecak',b:'Budowa',j:'Wyprawa',o:'Osada',u:'Uprawa',k:'Postać',l:'Leśnictwo'};
  const tabs={save:'Zapisy gry',general:'Ogólne',video:'Grafika',audio:'Dźwięk',keys:'Sterowanie',bug:'Zgłoś błąd'};
@@ -65,7 +65,7 @@ const Field=(()=>{
   }
   const out=Array.isArray(values)?el('output',row,input.value+suffix):null;
   input.oninput=()=>{
-   if(name==='quality')return;
+   if(['quality','windowMode','resolution'].includes(name))return;
    cfg[name]=!values?input.checked:typeof defaults[name]==='number'?Number(input.value):input.value;
    if(out)out.textContent=input.value+suffix;
    apply();if(name==='camera'&&game)setCamera(cfg.camera);
@@ -206,16 +206,24 @@ const Field=(()=>{
    el('p',pane,'Przy wyjściu gra zapisuje bieżący świat solo także przy wyłączonym autozapisie.');
   }
   if(page==='video'){
+   if(shell?.display){
+    option('Tryb okna','windowMode',{window:'Okno z obramowaniem',borderless:'Okno bez obramowania',fullscreen:'Pełny ekran'});
+    option('Rozdzielczość','resolution',{auto:'Automatyczna','1280x720':'1280 × 720','1600x900':'1600 × 900','1920x1080':'1920 × 1080','2560x1440':'2560 × 1440','3840x2160':'3840 × 2160'});
+   }
    option('Tryb renderowania','quality',{auto:'Głusza · Auto',high:'Głusza · Wysoka',lite:'Głusza · Lekka',native:'Klasyczna · WebGL',cpu:'Klasyczna · CPU'});
    el('p',pane,game?'Aktywny renderer · '+view.backend:'Wysoka poprawia ostrość i cienie. Lekka ogranicza obciążenie GPU.');
    option('Jasność','light',[60,150]);option('Kontrast','contrast',[65,145]);
    option('Limit klatek','fps',{0:'Bez limitu',30:'30 FPS',60:'60 FPS',90:'90 FPS',120:'120 FPS'});
+   if(shell?.display)el('p',pane,'F11 przełącza pełny ekran. Obraz zachowuje proporcje okna. Tryby Lekka i CPU ograniczają rozdzielczość dla płynności.');
    const button=el('button',pane,'Zastosuj zmiany',async()=>{
     const quality=id('pref-quality').value;
+    const windowMode=id('pref-windowMode')?.value,resolution=id('pref-resolution')?.value;
     button.disabled=true;
     try{
      if(game&&quality!==cfg.quality)await changeRenderer(quality);
-     cfg.quality=quality;apply();
+     cfg.quality=quality;
+     if(shell?.display)syncDisplay(await shell.display('apply',windowMode,resolution));
+     apply();
      if(game){dialog.close();notice('Zastosowano · '+view.backend);}
      else msg.textContent='Zapisano ustawienia grafiki.';
     }catch(err){msg.textContent=err.message;}
@@ -304,6 +312,33 @@ const Field=(()=>{
    e.preventDefault();e.stopImmediatePropagation();open();
   }
  }
+ function syncDisplay({mode,resolution}){
+  cfg.windowMode=mode;cfg.resolution=resolution;
+  document.body.classList.toggle('framed',mode==='window');
+  if(id('pref-windowMode'))id('pref-windowMode').value=mode;
+  if(id('pref-resolution'))id('pref-resolution').value=resolution;
+  if(game){if(document.pointerLockElement)document.exitPointerLock();view.dirty=true;}
+  apply();
+ }
+ function displayBar(){
+  const bar=el('div',document.body);bar.id='windowBar';
+  el('span',bar,'DZIKIE ZIEMIE');
+  for(const [text,title,action] of [['−','Minimalizuj','minimize'],['□','Maksymalizuj lub przywróć','maximize'],['×','Zamknij','close']]){
+   const b=el('button',bar,text,()=>{if(action==='close'){
+    if(game&&!online&&joined&&!save(true))return;
+    shell.quit();
+   }else shell.display(action);});
+   b.title=title;b.setAttribute('aria-label',title);
+  }
+  shell.onDisplay(syncDisplay);
+  shell.display('init',cfg.windowMode,cfg.resolution).then(syncDisplay).catch(()=>shell.display('init','window','auto').then(syncDisplay));
+ }
+ // Limit the drawing buffer independently of DOM input coordinates and the HUD.
+ function scale(w,h,automatic){
+  if(cfg.resolution==='auto')return automatic;
+  const [x,y]=cfg.resolution.split('x').map(Number);
+  return x&&y?Math.min(x/w,y/h):automatic;
+ }
  /** Set up the modal once, before the first frame. */
  function init(){
   try{
@@ -336,6 +371,7 @@ const Field=(()=>{
    }
    setCamera(cfg.camera);
   }else id('quality').onchange=()=>{cfg.quality=id('quality').value;apply();};
+  if(shell?.display)displayBar();
   apply(false);
  }
  /** Throttle rendering without changing the simulation tick. */
@@ -343,6 +379,6 @@ const Field=(()=>{
   if(cfg.fps&&now-lastDraw<1000/cfg.fps-.7)return false;
   lastDraw=now;return true;
  }
- return {init,open,newGame,home,key,draw,cue,active:()=>!!dialog?.open,interval:()=>cfg.interval*1000||Infinity,
+ return {init,open,scale,newGame,home,key,draw,cue,active:()=>!!dialog?.open,interval:()=>cfg.interval*1000||Infinity,
   x:()=>cfg.sensitivity/100,y:()=>cfg.sensitivity/100*(cfg.invert?-1:1)};
 })();
