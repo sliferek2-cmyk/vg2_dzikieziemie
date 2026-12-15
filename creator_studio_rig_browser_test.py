@@ -51,14 +51,16 @@ def run():
         change('select[aria-label="Budowa ciała"]',1)
         swatch("Kolor płaszcza",3)
         page.screenshot(path=str(OUTPUT / "03-smukla-sylwetka.png"))
-        page.locator("#creatorFace").click()
+        page.locator('[data-creator-tab="1"]').click()
         page.locator('select[aria-label="Kształt twarzy"]').select_option("0")
         page.screenshot(path=str(OUTPUT / "04-twarz-naturalna.png"))
         change('select[aria-label="Kształt twarzy"]',1)
         change('select[aria-label="Szczęka"]',2)
         change('select[aria-label="Nos"]',2)
-        change('select[aria-label="Fryzura"]',1)
         swatch("Odcień skóry",4)
+        page.screenshot(path=str(OUTPUT / "05-twarz-rysy.png"))
+        page.locator('[data-creator-tab="2"]').click()
+        change('select[aria-label="Fryzura"]',1)
         swatch("Kolor włosów",4)
         page.screenshot(path=str(OUTPUT / "05-twarz-krotkie-loki.png"))
         change('select[aria-label="Fryzura"]',2)
@@ -83,6 +85,11 @@ def run():
           const a=me(),v=view.villagers;
           view.draw(state,playerId,'pick',heading,1,null);
           const e=v.entries.get(playerId),T=GluszaThree;
+          const idle=e.phase==='idle'&&e.idle?.length>0;
+          const sameRig=e.design.mesh.isSkinnedMesh;
+          const pose=e.model.getObjectByName('RightFoot').getWorldPosition(new T.Vector3());
+          const other=e.model.getObjectByName('LeftFoot').getWorldPosition(new T.Vector3());
+          const feetDelta=Math.abs(pose.y-other.y);
           const wrist=e.hand.getWorldPosition(new T.Vector3()),grip=e.hand.localToWorld(e.grip.clone()),head=e.model.getObjectByName('Head').getWorldPosition(new T.Vector3());
           const tools={};
           for(const id of ['axe','pick','shovel','hoe','rake','bucket']){
@@ -91,10 +98,10 @@ def run():
            for(let k=0;k<mesh.a.length;k+=9)for(let j=0;j<3;j++){min[j]=Math.min(min[j],mesh.a[k+j]);max[j]=Math.max(max[j],mesh.a[k+j]);}
            tools[id]={span:Math.hypot(...max.map((x,j)=>x-min[j])),top:max[1],head:head.y};
           }
-          return {key:e.design.key,expected:AvatarDesign.key(a.look),grip:wrist.distanceTo(grip),tools};
+          return {key:e.design.key,expected:AvatarDesign.key(a.look),grip:wrist.distanceTo(grip),tools,idle,sameRig,feetDelta};
         }""")
         assert results["key"]==results["expected"],results
-        assert results["grip"]<.14,results
+        assert results["grip"]<.14 and results["idle"] and results["sameRig"] and results["feetDelta"]<.065,results
         assert all(t["span"]<.85 and t["top"]<t["head"]+.025 for t in results["tools"].values()),results
         page.screenshot(path=str(OUTPUT / "09-kilof-w-grze.png"))
         page.evaluate("view.draw(state,playerId,'axe',heading,1,null)")

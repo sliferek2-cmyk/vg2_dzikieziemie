@@ -12,7 +12,7 @@ const CreatorStudio=(()=>{
  /** Camera in normalized game units, shared by procedural and rigged previews. */
  function camera(width=520,height=600){
   const face=mode==='face';
-  return {mode,centerY:face?.825:.48,scale:Math.min(height*(face?1.95:.86),width*(face?2.45:1.50)),width,height};
+  return {mode,centerY:face?.81:.48,scale:Math.min(height*(face?2.45:.90),width*(face?3.05:1.50)),width,height};
  }
  /** Build a new selection using only the currently supported appearance values. */
  function randomLook(look,random=Math.random){

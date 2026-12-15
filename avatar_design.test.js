@@ -35,3 +35,14 @@ test('tool head is reduced to human proportions with unit-length transformed nor
  assert(mesh.a[0]<.13&&mesh.a[1]<.26);
  assert(Math.abs(Math.hypot(...mesh.a.slice(3,6))-1)<1e-10);
 });
+
+test('hair regions exclude the center of the face and target the crown',()=>{
+ assert(A.regions(.03,1.59,.13)[1]<.01);
+ assert(A.regions(.04,1.72,.07)[1]>.95);
+ assert(A.regions(.12,1.62,-.09)[1]>.45);
+});
+test('idle copies cached bone position and quaternion independently',()=>{
+ const bone={position:{copy(v){this.value=v;}},quaternion:{copy(v){this.value=v;}}};
+ A.applyIdle([{bone,position:[1,2,3],rotation:[0,0,0,1]}]);
+ assert.deepEqual(bone.position.value,[1,2,3]);assert.deepEqual(bone.quaternion.value,[0,0,0,1]);
+});

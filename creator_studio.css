@@ -73,3 +73,16 @@
 #joinModal .creator-actions{position:sticky;bottom:0;padding:8px 0;background:#19281f;z-index:2}
 @media(max-height:620px) and (min-width:761px){#joinModal .studio-identity{font-size:20px;margin-top:6px}}
 @media(max-width:760px){#joinModal .studio-identity{font-size:21px;margin-top:7px}#joinModal .creator-actions{position:static}}
+
+/* Compact tabbed studio: the whole active category fits on a desktop screen. */
+#joinModal .creator-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;margin:10px 0 8px;border:1px solid #d5bd8433;border-radius:7px;background:#112019}
+#joinModal .creator-tabs button{min-width:0;padding:9px 5px;border:1px solid transparent;background:transparent;color:#b8c5b8;font-size:12px}
+#joinModal .creator-tabs button[aria-selected=true]{background:#4b5e48;color:#f4e5c4;border-color:#c5ac7466;font-weight:600}
+#joinModal .creator-group[hidden]{display:none!important}
+#joinModal .creator-group{margin:8px 0 10px}
+#joinModal .creator-actions{position:static;background:none;padding:0;margin:0 0 8px}
+#joinModal .creator-footer{padding-top:10px}
+#joinModal .creator-heading p{margin-bottom:10px}
+#joinModal .creator-section-title{margin-top:12px}
+#joinModal #creatorModelNote{margin:4px 0 5px;background:transparent;border:0;padding:0;color:#aab8a9}
+#joinModal .studio-header{padding-bottom:0}

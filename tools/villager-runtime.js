@@ -61,14 +61,15 @@ const VillagerVisual=class {
   const design=AvatarDesign.attach(T,model,this.design),hand=VillagerVisual.rightHand(model);
   root.updateMatrixWorld(true);
   const grip=AvatarDesign.gripAnchor(T,design.mesh,hand);
-  action.play();return {root,pivot,model,mixer,action,hand,grip,design,phase:null};
+  action.play();const entry={root,pivot,model,mixer,action,hand,grip,design,phase:null};
+  const neutral=AvatarDesign.captureIdle(T,entry,this.walk);entry.idle=neutral.idle;entry.idleLift=neutral.lift;return entry;
  }
  /** Advance the real walk clip or hold its selected idle frame. Crouch is a prototype height approximation. */
  apply(entry,pose){
-  entry.root.position.set(pose.x,pose.y,pose.z);entry.root.rotation.y=pose.angle;
+  entry.root.position.set(pose.x,pose.y+(pose.moving?0:entry.idleLift*(1-.19*pose.bend)),pose.z);entry.root.rotation.y=pose.angle;
   entry.root.scale.set(1,1-.19*pose.bend,1);
-  const duration=this.walk.duration,phase=pose.moving?((pose.phase%duration+duration)%duration):duration*.20;
-  if(entry.phase!==phase){entry.mixer.setTime(phase);entry.phase=phase;}
+  const duration=this.walk.duration,phase=pose.moving?((pose.phase%duration+duration)%duration):'idle';
+  if(entry.phase!==phase){if(phase==='idle')AvatarDesign.applyIdle(entry.idle);else entry.mixer.setTime(phase);entry.phase=phase;}
   entry.root.updateMatrixWorld(true);
  }
  /** Start collecting visible players for this frame. */

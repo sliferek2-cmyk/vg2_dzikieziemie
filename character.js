@@ -107,6 +107,31 @@ function updateCreatorIdentity(){
  const name=$('name').value.trim().slice(0,22)||'Wędrowiec';
  $('creatorIdentity').textContent=name;
 }
+/** Select an appearance group without scrolling away the name or hiding the camera controls. */
+function selectCreatorGroup(index,changeCamera=true){
+ const sections=[...$('options').querySelectorAll('.creator-group')];
+ const buttons=[...$('options').querySelectorAll('[data-creator-tab]')];
+ sections.forEach((section,i)=>section.hidden=i!==index);
+ buttons.forEach((b,i)=>{b.setAttribute('aria-selected',String(i===index));b.tabIndex=i===index?0:-1;});
+ if(changeCamera)CreatorStudio.setMode(index===0?'body':'face');
+}
+/** Construct keyboard-accessible appearance tabs. */
+function creatorTabs(groups){
+ const nav=document.createElement('nav');nav.className='creator-tabs';nav.setAttribute('role','tablist');nav.setAttribute('aria-label','Kategorie wyglądu');
+ const labels=['Sylwetka','Twarz','Włosy'];
+ groups.forEach((g,i)=>{
+  const button=document.createElement('button');button.type='button';button.textContent=labels[i]||g[0];button.dataset.creatorTab=i;
+  button.id='creator-tab-'+i;button.setAttribute('role','tab');button.setAttribute('aria-controls','creator-group-'+i);
+  button.onclick=()=>selectCreatorGroup(i);
+  button.onkeydown=e=>{
+   if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();
+   const next=e.key==='Home'?0:e.key==='End'?groups.length-1:(i+(e.key==='ArrowRight'?1:-1)+groups.length)%groups.length;
+   selectCreatorGroup(next);nav.children[next].focus();
+  };
+  nav.append(button);
+ });
+ return nav;
+}
 /** Bind the actual supported fields to the shared preview and existing save contract. */
 function openCreator(){
  const saved=me(),rigged=!!(typeof view!=='undefined'&&view?.villagers?.ready&&view.villagers.design);
@@ -116,15 +141,18 @@ function openCreator(){
  $('localModeChoice').hidden=online;$('localModeSelect').value=online?'survival':localMode;
  $('options').replaceChildren();
  const groups=creatorFields(rigged);
- for(const [heading,fields] of groups){
-  const section=document.createElement('section');section.className='creator-group';
+ if(groups.length>1)$('options').append(creatorTabs(groups));
+ for(const [i,[heading,fields]] of groups.entries()){
+  const section=document.createElement('section');section.className='creator-group';section.id='creator-group-'+i;
+  if(groups.length>1){section.setAttribute('role','tabpanel');section.setAttribute('aria-labelledby','creator-tab-'+i);}
   const h=document.createElement('h2');h.textContent=heading;section.append(h);
   for(const [key,label] of fields)section.append(creatorControl(key,label));
   $('options').append(section);
  }
  $('joinModal').hidden=false;
  CreatorStudio.bind(portrait,{getLook:chosenLook,setLook:applyCreatorLook,keys:groups.flatMap(([,fields])=>fields.map(([key])=>key))});
- CreatorStudio.setAppearanceEditable(true,rigged?'Zmieniaj rzeczywistą sylwetkę, rysy twarzy, cztery warianty loków i kolory.':'Tryb podstawowy — pełna personalizacja teksturowanego modelu wymaga Three.js / WebGL 2.');
+ CreatorStudio.setAppearanceEditable(true,rigged?'Dopasuj wygląd — zmiany są widoczne od razu.':'Tryb podstawowy — pełna personalizacja wymaga Three.js / WebGL 2.');
+ if(groups.length>1)selectCreatorGroup(0,false);
  portrait();
 }
 /** Apply an appearance to the existing widgets, then render the same authoritative selection. */
