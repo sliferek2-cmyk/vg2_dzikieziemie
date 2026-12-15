@@ -14,14 +14,19 @@ function talentButtons(a){
 /** Render the same face and outfit as the game, with a portrait-sized depth buffer. */
 function portrait(){
  const surface=$('portrait'),ctx=surface.getContext('2d');
- if(typeof view!=='undefined'&&view?.villagers?.ready&&view.villagers.portrait(surface,Number($('rotate').value)))return;
+ const rig=typeof view!=='undefined'&&view?.villagers?.ready?view.villagers:null;
+ if(rig){
+  const shown=rig.portrait(surface,Number($('rotate').value),CreatorStudio.camera(surface.width,surface.height));
+  CreatorStudio.setAppearanceEditable(false,shown?'Wędrowiec · model Medieval Villager (CC0). Ten model ma jeden gotowy wygląd; możesz obejrzeć twarz i sylwetkę oraz wybrać imię.':'Nie udało się wyświetlić modelu 3D w podglądzie. Wygląd w grze jest stały.');
+  if(shown)return;
+ }else CreatorStudio.setAppearanceEditable(true);
  const mesh=new NativeMesh(),ground=height(17,13);
  nativeHuman(mesh,{x:17,y:13,look:chosenLook()},0,0,null,true);
  const angle=Number($('rotate').value)*Math.PI/180;
  const cos=Math.cos(angle),sin=Math.sin(angle);
  const img=ctx.createImageData(surface.width,surface.height);
  const depth=new Float32Array(img.width*img.height).fill(-Infinity);
- const scale=1390;
+ const camera=CreatorStudio.camera(surface.width,surface.height),scale=camera.scale;
  for(let i=0;i<mesh.a.length;i+=27){
   const points=[];
   for(let j=i;j<i+27;j+=9){
@@ -29,7 +34,7 @@ function portrait(){
    const screenX=(x-17)*cos+(z-13)*sin;
    const screenZ=(z-13)*cos-(x-17)*sin;
    const light=.63+.56*Math.max(0,ny*.55+(nz*cos-nx*sin)*.68-(nx*cos+nz*sin)*.46);
-   points.push([260+screenX*scale,262-(y-ground-.837)*scale,screenZ,light]);
+   points.push([surface.width/2+screenX*scale,surface.height/2-(y-ground-camera.centerY)*scale,screenZ,light]);
   }
   paintFaceTriangle(img,depth,points,mesh.a.slice(i+6,i+9));
  }
@@ -65,11 +70,8 @@ function openCreator(){
  $('worldMode').textContent=online?'Wspólny świat LAN':localMode==='admin'?'Admin/Test · osobny świat':'Survival · osada offline';
  $('localModeChoice').hidden=online;$('localModeSelect').value=online?'survival':localMode;
  $('options').replaceChildren();
- $('rotate').oninput=portrait;
- if(view?.villagers?.ready){
-  const note=document.createElement('p');note.textContent='Medieval Villager (CC0) · jeden gotowy wygląd. Ustawienia poprzedniej postaci pozostają w zapisie. Własne renderery CPU i WebGL 2 zachowują dawny model.';
-  $('options').append(note);
- }else for(const [key,label] of Object.entries({face:'Twarz',skin:'Odcień skóry',style:'Fryzura',hair:'Włosy',beard:'Zarost',coat:'Strój'})){
+ // Studio owns the camera, pointer gestures and non-destructive appearance actions.
+ for(const [key,label] of Object.entries({face:'Twarz',skin:'Odcień skóry',style:'Fryzura',hair:'Włosy',beard:'Zarost',coat:'Strój'})){
   const row=document.createElement('div');
   row.textContent=label;
   $('options').append(row);
@@ -77,18 +79,20 @@ function openCreator(){
   if(['style','face','beard'].includes(key)){
    const select=document.createElement('select');
    select.setAttribute('aria-label',label);
+   select.dataset.look=key;
    values.forEach((v,i)=>select.add(new Option(v,i)));
    select.selectedIndex=draftLook[key];
    select.onchange=()=>{draftLook[key]=select.selectedIndex;portrait();};
    row.append(select);
   }else{
    const group=document.createElement('div');
-   group.className='swatches';
+   group.className='swatches';group.dataset.look=key;
    values.forEach((color,i)=>{
     const chip=document.createElement('button');
     chip.style.setProperty('--paint','#'+color);
     chip.setAttribute('aria-label',label+' '+(i+1));
     chip.setAttribute('aria-pressed',i===draftLook[key]);
+    chip.dataset.index=i;
     chip.onclick=()=>{
      group.children[draftLook[key]].setAttribute('aria-pressed',false);
      chip.setAttribute('aria-pressed',true);
@@ -100,6 +104,17 @@ function openCreator(){
   }
  }
  $('joinModal').hidden=false;
+ CreatorStudio.bind(portrait,{getLook:chosenLook,setLook:applyCreatorLook});
+ portrait();
+}
+/** Apply an appearance to the existing widgets, then render the same authoritative selection. */
+function applyCreatorLook(look){
+ draftLook=G.appearance(look);
+ for(const field of $('options').querySelectorAll('[data-look]')){
+  const key=field.dataset.look;
+  if(field.tagName==='SELECT')field.selectedIndex=draftLook[key];
+  else for(const chip of field.children)chip.setAttribute('aria-pressed',String(Number(chip.dataset.index)===draftLook[key]));
+ }
  portrait();
 }
 /** Commit only the chosen character to the active world. */

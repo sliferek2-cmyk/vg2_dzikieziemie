@@ -94,7 +94,7 @@ const VillagerVisual=class {
   for(const [id,e] of this.entries)if(!this.active.has(id)){this.scene.remove(e.root);e.mixer.stopAllAction();e.mixer.uncacheRoot(e.model);this.entries.delete(id);}
  }
  /** Render the actual GLB and PBR textures in the rotatable character creator. */
- portrait(surface,degrees){
+ portrait(surface,degrees,framing={centerY:.48,scale:surface.height*.86}){
   if(!this.ready)return false;const T=this.T;
   try{
    if(!this.portraitEntry){
@@ -107,7 +107,9 @@ const VillagerVisual=class {
    }
    const {r,scene,camera,entry}=this.portraitEntry;
    r.setSize(surface.width,surface.height,false);r.setClearColor(0,0);
-   camera.aspect=surface.width/surface.height;camera.updateProjectionMatrix();camera.position.set(0,.52,1.95);camera.lookAt(0,.48,0);
+   camera.aspect=surface.width/surface.height;camera.updateProjectionMatrix();
+   const distance=surface.height/(2*framing.scale*Math.tan(camera.fov*Math.PI/360));
+   camera.position.set(0,framing.centerY,distance);camera.lookAt(0,framing.centerY,0);
    this.apply(entry,{x:0,y:0,z:0,angle:degrees*Math.PI/180,bend:0,moving:false,phase:0});
    r.render(scene,camera);const ctx=surface.getContext('2d');ctx.clearRect(0,0,surface.width,surface.height);ctx.drawImage(r.domElement,0,0);return true;
   }catch(e){console.warn('Villager portrait unavailable',e);return false;}
