@@ -210,3 +210,8 @@ Wszystkie stanowiska są fizyczne, nie są dostępne zdalnie. Wyprawa zachowuje 
 
 ### Produkcja czasowa
 Kolejka FIFO gracza, maksymalnie 20 zleceń, jedna aktywna partia, pauza poza stanowiskiem, anulowanie bez zużycia nieukończonych partii. Produkty spożywcze: ryba, mięso, filety, porcje, suszone rośliny, mąka i żywność. Połów 8 s, odnowienie mięsa z zagrody 45 s. Parametry prototypowe.
+
+
+### Eksperyment graficzny: import drzew CC0
+
+W rendererze Three.js pełne drzewa mogą używać licencjonowanych, osadzonych modeli, z normalizacją względem płaszczyzny cięcia i zachowaniem autorytatywnej fizyki. Wymagania: brak żądań sieciowych w trybie offline, brak duplikacji modeli po ścięciu, zgodność z CPU jako alternatywą, testy wszystkich faz leśnictwa.

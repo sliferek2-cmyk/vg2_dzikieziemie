@@ -30,6 +30,10 @@ Przy starcie gra w tle sprawdza `desktop/update.json` w gałęzi **main** repozy
 
 Archiwum startowe powstaje przez `python desktop/starter.py`. Po zmianach kodu gry najpierw uruchom `node build.js`, a na końcu `python desktop/starter_test.py`.
 
+## Drzewa z gotowych modeli (eksperyment Three.js)
+
+W rendererze Głusza zamiast proceduralnych drzew i płaskich sylwetek w obszarze rozgrywki użyto trzech oryginalnych modeli CC0 Quaternius: Pine_4, CommonTree_5, PalmTree_1. Siatki, normalne, UV i tekstury liści osadzono w HTML; mapy kory sosny i drzewa liściastego zastąpiono mniejszymi mapami CC0 z wcześniejszego pakietu autora. Palma zachowuje oryginalne mapy. Pochodzenie, pełne identyfikatory źródeł i licencja: `vendor/LICENSE-trees.txt`. Sześć współdzielonych instancjonowanych siatek obejmuje wszystkie pełne drzewa na mapie. Tylko daleki las dekoracyjny pozostaje uproszczony. Drzewo podąża za G.treePose podczas ścinki i upadku, pniak i surowce pozostają w istniejącym systemie; CPU i natywny WebGL nadal działają jak wcześniej. Nie dodano nowego silnika ani pobierania w czasie gry.
+
 ## MOD-y testowe
 
 W menu **MOD-y testowe** wybierz **Odśwież katalog**, **Pobierz MOD**, a następnie **Uruchom MOD**. Migawki są przypięte do pełnego SHA commitu i weryfikowane SHA-256. Działają offline w oddzielnym oknie solo bez dostępu do IPC stabilnej gry ani LAN; każdy MOD ma osobną partycję zapisu. Nie instalują się automatycznie. Zamknij okno MOD, aby wrócić do stabilnej gry. **Usuń MOD** po potwierdzeniu usuwa wyłącznie jego pliki i osobny zapis testowy. Stable save nie jest kopiowany do MOD. Obecnie mody są pełnymi migawkami gry, nie łączonymi wtyczkami.

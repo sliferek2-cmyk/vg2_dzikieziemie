@@ -1,4 +1,4 @@
-/* Głusza · shared textures, instanced firs and WebXR view models. */
+/* Głusza · CC0 instanced trees, shared textures and WebXR view models. */
 const Glusza=(()=>{
 const T=GluszaThree,{RoundedBoxGeometry}=T;
 const maps={ground,normal,bark,rock,sky};
@@ -301,6 +301,7 @@ class Wilderness{
    this.horizon.push({x,z,y:-1.3,size:3+G.hash(i,9)*6});
   }
   forest(scene,this.horizon);
+  this.grove=new TreeModels.Grove(T,scene,this.lite);
  }
  /** Shared camera basis. */
  camera(a){return nativeCamera.call(this,a);}
@@ -313,14 +314,14 @@ class Wilderness{
   const cells=Object.entries(s.cells),key=cells.map(([k,c])=>k+cellVisualKey(c)).join('|');
   if(key===this.signature)return;
   this.signature=key;
-  const trees=[],m=new NativeMesh(),shadows=[];
+  const m=new NativeMesh(),shadows=[];
   // Ground contact remains visible under overcast light and without shadow mapping.
   for(const [k,c] of cells){
    const [x,z]=k.split(',').map(Number);
    m.material=0;
    if(c.structure||c.node?.amount||c.site?.type==='cave')shadows.push([x,z,c.structure ? .64 : c.node?.type==='tree' ? .72 : .48]);
-   if(G.treeStage(c.node)==='standing'&&G.biome(x,z)==='forest')trees.push({x,z,y:height(x,z),size:G.treeLength(x,z)});
-   else nativeCell(m,x,z,c);
+   const radius=c.node?.type==='tree'?TreeModels.dimensions(TreeModels.assetFor(x,z),G.treeLength(x,z)).rootRadius:null;
+   nativeCell(m,x,z,c,radius);
   }
   if(!this.shadeMat){
    const pad=document.createElement('canvas');pad.width=pad.height=96;
@@ -342,15 +343,6 @@ class Wilderness{
   geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   this.scene.add(this.shades=new T.Mesh(geo,this.shadeMat));
-  const sig=trees.map(t=>t.x+','+t.z).join('|');
-  if(sig!==this.firKey){
-   if(this.firs)for(const obj of Object.values(this.firs)){
-    this.scene.remove(obj);obj.dispose();obj.geometry.dispose();
-    if(obj===this.firs.crowns)obj.material.map.dispose();
-    obj.material.dispose();
-   }
-   this.firKey=sig;this.firs=forest(this.scene,trees);
-  }
   removeGroup(this.scene,this.staticMesh);
   this.scene.add(this.staticMesh=convert(m,this.materials));
  }
@@ -364,6 +356,7 @@ class Wilderness{
   lens.aspect=w/h;lens.fov=360/Math.PI*Math.atan(1/cam.lens[1]);lens.updateProjectionMatrix();
   lens.position.set(...cam.eye);lens.lookAt(...V.add(cam.eye,cam.forward));
   if(this.dirty||s.treeRevision!==this.rev||t-this.lastScene>.6){this.sync(s);this.dirty=false;this.rev=s.treeRevision;this.lastScene=t;}
+  this.grove.update(s);
   const light=nativeLight(s),day=.42+.58*light.day;
   this.dome.position.copy(lens.position);this.dome.material.color.setScalar(day*(light.wet?.47:.95));
   this.scene.fog.color.setRGB(...light.sky.map(c=>c*.66));this.scene.fog.density=light.wet?.082:.052;
@@ -376,7 +369,7 @@ class Wilderness{
    this.gateLight.intensity=1.2+.22*Math.sin(t*3);
   }else this.gateLight.intensity=0;
   removeGroup(this.scene,this.moving);
-  this.scene.add(this.moving=convert(nativeActors(s,id,tool,heading,t,target,cam,this.cameraMode),this.materials));
+  this.scene.add(this.moving=convert(nativeActors(s,id,tool,heading,t,target,cam,this.cameraMode,true),this.materials));
   r.clear();r.render(this.scene,lens);
   this.visibleTriangles=r.info.render.triangles;
   if(this.cameraMode==='first'){
