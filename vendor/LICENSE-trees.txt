@@ -1,0 +1,61 @@
+Quaternius — CC0 1.0 Universal (Public Domain Dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+https://quaternius.com/packs/stylizednaturemegakit.html
+https://quaternius.com/packs/ultimatestylizednature.html
+Pinned mirror: https://github.com/tilakpatell/tilakverse-assets/tree/85064399bbdacc0e8cc50807179490314bc4ff1c/quaternius
+Pine_4 and CommonTree_5: Stylized Nature MegaKit; bark maps substituted from Ultimate Stylized Nature Pack. PalmTree_1: Ultimate Stylized Nature Pack OBJ triangulated; original bark and leaves. Geometry normalized to a lower-trunk pivot; original positions relative to pivot, normals, indices and UVs retained; no proprietary shaders or engine packages copied.
+
+Pine_4
+5b1385308c67694ac7fdcfd1212163f4b9822e90  quaternius/stylized-nature-megakit/glTF/Pine_4.gltf
+1539cc33fc6f407235857b894c6e8e896a72c16e  quaternius/stylized-nature-megakit/glTF/Pine_4.bin
+9d1e0ac888b48fcf8c9b93ddcbf4a55cbbf2b096  quaternius/stylized-nature-megakit/glTF/Leaf_Pine_C.png
+af44c8a9ad97b3e75158f458c6e73e15a70f6b0f  quaternius/stylized-nature-pack/glTF/PineTree_Bark.jpg
+
+CommonTree_5
+6a45ffc5891e12218f2a867de1e47e51d88aaa9b  quaternius/stylized-nature-megakit/glTF/CommonTree_5.gltf
+63414192ffadc99e7c9450a9ced53f1fae93f576  quaternius/stylized-nature-megakit/glTF/CommonTree_5.bin
+2be63afb03ebca66cedd7a10bb1ea1a39c41851d  quaternius/stylized-nature-megakit/glTF/Leaves_NormalTree_C.png
+3a78808e7d3e5954932ce490c9af0528292e7f3d  quaternius/stylized-nature-pack/glTF/MapleTree_Bark.jpg
+
+PalmTree_1
+cc51acf97a14a0c0bcd8df9b272e01ea59d1e772  quaternius/stylized-nature-pack/OBJ/PalmTree_1.obj
+725129b87ddc2ed38d4b5f51221d68f0caccd7cf  quaternius/stylized-nature-pack/glTF/PalmTree_Leaves.png
+18e89149202adf0f054138d2d409a50155a67767  quaternius/stylized-nature-pack/glTF/PalmTree_Trunk.jpg
+
+Original license notices:
+All textures can be found inside the Blends folder.
+
+This is the SOURCE version of the Stylized Nature Megakit, which contains 
+all of the models and project files in Unity(URP), Unreal Engine and Godot projects
+with the stylized shader already set up.
+
+Versions used for the SOURCE version projects (anything above these work)
+ Godot_v4.2.2 | Unity (URP) 2022.3.3 | Unreal Engine 4.27.2
+-------------------------------------------------------
+License:
+CC0 1.0 Universal (CC0 1.0) 
+Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/
+
+------------------------------------------------------
+Models by @Quaternius
+Consider supporting me on Patreon!
+
+https://www.patreon.com/quaternius
+
+-------------------------------------------------------
+Join the Discord Server:
+https://discord.gg/vJqnRUYRfT
+
+------------------------------------------------------
+Ultimate Platformer Pack by @Quaternius
+Consider supporting me on Patreon, even $1 helps me a lot!
+
+https://www.patreon.com/quaternius
+-------------------------------------------------------
+
+License:
+CC0 1.0 Universal (CC0 1.0) 
+Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/
+
