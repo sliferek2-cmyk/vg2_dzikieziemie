@@ -16,6 +16,46 @@
       "sha256": "42ff9dead42fdad3a3e58c0efb2842dba35c133e1be2e3aa0630a5a397bcdaa7",
       "testOnly": true,
       "promotable": false
+    },
+    {
+      "id": "admin-survival",
+      "title": "Admin / Survival — budowanie i testy",
+      "description": "Dwa osobne światy. Admin: 1000 każdego surowca, wszystkie narzędzia, wszystkie konstrukcje, udźwig bez limitu i ręczne uzupełnianie. Koszty i czas produkcji działają normalnie. Tryb lokalny solo, bez uprawnień LAN. Tylko do testów.",
+      "commit": "b57e5141560cac33f80c939dfffdad8f676e0198",
+      "sha256": "9f44c88c2bb26909b9a2f5866f582376c669e25bef7de70eccfebc4c849003b5",
+      "testOnly": true,
+      "promotable": false,
+      "revision": 1
+    },
+    {
+      "id": "craft-survival-test",
+      "title": "Rzemiosło i potrzeby postaci — MOD testowy",
+      "description": "Rewizja 1. 19 nowych receptur: glina, ceramika, włókna, tkactwo, jakość, specjalizacje, nawodnienie, dieta i konserwacja. Solo offline, osobny zapis. Aktualizacje tylko do zgodnych rewizji po potwierdzeniu. Bez promocji do stabilnej gry.",
+      "commit": "4c7bbfa5cfcec7ae0663f70a3ecb2cfc9709f2a4",
+      "sha256": "4a1f52da2f90c17c3422418681a10b501d3454c9f6fa1b1be97d90d938a45e36",
+      "revision": 1,
+      "testOnly": true,
+      "promotable": false
+    },
+    {
+      "id": "survival-hud-pr28",
+      "title": "Minimalistyczny HUD — test PR #28",
+      "description": "Pełnoekranowy świat 3D, dyskretny celownik bez przestrzennej ramki, kompaktowy hotbar, panel plecaka i wyprawy na żądanie. Tab/I — plecak, J — wyprawa, B — budowa. Samodzielna migawka solo offline z osobnym zapisem; stabilna gra bez zmian.",
+      "commit": "334eb8bae466f919c2525b2d3f24d1373e5c7d2e",
+      "sha256": "cc0f640741917bfcc9fd0ac72cb1b6718c07469e5189885180abd8ef4eb9c15b"
+    },
+    {
+      "id": "weather-time-pr22",
+      "title": "Pogoda, czas i ogień — test r2",
+      "description": "Rewizja 2: deszcz i śnieg gaszą odkryty ogień, mokry opał schnie, dach i piec chronią, produkcja cieplna wznawiana po rozpaleniu. Zakładki Budowa i Ogień. Aktualizuje r1 z kopią zapisu; zachowuje kalendarz i panel ×3600. Tylko solo offline; bez promocji stabilnej gry.",
+      "commit": "d13d8ea34e4214a398c391b5e1507f08163ce535",
+      "sha256": "43f421d7eddc42243ecd6679af414be24a0b7c33b62e842707877e76950f6746",
+      "revision": 2,
+      "updatesFrom": [
+        "bdcfe590ed8ec9e255a543834e63b695a85a208d"
+      ],
+      "testOnly": true,
+      "promotable": false
     }
   ]
 }

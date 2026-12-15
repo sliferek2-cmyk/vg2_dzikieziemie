@@ -1,0 +1,41 @@
+# Verify the real r1 to r2 update through the released desktop MOD manager.
+name: Weather fire MOD revision verification
+on:
+  push:
+    branches:
+      - chatgpt/katalog-mod-pogoda-r2
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify all pinned snapshots and explicit succession
+        run: |
+          node -e "const fs=require('node:fs'),cp=require('node:child_process'),crypto=require('node:crypto'),catalog=require('./desktop/mods.json'); const {validateCatalog,compatibleUpdate}=require('./desktop/mods.cjs'); const mods=validateCatalog(catalog); const weather=mods.filter(m=>m.id==='weather-time-pr22'); const old=weather.find(m=>(m.revision||1)===1),next=weather.find(m=>m.revision===2); if(!compatibleUpdate(old,next)||!next.testOnly||next.promotable!==false)throw Error('Invalid weather succession'); for(const m of mods){const bytes=cp.execFileSync('git',['show',m.commit+':Dzikie_Ziemie_Native.html'],{maxBuffer:33554432}); if(crypto.createHash('sha256').update(bytes).digest('hex')!==m.sha256)throw Error('MOD hash mismatch'); if(m.id==='weather-time-pr22')fs.writeFileSync(process.env.RUNNER_TEMP+'/weather-r'+(m.revision||1)+'.html',bytes); console.log('Verified pinned MOD:',m.id,m.commit)}"
+          node build.js
+          git diff --exit-code -- Dzikie_Ziemie.html Dzikie_Ziemie_Native.html desktop/update.json
+      - name: Stable Node LAN and MOD regressions
+        run: node --test *.test.js
+      - name: Install Electron and its runtime dependencies
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          command -v xvfb-run || sudo apt-get install -y xvfb
+          npm install --prefix "$RUNNER_TEMP/electron" electron@45.7.0 --no-audit --no-fund
+      - name: Stage unchanged stable application
+        run: python desktop/pack.py --stage "$RUNNER_TEMP/stable-app"
+      - name: Real Electron update from published r1 to exact r2 and isolated rollback
+        run: |
+          xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/mod_update_smoke.cjs --actual-successor "$RUNNER_TEMP/stable-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-weather-r2" "$RUNNER_TEMP/weather-r1.html" "$RUNNER_TEMP/weather-r2.html"

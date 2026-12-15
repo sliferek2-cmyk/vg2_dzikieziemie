@@ -40,7 +40,7 @@ function questHTML(a,s){
   const made=a.tools.includes(id);
   html+='<button data-quest="'+(made?'equip':'make')+'" data-key="'+id+'">'+G.TOOLS[id].name+'<small>'+(made?'Weź do ręki':costs(a,cost))+'</small></button>';
  }
- html+='</div><h3>Sakwa · '+(G.L.weight(a.pack)/10).toFixed(1)+' / 60 kg</h3><small>W zakładce Plecak przeniesiesz rzeczy do magazynu.</small>';
+ html+='</div><h3>Sakwa · '+(G.L.weight(a.pack)/10).toFixed(1)+' / '+G.packLimitLabel(s,a)+'</h3><small>W zakładce Plecak przeniesiesz rzeczy do magazynu.</small>';
  for(const i of e.pages)html+='<p class="folio"><b>'+E.scrolls[i][0]+' · '+E.scrolls[i][1]+'</b><br>'+E.scrolls[i][2]+'</p>';
  return html;
 }

@@ -1,10 +1,10 @@
 # Dzikie Ziemie • Głusza i zapomniane przejście
 
-## Aktualizacje z GitHuba • 0.10.0
+## Aktualizacje z GitHuba • 0.10.3
 
 **Jeżeli masz już 0.9**, zamknij grę i rozpakuj nowy ZIP do tego samego katalogu nadrzędnego. Połącz foldery Dzikie-Ziemie i zezwól na zastąpienie plików gry. Folder `resources` ma leżeć obok dotychczasowego `DzikieZiemie.exe`. Uruchom ten EXE. Nie musisz drugi raz pobierać Electron. W menu pojawi się panel GitHub z numerem wersji i identyfikatorem kompilacji.
 
-Przy starcie gra w tle sprawdza `desktop/update.json` w gałęzi **main** repozytorium sliferek2-cmyk/vg2_dzikieziemie. Pobiera tylko potrzebne zmiany. Nowy projekt trafi do gry po opublikowaniu kompletnej, przetestowanej wersji na main. Otwarte PR i prace z innych gałęzi nie instalują się graczom. Wersja 0.10.0 integruje aktualizator z PR #13 i produkcję czasową z PR #16.
+Przy starcie gra w tle sprawdza `desktop/update.json` w gałęzi **main** repozytorium sliferek2-cmyk/vg2_dzikieziemie. Pobiera tylko potrzebne zmiany. Nowy projekt trafi do gry po opublikowaniu kompletnej, przetestowanej wersji na main. Otwarte PR i prace z innych gałęzi nie instalują się graczom. Wersja 0.10.0 integruje aktualizator z PR #13 i produkcję czasową z PR #16. Wersja 0.10.1 włącza zatwierdzony HUD z PR #28 do głównej gry; nie zmienia mechanik, zapisów ani trybu LAN. Testowy snapshot pozostaje niezależny, a jego zapis nie jest automatycznie importowany.
 
 - **Sprawdź i pobierz** pozwala ręcznie sprawdzić dostępność zmian. Automatyczne pobieranie możesz wyłączyć w menu. Gra działa również offline.
 - **Uruchom ponownie** włącza gotową wersję. Możesz też zaczekać do następnego uruchomienia gry. Aktualizacja nie przerywa rozgrywki ani nie restartuje hosta LAN. Wszyscy gracze LAN powinni mieć zgodne identyfikatory kompilacji.
@@ -34,9 +34,17 @@ Archiwum startowe powstaje przez `python desktop/starter.py`. Po zmianach kodu g
 
 W rendererze Głusza zamiast proceduralnych drzew i płaskich sylwetek w obszarze rozgrywki użyto trzech oryginalnych modeli CC0 Quaternius: Pine_4, CommonTree_5, PalmTree_1. Siatki, normalne, UV i tekstury liści osadzono w HTML; mapy kory sosny i drzewa liściastego zastąpiono mniejszymi mapami CC0 z wcześniejszego pakietu autora. Palma zachowuje oryginalne mapy. Pochodzenie, pełne identyfikatory źródeł i licencja: `vendor/LICENSE-trees.txt`. Współdzielone instancjonowane siatki obejmują korony, oryginalną nasadę i powierzchnie cięcia wszystkich drzew. Żywe drzewo ma jednolitą korę aż do gruntu, bez dodatkowego walca/pniaka. Oryginalną siatkę kory rozdziela się na płaszczyźnie cięcia, a słoje stają się widoczne dopiero po ścięciu. Kamienie mają nieregularne zaokrąglone powierzchnie z gładkimi normalnymi, a krzewy rozgałęzione pędy, modelowane spiczaste liście z teksturą i drobne owoce. Tylko daleki las dekoracyjny pozostaje uproszczony. Drzewo podąża za G.treePose podczas ścinki i upadku, pniak i surowce pozostają w istniejącym systemie; CPU i natywny WebGL nadal działają jak wcześniej. Nie dodano nowego silnika ani pobierania w czasie gry.
 
+Kandydat PR #27 integruje eksperyment z bazą stabilną 0.10.3 (HUD, rzemiosło i Admin/Survival). Pozostaje wersją testową do czasu oceny CI i fizycznego GPU; nie jest opublikowaną aktualizacją stabilną ani wpisem katalogu MOD.
+
 ## MOD-y testowe
 
 W menu **MOD-y testowe** wybierz **Odśwież katalog**, **Pobierz MOD**, a następnie **Uruchom MOD**. Migawki są przypięte do pełnego SHA commitu i weryfikowane SHA-256. Działają offline w oddzielnym oknie solo bez dostępu do IPC stabilnej gry ani LAN; każdy MOD ma osobną partycję zapisu. Nie instalują się automatycznie. Zamknij okno MOD, aby wrócić do stabilnej gry. **Usuń MOD** po potwierdzeniu usuwa wyłącznie jego pliki i osobny zapis testowy. Stable save nie jest kopiowany do MOD. Obecnie mody są pełnymi migawkami gry, nie łączonymi wtyczkami.
+
+### Aktualizacje MOD-ów
+
+Po zamknięciu MOD-u wybierz **Odśwież katalog**. Jeżeli autor opublikował zgodną nowszą rewizję, przy zainstalowanej wersji pojawi się **Aktualizuj MOD**. Pobieranie i kopiowanie zapisu są dobrowolne, wymagają potwierdzenia. Nowa rewizja ma własną partycję; kopiuje tylko `localStorage` poprzedniego MOD-u (nie stabilną grę), bez uruchamiania jego kodu. Stara wersja pozostaje dostępna wraz ze swoim niezależnym zapisem, a powrót polega na jej ręcznym uruchomieniu. Nie ma automatycznego scalania zapisów ani cofania postępu między rewizjami. Jeżeli nową wersję pobierzesz od nowa, aktualizator nie nadpisze istniejącego zapisu. Błąd sumy kontrolnej lub kopiowania zachowuje starszą wersję; przerwaną nieukończoną rewizję można usunąć i ponowić próbę.
+
+Autor aktualizacji zachowuje identyfikator `id`, przypina nowy `commit` i `sha256`, ustawia rosnący całkowity `revision` (starsze wpisy = 1) i `updatesFrom` jako tablicę pełnych SHA zgodnych poprzedników. Należy zweryfikować zgodność formatu zapisu i test E2E przed publikacją. Brak jawnego następstwa oznacza osobną migawkę, nie aktualizację. Rewizja test-only nie może poprzez aktualizację utracić flag `testOnly: true` i `promotable: false`; usunięcie wpisu z katalogu nie odwołuje zainstalowanych kopii offline. Aktualizacja MOD-u nie jest jego promocją do main.
 
 Pierwsza migawka udostępnia przetestowany PR #16 do niezależnego eksperymentowania, również gdy te mechaniki są już dostępne w stabilnej grze. Kolejne próbne aktualizacje publikuj zgodnie z AGENTS.md tylko w katalogu MOD; katalog nie jest częścią automatycznej aktualizacji stabilnej gry. Właściciel osobno zatwierdza promocję na main.
 
@@ -121,7 +129,10 @@ Przed wejściem do świata ustaw imię, twarz, odcień skóry, fryzurę, kolor w
 - Buforowanie fragmentów świata i odrzucanie niewidocznych fragmentów. CPU i WebGL 2 używają tych samych modeli.
 
 ## Sterowanie
-C — zmiana kamery; WASD / strzałki — ruch; PPM + przeciągnięcie — obrót kamery; rolka — zoom w widoku z przodu lub zza pleców; LPM — akcja lub cel. F — interakcja. R — obrót elementu budowlanego. 1–6 — siekiera, kilof, łopata, motyka, grabie, wiadro. 0 lub Esc — wolne ręce.
+
+**HUD survivalowy (0.10.1):** świat zajmuje całe okno; panel jest zamknięty domyślnie. Tab lub I — plecak, J — wyprawa, B — budowa, O — osada, U — uprawy, K — postać, L — las. Ponowne naciśnięcie skrótu lub Esc zamyka panel; wybór narzędzia lub elementu budowlanego wraca do gry. Podczas otwartego panelu nie są wysyłane nowe klawiaturowe komendy ruchu, lecz świat i kolejki produkcji działają dalej. W FPP pozostaje mały celownik; zniknęła przestrzenna ramka terenu. Kontekstowe opisy pojawiają się przy istotnych celach i w trybach pracy. Nieposiadane narzędzia to puste miejsca hotbara. Pełne instrukcje i wybór kamery są w menu Pomoc / Panel, C nadal przełącza kamery.
+
+C — zmiana kamery; WASD / strzałki — ruch; PPM + przeciągnięcie — obrót kamery; rolka — zoom w widoku z przodu lub zza pleców; LPM — akcja lub cel. F — interakcja. R — obrót elementu budowlanego. 1–6 — siekiera, kilof, łopata, motyka, grabie, wiadro. 0 — wolne ręce; Esc zamyka panel, a w świecie wybiera wolne ręce.
 
 Motyką przygotuj grunt, grabiami popraw glebę, posadź nasiona z zakładki Uprawy, napełnij wiadro przy studni i podlewaj. W zakładkach Osada i Budowa zmienisz priorytety NPC i postawisz elementy budowlane. Zapis offline jest przechowywany w localStorage, jeżeli przeglądarka go zezwala. Wersja 0.6 zachowuje klucz zapisu 0.4 i migruje strukturę stanu drzewa oraz dodatkowe typy zapasów. Zapisy starsze niż 0.4 nie są importowane automatycznie.
 
@@ -160,3 +171,22 @@ Wartości prototypowe, obróbka natychmiastowa; czysta woda jest przedmiotem gry
 
 ### Kolejka produkcji
 W oknie stanowiska wybierz partię (Min/Max), dodaj zlecenie, wyprodukuj maksimum lub uzupełnij do docelowego zapasu. FIFO gracza działa w czasie symulacji i wstrzymuje się poza zasięgiem. Surowce są rozliczane po każdej partii; anulowanie nie zużywa pozostałych. Stół żywności obrabia ryby, mięso, liście i zboże. Połów przy brzegu, mięso z nakarmionej zagrody (F, osobny przycisk, 45 s odnowienia). Gotowanie daje istniejącą żywność. Dotychczasowe komendy natychmiastowe pozostają kompatybilne.
+
+## Rzemiosło i potrzeby postaci — wydanie 0.10.2
+
+Wersja stabilna integruje zatwierdzone źródła rzemiosła z PR #29, na HUD 0.10.1. Wykorzystuje istniejące modele stanowisk. 19 nowych receptur (42 łącznie): wyrabianie gliny z wodą, formowanie/suszenie/wypalanie cegieł i naczyń; oczyszczanie włókien, przędzenie, skręcanie lin i tkanie; cztery potrawy i cztery receptury konserwowania żywności. Wszystkie nowe receptury wymagają kolejki; stare polecenia natychmiastowe zachowują zgodność.
+
+- Stół kamieniarza: 2 gliny + 1 surowa woda → 2 przygotowane gliny; 2 przygotowane gliny → 2 mokre cegły lub 1 mokre naczynie; suszenie przed wypaleniem. Piec: 2 suche cegły lub 1 suche naczynie + 1 opał → gotowy wyrób.
+- Stół drwala: 4 włókna → 3 oczyszczone; 3 oczyszczone → 2 przędze; 3 przędze → 1 lina, 4 → 1 tkanina.
+- Stół żywności: osobne posiłki z ryb, mięsa, roślin i mąki oraz suszona ryba/mięso, susz roślinny i suchary. Surowe ryby i mięso psują się w 90–120 s, filety/porcje w 75–90 s, potrawy w 180–240 s, konserwy w 1200–1800 s symulacji. Cały stos dziedziczy najstarszy termin; mieszanie i transfer nie odświeżają. Zepsute produkty są odpadami. Zwykła dotychczasowa żywność pozostaje trwałą racją zgodności.
+- Postać: nawodnienie maleje o 0,045 punktu/s, w upale 0,09; czysta woda +35, surowa lub wiadro +20 i 45 s dolegliwości (szybszy spadek sytości). Białko, węglowodany, rośliny maleją po 0,008/s. Głęboki niedobór spowalnia produkcję; nie powoduje śmierci. W zakładce Postać można pić, jeść, usuwać odpady, specjalizować się i sprzedawać wyroby.
+- Trzy specjalizacje: ceramika, włókiennictwo, kulinaria. Ukończenie 3 partii odblokowuje wybór, od 8 partii w aktywnej dziedzinie dobra jakość, od 20 doskonała. Jakość odrębna w magazynach, ceny ×1/2/3 w kramie, posiłki +0/15/30% efektu. Brak podnoszenia jakości przez ponowne przetwarzanie. Starsze receptury pozostają zgodne. Cegły, ceramika, liny i tkaniny są na tym etapie gotowymi towarami handlowymi, bez zmian budownictwa; NPC nie wykonują nowych receptur i nie mają jeszcze nowych potrzeb.
+- Wszystkie wartości są prototypowe, czas liczony w sekundach symulacji, nie w czasie rzeczywistym przy wyłączonej grze. Testowy snapshot craft-survival-test r1 pozostaje w katalogu z niezależnym zapisem solo; nie importujemy jego zapisu do stabilnej gry. Starsze stabilne zapisy są migrowane, istniejące zapasy pozostają. W panelu Postać (K) są picie, jedzenie, specjalizacja i sprzedaż; na HUD widać nawodnienie. Wyroby nadal są towarami, nie materiałami budowlanymi.
+
+## Admin / Survival — stabilne wydanie 0.10.3
+
+Funkcje zatwierdzonego snapshotu #30 r2 działają bez instalacji MOD-a w **Graj solo**. W kreatorze wybierz Survival (domyślny) lub Admin/Test. Przycisk Tryb pozwala zmienić świat po zapisaniu bieżącego. Admin otrzymuje 1000 sztuk każdego zasobu z katalogu, komplet narzędzi, poziom odblokowujący konstrukcje, udźwig bez limitu i przycisk ręcznego uzupełniania. Koszty, kolizje, drogi, limity magazynów, fizyka i czasy produkcji pozostają rzeczywiste. Po wyborze konstrukcji gra przechodzi do TPP; kliknij ziemię albo otwórz B, aby użyć siatki wolnych pól. Komunikaty pokazują powód odmowy budowy.
+
+Stabilny Survival zachowuje dotychczasowy klucz `dzikie-ziemie-expedition`; Admin ma osobny klucz `dzikie-ziemie-admin-test-v1`. Zapis z MOD-a nie jest importowany automatycznie. MOD-y i ich partycje pozostają niezależne, stare testowe snapshoty pozostają w katalogu. Zmiana trybu nie modyfikuje innych zapisów. Zwykłe LAN nie ma możliwości wybrania Admina, a serwer nie honoruje flags/komend nadających testowe zasoby. Ręczna, zatwierdzona integracja źródeł #30, nie automatyczna promocja eksperymentalnego snapshotu. HUD 0.10.1 pozostaje bez zmian poza kontrolkami i opisami Admin.
+
+Wydanie 0.10.3 zachowuje wszystkie funkcje rzemiosła 0.10.2: 19 nowych receptur, jakość, specjalizacje, nawodnienie, odżywianie i świeżość. Wszystkie ich surowce i wyroby są dostępne w Admin. Uzupełnianie nie wyłącza psucia ani nie przedłuża ważności istniejących partii. Specjalizacje i praktyka pozostają rzeczywistymi mechanikami do testowania.

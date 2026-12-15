@@ -1,4 +1,4 @@
-/* Test the actual unmodified 0.9.1 bootstrap against the integrated release in three processes. */
+/* Test an actual previous bootstrap against the integrated release in three processes. */
 'use strict';
 const {app,dialog}=require('electron'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
@@ -12,7 +12,14 @@ const oldMeta=JSON.parse(fs.readFileSync(path.join(base,'desktop/update.json')))
 const meta=JSON.parse(fs.readFileSync(path.join(source,'desktop/update.json')));
 const catalog=JSON.parse(fs.readFileSync(path.join(source,'desktop/mods.json')));
 const mod=catalog.mods.find(m=>m.id==='production-pr16');
-assert.equal(oldMeta.version,'0.9.1');assert.equal(meta.version,'0.10.0');assert.ok(mod);
+assert.ok(mod);assert.ok(require(path.join(base,'desktop/updates.cjs')).older(oldMeta.version,meta.version)||oldMeta.version===meta.version);
+const snapshot=require('node:child_process').execFileSync('git',['show',mod.commit+':Dzikie_Ziemie_Native.html'],{cwd:source,maxBuffer:33554432});
+assert.equal(require('node:crypto').createHash('sha256').update(snapshot).digest('hex'),mod.sha256);
+const oldHasHUD=fs.readFileSync(path.join(base,'Dzikie_Ziemie_Native.html'),'utf8').includes('id="gamePanel"');
+const newHasHUD=fs.readFileSync(path.join(source,'Dzikie_Ziemie_Native.html'),'utf8').includes('id="gamePanel"');
+const oldHasCraft=fs.readFileSync(path.join(base,'Dzikie_Ziemie_Native.html'),'utf8').includes('const MOD_RECIPES=');
+const newHasAdmin=fs.readFileSync(path.join(source,'Dzikie_Ziemie_Native.html'),'utf8').includes('id="localModeSelect"');
+const newHasCraft=fs.readFileSync(path.join(source,'Dzikie_Ziemie_Native.html'),'utf8').includes('const MOD_RECIPES=');
 const key=mod.id+'--'+mod.commit;
 const received=[];
 /** Supply the exact release and pinned snapshot bytes, without touching live main during tests. */
@@ -22,7 +29,7 @@ global.fetch=async url=>{
  const name=url.slice(prefix.length);received.push(name);
  if(name==='main/desktop/update.json')return new Response(JSON.stringify(meta));
  if(name==='main/desktop/mods.json')return new Response(JSON.stringify(catalog));
- if(name===mod.commit+'/Dzikie_Ziemie_Native.html')return new Response(fs.readFileSync(path.join(source,'Dzikie_Ziemie_Native.html')));
+ if(name===mod.commit+'/Dzikie_Ziemie_Native.html')return new Response(snapshot);
  const relative=name.replace(/^main\//,'');
  if(name.startsWith('main/')&&Object.hasOwn(meta.files,relative))return new Response(fs.readFileSync(path.join(source,relative)));
  throw Error('Unexpected request: '+url);
@@ -96,6 +103,37 @@ async function exerciseMods(){
  await run("document.getElementById('closeMods').click();true");
  console.log('PASS isolated MOD install, independent save, reopen, confirmed removal, clean reinstall');
 }
+/** Select an independent mode in the actual stable creator and resume the renderer. */
+async function chooseStable(kind){
+ await run('(()=>{const s=document.getElementById("localModeSelect");s.value='+JSON.stringify(kind)+';s.dispatchEvent(new Event("change",{bubbles:true}));document.getElementById("joinBtn").click();return true})()');
+ await until(()=>run('document.getElementById("joinModal").hidden&&!!me()'),'stable mode selected');
+ assert.equal(await run('G.admin(state,me())'),kind==='admin');
+}
+/** Exercise Admin on the freshly updated stable game and preserve the original survival save. */
+async function exerciseStableAdmin(){
+ assert.equal(await run('G.admin(state,me())'),false);
+ assert.equal(await run('me().pack.wood'),9);
+ await run('document.getElementById("localModeBtn").click();true');await chooseStable('admin');
+ assert.equal(await run('Object.keys(G.L.WEIGHTS).every(k=>me().pack[k]===1000)&&G.packLimit(state,me())===Infinity'),true);
+ await run('document.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyB",key:"b"}));document.querySelector("#side [data-mode=build][data-item=woodtable]").click();true');
+ assert.equal(await run('view.cameraMode==="third"&&document.getElementById("gamePanel").hidden'),true);
+ const point=await run('(()=>{view.camera(me());const p=view.project([17,height(17,14)+.015,14]),r=canvas.getBoundingClientRect();return {x:Math.round(p.x+r.left),y:Math.round(p.y+r.top)};})()');
+ stable.webContents.sendInputEvent({type:'mouseMove',...point});stable.webContents.sendInputEvent({type:'mouseDown',button:'left',clickCount:1,...point});stable.webContents.sendInputEvent({type:'mouseUp',button:'left',clickCount:1,...point});
+ await until(()=>run('G.cell(state,17,14).structure==="woodtable"'),'stable Admin mouse construction');
+ assert.equal(await run('me().pack.wood'),997);
+ await run('document.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyB",key:"b"}));document.querySelector("#side [data-mode=build][data-item=stonewall]").click();document.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyB",key:"b"}));document.querySelector("#adminPlacementGrid [data-place-x=\\"18\\"][data-place-y=\\"13\\"]").click();true');
+ await until(()=>run('G.cell(state,18,13).structure==="stonewall"'),'stable Admin grid construction');
+ await run('document.getElementById("adminSupply").click();true');await until(()=>run('me().pack.wood===1000'),'stable restock');
+ await run('document.getElementById("localModeBtn").click();true');await chooseStable('survival');
+ assert.equal(await run('me().pack.wood===9&&!G.cell(state,17,14).structure&&!G.cell(state,18,13).structure&&G.packLimit(state,me())===600'),true);
+ await run('document.getElementById("localModeBtn").click();true');await chooseStable('admin');
+ assert.equal(await run('me().pack.wood===1000&&G.cell(state,17,14).structure==="woodtable"&&G.cell(state,18,13).structure==="stonewall"'),true);
+ await run('document.getElementById("localModeBtn").click();true');await chooseStable('survival');
+ assert.equal(await run('me().pack.wood'),9);
+ assert.equal(await run('me().pack.brick_q1===2&&me().specialty==="ceramics"&&me().practice.ceramics===8'),true);
+ assert.equal(await run('JSON.parse(localStorage.getItem(ADMIN_SAVE)).adminSandbox===true&&!JSON.parse(localStorage.getItem(SAVE)).adminSandbox'),true);
+ console.log('PASS stable Admin: real mouse and grid construction, restock, switch, persistent isolated saves');
+}
 /** Test the stable launcher, migration and rollback across separate Electron processes. */
 async function stablePage(){
  try{
@@ -105,8 +143,9 @@ async function stablePage(){
    assert.equal(status.version,phase==='updated'?meta.version:oldMeta.version);
    if(phase==='install'){
     await until(()=>run('desktopGame.updates("status").then(s=>s.pending)'),'download verified');
-    for(const name of ['Dzikie_Ziemie_Native.html','engine.js','processing.js','desktop/mods.cjs'])assert.ok(received.includes('main/'+name),name);
-    assert.ok(!received.includes('main/vendor/maps.js'));
+    const changed=Object.keys(meta.files).filter(name=>oldMeta.files[name]!==meta.files[name]).sort();
+    assert.deepEqual([...new Set(received.filter(n=>n.startsWith('main/')&&n!=='main/desktop/update.json').map(n=>n.slice(5)))].sort(),changed);
+    assert.ok(changed.includes('Dzikie_Ziemie_Native.html'));
     assert.ok(!received.includes('main/desktop/main.cjs'));
    }
    if(phase==='restored')assert.equal(status.auto,false);
@@ -118,6 +157,30 @@ async function stablePage(){
    if(phase==='install')await run('me().pack.wood=9;save(true);true');
    assert.equal(await run('me().pack.wood'),9);
    if(phase==='updated')assert.equal(await run("typeof G.Processing.enqueue"),'function');
+   const hasCraft=phase==='updated'?newHasCraft:oldHasCraft;
+   if(phase==='updated'){
+    assert.equal(await run("!!G.Processing.MOD_RECIPES"),hasCraft);
+    if(newHasCraft){
+     assert.equal(await run('Object.keys(G.Processing.MOD_RECIPES).length'),19);
+     assert.ok(await run('me().thirst>90&&me().thirst<=100'));
+     assert.equal(await run('me().practice.ceramics'),0);
+     assert.equal(await run('me().pack.brick_q1'),0);
+     await run("me().practice.ceramics=8;me().specialty='ceramics';me().pack.brick_q1=2;me().thirst=60;save(true);true");
+    }
+   }
+   if(phase==='restored'&&newHasCraft){
+    assert.equal(await run('me().pack.brick_q1'),2);assert.equal(await run('me().specialty'),'ceramics');
+   }
+   const hasHUD=phase==='updated'?newHasHUD:oldHasHUD;
+   assert.equal(await run("!!document.getElementById('gamePanel')"),hasHUD);
+   if(hasHUD){
+    assert.equal(await run("document.getElementById('gamePanel').hidden"),true);
+    await run("document.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyI',key:'i'}));true");
+    assert.equal(await run("tab==='storage'&&!document.getElementById('gamePanel').hidden"),true);
+    await run("document.dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',key:'Escape'}));true");
+    assert.equal(await run("document.getElementById('gamePanel').hidden"),true);
+   }
+   if(phase==='updated'&&newHasAdmin)await exerciseStableAdmin();
    stable.webContents.session.flushStorageData();
    await run("document.dispatchEvent(new KeyboardEvent('keydown',{code:'F10',key:'F10'}));true");
   }else{

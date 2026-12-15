@@ -12,7 +12,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     defaults:
       run:
         shell: bash
@@ -43,9 +43,21 @@ jobs:
         run: python tree_models_browser_test.py | tee -a tree-models-verification.txt
       - name: Run existing browser regressions
         run: |
-          for test in forestry_browser_test.py browser_test.py processing_browser_test.py expedition_browser_test.py camera_mining_browser_test.py survival_browser_test.py; do
+          for test in forestry_browser_test.py browser_test.py processing_browser_test.py expedition_browser_test.py camera_mining_browser_test.py survival_browser_test.py survival_hud_browser_test.py craft_survival_browser_test.py admin_mode_browser_test.py; do
             python "$test" | tee -a tree-models-verification.txt
           done
+      - name: Admin real mouse and grid placement on both WebGL renderers
+        run: |
+          python admin_mode_browser_test.py native | tee -a tree-models-verification.txt
+          python admin_mode_browser_test.py lite | tee -a tree-models-verification.txt
+      - name: Verify the regenerated Windows starter and Electron solo/LAN
+        run: |
+          python desktop/starter.py
+          python desktop/starter_test.py | tee -a tree-models-verification.txt
+          command -v xvfb-run || sudo apt-get install -y xvfb
+          npm install --prefix "$RUNNER_TEMP/electron" electron@45.7.0 --no-audit --no-fund
+          python desktop/pack.py --stage "$RUNNER_TEMP/tree-app"
+          xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/smoke.cjs "$RUNNER_TEMP/tree-app" | tee -a tree-models-verification.txt
       - uses: actions/upload-artifact@v4
         with:
           name: verified-tree-snapshot
@@ -53,6 +65,7 @@ jobs:
             Dzikie_Ziemie.html
             Dzikie_Ziemie_Native.html
             desktop/update.json
+            desktop/Dzikie-Ziemie-Start.zip
             tree-models-preview.png
             tree-models-verification.txt
           if-no-files-found: error
@@ -78,7 +91,7 @@ jobs:
       - name: Commit only successfully verified generated files to the experiment branch
         run: |
           cmp Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
-          git add Dzikie_Ziemie.html Dzikie_Ziemie_Native.html desktop/update.json tree-models-preview.png tree-models-verification.txt
+          git add Dzikie_Ziemie.html Dzikie_Ziemie_Native.html desktop/update.json desktop/Dzikie-Ziemie-Start.zip tree-models-preview.png tree-models-verification.txt
           if git diff --cached --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
