@@ -1,0 +1,53 @@
+# Recheck immutable published weather snapshots against the current stable launcher.
+name: Verify published weather r2
+on:
+  push:
+    branches: [chatgpt/weryfikacja-pogody-r2]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate published catalogue and exact snapshot bytes
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/weather"
+          git show bdcfe590ed8ec9e255a543834e63b695a85a208d:Dzikie_Ziemie_Native.html > "$RUNNER_TEMP/weather/r1.html"
+          git show d13d8ea34e4214a398c391b5e1507f08163ce535:Dzikie_Ziemie_Native.html > "$RUNNER_TEMP/weather/r2.html"
+          echo "42ff9dead42fdad3a3e58c0efb2842dba35c133e1be2e3aa0630a5a397bcdaa7  $RUNNER_TEMP/weather/r1.html" | sha256sum -c -
+          echo "43f421d7eddc42243ecd6679af414be24a0b7c33b62e842707877e76950f6746  $RUNNER_TEMP/weather/r2.html" | sha256sum -c -
+          node -e "const c=require('./desktop/mods.json');const m=require('./desktop/mods.cjs');const entries=m.validateCatalog(c),a=entries.find(x=>x.id==='weather-time-pr22'&&(x.revision||1)===1),b=entries.find(x=>x.id===a.id&&x.revision===2);if(!m.compatibleUpdate(a,b)||!b.testOnly||b.promotable!==false)throw Error('Weather revision policy mismatch');console.log('PASS pinned weather catalogue and successor policy')"
+          python desktop/pack.py --stage "$RUNNER_TEMP/stable-app"
+      - name: Install Chromium and Electron
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          if [ ! -x /usr/bin/chromium ]; then
+            sudo ln -s "$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" /usr/bin/chromium
+          fi
+          command -v xvfb-run || sudo apt-get install -y xvfb
+          npm install --prefix "$RUNNER_TEMP/electron" electron@45.7.0 --no-audit --no-fund
+      - name: Re-run weather and fire regression on the published r2 source
+        run: |
+          mkdir -p "$RUNNER_TEMP/weather-source"
+          git archive d13d8ea34e4214a398c391b5e1507f08163ce535 | tar -x -C "$RUNNER_TEMP/weather-source"
+          cd "$RUNNER_TEMP/weather-source"
+          node --test *.test.js
+          python climate_browser_test.py
+          python fire_browser_test.py
+      - name: Verify the actual installed successor and isolated save on current launcher 0.10.4
+        run: |
+          xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/mod_update_smoke.cjs --actual-successor "$RUNNER_TEMP/stable-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-weather-r2-recheck" "$RUNNER_TEMP/weather/r1.html" "$RUNNER_TEMP/weather/r2.html"
+          git diff --exit-code
