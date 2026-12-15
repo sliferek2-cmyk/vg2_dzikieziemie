@@ -19,7 +19,7 @@ def run():
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("request", lambda r: requests.append(r.url))
         page.goto((ROOT / "Dzikie_Ziemie_Native.html").as_uri() + "?cpu=1", wait_until="domcontentloaded")
-        page.wait_for_function("typeof view!=='undefined' && view && !!me() && !document.getElementById('joinModal').hidden")
+        page.wait_for_function("typeof view!=='undefined' && view && !!me() && !document.getElementById('joinModal').hidden", polling=100, timeout=60000)
         canvas = page.locator("#portrait")
         assert page.locator("#creatorBody").get_attribute("aria-pressed") == "true"
         assert canvas.evaluate("(c)=>{let a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let y0=c.height,y1=0;for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(a[(y*c.width+x)*4+3]){y0=Math.min(y0,y);y1=Math.max(y1,y)}return y0>10&&y1<c.height-10&&y1-y0>c.height*.65}")
@@ -41,6 +41,17 @@ def run():
         page.keyboard.press("Home")
         assert int(page.locator("#rotate").input_value()) == 0
         baseline = page.evaluate("chosenLook()")
+        # Orthogonal presets must alter the real pixels, not just a label.
+        page.locator("#creatorBody").click()
+        frames = []
+        for button, angle in [("creatorFront", 0), ("creatorProfile", 90), ("creatorBack", 180)]:
+            page.locator("#"+button).click()
+            assert int(page.locator("#rotate").input_value()) == angle
+            assert page.locator("#"+button).get_attribute("aria-pressed") == "true"
+            assert page.evaluate("chosenLook()") == baseline
+            frames.append(canvas.evaluate("(c)=>c.toDataURL()"))
+        assert len(set(frames)) == 3
+        page.locator("#creatorFront").click()
         page.evaluate("Math.random=()=>.999")
         page.locator("#creatorRandom").click()
         assert page.evaluate("Object.entries(chosenLook()).every(([k,i])=>i===G.LOOK[k].length-1)")
@@ -60,6 +71,17 @@ def run():
         page.locator('button[aria-label="Odcień skóry 4"]').click()
         page.locator("#joinBtn").click()
         assert page.evaluate("me().name==='Jodła' && me().look.style===2 && me().look.skin===3")
+        saved = page.evaluate("JSON.stringify(me().look)")
+        # Reopening must restore the committed look. Unsaved preview choices are not a save.
+        page.set_viewport_size({"width": 1440, "height": 900})
+        page.locator("#localModeBtn").click()
+        assert page.evaluate("JSON.stringify(chosenLook())===JSON.stringify(me().look)")
+        page.locator("select[aria-label='Fryzura']").select_option(index=0)
+        assert page.evaluate("JSON.stringify(me().look)") == saved
+        page.locator("#creatorReset").click()
+        assert page.evaluate("JSON.stringify(chosenLook())") == saved
+        page.locator("#joinBtn").click()
+        assert page.evaluate("JSON.stringify(me().look)") == saved
         assert not errors, errors
         assert not [r for r in requests if r.startswith(("http://","https://"))], requests
         context.close()

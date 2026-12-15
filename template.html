@@ -47,7 +47,12 @@
      <button id="creatorFace" type="button" aria-pressed="false">Twarz</button>
     </div>
     <label class="rotate"><span>Obrót</span><input id="rotate" aria-label="Obróć postać" type="range" min="-180" max="180" value="0"><output id="creatorAngle" for="rotate">0°</output></label>
-    <small>Przeciągnij model myszą lub użyj strzałek.</small>
+    <div class="studio-orientations" role="group" aria-label="Kierunek podglądu">
+     <button id="creatorFront" type="button" aria-pressed="true" title="Przód (Home)">Przód</button>
+     <button id="creatorProfile" type="button" aria-pressed="false">Profil</button>
+     <button id="creatorBack" type="button" aria-pressed="false">Tył</button>
+    </div>
+    <small>Przeciągnij model lub użyj strzałek. Home — przód.</small>
    </div>
   </section>
   <div class="choices">

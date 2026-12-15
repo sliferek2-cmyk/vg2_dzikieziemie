@@ -18,12 +18,17 @@ const CreatorStudio=(()=>{
  function randomLook(look,random=Math.random){
   return Object.fromEntries(Object.entries(look).map(([key,values])=>[key,Math.min(values.length-1,Math.max(0,Math.floor(random()*values.length)))]));
  }
- /** Set rotation, synchronize the visible angle, and redraw the actual model. */
- function setAngle(value){
+ /** Synchronize the slider, angle readout and exact preset buttons without changing appearance. */
+ function syncAngle(value){
   const angle=normalizeAngle(value);
-  el('rotate').value=String(angle);el('creatorAngle').value=angle+'°';redraw();
+  el('rotate').value=String(angle);el('creatorAngle').value=angle+'°';
+  el('creatorFront').setAttribute('aria-pressed',String(angle===0));
+  el('creatorProfile').setAttribute('aria-pressed',String(Math.abs(angle)===90));
+  el('creatorBack').setAttribute('aria-pressed',String(Math.abs(angle)===180));
   return angle;
  }
+ /** Set rotation and redraw the actual model. */
+ function setAngle(value){const angle=syncAngle(value);redraw();return angle;}
  /** Choose a camera without changing appearance or the authoritative actor. */
  function setMode(next){
   mode=next==='face'?'face':'body';
@@ -67,10 +72,13 @@ const CreatorStudio=(()=>{
   el('creatorFace').onclick=()=>setMode('face');
   el('creatorRandom').onclick=randomize;
   el('creatorReset').onclick=restore;
+  el('creatorFront').onclick=()=>setAngle(0);
+  el('creatorProfile').onclick=()=>setAngle(90);
+  el('creatorBack').onclick=()=>setAngle(180);
   setAppearanceEditable(true);
-  slider.value='0';el('creatorAngle').value='0°';
+  syncAngle(0);
   el('creatorBody').setAttribute('aria-pressed','true');el('creatorFace').setAttribute('aria-pressed','false');
  }
- return {normalizeAngle,camera,randomLook,setAngle,setMode,setAppearanceEditable,restore,randomize,bind};
+ return {normalizeAngle,camera,randomLook,syncAngle,setAngle,setMode,setAppearanceEditable,restore,randomize,bind};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=CreatorStudio;

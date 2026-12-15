@@ -4,7 +4,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const S=require('./creator_studio.js');
 /** Create a small DOM contract for testing without a browser. */
 function mock(){
- const controls=Object.fromEntries(['portrait','rotate','creatorAngle','creatorBody','creatorFace','creatorModelNote','options','creatorRandom','creatorReset'].map(id=>[id,{value:'0',attributes:{},setAttribute(k,v){this.attributes[k]=v;},setPointerCapture(){},querySelectorAll(){return this.children||[];}}]));
+ const controls=Object.fromEntries(['portrait','rotate','creatorAngle','creatorBody','creatorFace','creatorFront','creatorProfile','creatorBack','creatorModelNote','options','creatorRandom','creatorReset'].map(id=>[id,{value:'0',attributes:{},setAttribute(k,v){this.attributes[k]=v;},setPointerCapture(){},querySelectorAll(){return this.children||[];}}]));
  controls.options.children=[{},{}];
  global.document={getElementById:id=>controls[id]};
  global.G={LOOK:{face:['a','b','c'],skin:['a','b']}};
@@ -39,5 +39,18 @@ test('bind wires actual controls, drag, arrows, random/restore and fixed appeara
  const frozen=look;S.randomize();S.restore();assert.equal(look,frozen);
  S.setAppearanceEditable(true);assert(c.creatorModelNote.hidden);assert(!c.creatorReset.disabled);
  assert(draws>=6);
+ delete global.document;delete global.G;
+});
+
+test('preset controls track both signed profiles and rear endpoints without modifying appearance',()=>{
+ const c=mock(),look={face:2,skin:1};let draws=0;
+ S.bind(()=>draws++,{getLook:()=>look,setLook:()=>assert.fail('camera cannot modify appearance')});
+ assert.equal(c.creatorFront.attributes['aria-pressed'],'true');
+ c.creatorProfile.onclick();assert.equal(c.rotate.value,'90');assert.equal(c.creatorProfile.attributes['aria-pressed'],'true');
+ S.setAngle(-90);assert.equal(c.creatorProfile.attributes['aria-pressed'],'true');
+ c.creatorBack.onclick();assert.equal(c.rotate.value,'180');assert.equal(c.creatorBack.attributes['aria-pressed'],'true');
+ S.setAngle(-180);assert.equal(c.creatorBack.attributes['aria-pressed'],'true');
+ S.setAngle(42);assert([c.creatorFront,c.creatorProfile,c.creatorBack].every(x=>x.attributes['aria-pressed']==='false'));
+ c.creatorFront.onclick();assert.equal(c.creatorAngle.value,'0°');assert.equal(draws,6);
  delete global.document;delete global.G;
 });

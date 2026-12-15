@@ -58,3 +58,9 @@
  #joinModal .studio-controls{gap:8px;padding:8px 14px 12px}
  #joinModal .creator-heading h1{font-size:34px}
 }
+
+/* Exact orientation presets remain compact on desktop and narrow screens. */
+#joinModal .studio-orientations{display:flex;justify-content:center;gap:6px;flex-wrap:wrap}
+#joinModal .studio-orientations button{min-width:68px;padding:5px 10px;font-size:12px;border:1px solid #d6bc7842;background:#182b21;color:#c5cec2}
+#joinModal .studio-orientations button[aria-pressed=true]{color:#f5e5bb;background:#52604b;border-color:#bca16b70}
+#joinModal .studio-orientations button:focus-visible{outline:2px solid #e4bf7d;outline-offset:2px}
