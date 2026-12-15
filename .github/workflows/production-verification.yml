@@ -1,0 +1,85 @@
+# Verify the production branch on an actual Node and Chromium runner.
+name: Production verification
+on:
+  push:
+    branches:
+      - chatgpt/kolejka-produkcji
+
+# A newer source commit supersedes an older verification run.
+concurrency:
+  group: production-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build identical standalone games
+        run: |
+          node build.js
+          cmp Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
+          sha256sum Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
+      - name: Run real Node unit and LAN tests
+        run: node --test *.test.js
+      - name: Install Chromium for existing offline browser tests
+        if: success() || failure()
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          if [ ! -x /usr/bin/chromium ]; then
+            sudo ln -s "$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" /usr/bin/chromium
+          fi
+      - name: Run station E2E and browser regressions
+        if: success() || failure()
+        run: |
+          status=0
+          for script in processing_browser_test.py expedition_browser_test.py browser_test.py forestry_browser_test.py camera_mining_browser_test.py survival_browser_test.py; do
+            echo "::group::$script"
+            python "$script" || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
+      - name: Save generated games for independent inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-html
+          path: |
+            Dzikie_Ziemie.html
+            Dzikie_Ziemie_Native.html
+          if-no-files-found: error
+  publish:
+    # Only update this existing feature branch after all checks pass.
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: production-html
+      - name: Commit verified generated HTML without force push
+        run: |
+          cmp Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
+          git add Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "build: regenerate verified production HTML"
+          git push origin HEAD:refs/heads/chatgpt/kolejka-produkcji

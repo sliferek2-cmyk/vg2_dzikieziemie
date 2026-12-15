@@ -1,0 +1,35 @@
+/* Launch with Electron against a staged local build. */
+'use strict';
+const {app}=require('electron'),assert=require('node:assert/strict');
+const path=require('node:path');
+const root=path.resolve(process.argv.at(-1));
+let page=0;
+const guard=setTimeout(()=>{console.error('Timeout',page);app.exit(1);},120000);
+app.on('browser-window-created',(_,win)=>{
+ const wc=win.webContents;
+ console.log('WINDOW',root);win.on('closed',()=>console.log('closed'));wc.on('render-process-gone',(_,d)=>console.log('gone',d));wc.on('did-fail-load',(_,a,b,c)=>console.log(a,b,c));
+ wc.on('console-message',(details)=>{if(details.level==='error')console.error(details.message);});
+ wc.on('did-finish-load',async()=>{
+  const run=code=>wc.executeJavaScript(code,true);
+  try{
+   page++;
+   console.log('PAGE', page, wc.getURL());
+   if(page===1||page===3){
+    assert.equal(await run('typeof desktopGame.api'),'function');
+    const mode=page===1?'solo':'host';
+    await run("document.querySelector('#quality').value='cpu';document.getElementById('"+mode+"').click();true");
+   }else{
+    await run("document.getElementById('joinBtn').click();true");
+    for(let i=0;i<60&&!await run('!!me() && joined && frameCount>0');i++)await new Promise(r=>setTimeout(r,150));
+    assert.equal(await run('!!me() && joined && !!state.expedition && frameCount>0'),true);
+    assert.equal(await run('online'),page===4);
+    await run("document.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyI',key:'i'}));true");
+    assert.equal(await run('tab'),'storage');
+    console.log('PASS',page===2?'solo':'LAN host',await run('view.backend'));
+    if(page===2)await run("document.dispatchEvent(new KeyboardEvent('keydown',{code:'F10',key:'F10'}));true");
+    else{clearTimeout(guard);win.close();}
+   }
+  }catch(error){console.error(error);app.exit(1);}
+ });
+});
+require(path.join(root,'desktop/main.cjs'));

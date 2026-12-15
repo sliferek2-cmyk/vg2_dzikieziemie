@@ -177,3 +177,36 @@ Testy jednostkowe: czyste reguły wzrostu, jakości, ceny, doświadczenia, selek
 - Jakie są docelowe limity mieszkańców, wielkość mapy, sprzęt docelowy i wymagania jakości wizualnej?
 
 Pierwszeństwo: ustalenie własności osad i reguł współpracy/konfliktu. W międzyczasie można rozwijać niezależne reguły domenowe rolnictwa, jakości i pracy NPC bez przesądzania wszystkich pozostałych decyzji.
+
+## Aneks v0.7 — perspektywa, górnictwo i zegar
+
+- Wymaganie użytkownika: trzy perspektywy (pierwsza osoba, widok z przodu, trzecia osoba zza pleców), bardziej realistyczne postacie i narzędzia w rękach, rozpad skał, wolniejszy cykl dobowy.
+- Decyzja prototypu: doba 48 min, trzy uderzenia kilofem i dziewięć odłamków. Parametry podlegają balansowi; w tej wersji odłamki zbierane są wspólnie.
+- Wspólny stan serwera i trybu offline, migracja zapisów, brak zewnętrznych bibliotek.
+- Repozytorium i współpraca: https://github.com/sliferek2-cmyk/vg2_dzikieziemie oraz issue #1.
+
+## Integracja po wersji 0.7 — postać i życie osady
+
+Wygląd, skok oraz kucanie należą do stanu gracza. Autorytatywna symulacja LAN sprawdza wybory kreatora, a zapis offline uzupełnia starsze dane. Skok wpływa na wysokość modelu i kamery. Nawigacja nadal używa siatki 2D.
+
+Wędrowcy przechodzą czterosekundowy etap oswajania z jednorazową rezerwacją żywności. Następnie działają według potrzeb, priorytetów i dostępności stanowisk. Samodzielna produkcja narzędzi daje doświadczenie rzemiosła. Talenty dotyczą pracy i zużycia materiałów. Cena zboża zależy od jakości. Poziom udostępnia zakup jakości wyposażenia, bez automatycznego zwiększania siły postaci. Walka pozostaje poza zakresem prototypu.
+
+## Wyprawa po wersji 0.8
+
+Nowa gra zaczyna się bez zapasów, narzędzi, zabudowań i podległych mieszkańców. Pierwsze materiały pochodzą z gałęzi i otoczaków. Bogatsze złoża wymagają odpowiedniego narzędzia. Wyprawa używa fizycznych magazynów oraz eskorty i trzydziestosekundowego przyuczenia z wersji 0.8. Zastępuje to wcześniejszy czterosekundowy etap oswajania. Świat offline i serwer LAN uruchamiają tę samą funkcję newExpedition.
+
+Gracze odkrywają teren w promieniu pięciu pól. Zapiski z trzech grot można odczytać w dowolnej kolejności. Ich treść jest wspólna dla osady. Portal powstaje w ustalonej kolejności.
+
+| Zwój | Etap | Materiały |
+|---|---|---|
+| Grota Korzeni | Fundament | 4 drewna, 3 kamienia, 3 gliny, 4 piasku |
+| Jaskinia Słońca | Łuk | 4 kamienia, 3 żelaza |
+| Grota Deszczu | Pieczęć | 3 miedzi, 2 żelaza |
+
+Budowniczy opłaca etap z osobistego plecaka. Dolinę Echa oddziela urwisko. Portal umożliwia przejście w obie strony. Groty mają widoczne wejścia ze zwojami. Podziemne korytarze i osobne mapy pozostają poza zakresem prototypu. Three.js wyświetla świat i dłonie. Ruch, fizyka i przyznawanie zasobów pozostają w symulacji gry.
+
+## Aneks — wspólna obróbka surowców
+Wszystkie stanowiska są fizyczne, nie są dostępne zdalnie. Wyprawa zachowuje pusty start i rzeczywiste złoża. Nowe identyfikatory: woodtable, stonetable, furnace, waterfilter; przedmioty branch, plank, firewood, stoneblock, gravel, slab, copper_ingot, iron_ingot, raw_water, clean_water. Woda jest liczona w porcjach po 1 l (3 porcje wiadra); napełnianie i podlewanie korzystają z istniejącego stanu a.bucket. Komenda process-resource przyjmuje x,y,recipe,count (1–100), waliduje stanowisko, sąsiedztwo, region, przepis, narzędzie, surowce i masę po transakcji. Stara komenda wood-process pozostaje zgodna. Wynik trafia do osobistego plecaka; w demo do wspólnych zapasów. Receptury i koszty opisano w README. UI wzorowane na drewniano-pergaminowej wizualizacji właściciela, bez nowych zależności i bez wstawiania płaskiej makiety zamiast działającego interfejsu. Pakiet Electron musi zawierać processing.js. Parametry i natychmiastowość do balansu; bez nowych mechanik pragnienia, spalania w ognisku ani pracy NPC przy stanowiskach.
+
+### Produkcja czasowa
+Kolejka FIFO gracza, maksymalnie 20 zleceń, jedna aktywna partia, pauza poza stanowiskiem, anulowanie bez zużycia nieukończonych partii. Produkty spożywcze: ryba, mięso, filety, porcje, suszone rośliny, mąka i żywność. Połów 8 s, odnowienie mięsa z zagrody 45 s. Parametry prototypowe.

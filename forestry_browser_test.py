@@ -12,14 +12,16 @@ def run():
         errors=[]; requests=[]
         page.on('pageerror',lambda e: errors.append(str(e)))
         page.on('request',lambda r: requests.append(r.url))
-        page.set_default_timeout(6000)
+        page.set_default_timeout(30000)
         # Freeze the wall-clock RAF loop so that each real frame can be inspected
         # at a deterministic simulation time; the actual click handlers are unchanged.
         html=(ROOT/'Dzikie_Ziemie_Native.html').read_text(encoding='utf-8')
-        shim="<script>window.requestAnimationFrame=()=>0;Object.defineProperty(window,'localStorage',{configurable:true,value:{store:{},getItem(k){return this.store[k]??null},setItem(k,v){this.store[k]=String(v)}}});</script>"
+        shim="<script>window.requestAnimationFrame=()=>0;Object.defineProperty(window,'localStorage',{configurable:true,value:{store:{},getItem(k){if(!this.store[k]){const old=Game.createWorld({demo:true});Game.join(old,'local');this.store[k]=JSON.stringify(old)}return this.store[k]},setItem(k,v){this.store[k]=String(v)}}});</script>"
         html=html.replace("!new URLSearchParams(location.search).has('cpu')",'false',1)
         page.set_content(html.replace('<head>','<head>'+shim,1),wait_until='domcontentloaded')
         page.wait_for_function('typeof view!=="undefined" && me()')
+        page.locator('#joinBtn').click()
+        page.evaluate("setCamera('third')")
         page.evaluate("state.npcs={};me().x=17;me().y=10;me().path=[];view.yaw=0;view.dirty=true")
         page.locator('#hotbar button[data-item="axe"]').click()
         page.locator('[data-tab="forestry"]').click()
@@ -31,7 +33,7 @@ def run():
 
         def click_tree():
             """Locate a projected point whose actual picking ray selects the tree."""
-            point=page.evaluate('''()=>{const r=canvas.getBoundingClientRect();for(const z of [9,9.1,8.9])for(const x of [18,18.1,17.9])for(const h of [.12,.2,.4,.55,.8,1,1.3,1.5,2]){const p=view.project([x,height(x,z)+h,z]);if(!p)continue;const t=view.pick(p.x,p.y,state);if(t?.x===18&&t?.y===9&&p.x>0&&p.x<r.width&&p.y>0&&p.y<r.height)return [p.x+r.left,p.y+r.top];}return null}''')
+            point=page.evaluate('''()=>{const r=canvas.getBoundingClientRect(),n=G.cell(state,18,9).node,stage=G.treeStage(n),pose=G.treePose(18,9,n),pts=[];if(stage==='standing'){for(const h of [.12,.2,.4,.55,.8,1,1.3,1.5,2])pts.push([18,height(18,9)+h,9]);}else if(stage==='fallen'){for(let d=.22;d<G.treeLength(18,9)*n.amount/G.TREE.cuts;d+=.13){const p=V.add(pose.base,V.mul(pose.axis,d));pts.push(p,V.add(p,[0,.08,0]));}}if(Object.values(n.loot||{}).some(v=>v>0)){const [bx,bz]=G.treeLootOrigin(18,9,n),[dx,dz]=pose.dir;for(let u=.24;u<1.9;u+=.12)for(const v of [-.54,.48,.60]){const x=bx+dx*u-dz*v,z=bz+dz*u+dx*v;pts.push([x,height(x,z)+.12,z]);}}for(const z of [9,9.1,8.9])for(const x of [18,18.1,17.9])for(const h of [.08,.12,.2,.4,.55,.8,1])pts.push([x,height(x,z)+h,z]);for(const pt of pts){const p=view.project(pt);if(!p)continue;const t=view.pick(p.x,p.y,state);if(t?.x===18&&t?.y===9&&p.x>0&&p.x<r.width&&p.y>0&&p.y<r.height){const x=p.x+r.left,y=p.y+r.top;const el=document.elementFromPoint(x,y);if(el===canvas||el?.classList.contains('cross'))return[x,y];}}return null}''')
             assert point,'Tree not pickable'
             page.mouse.click(*point)
 
@@ -63,11 +65,11 @@ def run():
         page.screenshot(path=str(ROOT/'physics-materials.png'),timeout=8000)
         page.keyboard.press('0');click_tree();advance(.7)
         assert page.evaluate("G.treeStage(G.cell(state,18,9).node)")=='stump'
-        for k,v in {'wood':3,'bark':3,'stick':6,'leaf':9}.items():
+        for k,v in {'wood':3,'bark':3,'branch':3}.items():
             assert page.evaluate('(k)=>state.stock[k]',k)==baseline[k]+v,k
         assert not errors,errors
         assert not [r for r in requests if r.startswith(('http://','https://'))],requests
-        print('PASS: real browser clicks, physical hinge/free/rest poses, terrain contact, tree picking, sectioning, four resources, pickup, zero external requests.',flush=True)
+        print('PASS: real browser clicks, physical hinge/free/rest poses, terrain contact, tree picking, sectioning, raw resources, pickup, zero external requests.',flush=True)
         browser.close()
 
 

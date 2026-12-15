@@ -1,0 +1,1 @@
+PASS: actual camera controls, six equipped tools, FPP crosshair mining, moving fragments, settled debris and pickup; no external requests.

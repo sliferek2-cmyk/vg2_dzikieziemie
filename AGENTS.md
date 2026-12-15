@@ -21,6 +21,14 @@ Instrukcje współpracy dla ChatGPT, Codex i innych wykonawców.
 - Każda nowa metoda powinna mieć komentarz JSDoc lub odpowiednik i test jednostkowy. Rozbijaj złożone metody na funkcje wielokrotnego użytku; dodawaj testy integracyjne/E2E do złożonych mechanik.
 - Serwer jest źródłem prawdy o zasobach i fizyce w LAN. Uwzględniaj migrację zapisów, zabezpieczenie przed powielaniem surowców i kompatybilność obu rendererów.
 
+## Kanał stabilny i MOD-y testowe
+- **Próbne aktualizacje zawsze dostarczaj jako dobrowolny MOD testowy w aplikacji**, nie jako automatyczną aktualizację stabilnej gry. Otwarty PR nie jest kanałem instalacji.
+- MOD jest samodzielną, przetestowaną migawką offline HTML z konkretnego niezmiennego commitu. W publicznym katalogu `desktop/mods.json` zapisuj id, tytuł, zakres, pełny SHA commitu i SHA-256 pliku `Dzikie_Ziemie_Native.html`. Publikuj wpis po zaliczeniu build i właściwych testów oraz akceptacji właściciela; sam wpis katalogu nie zmienia manifestu stabilnego.
+- Aplikacja musi umożliwiać ręczne pobranie, uruchomienie, zamknięcie i usunięcie każdego MOD. Pobranie weryfikuje sumę, uruchomienie jest w osobnym oknie solo, z osobną partycją zapisu, bez dostępu do IPC stabilnej gry i LAN. Usuwanie wymaga potwierdzenia, usuwa wyłącznie pliki i zapis danego MOD; nie nadpisuj stabilnych zapisów ani nie włączaj MOD automatycznie.
+- Przed publikacją testuj instalację, uruchomienie, ponowne wejście, usunięcie, zachowanie stabilnego zapisu, odrzucenie uszkodzonej paczki i pracę offline. Nie przedstawiaj snapshotów HTML jako dowolnie łączonych wtyczek mechanik; jeden snapshot zawiera kompletną wersję gry.
+- Promocja przetestowanej funkcjonalności do stabilnego `main` wymaga wyraźnej zgody właściciela, integracji źródeł, pełnych testów regresji i aktualnego `desktop/update.json` wygenerowanego wraz z HTML przez `node build.js`. Odśwież też starter ZIP. Utrzymuj kompatybilność aktualizatora i zapisów; zmiana bootstrapu/EXE wymaga oddzielnej paczki.
+- Do wątku #1 i PR wpisuj status testowego MOD, SHA, wyniki, ograniczenia i decyzję o promocji. Nie usuwaj istniejących wpisów katalogu ani testów innych agentów bez uzgodnienia.
+
 ## Weryfikacja przed PR
 1. `node build.js`
 2. `node --test *.test.js`

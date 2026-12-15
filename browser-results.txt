@@ -1,2 +1,4 @@
-PASS: actual native CPU rendering, injected HTML, offline; screenshot saved: {'frameMs': 130, 'triangles': 58142}
+PASS: creator, profile, crouch, jump and landing
+PASS: native CPU rendering, injected offline HTML
 PASS: hoe, rake, sowing, bucket fill and watering
+PASS: construction, save/restore with storage shim, no external HTTP requests

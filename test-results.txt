@@ -1,274 +1,85 @@
-TAP version 13
-# Subtest: clamp, key, hash, inside, biome, water, distance
-ok 1 - clamp, key, hash, inside, biome, water, distance
-  ---
-  duration_ms: 2.387792
-  type: 'test'
-  ...
-# Subtest: cell reads do not mutate, editCell persists, actors gain independent skills
-ok 2 - cell reads do not mutate, editCell persists, actors gain independent skills
-  ---
-  duration_ms: 2.597298
-  type: 'test'
-  ...
-# Subtest: world creation, join identity and ten-player cap
-ok 3 - world creation, join identity and ten-player cap
-  ---
-  duration_ms: 4.259665
-  type: 'test'
-  ...
-# Subtest: afford and spend are atomic; deposit keeps quality lots separate
-ok 4 - afford and spend are atomic; deposit keeps quality lots separate
-  ---
-  duration_ms: 1.931133
-  type: 'test'
-  ...
-# Subtest: walkable, pathfind, route and movement respect obstacles
-ok 5 - walkable, pathfind, route and movement respect obstacles
-  ---
-  duration_ms: 4.608681
-  type: 'test'
-  ...
-# Subtest: modular construction, prerequisite, atomic material costs and demolition
-ok 6 - modular construction, prerequisite, atomic material costs and demolition
-  ---
-  duration_ms: 1.128943
-  type: 'test'
-  ...
-# Subtest: crop planting, watering, growth history, environmental suitability and harvest
-ok 7 - crop planting, watering, growth history, environmental suitability and harvest
-  ---
-  duration_ms: 1.88291
-  type: 'test'
-  ...
-# Subtest: gather finite rock resource, regeneration and reachable selection
-ok 8 - gather finite rock resource, regeneration and reachable selection
-  ---
-  duration_ms: 88.326888
-  type: 'test'
-  ...
-# Subtest: NPC assignment and completion: actual cargo, then delivery
-ok 9 - NPC assignment and completion: actual cargo, then delivery
-  ---
-  duration_ms: 2.825742
-  type: 'test'
-  ...
-# Subtest: perform and command: position validated; pending build executes only upon arrival
-ok 10 - perform and command: position validated; pending build executes only upon arrival
-  ---
-  duration_ms: 12.159601
-  type: 'test'
-  ...
-# Subtest: market price depends only on quality; talent changes watering, not sale
-ok 11 - market price depends only on quality; talent changes watering, not sale
-  ---
-  duration_ms: 0.589219
-  type: 'test'
-  ...
-# Subtest: E2E: autonomous settlement gathers wood, produces eggs and harvests crops
-ok 12 - E2E: autonomous settlement gathers wood, produces eggs and harvests crops
-  ---
-  duration_ms: 326.037547
-  type: 'test'
-  ...
-# Subtest: E2E: recruit wanderer, prioritize jobs, and craft at workshop
-ok 13 - E2E: recruit wanderer, prioritize jobs, and craft at workshop
-  ---
-  duration_ms: 138.81421
-  type: 'test'
-  ...
-# Subtest: tools: axe, pick, shovel, hoe, rake, bucket
-ok 14 - tools: axe, pick, shovel, hoe, rake, bucket
-  ---
-  duration_ms: 1.283937
-  type: 'test'
-  ...
-# Subtest: legacy tree stages, occupancy and forestry target rules
-ok 15 - legacy tree stages, occupancy and forestry target rules
-  ---
-  duration_ms: 1.446301
-  type: 'test'
-  ...
-# Subtest: swing, direction, length, physical pose and revision
-ok 16 - swing, direction, length, physical pose and revision
-  ---
-  duration_ms: 21.096631
-  type: 'test'
-  ...
-# Subtest: axe checks, timed swings and falling transition without stock credit
-ok 17 - axe checks, timed swings and falling transition without stock credit
-  ---
-  duration_ms: 16.309881
-  type: 'test'
-  ...
-# Subtest: E2E: player chops, sections, collects four resources, prevents duplicate pickup and regrows
-ok 18 - E2E: player chops, sections, collects four resources, prevents duplicate pickup and regrows
-  ---
-  duration_ms: 250.728677
-  type: 'test'
-  ...
-# Subtest: partial pickup conserves resources while additional sections can be cut
-ok 19 - partial pickup conserves resources while additional sections can be cut
-  ---
-  duration_ms: 10.802855
-  type: 'test'
-  ...
-# Subtest: migration preserves existing stock and is idempotent
-ok 20 - migration preserves existing stock and is idempotent
-  ---
-  duration_ms: 0.887028
-  type: 'test'
-  ...
-# Subtest: E2E: forestry NPC physically brings all four materials back to storage
-ok 21 - E2E: forestry NPC physically brings all four materials back to storage
-  ---
-  duration_ms: 61.068813
-  type: 'test'
-  ...
-# Subtest: material IDs and procedural texture are deterministic and tiled
-ok 22 - material IDs and procedural texture are deterministic and tiled
-  ---
-  duration_ms: 1.351889
-  type: 'test'
-  ...
-# Subtest: near clipping retains visible polygons and interpolates attributes
-ok 23 - near clipping retains visible polygons and interpolates attributes
-  ---
-  duration_ms: 0.933238
-  type: 'test'
-  ...
-# Subtest: smooth ellipsoid has complete material and normal data
-ok 24 - smooth ellipsoid has complete material and normal data
-  ---
-  duration_ms: 3.26155
-  type: 'test'
-  ...
-# Subtest: shadow map distinguishes an occluded point from an illuminated one
-ok 25 - shadow map distinguishes an occluded point from an illuminated one
-  ---
-  duration_ms: 0.94121
-  type: 'test'
-  ...
-# Subtest: world lighting changes between day, night and rain
-ok 26 - world lighting changes between day, night and rain
-  ---
-  duration_ms: 0.620756
-  type: 'test'
-  ...
-# Subtest: chunk cache reuses unchanged geometry and rebuilds edited chunks only
-ok 27 - chunk cache reuses unchanged geometry and rebuilds edited chunks only
-  ---
-  duration_ms: 2.975759
-  type: 'test'
-  ...
-# Subtest: frustum rejects a chunk behind the camera and keeps a visible chunk
-ok 28 - frustum rejects a chunk behind the camera and keeps a visible chunk
-  ---
-  duration_ms: 0.348656
-  type: 'test'
-  ...
-# Subtest: WebGL interleaving duplicates each triangle material over its three vertices
-ok 29 - WebGL interleaving duplicates each triangle material over its three vertices
-  ---
-  duration_ms: 0.525673
-  type: 'test'
-  ...
-# Subtest: actual actor geometry includes materials and does not change the game state
-ok 30 - actual actor geometry includes materials and does not change the game state
-  ---
-  duration_ms: 46.299146
-  type: 'test'
-  ...
-# Subtest: forestry geometry, fall transforms, material piles and chunk invalidation
-ok 31 - forestry geometry, fall transforms, material piles and chunk invalidation
-  ---
-  duration_ms: 70.137282
-  type: 'test'
-  ...
-# Subtest: E2E: ten players share one world, actions are synchronized and unauthorized requests rejected
-ok 32 - E2E: ten players share one world, actions are synchronized and unauthorized requests rejected
-  ---
-  duration_ms: 169.371366
-  type: 'test'
-  ...
-# Subtest: E2E LAN: tree physics is authoritative and final pose is identical for two clients
-ok 33 - E2E LAN: tree physics is authoritative and final pose is identical for two clients
-  ---
-  duration_ms: 63.617037
-  type: 'test'
-  ...
-# Subtest: terrain height and ground sampling share world coordinates
-ok 34 - terrain height and ground sampling share world coordinates
-  ---
-  duration_ms: 1.704852
-  type: 'test'
-  ...
-# Subtest: initial hinge, pose and normalized fall direction preserve the cut point
-ok 35 - initial hinge, pose and normalized fall direction preserve the cut point
-  ---
-  duration_ms: 0.785215
-  type: 'test'
-  ...
-# Subtest: capsule contact geometry includes trunk and crown and uses terrain normal
-ok 36 - capsule contact geometry includes trunk and crown and uses terrain normal
-  ---
-  duration_ms: 0.602579
-  type: 'test'
-  ...
-# Subtest: gravity accelerates the hinged rotation; releasing conserves velocity
-ok 37 - gravity accelerates the hinged rotation; releasing conserves velocity
-  ---
-  duration_ms: 2.753553
-  type: 'test'
-  ...
-# Subtest: normal impact, restitution and friction reduce kinetic energy
-ok 38 - normal impact, restitution and friction reduce kinetic energy
-  ---
-  duration_ms: 0.300003
-  type: 'test'
-  ...
-# Subtest: position correction separates overlapping surfaces without adding velocity
-ok 39 - position correction separates overlapping surfaces without adding velocity
-  ---
-  duration_ms: 0.143606
-  type: 'test'
-  ...
-# Subtest: fixed-step integration is identical across frame rates and ignores invalid dt
-ok 40 - fixed-step integration is identical across frame rates and ignores invalid dt
-  ---
-  duration_ms: 16.323622
-  type: 'test'
-  ...
-# Subtest: terrain-dependent resting angles, translation, impact and sleep
-ok 41 - terrain-dependent resting angles, translation, impact and sleep
-  ---
-  duration_ms: 11.838507
-  type: 'test'
-  ...
-# Subtest: all generated trees settle on map terrain in all four directions
-ok 42 - all generated trees settle on map terrain in all four directions
-  ---
-  duration_ms: 814.310354
-  type: 'test'
-  ...
-# Subtest: serialized physics resumes identically and legacy saves preserve materials
-ok 43 - serialized physics resumes identically and legacy saves preserve materials
-  ---
-  duration_ms: 27.307539
-  type: 'test'
-  ...
-# Subtest: E2E: player commands fell a rigid body, prevent premature cutting, and preserve loot
-ok 44 - E2E: player commands fell a rigid body, prevent premature cutting, and preserve loot
-  ---
-  duration_ms: 7.992245
-  type: 'test'
-  ...
-1..44
-# tests 44
-# suites 0
-# pass 44
-# fail 0
-# cancelled 0
-# skipped 0
-# todo 0
-# duration_ms 1421.620498
+✔ appearance validation and legacy save defaults (15.924457ms)
+✔ one jump per landing, crouch slows walking and blocks takeoff (40.557397ms)
+✔ one reservation per wanderer, save during taming, all jobs enabled (76.073649ms)
+✔ workshop requires proximity, talent and gear do not alter crop prices (6.587506ms)
+✔ LAN transmits the selected face and motion to a second player (348.066788ms)
+✔ desktop accepts private IPv4 addresses and only the three game actions (10.646542ms)
+✔ desktop LAN transport joins two players and publishes shared state (701.568537ms)
+✔ desktop package includes required UI boot and local protocol (104.968397ms)
+✔ clamp, key, hash, inside, biome, water, distance (4.070464ms)
+✔ cell reads do not mutate, editCell persists, actors gain independent skills (17.665384ms)
+✔ world creation, join identity and ten-player cap (3.72189ms)
+✔ afford and spend are atomic; deposit keeps quality lots separate (4.089482ms)
+✔ walkable, pathfind, route and movement respect obstacles (19.635259ms)
+✔ modular construction, prerequisite, atomic material costs and demolition (4.019779ms)
+✔ crop planting, watering, growth history, environmental suitability and harvest (5.956125ms)
+✔ finite rock resource, regeneration and reachable selection (1165.735687ms)
+✔ NPC assignment and completion: actual cargo, then delivery (10.450573ms)
+✔ perform and command: position validated; pending build executes only upon arrival (18.425284ms)
+✔ market price depends only on quality; talent changes watering, not sale (1.503678ms)
+✔ E2E: autonomous settlement gathers wood, produces eggs and harvests crops (869.01779ms)
+✔ E2E: recruit wanderer, prioritize jobs, and craft at workshop (391.202664ms)
+✔ tools: axe, pick, shovel, hoe, rake, bucket (2.022693ms)
+✔ from bare hands to the valley and back with real costs and no injected stock (572.133714ms)
+✔ expedition costs, original saves retain their tools (9.09838ms)
+✔ LAN: two independent empty packs, one claimed resource (282.980389ms)
+✔ legacy tree stages, occupancy and forestry target rules (6.88138ms)
+✔ swing, direction, length, physical pose and revision (66.574954ms)
+✔ axe checks, timed swings and falling transition without stock credit (43.804425ms)
+✔ E2E: player chops, sections, collects four resources, prevents duplicate pickup and regrows (887.085974ms)
+✔ partial pickup conserves resources while additional sections can be cut (124.36733ms)
+✔ migration preserves existing stock and is idempotent (2.116642ms)
+✔ E2E: forestry NPC physically brings all four materials back to storage (60.767634ms)
+✔ material IDs and procedural texture are deterministic and tiled (2.188788ms)
+✔ near clipping retains visible polygons and interpolates attributes (1.402218ms)
+✔ smooth ellipsoid has complete material and normal data (2.650639ms)
+✔ shadow map distinguishes an occluded point from an illuminated one (1.744163ms)
+✔ world lighting changes between day, night and rain (0.817706ms)
+✔ chunk cache reuses unchanged geometry and rebuilds edited chunks only (7.902195ms)
+✔ frustum rejects a chunk behind the camera and keeps a visible chunk (0.58943ms)
+✔ WebGL interleaving duplicates each triangle material over its three vertices (0.875962ms)
+✔ actual actor geometry includes materials and does not change the game state (621.47511ms)
+✔ forestry geometry, fall transforms, material piles and chunk invalidation (122.221816ms)
+✔ 48-minute clock matches lighting and preserves old save time (47.682025ms)
+✔ rock fragment generation is deterministic, finite and has nine units (8.697358ms)
+✔ fragments move, bounce, stop above terrain and remain still after rest (14.710486ms)
+✔ physical mining lifecycle, cooldown, build blocking and atomic loot (522.028681ms)
+✔ mining NPC completes the entire production chain without free inventory (289.669234ms)
+✔ equip commands reject unavailable tools and preserve explicit empty hands (2.748391ms)
+✔ three native cameras produce distinct, orthonormal perspectives at eye height (0.914625ms)
+✔ all six viewmodels have distinct geometry, stay in front of camera and animate (789.184299ms)
+✔ first-person world hides only local actor; front/third show detailed body and NPCs (1940.854505ms)
+✔ rock cache invalidates cracks and rubble; picking resolves displaced fragments (3.768971ms)
+✔ E2E: ten players share one world, actions are synchronized and unauthorized requests rejected (370.850893ms)
+✔ E2E LAN: tree physics is authoritative and final pose is identical for two clients (153.694796ms)
+✔ E2E LAN: equipped tool, physical mining, synchronized fragments and atomic collection (127.590269ms)
+✔ item ledger: catalog, exact weight, invalid values, typed cargo and aggregate (3.140127ms)
+✔ atomic transfers never lose items, accept fractional kg and reject overflowing or negative bundles (0.692658ms)
+✔ default world contains no constructions, shared supplies, workers or free work orders; all wild NPCs reachable (62.587762ms)
+✔ physical storage: per-building ledgers, transfer distance and capacity, no demolition loss (8.072294ms)
+✔ two warehouses are independent: no teleportation or withdrawal from another container (2.921721ms)
+✔ overflow leaves physical wood, rock, bush, clay and harvest unchanged (3.933944ms)
+✔ capture requires physical remote encounter and cannot duplicate or grant an instant worker (1.627163ms)
+✔ training requires a built free bed, nearby real food, takes time and preserves roster after save (333.897341ms)
+✔ NPC cargo remains with worker if a real destination is full, then arrives when emptied (3.39336ms)
+✔ E2E: gather raw materials, construct base from backpack, capture remotely, escort and train worker (1302.169075ms)
+✔ E2E LAN: personal packs, physical transfer authority and exclusive remote capture (828.024238ms)
+✔ terrain height and ground sampling share world coordinates (9.240136ms)
+✔ initial hinge, pose and normalized fall direction preserve the cut point (8.01865ms)
+✔ capsule contact geometry includes trunk and crown and uses terrain normal (2.117313ms)
+✔ gravity accelerates the hinged rotation; releasing conserves velocity (26.764494ms)
+✔ normal impact, restitution and friction reduce kinetic energy (3.49605ms)
+✔ position correction separates overlapping surfaces without adding velocity (0.671427ms)
+✔ fixed-step integration is identical across frame rates and ignores invalid dt (49.65066ms)
+✔ terrain-dependent resting angles, translation, impact and sleep (47.112967ms)
+✔ all generated trees settle on map terrain in all four directions (1727.030291ms)
+✔ serialized physics resumes identically and legacy saves preserve materials (76.086005ms)
+✔ E2E: player commands fell a rigid body, prevent premature cutting, and preserve loot (66.765549ms)
+ℹ tests 77
+ℹ suites 0
+ℹ pass 77
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6718.162752

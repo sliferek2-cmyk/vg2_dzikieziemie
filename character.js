@@ -1,0 +1,119 @@
+'use strict';
+let draftLook;
+/** Copy validated selections for offline or LAN play. */
+function chosenLook(){return G.appearance(draftLook);}
+/** Render unlocks independently from the overall character level. */
+function talentButtons(a){
+ return Object.entries(G.PERKS).map(([skill,label])=>{
+  const locked=G.skill(a,skill)<15||a.talents[skill];
+  return '<button data-action="talent" data-skill="'+skill+'" '+(locked?'disabled':'')+'>'+
+    (a.talents[skill]?'✓ ':'')+G.SKILLS[skill]+' · '+label+'</button>';
+ }).join('');
+}
+
+/** Render the same face and outfit as the game, with a portrait-sized depth buffer. */
+function portrait(){
+ const surface=$('portrait'),ctx=surface.getContext('2d');
+ const mesh=new NativeMesh(),ground=height(17,13);
+ nativeHuman(mesh,{x:17,y:13,look:chosenLook()},0,0,null,true);
+ const angle=Number($('rotate').value)*Math.PI/180;
+ const cos=Math.cos(angle),sin=Math.sin(angle);
+ const img=ctx.createImageData(surface.width,surface.height);
+ const depth=new Float32Array(img.width*img.height).fill(-Infinity);
+ const scale=1390;
+ for(let i=0;i<mesh.a.length;i+=27){
+  const points=[];
+  for(let j=i;j<i+27;j+=9){
+   const [x,y,z,nx,ny,nz]=mesh.a.slice(j,j+6);
+   const screenX=(x-17)*cos+(z-13)*sin;
+   const screenZ=(z-13)*cos-(x-17)*sin;
+   const light=.63+.56*Math.max(0,ny*.55+(nz*cos-nx*sin)*.68-(nx*cos+nz*sin)*.46);
+   points.push([260+screenX*scale,262-(y-ground-.837)*scale,screenZ,light]);
+  }
+  paintFaceTriangle(img,depth,points,mesh.a.slice(i+6,i+9));
+ }
+ ctx.putImageData(img,0,0);
+}
+/** Interpolate depth and lighting to resolve overlapping facial features. */
+function paintFaceTriangle(img,depth,[a,b,c],rgb){
+ const dx=b[0]-a[0],dy=b[1]-a[1],ex=c[0]-a[0],ey=c[1]-a[1];
+ const determinant=dx*ey-dy*ex;
+ if(Math.abs(determinant)<.001)return;
+ const left=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0])));
+ const right=Math.min(img.width-1,Math.ceil(Math.max(a[0],b[0],c[0])));
+ const top=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1])));
+ const bottom=Math.min(img.height-1,Math.ceil(Math.max(a[1],b[1],c[1])));
+ for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
+  const u=((x-a[0])*ey-(y-a[1])*ex)/determinant;
+  const v=((y-a[1])*dx-(x-a[0])*dy)/determinant;
+  const w=1-u-v;
+  if(u<0||v<0||w<0)continue;
+  const z=w*a[2]+u*b[2]+v*c[2],index=y*img.width+x;
+  if(z<=depth[index])continue;
+  depth[index]=z;
+  const light=255*(w*a[3]+u*b[3]+v*c[3]);
+  for(let channel=0;channel<3;channel++)img.data[4*index+channel]=rgb[channel]*light;
+  img.data[4*index+3]=255;
+ }
+}
+/** Bind the initial appearance controls to the shared portrait. */
+function openCreator(){
+ const saved=me();
+ draftLook=G.appearance(saved?.look||{hair:1,skin:1,style:1,coat:1,beard:2});
+ $('name').value=saved?.name||'Wędrowiec';
+ $('worldMode').textContent=online?'Wspólny świat LAN':'Osada offline';
+ $('options').replaceChildren();
+ $('rotate').oninput=portrait;
+ for(const [key,label] of Object.entries({face:'Twarz',skin:'Odcień skóry',style:'Fryzura',hair:'Włosy',beard:'Zarost',coat:'Strój'})){
+  const row=document.createElement('div');
+  row.textContent=label;
+  $('options').append(row);
+  const values=G.LOOK[key];
+  if(['style','face','beard'].includes(key)){
+   const select=document.createElement('select');
+   select.setAttribute('aria-label',label);
+   values.forEach((v,i)=>select.add(new Option(v,i)));
+   select.selectedIndex=draftLook[key];
+   select.onchange=()=>{draftLook[key]=select.selectedIndex;portrait();};
+   row.append(select);
+  }else{
+   const group=document.createElement('div');
+   group.className='swatches';
+   values.forEach((color,i)=>{
+    const chip=document.createElement('button');
+    chip.style.setProperty('--paint','#'+color);
+    chip.setAttribute('aria-label',label+' '+(i+1));
+    chip.setAttribute('aria-pressed',i===draftLook[key]);
+    chip.onclick=()=>{
+     group.children[draftLook[key]].setAttribute('aria-pressed',false);
+     chip.setAttribute('aria-pressed',true);
+     draftLook[key]=i;portrait();
+    };
+    group.append(chip);
+   });
+   row.append(group);
+  }
+ }
+ $('joinModal').hidden=false;
+ portrait();
+}
+/** Commit only the chosen character to the active world. */
+async function enterWorld(){
+ $('joinBtn').disabled=true;
+ try{
+  if(online){await joinOnline();return;}
+  me().name=$('name').value.trim().slice(0,22)||'Wędrowiec';
+  me().look=chosenLook();
+  $('joinModal').hidden=true;
+  save(true);refresh(true);canvas.focus();
+ }finally{$('joinBtn').disabled=false;}
+}
+
+/** Display the next quality unlock and its fixed market cost. */
+function gearButton(a){
+ const next=(a.gear||0)+1;
+ if(next>3)return '<small>Najwyższa jakość</small>';
+ const locked=G.level(a.xp)<next*2;
+ return '<button data-action="gear" '+(locked?'disabled':'')+'>Kup · '+G.QUAL[next]+
+  ' · poziom '+next*2+' · '+next*8+' monet</button>';
+}

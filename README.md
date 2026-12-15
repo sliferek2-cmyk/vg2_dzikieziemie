@@ -1,7 +1,101 @@
-# Dzikie Ziemie 0.6 — Native 3D / Fizyka drzew
+# Dzikie Ziemie • Głusza i zapomniane przejście
 
-## Uruchomienie
-Rozpakuj ZIP. Otwórz `Dzikie_Ziemie_Native.html` w Chrome lub Edge albo kliknij `Graj.bat` (Windows). Gra nie potrzebuje połączenia z internetem, npm ani gotowego silnika graficznego. Wybiera własny renderer WebGL 2, gdy przeglądarka go obsługuje, lub własny renderer CPU. Etykieta u góry ekranu pokazuje faktyczny tryb. Parametr `?cpu=1` wymusza CPU.
+## Aktualizacje z GitHuba • 0.10.0
+
+**Jeżeli masz już 0.9**, zamknij grę i rozpakuj nowy ZIP do tego samego katalogu nadrzędnego. Połącz foldery Dzikie-Ziemie i zezwól na zastąpienie plików gry. Folder `resources` ma leżeć obok dotychczasowego `DzikieZiemie.exe`. Uruchom ten EXE. Nie musisz drugi raz pobierać Electron. W menu pojawi się panel GitHub z numerem wersji i identyfikatorem kompilacji.
+
+Przy starcie gra w tle sprawdza `desktop/update.json` w gałęzi **main** repozytorium sliferek2-cmyk/vg2_dzikieziemie. Pobiera tylko potrzebne zmiany. Nowy projekt trafi do gry po opublikowaniu kompletnej, przetestowanej wersji na main. Otwarte PR i prace z innych gałęzi nie instalują się graczom. Wersja 0.10.0 integruje aktualizator z PR #13 i produkcję czasową z PR #16.
+
+- **Sprawdź i pobierz** pozwala ręcznie sprawdzić dostępność zmian. Automatyczne pobieranie możesz wyłączyć w menu. Gra działa również offline.
+- **Uruchom ponownie** włącza gotową wersję. Możesz też zaczekać do następnego uruchomienia gry. Aktualizacja nie przerywa rozgrywki ani nie restartuje hosta LAN. Wszyscy gracze LAN powinni mieć zgodne identyfikatory kompilacji.
+- **Przywróć poprzednią wersję** cofa ostatnią aktualizację po restarcie i wyłącza automatyczne pobieranie. Jeżeli nowy klient nie potwierdzi startu menu, przy kolejnym uruchomieniu aplikacja podejmie próbę powrotu do poprzedniej wersji.
+- Aktualizacje znajdują się w podfolderze `game-updates` profilu aplikacji. Zapis solo pozostaje lokalny i nie jest wysyłany do repozytorium. Przywracanie kodu nie cofa zapisu gry. Przy zmianach formatu zapisu autorzy muszą zadbać o zgodność odczytu.
+- Aplikacja korzysta z publicznych plików HTTPS, bez logowania lub tokenu gracza. Repozytorium main jest zaufanym źródłem kodu wykonywanego w grze. SHA-256 w manifeście chroni przed niekompletnym lub niespójnym pobraniem. Nie jest to osobny podpis wydawcy. Zalecana jest ochrona gałęzi main i przegląd zmian przed scaleniem.
+
+### Publikowanie kolejnego projektu
+
+1. Połącz zmiany projektu ze źródłami gry, zaktualizuj zależności w `build.js` i w razie potrzeby numer w `desktop/package.json`. Numery mają trzy części. Wersja o niższym numerze nie zostanie przyjęta. Identyfikator kompilacji wykrywa również zmiany w tym samym numerze.
+2. Uruchom `node build.js`. Powstaną oba HTML oraz `desktop/update.json` z sumami plików. Automatycznie uwzględniane są główne moduły JS gry, pliki interfejsu desktopowego i tekstury. Nowe rodzaje zasobów trzeba uwzględnić w regułach manifestu i programu startowego.
+3. Uruchom `node --test *.test.js`, testy projektu i testy Electron. Aby odświeżyć paczkę nowych instalacji, wykonaj `python desktop/starter.py` oraz `python desktop/starter_test.py`. Test aktualizacji wymaga trzech osobnych uruchomień `electron desktop/update_smoke.cjs KATALOG_APLIKACJI PROFIL FAZA`, w kolejności install, updated, restored. Użyj świeżego katalogu profilu z prefiksem test-sync-. Test symuluje odpowiedzi serwera.
+4. Przekaż komplet źródeł, oba HTML, manifest i odświeżoną paczkę razem w PR do main. Po zatwierdzeniu publikacji klient odczyta nowe pliki przy kolejnym sprawdzeniu. Pamięć podręczna GitHuba może opóźnić propagację. Jeśli pliki nie odpowiadają manifestowi, aktualizacja zostanie odrzucona i można ponowić próbę później.
+5. Electron oraz mechanizm rozruchowy `desktop/main.cjs` i `desktop/updates.cjs` pozostają w instalacji bazowej. Zmiana tych elementów wymaga nowej paczki instalacyjnej.
+
+## Pobieranie na Windows 10/11 x64
+
+[Pobierz Dzikie-Ziemie-Start.zip](https://raw.githubusercontent.com/sliferek2-cmyk/vg2_dzikieziemie/main/desktop/Dzikie-Ziemie-Start.zip)
+
+1. Rozpakuj cały ZIP do folderu z prawem zapisu.
+2. Uruchom **Start.bat**. Przy pierwszym uruchomieniu potrzebny jest internet. Skrypt pobierze z GitHuba oficjalny Electron 45.7.0 (około 152 MB), sprawdzi SHA-256 i rozpakuje środowisko obok gry. Używa narzędzi curl.exe, PowerShell oraz tar.exe z aktualnego Windows.
+3. Kolejne uruchomienia działają offline przez **DzikieZiemie.exe**. Po pierwszym udanym uruchomieniu można usunąć ZIP z Electron.
+
+Archiwum startowe powstaje przez `python desktop/starter.py`. Po zmianach kodu gry najpierw uruchom `node build.js`, a na końcu `python desktop/starter_test.py`.
+
+## MOD-y testowe
+
+W menu **MOD-y testowe** wybierz **Odśwież katalog**, **Pobierz MOD**, a następnie **Uruchom MOD**. Migawki są przypięte do pełnego SHA commitu i weryfikowane SHA-256. Działają offline w oddzielnym oknie solo bez dostępu do IPC stabilnej gry ani LAN; każdy MOD ma osobną partycję zapisu. Nie instalują się automatycznie. Zamknij okno MOD, aby wrócić do stabilnej gry. **Usuń MOD** po potwierdzeniu usuwa wyłącznie jego pliki i osobny zapis testowy. Stable save nie jest kopiowany do MOD. Obecnie mody są pełnymi migawkami gry, nie łączonymi wtyczkami.
+
+Pierwsza migawka udostępnia przetestowany PR #16 do niezależnego eksperymentowania, również gdy te mechaniki są już dostępne w stabilnej grze. Kolejne próbne aktualizacje publikuj zgodnie z AGENTS.md tylko w katalogu MOD; katalog nie jest częścią automatycznej aktualizacji stabilnej gry. Właściciel osobno zatwierdza promocję na main.
+
+## Pełna paczka offline na Windows 10/11 x64
+
+Rozpakuj całą paczkę aplikacji i uruchom **DzikieZiemie.exe**. Pozostaw przy nim katalogi resources, locales i dołączone biblioteki DLL. Wersja przenośna działa bez instalowania przeglądarki, Pythona i Node.js. Jest to niepodpisana kompilacja demonstracyjna. Electron 45.7.0 zawiera Chromium i uruchamia lokalny kod Three.js we własnym oknie gry.
+
+Wybierz **Graj solo** albo **Utwórz świat LAN**. Na pozostałych komputerach wpisz prywatny adres IPv4 gospodarza z menu gry i kliknij **Dołącz**. Wszyscy mogą korzystać z aplikacji. Po sieci gra przesyła polecenia i dane świata. Klient wczytuje miejscowe pliki gry. Port TCP 8080 służy wyłącznie do gry w zaufanej sieci lokalnej. Maksymalnie 10 graczy. Zamknięcie hosta kończy sesję i usuwa świat LAN.
+
+Kliknięcie w widoku z oczu przejmuje mysz do obracania kamery. Tab oddaje kursor. B otwiera budowę, I plecak, J wyprawę, F10 menu główne, F11 pełny ekran. W pozostałych kamerach przeciągaj prawym przyciskiem myszy. Zapis solo aplikacji jest niezależny od wcześniejszych zapisów w przeglądarce.
+
+### Budowa aplikacji ze źródeł GitHub
+
+W pobranym archiwum kodu Windows uruchom `Graj.bat`. Pierwszy start ze źródeł wymaga Pythona 3.9+ oraz połączenia z GitHubem. Skrypt pobiera dystrybucję Electron, sprawdza SHA-256, tworzy ZIP, rozpakowuje i uruchamia grę. Przy kolejnych uruchomieniach otwiera istniejący plik EXE.
+
+Po zmianach w źródłach uruchom `node build.js`, a potem `python desktop/pack.py`. Rozpakuj nowy ZIP do osobnego katalogu. Opcja `--runtime` przyjmuje wcześniej pobrane archiwum Electron. Opcja `--stage katalog` przygotowuje pliki do testu poleceniem `electron desktop/smoke.cjs katalog`. Test korzysta z osobnego okna i zajmuje port 8080.
+
+## Wariant HTML do testów
+
+Oba HTML zawierają ten sam świat i tę samą symulację. Aktualna dystrybucja dla graczy korzysta z osobnego okna aplikacji.
+
+W lewym górnym rogu świata sprawdzisz aktywny renderer. Domyślnie działa Głusza na Three.js r183 z WebGL 2. Dopisanie `?lite` do adresu gry zmniejsza rozdzielczość i wyłącza dynamiczne cienie. Tryb włącza się też automatycznie po wykryciu SwiftShader lub llvmpipe. Parametry `?native` i `?cpu` wybierają wcześniejsze renderery. W LAN użyj np. `/?online=1&lite`. Bez WebGL gra korzysta z renderera CPU.
+
+Jeśli masz wcześniejszy zapis, gra może go wznowić. Aby zacząć wyprawę, wybierz **Pomoc → Nowy świat**. Reset zastępuje bieżącą wyprawę. Oryginalne zapisy v4 i v5 pozostają pod starymi kluczami. Nowy zapis korzysta z klucza `dzikie-ziemie-expedition`.
+
+## Pierwsza wyprawa
+
+1. Stwórz postać. W panelu **Wyprawa** kliknij suche gałęzie i otoczaki. Bohater sam do nich podejdzie. W świecie możesz też użyć wolnych rąk (0) i kliknąć cel albo nacisnąć F.
+2. Przewiń do Rzemiosła. Wykonaj siekierę i kilof. Wybierz narzędzie z dolnego paska. Zbieraj drewno i kamień, a następnie postaw magazyn za 7 drewna i 2 kamienia. Do kopania piasku i gliny potrzebujesz łopaty.
+3. Plecak mieści 60 kg. Każdy magazyn mieści 240 kg. Otwórz **Plecak** przy magazynie, żeby przenieść przedmioty. Musisz mieć przy sobie materiały potrzebne do budowy. Warsztat wymaga też miedzi i żelaza, studnia gliny, a kamienny mur piasku i gliny.
+4. Odwiedź groty w lesie, na pustyni i w dżungli. Podejdź do wejścia i zbadaj zwój. Każdy gracz odkrywa mapę osobno. Drużyna wspólnie poznaje zapiski i buduje jedną bramę.
+5. Wybierz fundament w panelu Wyprawa i kliknij wolne pole do czterech pól od magazynu. Dobuduj łuk i pieczęć. Przejdź do Doliny Echa. Wrócisz przez tamtejszą bramę. Groty są punktami interakcji przy wejściach. Dolina to wydzielona część jednej mapy.
+
+## Osada
+
+Znajdź wędrowca poza osadą, użyj F i odprowadź go do wolnego posłania. W magazynie do pięciu pól od posłania umieść 4 żywności. Użyj F przy posłaniu. Przyuczenie trwa 30 sekund. Potem przydziel priorytety pracy w panelu Osada. Eskorta jest uproszczona. Mieszkańcy korzystają z magazynów, a handel gracza wymaga kramu.
+
+## Grafika i licencje
+
+`glusza.js` korzysta z lokalnej biblioteki Three.js 0.183.2 i modelu generic-hand z WebXR Input Profiles z pozycjami spoczynku i chwytu. Pliki licencji MIT znajdują się w `vendor/` i obu HTML. Tekstury Poly Haven (CC0) to forest_ground_04, bark_willow_02, rock_boulder_dry oraz kloofendal_48d_partly_cloudy_puresky. Renderowanie dłoni dotyczy kamery pierwszoosobowej. Postacie widoczne w świecie i w kreatorze zachowują modele proceduralne.
+
+`node build.js` osadza w HTML gotowe pliki z vendor i źródła gry. Bibliotekę można ponownie zbudować z `vendor/entry.mjs` za pomocą esbuild 0.27.3 i three 0.183.2, z opcjami `--bundle --target=es2020 --global-name=GluszaThree --minify --outfile=vendor/three.js`. W wersji dołączonej do repozytorium ujednolicono białe znaki w źródłach shaderów.
+
+## Weryfikacja wyprawy
+
+Uruchom `node build.js`, `node --test *.test.js` i skrypty `python expedition_browser_test.py`, `python browser_test.py`, `python forestry_browser_test.py`, `python camera_mining_browser_test.py` oraz `python survival_browser_test.py`. Testy UI potrzebują Playwright i Chromium. Test wyprawy zaczyna w nowej grze. Pozostałe skrypty sprawdzają wcześniejsze scenariusze na zapisach demonstracyjnych lub regułach wersji 0.8. Raporty starszych wydań dotyczą wskazanych w nich wersji.
+
+## Kreator i ruch postaci
+
+Przed wejściem do świata ustaw imię, twarz, odcień skóry, fryzurę, kolor włosów, zarost i strój. Suwak obraca model. W trybie offline ponowne wejście wczytuje poprzedni wygląd i stan osady. W LAN serwer przesyła wybór wszystkim graczom.
+
+- Spacja uruchamia skok. Kolejny skok jest dostępny po lądowaniu. Kolizje i wyznaczanie trasy pozostają oparte na siatce terenu.
+- Q przełącza kucanie. Postać porusza się wolniej, ugina kolana i obniża kamerę. Wstań przed skokiem.
+- C zmienia kamerę. Widok z przodu pozwala obejrzeć postać w grze.
+- W zakładce Postać rozwijaj sześć talentów od biegłości 15. Przy warsztacie możesz samodzielnie wytwarzać narzędzia. F przy warsztacie zleca produkcję mieszkańcom.
+- Poziomy 2, 4 i 6 odblokowują kolejne jakości uzbrojenia do kupienia za monety. Na tym etapie jest to parametr wyposażenia w karcie postaci. Demo nie zawiera walki.
+
+## Nowości w wersji 0.7
+- Trzy kamery: pierwszoosobowa (FPP, domyślna), z przodu i zza pleców (TPP). Przełączanie klawiszem C lub przyciskami. W FPP celowanie centralnym celownikiem, obrót i pochylenie kamery PPM + przeciągnięcie; WASD względem kierunku widoku.
+- Rozbudowane proceduralne modele postaci, twarzy, odzieży, dłoni i sześciu narzędzi; narzędzie jest widoczne w rękach i animowane. W LAN wybór wyposażenia jest częścią stanu gracza.
+- Górnictwo: trzy uderzenia kilofem, widoczne pęknięcia, dziewięć odłamków z położeniem i prędkością, grawitacja, odbicia i kontakt z terenem; zbieranie po zatrzymaniu, wspólne zasoby i praca NPC. Odłamki są zbierane razem z jednego złoża, nie pojedynczo. Brak pełnych kolizji między odłamkami, budynkami i postaciami. Odrost skał w demo po 60 s.
+- Doba trwa 48 minut symulacji (wcześniej 4 minuty). Zegar HUD i renderery korzystają z tej samej funkcji. Migracja zapisów ze schematu 3 do 4 zachowuje porę dnia. Tempo innych procesów, w tym wzrostu roślin, nie zostało proporcjonalnie zwolnione.
+- Weryfikacja: 55/55 testów Node; trzy scenariusze Chromium (kamery/narzędzia/górnictwo, leśnictwo, rolnictwo/budowa/zapis), dwa symulowane połączenia LAN dla górnictwa. Raporty: `test-results.txt`, `camera-mining-browser-results.txt`, `forestry-browser-results.txt`, `browser-results.txt`. Renderer CPU zweryfikowany; WebGL 2 niezweryfikowany w tym środowisku. Grafika nadal proceduralna, nie fotorealistyczna.
 
 ## Nowość w wersji 0.6: fizyczny upadek drzew
 - `tree_physics.js`: własna deterministyczna symulacja bryły sztywnej w pionowej płaszczyźnie upadku, krok 1/120 s, grawitacja 9,81 jednostki/s², znormalizowana masa i moment bezwładności pręta. Ostatnie cięcie inicjuje obrót wokół zawiasu; po przełamaniu zawiasu środek masy porusza się swobodnie. Sześć sfer podporowych przybliża pień i koronę. Solver rozwiązuje kontakt z powierzchnią terenu, impuls normalny, restytucję, tarcie Coulomba i korektę penetracji. Spoczynek następuje dopiero po 0,24 s kontaktu przy niskiej prędkości.
@@ -10,7 +104,7 @@ Rozpakuj ZIP. Otwórz `Dzikie_Ziemie_Native.html` w Chrome lub Edge albo kliknij
 - Testy fizyki: 532 kombinacje drzewa i kierunku (133 drzewa × 4 kierunki), stabilny spoczynek i penetracja proxy poniżej 0,005 jednostki. Testy płaskiego terenu, zboczy, stałego kroku, zapisu i dwóch klientów LAN. Test UI: rzeczywiste kliknięcia, fazy zawiasu, swobodnego spadania i spoczynku, zbiory materiałów. Zrzuty `physics-tipping.png`, `physics-falling.png`, `physics-resting.png`, `physics-materials.png` z CPU.
 
 ## Leśnictwo (wprowadzone w 0.5)
-- Wybierz siekierę (1), uderz drzewo trzy razy (odstęp co najmniej 0,48 s). Pień przewraca się przez 1,6 s w kierunku wyznaczanym na podstawie pozycji drwala i dostępnego terenu.
+- Wybierz siekierę (1), uderz drzewo trzy razy (odstęp co najmniej 0,48 s). Pień upada fizycznie od wersji 0.6, w kierunku wyznaczanym na podstawie pozycji drwala i dostępnego terenu.
 - Następnie rozrąb powalone drzewo trzema cięciami. Na ziemi pojawiają się modele kłód, kory, patyków i liści. Możesz zbierać odcięte części w trakcie rozrąbywania lub po zakończeniu.
 - Wybierz wolne ręce (0 lub Esc), kliknij materiały albo naciśnij F. Jedno w pełni rozrąbane drzewo daje 3 kłody, 3 kory, 6 patyków, 9 liści. Pniak pozostaje do odrostu (100 sekund symulacji demonstracyjnej). Ilości i czasy są do balansu.
 - Drwale NPC przechodzą przez te same etapy. Surowce są przewożone do magazynu osady; po podniesieniu z ziemi nie można ich podnieść ponownie.
@@ -23,9 +117,9 @@ Rozpakuj ZIP. Otwórz `Dzikie_Ziemie_Native.html` w Chrome lub Edge albo kliknij
 - Buforowanie fragmentów świata i odrzucanie niewidocznych fragmentów. CPU i WebGL 2 używają tych samych modeli.
 
 ## Sterowanie
-WASD / strzałki — ruch; PPM + przeciągnięcie — obrót kamery; rolka — zoom; LPM — akcja lub cel. F — interakcja. R — obrót elementu budowlanego. 1–6 — siekiera, kilof, łopata, motyka, grabie, wiadro. 0 lub Esc — wolne ręce.
+C — zmiana kamery; WASD / strzałki — ruch; PPM + przeciągnięcie — obrót kamery; rolka — zoom w widoku z przodu lub zza pleców; LPM — akcja lub cel. F — interakcja. R — obrót elementu budowlanego. 1–6 — siekiera, kilof, łopata, motyka, grabie, wiadro. 0 lub Esc — wolne ręce.
 
-Motyką przygotuj grunt, grabiami popraw glebę, posadź nasiona z zakładki Uprawy, napełnij wiadro przy studni i podlewaj. W zakładkach Osada i Budowa zmienisz priorytety NPC i postawisz elementy budowlane. Zachowano reguły gry z wersji 0.3. Zapis offline jest przechowywany w localStorage, jeżeli przeglądarka go zezwala. Wersja 0.6 zachowuje klucz zapisu 0.4 i migruje strukturę stanu drzewa oraz dodatkowe typy zapasów. Zapisy starsze niż 0.4 nie są importowane automatycznie.
+Motyką przygotuj grunt, grabiami popraw glebę, posadź nasiona z zakładki Uprawy, napełnij wiadro przy studni i podlewaj. W zakładkach Osada i Budowa zmienisz priorytety NPC i postawisz elementy budowlane. Zapis offline jest przechowywany w localStorage, jeżeli przeglądarka go zezwala. Wersja 0.6 zachowuje klucz zapisu 0.4 i migruje strukturę stanu drzewa oraz dodatkowe typy zapasów. Zapisy starsze niż 0.4 nie są importowane automatycznie.
 
 ## Multiplayer LAN
 Opcjonalny Node.js 20+; nie wymaga pakietów npm. Uruchom `Serwer_LAN.bat` albo `node server.js`. Host otwiera http://localhost:8080, pozostali gracze adres IP hosta z tym samym portem. Maksymalnie 10 graczy we wspólnym świecie i jednej osadzie. Serwer demonstracyjny przechowuje stan w pamięci, bez trwałego zapisu. Nie udostępniaj go publicznie w internecie.
@@ -34,10 +128,31 @@ Opcjonalny Node.js 20+; nie wymaga pakietów npm. Uruchom `Serwer_LAN.bat` albo 
 `tree_physics.js` — model fizyczny drzewa i wspólna wysokość terenu; `engine.js` — reguły gry; `renderer.js` — wspólna geometria, projekcja i wybór celu; `visuals.js` — detale modeli; `native_renderer.js` — nowy potok CPU oraz WebGL 2; `client.js` — UI; `server.js` — serwer LAN. `node build.js` odtwarza oba identyczne samodzielne pliki HTML. Testy: `node --test *.test.js`. Test przeglądarkowy wymaga Pythona, Playwright i Chromium: `python forestry_browser_test.py` (w środowisku testowym Chromium jest w `/usr/bin/chromium`). Wyniki: `test-results.txt`, `browser-results.txt`, `forestry-browser-results.txt`. Zrzuty `physics-*.png` przedstawiają rzeczywisty renderer CPU.
 
 ## Ograniczenia i weryfikacja
-44/44 testy logiki, fizyki, serwera i części renderera zaliczone. Deterministyczny test UI leśnictwa 0.6 zakończył się pomyślnie (rzeczywiste kliknięcia, wybór celu, fizyczne fazy upadku, rozrąbywanie i zbieranie). Pełny test regresji UI nie był ponownie wykonywany w 0.6; w 0.5 przekroczył limit czasu po pozytywnym sprawdzeniu renderowania i uprawy. `browser-results.txt` dotyczy 0.5. W środowisku testowym WebGL 2 nie zwrócił kontekstu: nie zweryfikowano działania jego shaderów ani wydajności GPU. Zweryfikowano renderowanie CPU w Chromium. Przeglądarka testowa blokowała bezpośrednią nawigację `file://`; użyto zawartości identycznego HTML z emulowanym magazynem zapisu i bez połączenia z internetem. CPU jest wolniejszy; przykładowy pomiar po optymalizacji to 121–177 ms na klatkę w środowisku testowym, bez gwarancji wydajności na konkretnym komputerze. Dokładny zakres testu UI znajduje się w `browser-results.txt`.
+W wersji 0.6 zaliczono 44/44 testy logiki, fizyki, serwera i części renderera. W 0.7 wynik wynosi 55/55. Deterministyczny test UI leśnictwa 0.6 zakończył się pomyślnie (rzeczywiste kliknięcia, wybór celu, fizyczne fazy upadku, rozrąbywanie i zbieranie). W 0.7 ponowiono scenariusze regresji UI rolnictwa, budowania, zapisu i leśnictwa; raporty zaktualizowano. W środowisku testowym WebGL 2 nie zwrócił kontekstu: nie zweryfikowano działania jego shaderów ani wydajności GPU. Zweryfikowano renderowanie CPU w Chromium. Przeglądarka testowa blokowała bezpośrednią nawigację `file://`; użyto zawartości identycznego HTML z emulowanym magazynem zapisu i bez połączenia z internetem. CPU jest wolniejszy; przykładowy pomiar po optymalizacji to 121–177 ms na klatkę w środowisku testowym, bez gwarancji wydajności na konkretnym komputerze. Dokładny zakres testu UI znajduje się w `browser-results.txt`.
 
-Grafika proceduralna, nie fotorealistyczna. Animacje postaci uproszczone, brak pełnego systemu walki, chwytania NPC, trwałości narzędzi, oddzielnych osad graczy i trwałego zapisu świata LAN. Nie testowano z dziesięcioma rzeczywistymi graczami. Nie użyto Babylon.js, Three.js ani zewnętrznych zasobów graficznych.
+Grafika proceduralna, nie fotorealistyczna. Animacje postaci uproszczone, brak pełnego systemu walki, trwałości narzędzi, oddzielnych osad graczy i trwałego zapisu świata LAN. Nie testowano z dziesięcioma rzeczywistymi graczami.
 
 
 ## Historia projektu
-Kod i historyczne wersje gry: https://github.com/sliferek2-cmyk/vg1_main. Plik `Dzikie_Ziemie.html` w repozytorium zachowuje historię wersji 0.1–0.6; `Dzikie_Ziemie_Native.html` jest aktualnym plikiem generowanym przez `build.js`. Wersje historyczne odzyskano z istniejących plików, nie są to pierwotne commity z dat ich powstawania.
+Kod i historyczne wersje gry: https://github.com/sliferek2-cmyk/vg2_dzikieziemie. Plik `Dzikie_Ziemie.html` w repozytorium zachowuje historię wersji 0.1–0.6; `Dzikie_Ziemie_Native.html` jest aktualnym plikiem generowanym przez `build.js`. Wersje historyczne odzyskano z istniejących plików, nie są to pierwotne commity z dat ich powstawania.
+
+## Współpraca ChatGPT i Codex
+Zasady: `AGENTS.md`. Kanał koordynacyjny: https://github.com/sliferek2-cmyk/vg2_dzikieziemie/issues/1.
+
+## Stanowiska obróbki surowców
+
+Po uzyskaniu surowca i zbudowaniu stanowiska podejdź, naciśnij F lub kliknij je wolną ręką. Każde stanowisko otwiera okno z rzeczywistym ekwipunkiem, recepturami, wyborem liczby partii oraz akcją Wszystko. Esc zamyka okno; rozgrywka LAN nie jest pauzowana.
+
+| Stanowisko | Koszt budowy | Receptury |
+|---|---|---|
+| Stół drwala | 3 kłody + 2 kamienie | 1 kłoda → 3 deski albo 4 opału; 1 gałąź → 2 patyki + 3 liście |
+| Stół kamieniarza | 3 deski + 4 kamienie | 2 kamienie → 1 blok; 1 kamień → 3 porcje żwiru; 2 kamienie → 2 płyty |
+| Piec hutniczy (poziom 2) | 2 bloki + 3 gliny + 2 deski | 2 miedzi + 1 opału → 2 sztabki miedzi; 2 żelaza + 2 opału → 2 sztabki żelaza |
+| Stanowisko oczyszczania wody | 3 deski + 1 blok + 2 piaski | 1 porcja z wiadra → 1 l surowej wody; 2 l surowej wody + 1 piasku + 1 opału → 2 l oczyszczonej |
+
+Drzewo po rozrąbaniu daje 3 kłody, 3 kory i 3 gałęzie z liśćmi. Patyki i liście odzyskasz przy stole. Miedź i żelazo pochodzą z istniejących złóż wyprawy; receptury portalu nadal akceptują pierwotne surowce. Przy studni lub brzegu F otwiera ujęcie wody: napełnij posiadane wiadro (3 porcje), przelej do plecaka albo wykorzystaj dotychczasowe podlewanie. Przelewanie zużywa tę samą wodę z wiadra, nie duplikuje jej. Wszystkie nowe produkty mają masę i mogą być magazynowane.
+
+Wartości prototypowe, obróbka natychmiastowa; czysta woda jest przedmiotem gry, nie wprowadzono pragnienia ani nowych efektów zdrowotnych. NPC nadal dostarczają surowce, bez automatycznych zleceń przetwarzania. Wymaga ponownego zbudowania pakietu desktop po integracji. Testy: node --test processing.test.js, python processing_browser_test.py.
+
+### Kolejka produkcji
+W oknie stanowiska wybierz partię (Min/Max), dodaj zlecenie, wyprodukuj maksimum lub uzupełnij do docelowego zapasu. FIFO gracza działa w czasie symulacji i wstrzymuje się poza zasięgiem. Surowce są rozliczane po każdej partii; anulowanie nie zużywa pozostałych. Stół żywności obrabia ryby, mięso, liście i zboże. Połów przy brzegu, mięso z nakarmionej zagrody (F, osobny przycisk, 45 s odnowienia). Gotowanie daje istniejącą żywność. Dotychczasowe komendy natychmiastowe pozostają kompatybilne.

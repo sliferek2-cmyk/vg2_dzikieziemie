@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "mods": [
+    {
+      "id": "production-pr16",
+      "title": "Produkcja czasowa — test PR #16",
+      "description": "Niezależna migawka kolejki FIFO, obróbki surowców i żywności. Tryb solo, oddzielny zapis; nie zmienia stabilnej gry.",
+      "commit": "80428cff3fb32f2b38c5c1475f71f1cdadfbfff3",
+      "sha256": "8dbcf9e5742949d8e374f7466d55318f456ca67abac9c795d7a7d69c8758b2a1"
+    }
+  ]
+}
