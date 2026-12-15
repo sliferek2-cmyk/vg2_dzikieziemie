@@ -196,3 +196,7 @@ Kontrakt rozgrywki:
 - napotkany NPC poza obozem → schwytanie → eskorta → przygotowane posłanie + 4 żywności z pobliskiego magazynu → 30 s przyuczenia → aktywny mieszkaniec z zawodem/predyspozycją;
 - w wersji 0.8 pojmanie następuje przez F; docelowo wymagane walka, obezwładnianie, kontrola eskorty i ucieczki; stawki, masy i czas przyuczenia podlegają balansowi; oddzielne frakcje i rozbudowana symulacja mieszkańców pozostają przyszłymi zadaniami.
 - Serwer autorytatywny zabezpiecza transfery oraz unikalność NPC. Zasady obowiązują offline i LAN. Współpraca z Codex: issue #1, osobne gałęzie i PR, integracja źródeł przed odtworzeniem HTML.
+
+
+### Prototyp W-04 — klimat demonstracyjny
+Fazy 300 s: lato/słońce/dzień → jesień/deszcz/noc → zima/śnieg/dzień → wiosna/wiatr/noc. Cykl 1200 s. Doba 600 s. Zegar i lokalne warunki wynikają z czasu symulacji, wspólnego w LAN. Śnieg narasta i topnieje przez 75 s w lesie; zmienia materiały gruntu i roślin, ruch oraz wzrost upraw, bez modyfikowania wysokości/kolizji. Pustynia i dżungla mają inne warunki zimowe. Parametry próbne, nie docelowy balans.

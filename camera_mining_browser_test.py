@@ -20,7 +20,7 @@ def run():
         page.set_content(html.replace('<head>', '<head>' + shim, 1), wait_until='domcontentloaded')
         page.wait_for_function('typeof view!=="undefined" && me()')
         page.evaluate("state=G.createWorld({demo:true});G.join(state,playerId,'Tester');view.dirty=true;refresh(true)")
-        page.evaluate("state.time=600;state.weatherIndex=Math.floor(state.time/38);state.weather='sun';me().x=17;me().y=13;me().path=[];view.yaw=0;heading=Math.PI;view.dirty=true")
+        page.evaluate("state.time=150;G.syncClimate(state,false);me().x=17;me().y=13;me().path=[];view.yaw=0;heading=Math.PI;view.dirty=true")
 
         def advance(seconds=0):
             """Advance the authoritative clock and draw the actual game canvas."""

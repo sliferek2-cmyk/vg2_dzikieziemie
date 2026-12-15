@@ -1,5 +1,21 @@
 # Dzikie Ziemie 0.8 — Przetrwanie, magazyny i zdobywanie mieszkańców
 
+## Pogoda i pory roku — tryb próbny
+Wszystkie zmiany liczy autorytatywny zegar symulacji (offline lub wspólny świat LAN). Każda faza trwa 300 s aktywnej symulacji. Doba ma 600 s; fazy powtarzają się po 20 min.
+
+| Czas od startu | Pora roku | Pogoda globalna | Dzień/noc |
+|---|---|---|---|
+| 0–5 min | Lato | Słońce | Dzień |
+| 5–10 min | Jesień | Deszcz | Noc |
+| 10–15 min | Zima | Śnieg | Dzień |
+| 15–20 min | Wiosna | Silny wiatr | Noc |
+
+- W lesie śnieg narasta do pełnej pokrywy przez 75 s, a wiosną topnieje przez 75 s. Kolor ziemi, traw i koron oraz minimapa zmieniają się sezonowo. Woda nie zamarza; geometrii i kolizji gruntu nie zmieniamy. Pustynia i dżungla pozostają ciepłe: zimą zamiast śniegu lokalny wiatr/deszcz.
+- Śnieg spowalnia pieszy ruch i NPC maksymalnie o 35%, deszcz o 15%, silny wiatr o 10%. Dach osłania od opadów i wiatru; podłoga usuwa karę gruntową. Mróz zatrzymuje wzrost roślin, noc spowalnia go, deszcz nawadnia, wiatr zwiększa parowanie, topnienie oddaje wilgoć do gleby. Nie ma jeszcze hipotermii, obrażeń, poślizgu, zamarzania wody, śniegu na dachach ani fizycznego uginania drzew.
+- HUD pokazuje lokalne warunki, temperaturę, pokrywę śniegu i odliczanie. Opady/wiatr to animacja ekranowa, teren i roślinność są barwione w rzeczywistej geometrii CPU/WebGL 2; brak zasobów z sieci.
+- Zapisy nie tracą czasu, ekwipunku ani budynków. Przy wczytaniu sezon jest ponownie wyliczany z zachowanego czasu; stary 48-minutowy zegar zostaje zastąpiony cyklem testowym. Wstrzymana symulacja nie odlicza czasu offline. Parametry w climate.js są do balansu.
+- Testy: node --test climate.test.js oraz python climate_browser_test.py (CPU); opcjonalnie python climate_browser_test.py --gpu (WebGL 2, SwiftShader). Szczegóły rzeczywiście wykonanej weryfikacji w opisie PR.
+
 ## Uruchomienie
 Rozpakuj ZIP. Otwórz `Dzikie_Ziemie_Native.html` w Chrome lub Edge albo kliknij `Graj.bat` (Windows). Gra nie potrzebuje połączenia z internetem, npm ani gotowego silnika graficznego. Wybiera własny renderer WebGL 2, gdy przeglądarka go obsługuje, lub własny renderer CPU. Etykieta u góry ekranu pokazuje faktyczny tryb. Parametr `?cpu=1` wymusza CPU.
 
@@ -16,7 +32,7 @@ Rozpakuj ZIP. Otwórz `Dzikie_Ziemie_Native.html` w Chrome lub Edge albo kliknij
 - Trzy kamery: pierwszoosobowa (FPP, domyślna), z przodu i zza pleców (TPP). Przełączanie klawiszem C lub przyciskami. W FPP celowanie centralnym celownikiem, obrót i pochylenie kamery PPM + przeciągnięcie; WASD względem kierunku widoku.
 - Rozbudowane proceduralne modele postaci, twarzy, odzieży, dłoni i sześciu narzędzi; narzędzie jest widoczne w rękach i animowane. W LAN wybór wyposażenia jest częścią stanu gracza.
 - Górnictwo: trzy uderzenia kilofem, widoczne pęknięcia, dziewięć odłamków z położeniem i prędkością, grawitacja, odbicia i kontakt z terenem; zbieranie po zatrzymaniu, wspólne zasoby i praca NPC. Odłamki są zbierane razem z jednego złoża, nie pojedynczo. Brak pełnych kolizji między odłamkami, budynkami i postaciami. Odrost skał w demo po 60 s.
-- Doba trwa 48 minut symulacji (wcześniej 4 minuty). Zegar HUD i renderery korzystają z tej samej funkcji. Migracja zapisów ze schematu 3 do 4 zachowuje porę dnia. Tempo innych procesów, w tym wzrostu roślin, nie zostało proporcjonalnie zwolnione.
+- W v0.7 doba trwała 48 minut symulacji (wcześniej 4 minuty); aktualny test klimatu zastępuje ją dobą 10-minutową. Zegar HUD i renderery korzystają z tej samej funkcji. Migracja zapisów ze schematu 3 do 4 zachowuje porę dnia. Tempo innych procesów, w tym wzrostu roślin, nie zostało proporcjonalnie zwolnione.
 - Weryfikacja: 55/55 testów Node; trzy scenariusze Chromium (kamery/narzędzia/górnictwo, leśnictwo, rolnictwo/budowa/zapis), dwa symulowane połączenia LAN dla górnictwa. Raporty: `test-results.txt`, `camera-mining-browser-results.txt`, `forestry-browser-results.txt`, `browser-results.txt`. Renderer CPU zweryfikowany; WebGL 2 niezweryfikowany w tym środowisku. Grafika nadal proceduralna, nie fotorealistyczna.
 
 ## Nowość w wersji 0.6: fizyczny upadek drzew
