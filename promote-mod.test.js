@@ -135,3 +135,34 @@ test('seal rejects modifications to staged source and unexpected tracked source 
  git(f.root,['add','server.js']);
  assert.throws(()=>P.seal(f.root,p,path.join(f.temp,'x.bundle')),/indeks/);
 });
+
+test('test-only policy blocks explicit flags, invalid flags, descendants and retired snapshots',t=>{
+ const f=fixture(t),r=f.root;
+ const catalog=JSON.parse(blob(r,f.base,'desktop/mods.json'));
+ catalog.mods[0].testOnly=true;put(r,'desktop/mods.json',JSON.stringify(catalog));
+ const blockedBase=commit(r,'test-only policy');
+ assert.throws(()=>P.inspect(r,blockedBase,'sample',f.snapshot),/wyłącznie testowy/);
+ assert.equal(P.list(r,blockedBase)[0].status,'test-only');
+ catalog.mods[0].testOnly=false;catalog.mods[0].promotable=false;
+ put(r,'desktop/mods.json',JSON.stringify(catalog));
+ const second=commit(r,'explicit veto');
+ assert.throws(()=>P.inspect(r,second,'sample',f.snapshot),/zabroniona/);
+ catalog.mods[0].promotable='false';put(r,'desktop/mods.json',JSON.stringify(catalog));
+ const malformed=commit(r,'malformed policy');
+ assert.throws(()=>P.inspect(r,malformed,'sample',f.snapshot),/flaga polityki/);
+ delete catalog.mods[0].promotable;catalog.mods[0].testOnly=true;
+ git(r,['checkout','--detach',f.snapshot]);
+ put(r,'engine.js',fs.readFileSync(path.join(r,'engine.js'),'utf8')+'// derived test-only\n');
+ const derived=commit(r,'derived snapshot');
+ git(r,['checkout','main']);
+ catalog.mods.push({...f.meta,id:'derived',commit:derived,sha256:digest(blob(r,derived,GENERATED[1]))});
+ put(r,'desktop/mods.json',JSON.stringify(catalog));
+ const descendantBase=commit(r,'derived catalog entry');
+ assert.throws(()=>P.inspect(r,descendantBase,'derived',derived),/zabroniona/);
+ catalog.mods.shift();
+ put(r,'desktop/mods.json',JSON.stringify(catalog));
+ put(r,'desktop/mod-promotions.json',JSON.stringify({schema:1,promotions:[],blocked:[{commit:f.snapshot,reason:'Retired test-only revision'}]}));
+ const retired=commit(r,'retired test-only revision');
+ assert.throws(()=>P.inspect(r,retired,'derived',derived),/zabroniona/);
+ assert.equal(P.list(r,retired)[0].status,'test-only');
+});

@@ -1,0 +1,40 @@
+# Verify the catalogue-only addition against the unmodified stable Electron app.
+name: Weather MOD catalogue verification
+on:
+  push:
+    branches:
+      - chatgpt/katalog-mod-pogoda
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify the exact snapshot and all existing catalogue entries
+        run: |
+          node -e "const fs=require('node:fs'),cp=require('node:child_process'),crypto=require('node:crypto'),catalog=require('./desktop/mods.json'); const {validateCatalog}=require('./desktop/mods.cjs'); validateCatalog(catalog); for(const m of catalog.mods){const bytes=cp.execFileSync('git',['show',m.commit+':Dzikie_Ziemie_Native.html'],{maxBuffer:33554432}); if(crypto.createHash('sha256').update(bytes).digest('hex')!==m.sha256)throw Error('MOD hash mismatch'); if(m.id==='weather-time-pr22'){if(m.testOnly!==true||m.promotable!==false)throw Error('Weather MOD must be temporary'); fs.writeFileSync(process.env.RUNNER_TEMP+'/weather-snapshot.html',bytes);} console.log('Verified pinned MOD:',m.id,m.commit)}"
+          node build.js
+          git diff --exit-code -- Dzikie_Ziemie.html Dzikie_Ziemie_Native.html desktop/update.json
+      - name: Run existing stable Node, LAN, update and MOD regressions
+        run: node --test *.test.js
+      - name: Install Electron and its runtime dependencies
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          command -v xvfb-run || sudo apt-get install -y xvfb
+          npm install --prefix "$RUNNER_TEMP/electron" electron@45.7.0 --no-audit --no-fund
+      - name: Stage unchanged stable application
+        run: python desktop/pack.py --stage "$RUNNER_TEMP/stable-app"
+      - name: Verify actual Electron time MOD install, offline reload, removal and stable isolation
+        run: xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/weather_mod_smoke.cjs "$RUNNER_TEMP/stable-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-weather-mod" "$RUNNER_TEMP/weather-snapshot.html"

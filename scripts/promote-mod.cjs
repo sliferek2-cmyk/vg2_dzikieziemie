@@ -41,6 +41,7 @@ function history(bytes){
  for(const e of h.promotions){
   if(!e||typeof e.id!=='string'||!/^[a-z0-9][a-z0-9-]{0,47}$/.test(e.id)||!SHA.test(e.commit)||!SHA.test(e.base)||!SHA.test(e.sourceBase)||!(/^[a-f0-9]{64}$/.test(e.sha256))||typeof e.version!=='string'||!(/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(e.version)))throw Error('Niepoprawny wpis historii promocji.');
  }
+ if(h.blocked!==undefined&&(!Array.isArray(h.blocked)||h.blocked.some(e=>!e||typeof e.commit!=='string'||!SHA.test(e.commit)||typeof e.reason!=='string'||!e.reason.trim())))throw Error('Niepoprawna lista MOD tylko do testów.');
  if(new Set(h.promotions.map(e=>e.id+'--'+e.commit)).size!==h.promotions.length)throw Error('Powtórzony wpis historii promocji.');
  return h;
 }
@@ -89,15 +90,30 @@ function sourceBase(root,base,commit,h){
  }
  return best;
 }
+/** Treat explicit test-only metadata as a permanent promotion veto, including derived snapshots. */
+function restricted(entry){
+ for(const flag of ['testOnly','promotable'])if(Object.hasOwn(entry,flag)&&typeof entry[flag]!=='boolean')throw Error('Niepoprawna flaga polityki MOD: '+flag);
+ return entry.testOnly===true||entry.promotable===false;
+}
+/** Check catalog flags and retired test-only revisions recorded in the stable audit ledger. */
+function blocked(root,raw,h,commit){
+ const deny=new Set([...raw.mods.filter(restricted).map(m=>m.commit),...(h.blocked||[]).map(e=>e.commit)]);
+ for(const sha of deny){
+  if(sha===commit)return true;
+  if(spawnSync('git',['cat-file','-e',sha+'^{commit}'],{cwd:root}).status===0&&ancestor(root,sha,commit))return true;
+ }
+ return false;
+}
 /** Select exactly the catalogued SHA and authenticate its standalone HTML against the stable catalog. */
 function inspect(root,base,id,commit){
  exactSha(base);exactSha(commit);
- const entries=validateCatalog(JSON.parse(blob(root,base,CATALOG)));
+ const raw=JSON.parse(blob(root,base,CATALOG)),entries=validateCatalog(raw);
  const mod=entries.find(m=>m.id===id&&m.commit===commit);
  if(!mod)throw Error('Nie ma takiej rewizji MOD w katalogu stabilnym.');
+ const h=history(blob(root,base,HISTORY));
+ if(blocked(root,raw,h,commit))throw Error('MOD jest wyłącznie testowy (testOnly/promotable). Promocja zabroniona.');
  if(line(root,['rev-parse',commit+'^{commit}'])!==commit)throw Error('SHA nie wskazuje na commit.');
  if(digest(blob(root,commit,'Dzikie_Ziemie_Native.html'))!==mod.sha256)throw Error('Niezgodna suma SHA-256 MOD.');
- const h=history(blob(root,base,HISTORY));
  const pkg=JSON.parse(blob(root,base,PACKAGE));
  const result={base,id,commit,key:modKey(mod),sha256:mod.sha256,currentVersion:pkg.version};
  if(ancestor(root,commit,base)||h.promotions.some(e=>e.id===id&&e.commit===commit))return {...result,status:'already'};
@@ -109,6 +125,7 @@ function inspect(root,base,id,commit){
 /** Refuse dirty or unrelated checkouts before touching the index or files. */
 function clean(root,base){
  if(line(root,['rev-parse','HEAD'])!==exactSha(base))throw Error('HEAD różni się od zatwierdzonego main.');
+ if(line(root,['rev-parse','--is-shallow-repository'])==='true')throw Error('Promocja wymaga pełnej historii Git.');
  if(line(root,['status','--porcelain','--untracked-files=normal']))throw Error('Użyj czystej, roboczej kopii repozytorium.');
 }
 /** Apply the source patch with Git's three-way merge, retaining unrelated newer stable changes. */
@@ -224,9 +241,10 @@ function pushCandidate(root,base,candidate,branch,remote='origin'){
 /** Display catalog entries and integration status without making changes. */
 function list(root,base){
  const h=history(blob(root,base,HISTORY));
- return validateCatalog(JSON.parse(blob(root,base,CATALOG))).map(m=>{
+ const raw=JSON.parse(blob(root,base,CATALOG));
+ return validateCatalog(raw).map(m=>{
   const exists=spawnSync('git',['cat-file','-e',m.commit+'^{commit}'],{cwd:root}).status===0;
-  return {...m,status:h.promotions.some(e=>e.id===m.id&&e.commit===m.commit)||exists&&ancestor(root,m.commit,base)?'already':'test'};
+  return {...m,status:blocked(root,raw,h,m.commit)?'test-only':h.promotions.some(e=>e.id===m.id&&e.commit===m.commit)||exists&&ancestor(root,m.commit,base)?'already':'test'};
  });
 }
 /** CLI stages and verifies disposable checkouts; only the separate owner-approved CI job may publish. */
@@ -254,4 +272,4 @@ if(require.main===module){
  try{console.log(JSON.stringify(main(process.argv.slice(2)),null,2));}
  catch(e){console.error(e.message);process.exitCode=1;}
 }
-module.exports={git,line,exactSha,blob,ancestor,nextVersion,history,classify,changes,sourceDelta,sourceBase,inspect,clean,applySource,writeJson,prepare,verifyRelease,seal,verifyCandidate,verifySourceTree,authorized,remoteHead,pushCandidate,list,main,GENERATED};
+module.exports={git,line,exactSha,blob,ancestor,nextVersion,history,classify,changes,sourceDelta,sourceBase,restricted,blocked,inspect,clean,applySource,writeJson,prepare,verifyRelease,seal,verifyCandidate,verifySourceTree,authorized,remoteHead,pushCandidate,list,main,GENERATED};

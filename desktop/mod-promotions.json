@@ -1,4 +1,10 @@
 {
   "schema": 1,
-  "promotions": []
+  "promotions": [],
+  "blocked": [
+    {
+      "commit": "bdcfe590ed8ec9e255a543834e63b695a85a208d",
+      "reason": "PR #22: tymczasowy panel sterowania czasem; przyszła funkcja wyłącznie dla autoryzowanego administratora. Zakaz automatycznej promocji także po wycofaniu z katalogu."
+    }
+  ]
 }
