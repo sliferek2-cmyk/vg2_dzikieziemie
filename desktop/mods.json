@@ -36,6 +36,13 @@
       "revision": 1,
       "testOnly": true,
       "promotable": false
+    },
+    {
+      "id": "survival-hud-pr28",
+      "title": "Minimalistyczny HUD — test PR #28",
+      "description": "Pełnoekranowy świat 3D, dyskretny celownik bez przestrzennej ramki, kompaktowy hotbar, panel plecaka i wyprawy na żądanie. Tab/I — plecak, J — wyprawa, B — budowa. Samodzielna migawka solo offline z osobnym zapisem; stabilna gra bez zmian.",
+      "commit": "334eb8bae466f919c2525b2d3f24d1373e5c7d2e",
+      "sha256": "cc0f640741917bfcc9fd0ac72cb1b6718c07469e5189885180abd8ef4eb9c15b"
     }
   ]
 }
