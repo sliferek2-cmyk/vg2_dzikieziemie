@@ -119,6 +119,9 @@ async function openGame(){
    throw error;
   }
  });
+ const reports=require('./reports.cjs');
+ bind('report',data=>reports.report(app.getPath('documents'),data,updates.status().version));
+ bind('reports',async()=>require('electron').shell.openPath(await reports.directory(app.getPath('documents'))));
  bind('addresses',addresses);
  bind('mods',modAction);
  bind('updates',async(action,value)=>{

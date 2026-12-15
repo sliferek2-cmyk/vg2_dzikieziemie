@@ -1,4 +1,4 @@
-<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:"><title>Dzikie Ziemie</title>
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"><title>Dzikie Ziemie</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#f9edda;background:#101917;font:16px system-ui;overflow:hidden}
 canvas,.veil{position:absolute;inset:0;width:100%;height:100%}.veil{background:linear-gradient(90deg,#081311fa,#10201cda 32%,#0a1a1305 82%),linear-gradient(0deg,#071210c9,transparent 45%)}
@@ -17,13 +17,16 @@ label,footer,#info{font-size:13px;color:#d9cfba}label,div{display:flex;align-ite
 #modsDialog{color:#f9edda;background:#10201c;border:1px solid #caaf7480;border-radius:8px;width:min(620px,90vw);max-height:85vh;padding:24px;overflow:auto}
 #modsDialog::backdrop{background:#071312b8}#modsDialog h2{margin:0 0 12px;color:#edc584}#modsDialog p{font-size:14px;line-height:1.5;color:#e3ddcf}#modsDialog button{font-size:14px;padding:9px 12px}#modsDialog button:disabled{opacity:.5;cursor:default}
 #modsList{display:grid;gap:12px;margin:12px 0}#modsList article{border:1px solid #caaf745c;border-radius:6px;padding:12px}#modsList h3{margin:0;font:600 16px system-ui}#modsList small{color:#d9bd8f}#modsList .mod-actions{display:flex;justify-content:flex-start;flex-wrap:wrap}
-</style></head>
+main section{gap:8px}main section button{padding:10px 15px}
+main section .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-height:760px){main h1{font-size:56px;margin-top:9px}main h2{margin:6px 0 17px}main section button{padding:7px 12px}}
+</style><link rel="stylesheet" href="field.css"></head>
 <body><canvas></canvas><div class="veil"></div><main>
-<em>GŁUSZA　 /　 WYPRAWA</em><h1>Dzikie Ziemie</h1><h2>Zapomniane przejście</h2>
+<em><svg width="42" height="42" viewBox="0 0 48 48" fill="none" stroke="currentColor" style="vertical-align:middle;margin-right:14px" aria-hidden="true"><circle cx="24" cy="24" r="18"/><path d="M24 1L30 18 47 24 30 30 24 47 18 30 1 24 18 18Z"/><path d="M24 6L24 24 18 28Z M24 42V24L30 20Z" fill="currentColor"/></svg>GŁUSZA　 /　 WYPRAWA</em><h1>Dzikie Ziemie</h1><h2>Zapomniane przejście</h2>
 <section><button id="solo">Graj solo　→</button><button id="host">Utwórz świat LAN</button>
 <div><input aria-label="Adres IPv4 gospodarza" id="ip" placeholder="Adres IPv4 gospodarza"><button id="join">Dołącz</button></div>
 <label>Grafika<select id="quality"><option value="auto">Głusza · Auto</option><option value="lite">Głusza · Lekka</option><option value="native">Klasyczna · WebGL</option><option value="cpu">Klasyczna · CPU</option></select></label>
-<button id="quit">Wyjdź z gry</button><p id="info"></p></section></main>
+<div class="pair"><button id="library">Zapisy gry</button><button id="optionsBtn">Ustawienia</button></div><div class="pair"><button id="bugBtn">Zgłoś błąd</button><button id="quit">Wyjdź z gry</button></div><p id="info"></p></section></main>
 <section id="sync" aria-label="Aktualizacje gry">
 <small id="version">GITHUB　/　AKTUALIZACJE</small>
 <p role="status" id="syncStatus">Sprawdzam dostępne wersje…</p>
@@ -37,4 +40,4 @@ label,footer,#info{font-size:13px;color:#d9cfba}label,div{display:flex;align-ite
 <p>Dobrowolne migawki gry do wypróbowania. Każdy MOD działa solo, w osobnym oknie i z własnym zapisem. Nie zmienia stabilnej gry. Usunięcie MOD usuwa także jego testowy zapis. Aktualizacja kopiuje zapis do nowej, zgodnej rewizji; poprzednia pozostaje do powrotu. Aktualizuj po zamknięciu MOD-u.</p>
 <div><button id="refreshMods">Odśwież katalog</button><button id="closeMods">Zamknij</button></div>
 <p role="status" id="modsStatus"></p><section id="modsList" style="width:100%" aria-label="Dostępne i zainstalowane MOD-y"></section></dialog>
-<script src="../vendor/maps.js"></script><script src="menu.js"></script></body></html>
+<script src="../vendor/maps.js"></script><script src="field.js"></script><script src="menu.js"></script></body></html>

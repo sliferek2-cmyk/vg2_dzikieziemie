@@ -1,5 +1,16 @@
 # Dzikie Ziemie • Głusza i zapomniane przejście
 
+## Interfejs 0.11.0 · wersja do sprawdzenia
+
+W aplikacji otwórz **Ustawienia** lub **Zapisy gry**. W trakcie gry użyj **Menu · Esc**. Esc najpierw zamyka otwarty panel lub zwalnia kursor. W solo menu zatrzymuje świat. Sesja LAN trwa dalej i nie korzysta z lokalnych zapisów.
+
+- **Zapisz** aktualizuje bieżący świat. W **Zapisach gry** możesz zachować trzy osobne kopie dla każdego trybu solo. Wczytanie kopii przywraca postać i świat. Następny autozapis lub wyjście aktualizuje bieżący świat. Nadpisanie i usunięcie kopii wymaga potwierdzenia.
+- **Ogólne** obejmują częstotliwość autozapisu, kamerę początkową, minimapę, podpowiedzi i pauzę po opuszczeniu okna. **Grafika** zmienia jasność, kontrast, limit klatek i renderer. Wybór renderera działa przy kolejnym wejściu z menu głównego.
+- **Dźwięk** steruje wiatrem, sygnałami interfejsu i akcji oraz głośnością główną. **Sterowanie** obsługuje czułość myszy, odwrócenie osi Y i przypisywanie liter. Pozostałe skróty są stałe. Podpowiedzi w starszych panelach opisują domyślne klawisze.
+- **Zgłoś błąd** zapisuje wersję gry, czas, kategorię, opis oraz opcjonalne kroki w pliku TXT w systemowym folderze `Dokumenty/Dzikie Ziemie/raport błędów`. Przycisk **Otwórz folder** prowadzi do raportów. Gra nie przesyła ich na GitHub. Samodzielny HTML oferuje pobranie TXT bez dostępu do folderów aplikacji.
+
+Do testu okna uruchom Electron z argumentami `desktop/field_smoke.cjs <ścieżka-do-rozpakowanego-resources/app>`. Test używa osobnego profilu i katalogu dokumentów.
+
 ## Aktualizacje z GitHuba • 0.10.4
 
 **Jeżeli masz już 0.9**, zamknij grę i rozpakuj nowy ZIP do tego samego katalogu nadrzędnego. Połącz foldery Dzikie-Ziemie i zezwól na zastąpienie plików gry. Folder `resources` ma leżeć obok dotychczasowego `DzikieZiemie.exe`. Uruchom ten EXE. Nie musisz drugi raz pobierać Electron. W menu pojawi się panel GitHub z numerem wersji i identyfikatorem kompilacji.

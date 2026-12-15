@@ -229,3 +229,7 @@ Zachowuje rzemiosło 0.10.2 i jego potrzeby, jakość, świeżość, wszystkie r
 ## Poprawka HUD Admin/Test 0.10.4
 
 Niezależne, ograniczone wysokością przewijanie listy zasobów i zawartości panelu. Widoczne przyciski budowy także przy pełnym katalogu materiałów i małym oknie. Wybór konstrukcji ustawia przygotowaną kamerę TPP; podgląd sprawdza fizycznie dostępne dojście. Brak zmian reguł świata i zapisów.
+
+## Menu, pauza i zapis gry · 0.11.0
+
+Gracz otwiera menu w czasie wyprawy klawiszem Esc lub przyciskiem w HUD. W solo zatrzymuje to symulację i wejście postaci. LAN nadal odbiera stan serwera. Ustawienia interfejsu, grafiki, dźwięku i sterowania należą do profilu aplikacji. Survival i Admin/Test mają osobne bieżące światy oraz po trzy miejsca na ręczne kopie. Raporty błędów trafiają do lokalnych plików tekstowych w folderze „raport błędów” w Dokumentach gry. Izolowane MOD-y zachowują własne dane i nie uzyskują dostępu do plików aplikacji.
