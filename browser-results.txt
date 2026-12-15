@@ -1,0 +1,2 @@
+PASS: actual native CPU rendering, injected HTML, offline; screenshot saved: {'frameMs': 130, 'triangles': 58142}
+PASS: hoe, rake, sowing, bucket fill and watering

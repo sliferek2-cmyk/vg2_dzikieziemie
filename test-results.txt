@@ -1,0 +1,202 @@
+TAP version 13
+# Subtest: clamp, key, hash, inside, biome, water, distance
+ok 1 - clamp, key, hash, inside, biome, water, distance
+  ---
+  duration_ms: 3.538034
+  type: 'test'
+  ...
+# Subtest: cell reads do not mutate, editCell persists, actors gain independent skills
+ok 2 - cell reads do not mutate, editCell persists, actors gain independent skills
+  ---
+  duration_ms: 2.512545
+  type: 'test'
+  ...
+# Subtest: world creation, join identity and ten-player cap
+ok 3 - world creation, join identity and ten-player cap
+  ---
+  duration_ms: 3.146863
+  type: 'test'
+  ...
+# Subtest: afford and spend are atomic; deposit keeps quality lots separate
+ok 4 - afford and spend are atomic; deposit keeps quality lots separate
+  ---
+  duration_ms: 2.121184
+  type: 'test'
+  ...
+# Subtest: walkable, pathfind, route and movement respect obstacles
+ok 5 - walkable, pathfind, route and movement respect obstacles
+  ---
+  duration_ms: 4.411574
+  type: 'test'
+  ...
+# Subtest: modular construction, prerequisite, atomic material costs and demolition
+ok 6 - modular construction, prerequisite, atomic material costs and demolition
+  ---
+  duration_ms: 1.086791
+  type: 'test'
+  ...
+# Subtest: crop planting, watering, growth history, environmental suitability and harvest
+ok 7 - crop planting, watering, growth history, environmental suitability and harvest
+  ---
+  duration_ms: 1.818096
+  type: 'test'
+  ...
+# Subtest: gather finite rock resource, regeneration and reachable selection
+ok 8 - gather finite rock resource, regeneration and reachable selection
+  ---
+  duration_ms: 111.559998
+  type: 'test'
+  ...
+# Subtest: NPC assignment and completion: actual cargo, then delivery
+ok 9 - NPC assignment and completion: actual cargo, then delivery
+  ---
+  duration_ms: 3.305072
+  type: 'test'
+  ...
+# Subtest: perform and command: position validated; pending build executes only upon arrival
+ok 10 - perform and command: position validated; pending build executes only upon arrival
+  ---
+  duration_ms: 19.715929
+  type: 'test'
+  ...
+# Subtest: market price depends only on quality; talent changes watering, not sale
+ok 11 - market price depends only on quality; talent changes watering, not sale
+  ---
+  duration_ms: 0.919238
+  type: 'test'
+  ...
+# Subtest: E2E: autonomous settlement gathers wood, produces eggs and harvests crops
+ok 12 - E2E: autonomous settlement gathers wood, produces eggs and harvests crops
+  ---
+  duration_ms: 345.591047
+  type: 'test'
+  ...
+# Subtest: E2E: recruit wanderer, prioritize jobs, and craft at workshop
+ok 13 - E2E: recruit wanderer, prioritize jobs, and craft at workshop
+  ---
+  duration_ms: 97.013492
+  type: 'test'
+  ...
+# Subtest: tools: axe, pick, shovel, hoe, rake, bucket
+ok 14 - tools: axe, pick, shovel, hoe, rake, bucket
+  ---
+  duration_ms: 1.626647
+  type: 'test'
+  ...
+# Subtest: legacy tree stages, occupancy and forestry target rules
+ok 15 - legacy tree stages, occupancy and forestry target rules
+  ---
+  duration_ms: 1.229817
+  type: 'test'
+  ...
+# Subtest: swing, direction, length, fall progress and revision
+ok 16 - swing, direction, length, fall progress and revision
+  ---
+  duration_ms: 4.088997
+  type: 'test'
+  ...
+# Subtest: axe checks, timed swings and falling transition without stock credit
+ok 17 - axe checks, timed swings and falling transition without stock credit
+  ---
+  duration_ms: 12.987826
+  type: 'test'
+  ...
+# Subtest: E2E: player chops, sections, collects four resources, prevents duplicate pickup and regrows
+ok 18 - E2E: player chops, sections, collects four resources, prevents duplicate pickup and regrows
+  ---
+  duration_ms: 282.078545
+  type: 'test'
+  ...
+# Subtest: partial pickup conserves resources while additional sections can be cut
+ok 19 - partial pickup conserves resources while additional sections can be cut
+  ---
+  duration_ms: 29.054192
+  type: 'test'
+  ...
+# Subtest: migration preserves existing stock and is idempotent
+ok 20 - migration preserves existing stock and is idempotent
+  ---
+  duration_ms: 1.749122
+  type: 'test'
+  ...
+# Subtest: E2E: forestry NPC physically brings all four materials back to storage
+ok 21 - E2E: forestry NPC physically brings all four materials back to storage
+  ---
+  duration_ms: 49.811283
+  type: 'test'
+  ...
+# Subtest: material IDs and procedural texture are deterministic and tiled
+ok 22 - material IDs and procedural texture are deterministic and tiled
+  ---
+  duration_ms: 1.569371
+  type: 'test'
+  ...
+# Subtest: near clipping retains visible polygons and interpolates attributes
+ok 23 - near clipping retains visible polygons and interpolates attributes
+  ---
+  duration_ms: 1.175485
+  type: 'test'
+  ...
+# Subtest: smooth ellipsoid has complete material and normal data
+ok 24 - smooth ellipsoid has complete material and normal data
+  ---
+  duration_ms: 6.62051
+  type: 'test'
+  ...
+# Subtest: shadow map distinguishes an occluded point from an illuminated one
+ok 25 - shadow map distinguishes an occluded point from an illuminated one
+  ---
+  duration_ms: 1.095034
+  type: 'test'
+  ...
+# Subtest: world lighting changes between day, night and rain
+ok 26 - world lighting changes between day, night and rain
+  ---
+  duration_ms: 0.445853
+  type: 'test'
+  ...
+# Subtest: chunk cache reuses unchanged geometry and rebuilds edited chunks only
+ok 27 - chunk cache reuses unchanged geometry and rebuilds edited chunks only
+  ---
+  duration_ms: 7.820733
+  type: 'test'
+  ...
+# Subtest: frustum rejects a chunk behind the camera and keeps a visible chunk
+ok 28 - frustum rejects a chunk behind the camera and keeps a visible chunk
+  ---
+  duration_ms: 0.269437
+  type: 'test'
+  ...
+# Subtest: WebGL interleaving duplicates each triangle material over its three vertices
+ok 29 - WebGL interleaving duplicates each triangle material over its three vertices
+  ---
+  duration_ms: 0.252721
+  type: 'test'
+  ...
+# Subtest: actual actor geometry includes materials and does not change the game state
+ok 30 - actual actor geometry includes materials and does not change the game state
+  ---
+  duration_ms: 59.381909
+  type: 'test'
+  ...
+# Subtest: forestry geometry, fall transforms, material piles and chunk invalidation
+ok 31 - forestry geometry, fall transforms, material piles and chunk invalidation
+  ---
+  duration_ms: 58.26984
+  type: 'test'
+  ...
+# Subtest: E2E: ten players share one world, actions are synchronized and unauthorized requests rejected
+ok 32 - E2E: ten players share one world, actions are synchronized and unauthorized requests rejected
+  ---
+  duration_ms: 184.411972
+  type: 'test'
+  ...
+1..32
+# tests 32
+# suites 0
+# pass 32
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 672.174988
