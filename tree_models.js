@@ -132,20 +132,20 @@ const TreeModels=(()=>{
   return dummy.matrix;
  }
  /** Data URLs prevent network requests; use source UV orientation and mipmap filtering. */
- function material(T,loader,asset,kind,lite){
+ function material(T,loader,asset,kind,lite,filtering){
   const leaf=kind==='leaf',map=loader.load(leaf?asset.leaf:asset.bark);
   map.colorSpace=T.SRGBColorSpace;map.flipY=asset.flipY;map.wrapS=map.wrapT=T.RepeatWrapping;
-  map.anisotropy=lite?1:4;
+  map.anisotropy=filtering;
   const opts={map,side:T.DoubleSide,alphaTest:leaf?.2:0,alphaToCoverage:leaf};
   return lite?new T.MeshLambertMaterial(opts):new T.MeshStandardMaterial({...opts,roughness:.88,metalness:0});
  }
  /** Shared mesh batches for crowns, lower bark and cut surfaces of each species. */
  class Grove{
-  constructor(T,scene,lite,game=G){
+  constructor(T,scene,lite,game=G,filtering=lite?1:4){
    this.T=T;this.game=game;this.dummy=new T.Object3D();this.hinge=new T.Object3D();this.capacity=game.W*game.H;
    const loader=new T.TextureLoader();this.batches=new Map();
    for(const asset of assets){
-    const s=sections(T,asset),bark=material(T,loader,asset,'bark',lite),leaves=material(T,loader,asset,'leaf',lite);
+    const s=sections(T,asset),bark=material(T,loader,asset,'bark',lite,filtering),leaves=material(T,loader,asset,'leaf',lite,filtering);
     const capMaterial=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
     const make=(g,mat,name,capacity=this.capacity)=>{
      const mesh=new T.InstancedMesh(g,mat,capacity);mesh.name='CC0 tree '+asset.key+' '+name;
