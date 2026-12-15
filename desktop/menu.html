@@ -1,0 +1,20 @@
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:"><title>Dzikie Ziemie</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f9edda;background:#101917;font:16px system-ui;overflow:hidden}
+canvas,.veil{position:absolute;inset:0;width:100%;height:100%}.veil{background:linear-gradient(90deg,#081311fa,#10201cda 32%,#0a1a1305 82%),linear-gradient(0deg,#071210c9,transparent 45%)}
+main{position:relative;margin:0 0 0 8vw;height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+em{font:600 12px system-ui;letter-spacing:5px;color:#edc584}h1{font:normal clamp(48px,6.6vw,116px)/1 Georgia;margin:17px 0 0;letter-spacing:-.04em}
+h2{font:italic 24px Georgia;color:#dbc294;margin:12px 0 4vh}section{display:grid;gap:10px;width:365px}
+button,input,select{font:inherit;color:inherit;padding:12px 16px;border:1px solid #caaf745c;border-radius:4px;text-align:left;background:#182722dd}
+button{cursor:pointer}button:focus-visible,button:hover{border-color:#e3ba70;background:#344337}
+#solo{background:#e8c588;color:#1b281d;font-weight:650}#solo:hover{background:#ffdfaa}
+label,footer,#info{font-size:13px;color:#d9cfba}label,div{display:flex;align-items:center;justify-content:space-between;gap:10px}input{min-width:0;width:100%}select{font-size:14px;padding:8px}#info{margin:0;min-height:36px;max-width:365px}footer{position:absolute;bottom:24px;right:4vw}
+</style></head>
+<body><canvas></canvas><div class="veil"></div><main>
+<em>GŁUSZA　 /　 WYPRAWA</em><h1>Dzikie Ziemie</h1><h2>Zapomniane przejście</h2>
+<section><button id="solo">Graj solo　→</button><button id="host">Utwórz świat LAN</button>
+<div><input aria-label="Adres IPv4 gospodarza" id="ip" placeholder="Adres IPv4 gospodarza"><button id="join">Dołącz</button></div>
+<label>Grafika<select id="quality"><option value="auto">Głusza · Auto</option><option value="lite">Głusza · Lekka</option><option value="native">Klasyczna · WebGL</option><option value="cpu">Klasyczna · CPU</option></select></label>
+<button id="quit">Wyjdź z gry</button><p id="info"></p></section></main>
+<footer>F11　Pełny ekran　　 •　　 Windows　 /　 0.9</footer>
+<script src="../vendor/maps.js"></script><script src="menu.js"></script></body></html>

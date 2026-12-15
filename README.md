@@ -1,8 +1,22 @@
 # Dzikie Ziemie • Głusza i zapomniane przejście
 
-## Jak zagrać
+## Gra na Windows 10/11 x64
 
-Rozpakuj ZIP i otwórz `Dzikie_Ziemie.html` w Chrome lub Edge. W Windows możesz uruchomić `Graj.bat`. Oba pliki HTML mają tę samą zawartość i działają offline. Tryb LAN opisano niżej.
+Rozpakuj całą paczkę aplikacji i uruchom **DzikieZiemie.exe**. Pozostaw przy nim katalogi resources, locales i dołączone biblioteki DLL. Wersja przenośna działa bez instalowania przeglądarki, Pythona i Node.js. Jest to niepodpisana kompilacja demonstracyjna. Electron 45.7.0 zawiera Chromium i uruchamia lokalny kod Three.js we własnym oknie gry.
+
+Wybierz **Graj solo** albo **Utwórz świat LAN**. Na pozostałych komputerach wpisz prywatny adres IPv4 gospodarza z menu gry i kliknij **Dołącz**. Wszyscy mogą korzystać z aplikacji. Po sieci gra przesyła polecenia i dane świata. Klient wczytuje miejscowe pliki gry. Port TCP 8080 służy wyłącznie do gry w zaufanej sieci lokalnej. Maksymalnie 10 graczy. Zamknięcie hosta kończy sesję i usuwa świat LAN.
+
+Kliknięcie w widoku z oczu przejmuje mysz do obracania kamery. Tab oddaje kursor. B otwiera budowę, I plecak, J wyprawę, F10 menu główne, F11 pełny ekran. W pozostałych kamerach przeciągaj prawym przyciskiem myszy. Zapis solo aplikacji jest niezależny od wcześniejszych zapisów w przeglądarce.
+
+### Budowa aplikacji ze źródeł GitHub
+
+W pobranym archiwum kodu Windows uruchom `Graj.bat`. Pierwszy start ze źródeł wymaga Pythona 3.9+ oraz połączenia z GitHubem. Skrypt pobiera dystrybucję Electron, sprawdza SHA-256, tworzy ZIP, rozpakowuje i uruchamia grę. Przy kolejnych uruchomieniach otwiera istniejący plik EXE.
+
+Po zmianach w źródłach uruchom `node build.js`, a potem `python desktop/pack.py`. Rozpakuj nowy ZIP do osobnego katalogu. Opcja `--runtime` przyjmuje wcześniej pobrane archiwum Electron. Opcja `--stage katalog` przygotowuje pliki do testu poleceniem `electron desktop/smoke.cjs katalog`. Test korzysta z osobnego okna i zajmuje port 8080.
+
+## Wariant HTML do testów
+
+Oba HTML zawierają ten sam świat i tę samą symulację. Aktualna dystrybucja dla graczy korzysta z osobnego okna aplikacji.
 
 W lewym górnym rogu świata sprawdzisz aktywny renderer. Domyślnie działa Głusza na Three.js r183 z WebGL 2. Dopisanie `?lite` do adresu gry zmniejsza rozdzielczość i wyłącza dynamiczne cienie. Tryb włącza się też automatycznie po wykryciu SwiftShader lub llvmpipe. Parametry `?native` i `?cpu` wybierają wcześniejsze renderery. W LAN użyj np. `/?online=1&lite`. Bez WebGL gra korzysta z renderera CPU.
 

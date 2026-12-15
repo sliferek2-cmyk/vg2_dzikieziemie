@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 node_modules/
 .DS_Store
+/Dzikie-Ziemie/
+/Dzikie-Ziemie-Windows-x64.zip
+/electron-v*-win32-x64.zip

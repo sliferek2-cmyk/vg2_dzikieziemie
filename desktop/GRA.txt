@@ -1,0 +1,22 @@
+DZIKIE ZIEMIE • GŁUSZA
+Windows 10/11 x64
+
+Rozpakuj cały folder. Uruchom DzikieZiemie.exe, pozostawiając obok pliki DLL
+i katalog resources. Gra nie wymaga instalacji Node.js ani przeglądarki.
+To niepodpisana kompilacja demonstracyjna.
+
+Graj solo — lokalny zapis w profilu użytkownika aplikacji.
+Utwórz świat LAN — podaj znajomym swój adres IPv4 widoczny w menu.
+Dołącz — wpisz adres gospodarza, np. 192.168.1.15. Używaj zaufanej sieci
+lokalnej. Port TCP 8080. Nie udostępniaj portu w internecie. Zamknięcie
+gry gospodarza lub powrót gospodarza do menu kończy świat LAN.
+
+Kliknij teren, żeby przejąć mysz w widoku z oczu. Tab uwalnia kursor.
+WASD — ruch, spacja — skok, Q — kucanie, C — kamera, F — interakcja.
+W pozostałych kamerach przeciągaj prawym przyciskiem, aby się rozglądać.
+J — wyprawa, I — plecak, B — budowa. Klawisze 1–6 wybierają wykonane
+narzędzia. 0 — wolne ręce. F11 — pełny ekran. F10 — menu gry.
+Zacznij od suchych gałęzi i otoczaków. W panelu Wyprawa wykonaj narzędzia.
+
+Grafika Three.js i dłonie WebXR są dołączone na licencjach MIT.
+Tekstury CC0 z Poly Haven. Licencje Electron i Chromium są w katalogu gry.
