@@ -423,7 +423,8 @@ class Wilderness{
  draw(s,id,tool,heading,t,target){
   const start=performance.now(),a=s.players[id],r=this.renderer,w=this.canvas.clientWidth,h=this.canvas.clientHeight;
   if(!a||!w||!h)return;
-  const scale=this.lite?Math.min(1,720/w):Math.min(this.high?Math.max(1.25,devicePixelRatio):1,Math.sqrt((this.high?3840*2160:2560*1440)/(w*h)));
+  const automatic=Math.min(this.high?Math.max(1.25,devicePixelRatio):1,Math.sqrt((this.high?3840*2160:2560*1440)/(w*h)));
+  const scale=this.lite?Math.min(1,720/w):Field.scale(w,h,automatic);
   if(this.canvas.width!==Math.floor(w*scale)||this.canvas.height!==Math.floor(h*scale))r.setSize(w*scale,h*scale,false);
   const cam=this.camera(a),lens=this.lens;
   lens.aspect=w/h;lens.fov=360/Math.PI*Math.atan(1/cam.lens[1]);lens.updateProjectionMatrix();

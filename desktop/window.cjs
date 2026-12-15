@@ -95,18 +95,61 @@ async function modAction(action,key,quality){
   return modStatus();
  }catch(e){console.error('MOD operation failed:',action,e);modError=e.message;return modStatus();}
 }
+// A single frameless native surface keeps the game, LAN host and WebGL context alive.
+// The windowed profile adds a draggable title bar in the shared desktop UI.
+const sizes=['auto','1280x720','1600x900','1920x1080','2560x1440','3840x2160'];
+let display=null,previousMode='window',windowBounds;
+function fitWindow(){
+ const area=require('electron').screen.getDisplayMatching(win.getBounds()).workArea;
+ const framed=display.mode==='window';
+ win.setResizable(framed);
+ if(!framed){win.setBounds(area);return;}
+ const [w,h]=display.resolution==='auto'?[1440,868]:display.resolution.split('x').map(Number);
+ const width=Math.min(w,area.width),height=Math.min(h+32,area.height);
+ const bounds=windowBounds||{width,height,x:area.x+Math.floor((area.width-width)/2),y:area.y+Math.floor((area.height-height)/2)};
+ bounds.width=Math.min(bounds.width,area.width);bounds.height=Math.min(bounds.height,area.height);
+ bounds.x=Math.max(area.x,Math.min(bounds.x,area.x+area.width-bounds.width));
+ bounds.y=Math.max(area.y,Math.min(bounds.y,area.y+area.height-bounds.height));
+ win.setBounds(bounds);
+}
+function displayAction(action,mode,resolution){
+ if(action==='minimize'){win.minimize();return;}
+ if(action==='maximize'&&display?.mode==='window'){if(win.isMaximized())win.unmaximize();else win.maximize();return;}
+ if(action==='init'&&display)return display;
+ if(!['init','apply'].includes(action)||!['window','borderless','fullscreen'].includes(mode)||!sizes.includes(resolution))throw Error('Nieprawidłowy tryb ekranu.');
+ if(display?.mode===mode&&display.resolution===resolution)return display;
+ if(display?.mode==='window'){
+  windowBounds=win.getNormalBounds();
+  if(win.isMaximized())win.unmaximize();
+ }
+ if(display?.resolution!==resolution)windowBounds=null;
+ if(mode==='fullscreen'&&display&&display.mode!=='fullscreen')previousMode=display.mode;
+ display={mode,resolution};
+ if(mode==='fullscreen'){win.setResizable(true);win.setFullScreen(true);}
+ else if(win.isFullScreen())win.setFullScreen(false);
+ else fitWindow();
+ win.webContents.send('display-change',display);
+ return display;
+}
 /** Create the application window and prevent web navigation. */
 async function openGame(){
  Menu.setApplicationMenu(null);
  mods=createMods(path.join(app.getPath('userData'),'game-mods'));
- win=new BrowserWindow({title:'Dzikie Ziemie',width:1440,height:900,minWidth:1000,minHeight:680,backgroundColor:'#101916',
+ win=new BrowserWindow({title:'Dzikie Ziemie',frame:false,width:1440,height:900,minWidth:800,minHeight:540,backgroundColor:'#101916',
   webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,backgroundThrottling:false}});
+ bind('display',displayAction);
+ win.on('leave-full-screen',()=>{
+  if(!display)return;
+  if(display.mode==='fullscreen')display={...display,mode:previousMode};
+  fitWindow();win.webContents.send('display-change',display);
+ });
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
  win.webContents.on('will-navigate',e=>e.preventDefault());
  win.webContents.on('page-title-updated',e=>e.preventDefault());
  win.webContents.on('before-input-event',(event,key)=>{
   if(key.type==='keyDown'&&key.key==='F11'&&!key.isAutoRepeat){
-   event.preventDefault();win.setFullScreen(!win.isFullScreen());
+   event.preventDefault();
+   if(display)displayAction('apply',display.mode==='fullscreen'?previousMode:'fullscreen',display.resolution);
   }
  });
  bind('play',play);bind('menu',home);bind('quit',()=>app.quit());
