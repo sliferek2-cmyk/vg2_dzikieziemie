@@ -1,0 +1,28 @@
+# Validate the actual catalogue without updating the stable game.
+name: Admin Survival catalogue verification
+on:
+  push:
+    branches:
+      - chatgpt/katalog-admin-survival
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate all catalogue entries and the pinned test-only revision
+        run: |
+          node -e "const assert=require('node:assert/strict'),cp=require('node:child_process'),crypto=require('node:crypto'),c=require('./desktop/mods.json'),m=require('./desktop/mods.cjs'); m.validateCatalog(c); for(const entry of c.mods){const bytes=cp.execFileSync('git',['show',entry.commit+':Dzikie_Ziemie_Native.html'],{maxBuffer:33554432}); assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),entry.sha256,entry.id);} const a=c.mods.find(x=>x.id==='admin-survival');assert.equal(a.commit,'b57e5141560cac33f80c939dfffdad8f676e0198');assert.equal(a.testOnly,true);assert.equal(a.promotable,false);console.log('PASS all pinned MOD hashes and Admin test-only policy');"
+          node build.js
+          git diff --exit-code -- Dzikie_Ziemie.html Dzikie_Ziemie_Native.html desktop/update.json
+          git diff --exit-code ab24681ca53d6dcbd90b574b602f006729bbed35 HEAD -- engine.js processing.js client.js template.html desktop/update.json Dzikie_Ziemie.html Dzikie_Ziemie_Native.html desktop/Dzikie-Ziemie-Start.zip
+      - name: Stable Node LAN updater and MOD regression
+        run: node --test *.test.js
