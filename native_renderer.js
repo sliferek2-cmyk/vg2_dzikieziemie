@@ -162,26 +162,41 @@ function treeSpray(m,from,to,width,seed,col){
  m.material=MATERIAL.leaf;
  for(let i=0;i<outline.length;i++){const j=(i+1)%outline.length,co=shade(col,.88+.17*G.hash(i,seed,8));m.tri(top,outline[i],outline[j],co);m.tri(bottom,outline[j],outline[i],shade(co,.82));}
 }
-/** A spruce-like crown: ascending whorls become shorter towards a pointed tip. */
+/** Sculpt one irregular whorl as a closed, overlapping foliage volume.
+ * The scalloped lower ring represents drooping needle-bearing branch tips. */
+function treeConiferTier(m,layout,f,r,seed,col){
+ const center=treeAxisPoint(layout,f),upper=treeAxisPoint(layout,Math.min(1,f+.09)),top=treeAxisPoint(layout,Math.min(1,f+.20));
+ if(f+.20>1)top[1]+=.14;
+ const bottom=V.add(center,[0,-.045,0]),n=14,offset=G.hash(seed,11,45)*TAU;
+ const rings=Array.from({length:n},(_,i)=>{
+  const a=i*TAU/n+offset,dx=Math.sin(a),dz=Math.cos(a),q=(i%2?.79:1)*(.92+.12*G.hash(seed,i,31));
+  return {outer:V.add(center,[dx*r*q,-.025-.055*G.hash(seed,i,32),dz*r*q]),
+   inner:V.add(upper,[dx*r*.57*q,0,dz*r*.57*q]),outerN:V.unit([dx,.34,dz]),innerN:V.unit([dx,.85,dz])};
+ });
+ m.material=MATERIAL.leaf;
+ for(let i=0;i<n;i++){
+  const a=rings[i],b=rings[(i+1)%n],c=shade(col,.91+.16*G.hash(seed,i,33));
+  m.smoothTri(a.outer,a.inner,b.inner,c,a.outerN,a.innerN,b.innerN);
+  m.smoothTri(a.outer,b.inner,b.outer,c,a.outerN,b.innerN,b.outerN);
+  m.smoothTri(a.inner,top,b.inner,c,a.innerN,[0,1,0],b.innerN);
+  m.tri(bottom,a.outer,b.outer,shade(c,.77),[0,-1,0]);
+ }
+}
+/** Spruce-like crown: overlapping scalloped whorls taper towards a pointed tip.
+ * Branches and a few individual needle sprays interrupt the continuous silhouette. */
 function treeConifer(m,layout,bark,green){
  const s=layout.seed;
- for(let j=0;j<5;j++){
-  const f=.46+j*.113,r=.43*(1-j*.185),center=treeAxisPoint(layout,f);
+ for(let j=0;j<6;j++){
+  const f=.35+j*.115,r=.49*(1-j*.165),center=treeAxisPoint(layout,f);
+  const col=shade(green,.91+.055*j+.07*G.hash(s,j,63));
+  treeConiferTier(m,layout,f,r,s+j,col);
   for(let i=0;i<4;i++){
    const a=i*TAU/4+j*1.10+G.hash(s,i,j+19)*.36,dx=Math.sin(a),dz=Math.cos(a);
-   const from=treeAxisPoint(layout,f+.035),mid=V.add(center,[dx*r*.48,-.035,dz*r*.48]),tip=V.add(center,[dx*r,-.075,dz*r]);
+   const from=treeAxisPoint(layout,f+.035),mid=V.add(center,[dx*r*.48,-.035,dz*r*.48]),tip=V.add(center,[dx*r*1.03,-.085,dz*r*1.03]);
    m.material=MATERIAL.wood;treeTube(m,[from,mid,tip],[.024*(1-j*.10),.014,.004],bark,s+j*5+i,4);
-   const col=shade(green,.91+.065*j+.09*G.hash(s,i,j+63));
-   treeSpray(m,center,tip,r*.23,s+i+j,col);
-   if((i+j)%2===0){
-    const k=j%2?1:-1,twig=V.add(mid,[dx*r*.31-dz*r*.28*k,.008,dz*r*.31+dx*r*.28*k]);
-    treeSpray(m,mid,twig,r*.15,s+i+j+k,shade(col,1.04));
-   }
+   if((i+j)%2===0)treeSpray(m,mid,tip,r*.19,s+i+j,shade(col,1.05));
   }
  }
- m.material=MATERIAL.leaf;
- const top=treeAxisPoint(layout,1),low=treeAxisPoint(layout,.88);
- treeTube(m,[low,top,V.add(top,[.008,.16,0])],[.106,.054,.003],shade(green,1.15),s,8);
 }
 /** Small irregular leaf masses grow at twig tips; individual pointed leaves break the silhouette. */
 function treeLeafClump(m,p,rx,ry,rz,seed,col){
@@ -191,22 +206,24 @@ function treeLeafClump(m,p,rx,ry,rz,seed,col){
   treeLeaf(m,q,V.add(q,[dx*rx*.45,ry*(.23+.30*G.hash(seed,i,37)),dz*rz*.45]),.024,shade(col,.95+.17*G.hash(seed,i,38)));
  }
 }
-/** Forking broadleaf crown, with a clear trunk, staggered branches and asymmetric lobes. */
+/** Forking broadleaf crown: overlapping foliage fills the centre, irregular
+ * lobes at staggered twig ends give a rounded silhouette with natural gaps. */
 function treeBroadleaf(m,layout,bark,green){
  const s=layout.seed,h=layout.h;
+ treeLeafClump(m,treeAxisPoint(layout,.77),.275,.245,.255,s+61,shade(green,.92));
  for(let i=0;i<5;i++){
-  const a=i*TAU/5+G.hash(s,i,3)*.65,r=.22+.08*G.hash(s,i,4),dx=Math.sin(a),dz=Math.cos(a),f=.77+.13*G.hash(s,i,5);
-  const from=treeAxisPoint(layout,.47+.19*G.hash(s,i,6)),mid=V.add(treeAxisPoint(layout,f-.10),[dx*r*.55,0,dz*r*.55]),tip=V.add(treeAxisPoint(layout,f),[dx*r,0,dz*r]);
+  const a=i*TAU/5+G.hash(s,i,3)*.65,r=.17+.055*G.hash(s,i,4),dx=Math.sin(a),dz=Math.cos(a),f=.66+.16*G.hash(s,i,5);
+  const from=treeAxisPoint(layout,.39+.16*G.hash(s,i,6)),mid=V.add(treeAxisPoint(layout,f-.10),[dx*r*.55,0,dz*r*.55]),tip=V.add(treeAxisPoint(layout,f),[dx*r,0,dz*r]);
   m.material=MATERIAL.wood;treeTube(m,[from,mid,tip],[.042,.024,.009],bark,s+i,5);
   for(const k of [-1,1]){
-   const twig=V.add(tip,[dx*.04-dz*.09*k,h*.045+G.hash(s,i,k+20)*.045,dz*.04+dx*.09*k]);
+   const twig=V.add(tip,[dx*.04-dz*.08*k,h*(k===1?.085:.022),dz*.04+dx*.08*k]);
    m.material=MATERIAL.wood;treeTube(m,[tip,twig],[.009,.003],bark,s+i+k,4);
-   const col=shade(green,.88+.25*G.hash(s,i,k+22)),sz=.15+.035*G.hash(s,i,k+23);
-   treeLeafClump(m,V.add(twig,[0,.065,0]),sz,sz*.76,sz*.92,s+i*3+k,col);
+   const col=shade(green,.88+.25*G.hash(s,i,k+22)),sz=.205+.035*G.hash(s,i,k+23);
+   treeLeafClump(m,V.add(twig,[0,.035,0]),sz,sz*(.80+.20*G.hash(s,i,k+24)),sz*.93,s+i*3+k,col);
   }
  }
- const top=treeAxisPoint(layout,1);
- treeLeafClump(m,V.add(top,[0,.025,0]),.205,.195,.19,s,shade(green,1.12));
+ const top=treeAxisPoint(layout,.96);
+ treeLeafClump(m,V.add(top,[0,.015,0]),.24,.23,.22,s,shade(green,1.12));
 }
 /** Arching pinnate palm fronds, supported by a curved rachis and paired leaflets. */
 function treePalm(m,layout,green){
