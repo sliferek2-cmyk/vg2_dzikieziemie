@@ -295,6 +295,7 @@ class Wilderness{
   }
   scene.add(convert(terrain,this.materials));
   this.hands=hands(r);
+  if(typeof VillagerVisual!=='undefined')this.villagers=new VillagerVisual(T,scene,VillagerPack);
   this.horizon=[];
   for(let i=0;i<(this.lite?100:320);i++){
    const x=17+Math.sin(i*2.4)*(22+G.hash(i,2)*8),z=13+Math.cos(i*2.4)*(18+G.hash(i,4)*9);
@@ -376,7 +377,13 @@ class Wilderness{
    this.gateLight.intensity=1.2+.22*Math.sin(t*3);
   }else this.gateLight.intensity=0;
   removeGroup(this.scene,this.moving);
-  this.scene.add(this.moving=convert(nativeActors(s,id,tool,heading,t,target,cam,this.cameraMode),this.materials));
+  const actors=this.villagers;
+  if(actors?.ready)actors.begin(s);
+  this.scene.add(this.moving=convert(nativeActors(s,id,tool,heading,t,target,cam,this.cameraMode,
+    actors?.ready?(m,actor,angle,time,held,player)=>{
+      if(!actors.place(m,actor,angle,time,held))nativeHuman(m,actor,angle,time,held,player);
+    }:nativeHuman),this.materials));
+  if(actors?.ready)actors.finish();
   r.clear();r.render(this.scene,lens);
   this.visibleTriangles=r.info.render.triangles;
   if(this.cameraMode==='first'){

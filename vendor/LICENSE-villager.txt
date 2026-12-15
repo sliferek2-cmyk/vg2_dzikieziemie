@@ -1,0 +1,8 @@
+Medieval Villager (rigged) — Grab3D
+Source: https://grab3d.com/models/characters/medieval-villager/
+Original: https://grab3d.com/dl/medieval-villager-rigged/medieval-villager-rigged.glb
+License: CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+Origin: AI-assisted mesh and textures, cleaned and checked in Blender by Grab3D. Not a MetaHuman asset.
+Derived game asset: mesh simplification, embedded PBR textures, original skin and walk/run clips retained.
+The original and optimized SHA-256 are recorded by CI in vendor/villager-provenance.json.
+Three.js and bundled GLTFLoader/SkeletonUtils: MIT, see LICENSE-three.txt.

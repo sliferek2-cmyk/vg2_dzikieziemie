@@ -14,6 +14,7 @@ function talentButtons(a){
 /** Render the same face and outfit as the game, with a portrait-sized depth buffer. */
 function portrait(){
  const surface=$('portrait'),ctx=surface.getContext('2d');
+ if(typeof view!=='undefined'&&view?.villagers?.ready&&view.villagers.portrait(surface,Number($('rotate').value)))return;
  const mesh=new NativeMesh(),ground=height(17,13);
  nativeHuman(mesh,{x:17,y:13,look:chosenLook()},0,0,null,true);
  const angle=Number($('rotate').value)*Math.PI/180;
@@ -65,7 +66,10 @@ function openCreator(){
  $('localModeChoice').hidden=online;$('localModeSelect').value=online?'survival':localMode;
  $('options').replaceChildren();
  $('rotate').oninput=portrait;
- for(const [key,label] of Object.entries({face:'Twarz',skin:'Odcień skóry',style:'Fryzura',hair:'Włosy',beard:'Zarost',coat:'Strój'})){
+ if(view?.villagers?.ready){
+  const note=document.createElement('p');note.textContent='Medieval Villager (CC0) · jeden gotowy wygląd. Ustawienia poprzedniej postaci pozostają w zapisie. Własne renderery CPU i WebGL 2 zachowują dawny model.';
+  $('options').append(note);
+ }else for(const [key,label] of Object.entries({face:'Twarz',skin:'Odcień skóry',style:'Fryzura',hair:'Włosy',beard:'Zarost',coat:'Strój'})){
   const row=document.createElement('div');
   row.textContent=label;
   $('options').append(row);
