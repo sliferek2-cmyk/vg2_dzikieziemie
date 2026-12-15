@@ -1,0 +1,128 @@
+# Verify the combined stable release and prepare its downloadable assets.
+name: Stable Admin 0.10.2 verification
+on:
+  push:
+    branches:
+      - chatgpt/stabilny-admin-0102
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build stable HTML and manifest
+        run: |
+          node build.js
+          cmp Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
+          sha256sum Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
+          node -e "const fs=require('node:fs'),cp=require('node:child_process'),crypto=require('node:crypto'); for(const m of require('./desktop/mods.json').mods){const bytes=cp.execFileSync('git',['show',m.commit+':Dzikie_Ziemie_Native.html'],{maxBuffer:33554432}); if(crypto.createHash('sha256').update(bytes).digest('hex')!==m.sha256)throw Error('MOD hash mismatch'); console.log('Verified pinned MOD:',m.id,m.commit)}"
+      - name: Run real Node unit, LAN, updater and MOD tests
+        run: node --test *.test.js
+      - name: Verify the regenerated Windows starter archive
+        run: |
+          python desktop/starter.py
+          python desktop/starter_test.py
+      - name: Install Chromium and Electron
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          if [ ! -x /usr/bin/chromium ]; then
+            sudo ln -s "$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" /usr/bin/chromium
+          fi
+          command -v xvfb-run || sudo apt-get install -y xvfb
+          npm install --prefix "$RUNNER_TEMP/electron" electron@45.7.0 --no-audit --no-fund
+      - name: Stage actual 0.9.1, 0.10.0, HUD 0.10.1 and integrated release
+        run: |
+          mkdir -p "$RUNNER_TEMP/old-source"
+          git archive 735c6fd75c76274f4809edea830e401d32229534 | tar -x -C "$RUNNER_TEMP/old-source"
+          python "$RUNNER_TEMP/old-source/desktop/pack.py" --stage "$RUNNER_TEMP/old-app"
+          mkdir -p "$RUNNER_TEMP/current-source"
+          git archive 4b751a600b6ff6bfc5e507dab60d9b901a83a0f2 | tar -x -C "$RUNNER_TEMP/current-source"
+          python "$RUNNER_TEMP/current-source/desktop/pack.py" --stage "$RUNNER_TEMP/current-app"
+          mkdir -p "$RUNNER_TEMP/hud-source"
+          git archive b3245df7d70a428f3441ab7be8dc60db1d3fdc35 | tar -x -C "$RUNNER_TEMP/hud-source"
+          (cd "$RUNNER_TEMP/hud-source" && node build.js)
+          python "$RUNNER_TEMP/hud-source/desktop/pack.py" --stage "$RUNNER_TEMP/hud-app"
+          python desktop/pack.py --stage "$RUNNER_TEMP/new-app"
+      - name: Verify Electron solo and LAN host
+        run: |
+          xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/smoke.cjs "$RUNNER_TEMP/new-app"
+      - name: Verify update from existing 0.9.1, MOD lifecycle and rollback
+        run: |
+          for phase in install updated restored; do
+            xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/release_smoke.cjs "$RUNNER_TEMP/old-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-release" "$phase"
+          done
+      - name: Verify update from existing 0.10.0 and rollback
+        run: |
+          for phase in install updated restored; do
+            xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/release_smoke.cjs "$RUNNER_TEMP/current-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-current-release" "$phase"
+          done
+      - name: Verify update from existing HUD 0.10.1 and rollback
+        run: |
+          for phase in install updated restored; do
+            xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/release_smoke.cjs "$RUNNER_TEMP/hud-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-hud-release" "$phase"
+          done
+      - name: Verify pinned HUD MOD lifecycle remains isolated after promotion
+        run: |
+          git show 334eb8bae466f919c2525b2d3f24d1373e5c7d2e:Dzikie_Ziemie_Native.html > "$RUNNER_TEMP/hud-snapshot.html"
+          xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/hud_mod_smoke.cjs "$RUNNER_TEMP/new-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-hud-promoted" "$RUNNER_TEMP/hud-snapshot.html"
+      - name: Run all eight browser regression scenarios
+        run: |
+          status=0
+          for script in admin_mode_browser_test.py survival_hud_browser_test.py processing_browser_test.py expedition_browser_test.py browser_test.py forestry_browser_test.py camera_mining_browser_test.py survival_browser_test.py; do
+            echo "::group::$script"
+            python "$script" || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
+      - name: Admin real mouse and grid placement on both WebGL renderers
+        run: |
+          python admin_mode_browser_test.py native
+          python admin_mode_browser_test.py lite
+      - name: Save tested release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: tested-stable-admin-0102
+          path: |
+            Dzikie_Ziemie.html
+            Dzikie_Ziemie_Native.html
+            desktop/update.json
+            desktop/Dzikie-Ziemie-Start.zip
+          if-no-files-found: error
+  publish-build:
+    needs: verify
+    if: github.ref == 'refs/heads/chatgpt/stabilny-admin-0102'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-stable-admin-0102
+      - name: Commit only the verified generated assets to the integration branch
+        run: |
+          cmp Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
+          git add Dzikie_Ziemie.html Dzikie_Ziemie_Native.html desktop/update.json desktop/Dzikie-Ziemie-Start.zip
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "build: publish verified 0.10.2 HTML, update manifest and Windows starter"
+          git push origin HEAD:refs/heads/chatgpt/stabilny-admin-0102

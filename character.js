@@ -61,7 +61,8 @@ function openCreator(){
  const saved=me();
  draftLook=G.appearance(saved?.look||{hair:1,skin:1,style:1,coat:1,beard:2});
  $('name').value=saved?.name||'Wędrowiec';
- $('worldMode').textContent=online?'Wspólny świat LAN':'Osada offline';
+ $('worldMode').textContent=online?'Wspólny świat LAN':localMode==='admin'?'Admin/Test · osobny świat':'Survival · osada offline';
+ $('localModeChoice').hidden=online;$('localModeSelect').value=online?'survival':localMode;
  $('options').replaceChildren();
  $('rotate').oninput=portrait;
  for(const [key,label] of Object.entries({face:'Twarz',skin:'Odcień skóry',style:'Fryzura',hair:'Włosy',beard:'Zarost',coat:'Strój'})){

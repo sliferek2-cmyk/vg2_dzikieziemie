@@ -1,6 +1,6 @@
 # Dzikie Ziemie • Głusza i zapomniane przejście
 
-## Aktualizacje z GitHuba • 0.10.1
+## Aktualizacje z GitHuba • 0.10.2
 
 **Jeżeli masz już 0.9**, zamknij grę i rozpakuj nowy ZIP do tego samego katalogu nadrzędnego. Połącz foldery Dzikie-Ziemie i zezwól na zastąpienie plików gry. Folder `resources` ma leżeć obok dotychczasowego `DzikieZiemie.exe`. Uruchom ten EXE. Nie musisz drugi raz pobierać Electron. W menu pojawi się panel GitHub z numerem wersji i identyfikatorem kompilacji.
 
@@ -165,3 +165,9 @@ Wartości prototypowe, obróbka natychmiastowa; czysta woda jest przedmiotem gry
 
 ### Kolejka produkcji
 W oknie stanowiska wybierz partię (Min/Max), dodaj zlecenie, wyprodukuj maksimum lub uzupełnij do docelowego zapasu. FIFO gracza działa w czasie symulacji i wstrzymuje się poza zasięgiem. Surowce są rozliczane po każdej partii; anulowanie nie zużywa pozostałych. Stół żywności obrabia ryby, mięso, liście i zboże. Połów przy brzegu, mięso z nakarmionej zagrody (F, osobny przycisk, 45 s odnowienia). Gotowanie daje istniejącą żywność. Dotychczasowe komendy natychmiastowe pozostają kompatybilne.
+
+## Admin / Survival — stabilne wydanie 0.10.2
+
+Funkcje zatwierdzonego snapshotu #30 r2 działają bez instalacji MOD-a w **Graj solo**. W kreatorze wybierz Survival (domyślny) lub Admin/Test. Przycisk Tryb pozwala zmienić świat po zapisaniu bieżącego. Admin otrzymuje 1000 sztuk każdego zasobu z katalogu, komplet narzędzi, poziom odblokowujący konstrukcje, udźwig bez limitu i przycisk ręcznego uzupełniania. Koszty, kolizje, drogi, limity magazynów, fizyka i czasy produkcji pozostają rzeczywiste. Po wyborze konstrukcji gra przechodzi do TPP; kliknij ziemię albo otwórz B, aby użyć siatki wolnych pól. Komunikaty pokazują powód odmowy budowy.
+
+Stabilny Survival zachowuje dotychczasowy klucz `dzikie-ziemie-expedition`; Admin ma osobny klucz `dzikie-ziemie-admin-test-v1`. Zapis z MOD-a nie jest importowany automatycznie. MOD-y i ich partycje pozostają niezależne, stare testowe snapshoty pozostają w katalogu. Zmiana trybu nie modyfikuje innych zapisów. Zwykłe LAN nie ma możliwości wybrania Admina, a serwer nie honoruje flags/komend nadających testowe zasoby. Ręczna, zatwierdzona integracja źródeł #30, nie automatyczna promocja eksperymentalnego snapshotu. HUD 0.10.1 pozostaje bez zmian poza kontrolkami i opisami Admin.

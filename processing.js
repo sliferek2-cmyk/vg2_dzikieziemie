@@ -73,7 +73,7 @@ function maxBatches(G,s,a,x,y,id){
  for(const [k,v] of Object.entries(r.input))max=Math.min(max,Math.floor((ledger[k]||0)/v));
  if(r.bucketUse)max=Math.min(max,Math.floor(bucket/r.bucketUse));
  if(G.survival(s)){
-  const delta=G.L.weight(r.output)-G.L.weight(r.input),weight=G.L.weight(ledger),capacity=G.L.PACK_LIMIT;
+  const delta=G.L.weight(r.output)-G.L.weight(r.input),weight=G.L.weight(ledger),capacity=G.packLimit(s,a);
   if(delta>0)max=Math.min(max,Math.floor((capacity-weight)/delta));
   else if(weight+max*delta>capacity)return 0;
  }
@@ -90,7 +90,7 @@ function validate(G,s,a,x,y,id,count=1,expected=null){
  if(r.bucketUse&&(!Number.isInteger(a.bucket)||a.bucket>3||a.bucket<r.bucketUse*count))return 'Brak wody w wiadrze.';
  const input=bundle(r.input,count),output=bundle(r.output,count);
  if(!ledger||!G.L.has(ledger,input))return 'Brak surowców w ekwipunku.';
- if(G.survival(s)&&G.L.weight(ledger)-G.L.weight(input)+G.L.weight(output)>G.L.PACK_LIMIT)return 'Za mało miejsca w plecaku.';
+ if(G.survival(s)&&G.L.weight(ledger)-G.L.weight(input)+G.L.weight(output)>G.packLimit(s,a))return 'Za mało miejsca w plecaku.';
  return '';
 }
 /** Commit a validated exchange atomically; bucket charges and inventory cannot duplicate. */
@@ -99,7 +99,7 @@ function process(G,s,a,x,y,id,count=1,expected=null){
  const r=RECIPES[id];
  if(r.bucketFill)return G.useTool(s,a,x,y,'bucket');
  const ledger=G.carried(s,a),next={...ledger};
- if(!G.L.remove(next,bundle(r.input,count))||!G.L.add(next,bundle(r.output,count),G.survival(s)?G.L.PACK_LIMIT:Infinity))return 'Nie można ukończyć obróbki.';
+ if(!G.L.remove(next,bundle(r.input,count))||!G.L.add(next,bundle(r.output,count),G.survival(s)?G.packLimit(s,a):Infinity))return 'Nie można ukończyć obróbki.';
  Object.assign(ledger,next);
  if(r.bucketUse)a.bucket-=r.bucketUse*count;
  if(id!=='pour')G.gain(a,'craft',2*count);
@@ -128,14 +128,14 @@ function projected(G,s,a){
 /** Determine available batches after reservations, preserving authority range checks. */
 function queueMax(G,s,a,x,y,id){
  const r=RECIPES[id];if(!r||!Object.hasOwn(RECIPES,id))return 0;
- const p=projected(G,s,a),shadow={...a,bucket:p.bucket},proxy={...G,carried:()=>p.ledger};
+ const p=projected(G,s,a),shadow={...a,bucket:p.bucket},proxy={...G,carried:()=>p.ledger,packLimit:()=>G.packLimit(s,a)};
  if((r.bucketFill||r.shore)&&orders(a).some(j=>j.recipe===id))return 0;
  if(r.bucketUse&&orders(a).some(j=>RECIPES[j.recipe]?.bucketFill))return 0;
  let n=maxBatches(proxy,s,shadow,x,y,id);
  // Respect current real carrying weight, including all pending output growth.
  if(G.survival(s)){const growth=G.L.weight(r.output)-G.L.weight(r.input);
  const pending=orders(a).reduce((sum,j)=>{const t=RECIPES[j.recipe];return sum+(t?Math.max(0,G.L.weight(t.output)-G.L.weight(t.input))*j.left:0)},0);
- if(growth>0)n=Math.min(n,Math.max(0,Math.floor((G.L.PACK_LIMIT-G.L.weight(G.carried(s,a))-pending)/growth)));}
+ if(growth>0)n=Math.min(n,Math.max(0,Math.floor((G.packLimit(s,a)-G.L.weight(G.carried(s,a))-pending)/growth)));}
  return n;
 }
 /** Count batches needed for the primary product, including pending production. */
