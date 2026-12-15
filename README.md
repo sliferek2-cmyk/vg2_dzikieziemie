@@ -1,6 +1,6 @@
 # Dzikie Ziemie • Głusza i zapomniane przejście
 
-## Aktualizacje z GitHuba • 0.10.3
+## Aktualizacje z GitHuba • 0.10.4
 
 **Jeżeli masz już 0.9**, zamknij grę i rozpakuj nowy ZIP do tego samego katalogu nadrzędnego. Połącz foldery Dzikie-Ziemie i zezwól na zastąpienie plików gry. Folder `resources` ma leżeć obok dotychczasowego `DzikieZiemie.exe`. Uruchom ten EXE. Nie musisz drugi raz pobierać Electron. W menu pojawi się panel GitHub z numerem wersji i identyfikatorem kompilacji.
 
@@ -184,3 +184,7 @@ Funkcje zatwierdzonego snapshotu #30 r2 działają bez instalacji MOD-a w **Graj
 Stabilny Survival zachowuje dotychczasowy klucz `dzikie-ziemie-expedition`; Admin ma osobny klucz `dzikie-ziemie-admin-test-v1`. Zapis z MOD-a nie jest importowany automatycznie. MOD-y i ich partycje pozostają niezależne, stare testowe snapshoty pozostają w katalogu. Zmiana trybu nie modyfikuje innych zapisów. Zwykłe LAN nie ma możliwości wybrania Admina, a serwer nie honoruje flags/komend nadających testowe zasoby. Ręczna, zatwierdzona integracja źródeł #30, nie automatyczna promocja eksperymentalnego snapshotu. HUD 0.10.1 pozostaje bez zmian poza kontrolkami i opisami Admin.
 
 Wydanie 0.10.3 zachowuje wszystkie funkcje rzemiosła 0.10.2: 19 nowych receptur, jakość, specjalizacje, nawodnienie, odżywianie i świeżość. Wszystkie ich surowce i wyroby są dostępne w Admin. Uzupełnianie nie wyłącza psucia ani nie przedłuża ważności istniejących partii. Specjalizacje i praktyka pozostają rzeczywistymi mechanikami do testowania.
+
+## Poprawka dostępności budowania 0.10.4
+
+Pełny katalog Admina zawiera 75 widocznych stosów zasobów. W 0.10.3 nieograniczona sekcja zasobów wypychała panel budowy poza ekran nawet w 1920×1080. Sekcja ma teraz niezależne przewijanie i wysokość maks. 128 px lub 18% okna; zawartość zakładki ma własny obszar przewijania. Wybór konstrukcji zawsze przygotowuje kamerę TPP, a siatka odrzuca również cele bez dostępnej drogi. Nie zmieniono kosztów, fizyki, zapisów ani LAN. Test regresji sprawdza widoczne współrzędne, realne kliknięcia i przewijanie zamiast automatycznego przewijania niewidocznych kontrolek.

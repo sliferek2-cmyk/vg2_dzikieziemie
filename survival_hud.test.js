@@ -36,3 +36,21 @@ test('shared actor mesh is identical with and without a hovered tile in all came
  })()`,ctx);
  assert.equal(result,true);
 });
+
+test('build placement preview checks both terrain rules and reachable paths without changing state',()=>{
+ const s=G.newAdminWorld(),a=s.players.local;
+ const before=JSON.stringify(s);
+ assert.match(HUD.placementError(G,s,a,null,'woodtable'),/Nie wskazano/);
+ assert.equal(HUD.placementError(G,s,a,{x:17,y:14},'woodtable'),'');
+ assert.equal(HUD.placementError(G,s,a,{x:17,y:12},'woodtable'),G.buildError(s,a,17,12,'woodtable'));
+ assert.match(HUD.placementError(G,s,a,{x:16,y:14},'roof'),/podparcia/);
+ assert.equal(JSON.stringify(s),before);
+ a.x=12;a.y=0;
+ const unreachable={x:15,y:0};
+ assert.equal(G.buildError(s,a,unreachable.x,unreachable.y,'woodtable'),'');
+ assert.equal(G.pathfind(s,a,unreachable.x,unreachable.y,true),null);
+ const snapshot=JSON.stringify(s);
+ assert.equal(HUD.placementError(G,s,a,unreachable,'woodtable'),'Brak dostępnej drogi.');
+ assert.equal(JSON.stringify(s),snapshot);
+ assert.equal(G.command(s,'local',{type:'act',mode:'build',item:'woodtable',...unreachable}),'Brak dostępnej drogi.');
+});

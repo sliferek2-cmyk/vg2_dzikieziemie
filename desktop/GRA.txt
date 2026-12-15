@@ -25,7 +25,7 @@ Rzemiosło i potrzeby postaci: K — panel Postać, picie, jedzenie, specjalizac
 F przy stole kamieniarza, stole drwala, piecu i stole żywności otwiera receptury.
 Żywność ma terminy przydatności w sekundach symulacji; konserwy wytrzymują dłużej.
 
-Aktualizacje 0.10.3
+Aktualizacje 0.10.4
 Gra w tle sprawdza opublikowane zmiany na GitHubie (gałąź main).
 Nowa wersja włączy się po ponownym uruchomieniu. W menu możesz wyłączyć
 automatyczne pobieranie, sprawdzić zmiany lub wrócić do poprzedniej wersji.
@@ -42,3 +42,7 @@ Admin ma po 1000 każdego surowca, w tym surowców i wyrobów rzemiosła,
 wszystkie narzędzia i konstrukcje, udźwig bez limitu i ręczne uzupełnianie.
 Budowa przełącza na TPP; kliknij ziemię lub B i zielony kafel siatki.
 Tryby mają osobne zapisy. Admin nie działa w LAN.
+
+Panel zasobów ma osobne przewijanie; pełny ekwipunek Admina nie zasłania budowy.
+Przy wyborze budynku kamera przygotowuje widok TPP także wtedy, gdy już w nim jesteś.
+Siatka uwzględnia dostępność drogi do pola.
