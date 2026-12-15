@@ -45,11 +45,11 @@ function weatherHash(n,salt=0){
 }
 /** Select a six-game-hour weather episode independently of daylight.
  * A daily dry interval prevents permanent precipitation; winter has at least one snow episode per day.
- * A dry last day makes the bounded year-plan cache continuous at the year boundary.
+ * The first dry summer day clears any residual water and depressions within four episodes.
  */
 function weatherForSlot(slot){
  slot=Number.isFinite(slot)?Math.max(0,Math.floor(slot)):0;const day=Math.floor(slot/4),part=slot%4,d=calendarDate(day);
- if(d.dayInYear===0||d.dayInYear===YEAR_DAYS-1)return 'sun';
+ if(d.dayInYear===0)return 'sun';
  const drySlot=Math.floor(weatherHash(day,11)*4),pick=weatherHash(slot,23);
  if(d.seasonPart===0&&d.dayInYear%4===0)return pick<.22?'heat':'sun';
  if(d.seasonPart===2&&part===(drySlot+2)%4)return 'snow';
@@ -77,14 +77,25 @@ function advanceSurface(previous,weather,season){
  const basinShape=unit(previous.basinShape+(wetAfter>0?(wetting?.5:0):wetBefore>0||winter?0:summer?-.5:-.35));
  return {snow,puddle,junglePool,desertPool,basinShape};
 }
-/** Build one deterministic seasonal weather plan; retain at most three years for bounded memory. */
-function yearPlan(cycle){
- if(yearPlans.has(cycle))return yearPlans.get(cycle);
- const plan=[];let surface={snow:0,puddle:0,junglePool:0,desertPool:0,basinShape:0};
+/** Generate one year from the exact initial physical state; input surface is never mutated. */
+function simulateYear(cycle,initial){
+ const plan=[];let surface=initial;
  for(let i=0;i<YEAR_SLOTS;i++){
   const slot=cycle*YEAR_SLOTS+i,weather=weatherForSlot(slot),season=SEASONS[calendarDate(Math.floor(slot/4)).seasonPart].id;
   const next=advanceSurface(surface,weather,season);plan.push({weather,before:surface,after:next});surface=next;
  }
+ return plan;
+}
+/** Cache three years. Compute the previous year's final state if it is not cached.
+ * The guaranteed dry first summer day drains and levels all inherited water and basins.
+ * Spring clears all winter snow before the next year. Therefore a previous year
+ * simulated from a dry initial state has the correct final state without recursion.
+ */
+function yearPlan(cycle){
+ if(yearPlans.has(cycle))return yearPlans.get(cycle);
+ const zero={snow:0,puddle:0,junglePool:0,desertPool:0,basinShape:0};
+ const prior=cycle>0?(yearPlans.get(cycle-1)||simulateYear(cycle-1,zero)):null;
+ const plan=simulateYear(cycle,prior?prior[YEAR_SLOTS-1].after:zero);
  yearPlans.set(cycle,plan);if(yearPlans.size>3)yearPlans.delete(yearPlans.keys().next().value);return plan;
 }
 /** Interpolate the deterministic plan within the episode; no abrupt changes to water or snow at slot edges. */
