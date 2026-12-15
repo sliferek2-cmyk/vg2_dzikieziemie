@@ -17,6 +17,17 @@ function texture(key,repeat=1){
   map.anisotropy=lowPower?1:4;
   cache.set(key+repeat,map);return map;
 }
+/** Small seamless leaf reflectance map for the shrub's modeled pointed leaves. */
+function shrubTexture(){
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+ const ctx=canvas.getContext('2d'),img=ctx.createImageData(128,128);
+ for(let y=0;y<128;y++)for(let x=0;x<128;x++){
+  const a=x*TAU/128,b=y*TAU/128,i=(y*128+x)*4;
+  const v=225+10*Math.sin(8*a+Math.sin(b*4))+9*Math.cos(11*b+Math.sin(a*6))+5*Math.sin(21*a+17*b);
+  img.data[i]=v;img.data[i+1]=Math.min(255,v+5);img.data[i+2]=v-9;img.data[i+3]=255;
+ }
+ ctx.putImageData(img,0,0);const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=lowPower?1:4;return map;
+}
 /** Draw instanced forest silhouettes with transparent needle clusters. */
 function forest(scene,trees){
   const random=randomGenerator(524);
@@ -233,7 +244,7 @@ function convert(source,materials){
     b.uv.push(x*.56,z*.56);
    }else{
     for(let n=6;n<9;n++)b.col.push(Math.pow(v[j+n],1.9)*(id===4?6:id===5?3:1));
-    b.uv.push(Math.abs(v[i+3])>.65?z:x,Math.abs(v[i+4])>.65?z:y);
+    if(id===5)b.uv.push(x*.9+z*.37,y*.95+z*.51);else if(id===11)b.uv.push((x+y*.52)*9,(z+y*.72)*9);else b.uv.push(Math.abs(v[i+3])>.65?z:x,Math.abs(v[i+4])>.65?z:y);
    }
   }
  }
@@ -274,7 +285,7 @@ class Wilderness{
   scene.add(this.sun,this.sun.target,this.ambient,this.gateLight);
   const Surface=this.lite?T.MeshLambertMaterial:T.MeshStandardMaterial;
   const opts={side:T.DoubleSide,vertexColors:true};
-  this.materials={0:new Surface(opts),1:new Surface({...opts,map:texture('ground'),normalMap:this.lite?null:texture('normal'),normalScale:new T.Vector2(.65,.65)}),4:new Surface({...opts,map:texture('bark')}),5:new Surface({...opts,map:texture('rock')}),8:new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})};
+  this.materials={0:new Surface(opts),1:new Surface({...opts,map:texture('ground'),normalMap:this.lite?null:texture('normal'),normalScale:new T.Vector2(.65,.65)}),4:new Surface({...opts,map:texture('bark')}),5:new Surface({...opts,map:texture('rock')}),8:new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}),11:new Surface({...opts,map:shrubTexture()})};
   const terrain=nativeLandscape();
   // Fine, curved grass in the foreground between the larger clumps.
   const rand=randomGenerator(81);

@@ -215,3 +215,5 @@ Kolejka FIFO gracza, maksymalnie 20 zleceń, jedna aktywna partia, pauza poza st
 ### Eksperyment graficzny: import drzew CC0
 
 W rendererze Three.js pełne drzewa mogą używać licencjonowanych, osadzonych modeli, z normalizacją względem płaszczyzny cięcia i zachowaniem autorytatywnej fizyki. Wymagania: brak żądań sieciowych w trybie offline, brak duplikacji modeli po ścięciu, zgodność z CPU jako alternatywą, testy wszystkich faz leśnictwa.
+
+- Żywe drzewa: brak widocznej powierzchni cięcia i sztucznego pniaka; ciągła oryginalna kora u nasady. Po ścięciu identyczny kontur przekroju u podstawy i na odłączonym modelu. Głazy nieregularne, zaokrąglone; krzewy o rozgałęzionych pędach i indywidualnych liściach, bez zmian ilości surowców.
