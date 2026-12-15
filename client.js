@@ -4,7 +4,9 @@ const $=id=>document.getElementById(id),mini=$('mini');
 let canvas=$('game');
 let lastSideRefresh=-999;
 let view,state=null,playerId='local',token='',mode='tool',item='axe',rot=0,tab='settle',heading=Math.PI,lastFrame=0,lastHUD=-1,lastMove=0,lastSave=0,lastError='',hover=null,mouse=null,drag=null,noticeUntil=0,requestBusy=false,joined=false,frameCount=0;
-const online=new URLSearchParams(location.search).has('online'),SAVE='dzikie-ziemie-expedition',ADMIN_SAVE='dzikie-ziemie-admin-test-v1',pressed=new Set();
+// Private art previews never read the stable save or start a LAN session.
+const privateScanPreview=typeof MegascansPreview!=='undefined';
+const online=!privateScanPreview&&new URLSearchParams(location.search).has('online'),SAVE=privateScanPreview?'dzikie-ziemie-scans-preview-v1':'dzikie-ziemie-expedition',ADMIN_SAVE=privateScanPreview?'dzikie-ziemie-scans-admin-v1':'dzikie-ziemie-admin-test-v1',pressed=new Set();
 let localMode='survival';
 const TOOLS=[['axe','Siekiera','3 uderzenia: ścinanie. Po upadku 3 cięcia pnia. 0 lub F: zbierz materiały.'],['pick','Kilof','3 uderzenia rozbijają skałę. Po zatrzymaniu odłamków: F lub 0.'],['shovel','Łopata','Wykop glinę z wolnego pola.'],['hoe','Motyka','Przygotuj grunt pod uprawy.'],['rake','Grabie','Popraw żyzność przygotowanego pola.'],['bucket','Wiadro','Napełnij przy studni, następnie podlewaj.']];
 /** Escape all user-controlled text inserted into HTML. */
@@ -21,7 +23,7 @@ function startLocal(reset=false,kind=localMode){
  localMode=kind;state=null;
  if(!reset){
   try{
-   const raw=kind==='admin'?localStorage.getItem(ADMIN_SAVE):localStorage.getItem(SAVE)||localStorage.getItem('dzikie-ziemie-survival-v5')||localStorage.getItem('dzikie-ziemie-native-v4');
+   const raw=kind==='admin'?localStorage.getItem(ADMIN_SAVE):localStorage.getItem(SAVE)||(!privateScanPreview&&(localStorage.getItem('dzikie-ziemie-survival-v5')||localStorage.getItem('dzikie-ziemie-native-v4')));
    if(raw){
     const saved=JSON.parse(raw);
     if(kind==='admin')state=G.resumeAdminWorld(saved);

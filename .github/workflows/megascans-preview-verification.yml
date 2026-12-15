@@ -1,0 +1,38 @@
+# Synthetic fixtures only. Do not publish licensed files, HTML, or release manifests.
+name: Megascans private preview verification
+on:
+  push:
+    branches: [chatgpt/megascans-local-preview]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Standard build and unit tests
+        run: |
+          node build.js
+          cmp Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
+          ! grep -q 'const MegascansPack=' Dzikie_Ziemie_Native.html
+          node --test *.test.js
+      - name: Install preview-only dependencies and Chromium
+        run: |
+          mkdir -p .megascans-private
+          npm install --prefix .megascans-private --no-save --no-package-lock three@0.183.2 esbuild@0.27.3
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Render and exercise synthetic GLB preview offline
+        run: |
+          sha256sum Dzikie_Ziemie.html Dzikie_Ziemie_Native.html desktop/update.json > /tmp/standard.sha256
+          python tools/megascans_preview_e2e.py
+          sha256sum -c /tmp/standard.sha256
