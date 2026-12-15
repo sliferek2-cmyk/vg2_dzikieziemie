@@ -14,7 +14,8 @@ const STATIONS=Object.freeze({
  furnace:{name:'Piec hutniczy',subtitle:'Obróbka metali',description:'Przetapiaj rudę ze złóż, zużywając opał.',icon:'firewood',items:['copper','iron','firewood','copper_ingot','iron_ingot'],cost:{stoneblock:2,clay:3,plank:2},level:2,recipes:['copper-ingot','iron-ingot']},
  waterfilter:{name:'Stanowisko oczyszczania wody',subtitle:'Obróbka wody',description:'Przelewaj wodę z wiadra i oczyszczaj ją przy użyciu piasku oraz opału.',icon:'clean_water',items:['raw_water','clean_water','sand','firewood'],cost:{plank:3,stoneblock:1,sand:2},level:1,recipes:['pour','purify']},
  foodtable:{name:'Stół obróbki żywności',subtitle:'Ryby, mięso i rośliny',description:'Przygotuj żywność z połowu, hodowli i upraw.',icon:'food',items:['fish','meat','fillet','cut_meat','leaf','dried_plant','grain0','grain1','grain2','grain3','flour','firewood','food'],cost:{wood:3,stone:2},level:1,recipes:['fillet','butcher','dry-leaves','mill0','mill1','mill2','mill3','cook-fish','cook-meat','cook-plants','bake']},
- source:{name:'Ujęcie wody',subtitle:'Pobieranie wody',description:'Napełnij wiadro przy studni lub brzegu i przelej wodę do zapasów.',icon:'raw_water',items:['raw_water','clean_water'],recipes:['fill','pour','catch-fish']}
+ pen:{name:'Zagroda',subtitle:'Hodowla',description:'Zbierz jaja, nakarm zagrodę lub pozyskaj mięso.',icon:'meat',items:['egg','food','meat'],recipes:[]},
+ source:{name:'Ujęcie wody',subtitle:'Pobieranie wody',description:'Napełnij wiadro przy studni lub brzegu i przelej wodę do zapasów.',icon:'raw_water',items:['raw_water','clean_water','fish'],recipes:['fill','pour','catch-fish']}
 });
 const RECIPES=Object.freeze({
  'catch-fish':{name:'Połów ryb',input:{},output:{fish:1},icon:'fish',shore:true},

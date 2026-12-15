@@ -255,11 +255,11 @@ function craftNearby(s,a){
 }
 /** Validate costs and actions on the authority. */
 function command(s,id,cmd){const a=s.players[id];if(!a||!cmd||typeof cmd!=='object')return 'Brak gracza.';let error='';switch(cmd.type){
- case 'harvest-meat':{const c=inside(cmd.x,cmd.y)?cell(s,cmd.x,cmd.y):null;if(!c?.pen||Math.abs(a.x-cmd.x)+Math.abs(a.y-cmd.y)>1.01||c.pen.feed<30||(c.pen.meatReady||0)>s.time){error='Potrzebna nakarmiona zagroda w zasięgu; odczekaj odnowienie.';break;}if(!receive(s,a,{kind:'meat',amount:1})){error='Ekwipunek pełny.';break;}c.pen.feed-=30;c.pen.meatReady=s.time+45;break;}
+ case 'harvest-meat':{const c=inside(cmd.x,cmd.y)?cell(s,cmd.x,cmd.y):null;if(!c?.pen||c.structure!=='pen'||R.access(api,s,a,cmd.x,cmd.y,'pen')||Math.abs(a.x-cmd.x)+Math.abs(a.y-cmd.y)>1.01||c.pen.feed<30||(c.pen.meatReady||0)>s.time){error='Potrzebna nakarmiona zagroda w zasięgu; odczekaj odnowienie.';break;}if(!receive(s,a,{kind:'meat',amount:1})){error='Ekwipunek pełny.';break;}c.pen.feed-=30;c.pen.meatReady=s.time+45;break;}
  case 'production-add':error=R.enqueue(api,s,a,cmd.x,cmd.y,cmd.recipe,cmd.count,cmd.mode,cmd.target);break;
  case 'production-cancel':error=R.cancel(a,cmd.id);break;
  case 'production-pause':if(typeof cmd.paused!=='boolean')error='Nieprawidłowy stan.';else a.productionPaused=cmd.paused;break;
- case 'process-resource':error=R.process(api,s,a,cmd.x,cmd.y,cmd.recipe,cmd.count);break;
+ case 'process-resource':if(cmd.recipe==='catch-fish'){error='Połów wymaga kolejki produkcji.';break;}error=R.process(api,s,a,cmd.x,cmd.y,cmd.recipe,cmd.count);break;
   case 'wood-process':error=R.woodProcess(api,s,a,cmd.x,cmd.y,cmd.recipe,cmd.count);break;
   case 'make':return E.command(api,s,a,cmd);
  case 'craftNearby':return craftNearby(s,a);

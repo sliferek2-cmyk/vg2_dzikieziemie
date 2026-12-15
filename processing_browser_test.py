@@ -30,6 +30,7 @@ def run():
         def craft(recipe, count=1):
             """Click a real batch button."""
             modal.locator(f'button[data-p-action="make"][data-recipe="{recipe}"][data-count="{count}"]').first.click()
+            page.evaluate("""()=>{for(let i=0;i<200&&G.Processing.orders(me()).length;i++)G.tick(state,.5);refresh(true)}""")
 
         open_station(17, 12)
         modal.locator('button[data-p-action="plus"][data-recipe="boards"]').click()
