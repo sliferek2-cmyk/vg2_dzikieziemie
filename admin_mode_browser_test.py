@@ -1,0 +1,107 @@
+"""Verify the real offline creator, Admin UI, survival isolation and timed construction."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).parent
+URL = (ROOT / 'Dzikie_Ziemie_Native.html').as_uri() + '?cpu=1'
+
+
+def ready(page):
+    """Wait for the actual game engine and initialized renderer."""
+    page.wait_for_function('typeof view!=="undefined" && !!me()')
+
+
+def choose(page, kind):
+    """Select a separate save via the real creator selector and enter the world."""
+    page.locator('#localModeSelect').select_option(kind)
+    page.locator('#joinBtn').click()
+    assert page.evaluate('G.admin(state,me())') == (kind == 'admin')
+
+
+def switch(page, kind):
+    """Use the game-header switcher, not an injected mode flag."""
+    page.locator('#localModeBtn').click()
+    choose(page, kind)
+
+
+def build(page, kind, x, y):
+    """Choose a real construction button and route the ordinary world click."""
+    page.locator('[data-tab=build]').click()
+    button = page.locator(f'#side button[data-mode="build"][data-item="{kind}"]')
+    assert button.is_enabled()
+    button.click()
+    page.evaluate('([x,y])=>{clickAt({x,y});for(let i=0;i<100&&(me().pending||me().path.length);i++)G.tick(state,.1);refresh(true)}', [x, y])
+    assert page.evaluate('([x,y,kind])=>G.cell(state,x,y).structure===kind && !me().lastError', [x, y, kind])
+
+
+def run():
+    """Exercise all user-visible mode transitions with actual localStorage and Chromium."""
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox', '--disable-dev-shm-usage'])
+        page = browser.new_page(viewport={'width': 1440, 'height': 900}, offline=True)
+        page.add_init_script('window.requestAnimationFrame=()=>0')
+        errors, requests = [], []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.on('request', lambda r: requests.append(r.url))
+        page.goto(URL, wait_until='domcontentloaded')
+        ready(page)
+        assert page.locator('#localModeSelect').input_value() == 'survival'
+        assert page.evaluate('G.L.weight(me().pack)') == 0
+        choose(page, 'survival')
+        assert page.locator('#adminSupply').is_hidden()
+        page.evaluate('G.receive(state,me(),{kind:"wood",amount:7});save(true);refresh(true)')
+        assert page.evaluate('me().pack.wood') == 7
+        switch(page, 'admin')
+        assert page.locator('#adminSupply').is_visible()
+        assert 'ADMIN / TEST' in page.locator('#worldinfo').inner_text()
+        assert page.evaluate('Object.keys(G.L.WEIGHTS).every(k=>me().pack[k]===1000)&&me().tools.length===Object.keys(G.TOOLS).length')
+        assert page.evaluate('G.packLimit(state,me())===Infinity')
+        page.locator('[data-tab=storage]').click()
+        assert 'bez limitu (Admin)' in page.locator('#side').inner_text()
+        build(page, 'woodtable', 17, 14)
+        assert page.evaluate('me().pack.wood') == 997
+        page.evaluate('clickAt({x:17,y:14},true)')
+        modal = page.locator('#processingModal')
+        assert modal.is_visible()
+        assert 'bez limitu (Admin)' in modal.inner_text()
+        modal.locator('button[data-p-action=make][data-recipe=boards][data-count="1"]').first.click()
+        page.wait_for_function('!processingBusy&&G.Processing.orders(me()).length===1')
+        page.evaluate('G.tick(state,.5);refresh(true)')
+        assert page.evaluate('[me().pack.wood,me().pack.plank]') == [997, 1000]
+        page.evaluate('for(let i=0;i<3;i++)G.tick(state,.5);refresh(true)')
+        assert page.evaluate('[me().pack.wood,me().pack.plank]') == [996, 1003]
+        page.keyboard.press('Escape')
+        build(page, 'stonewall', 18, 13)
+        page.locator('#adminSupply').click()
+        page.wait_for_function('me().pack.wood===1000')
+        assert page.evaluate('me().pack.plank') == 1003
+        switch(page, 'survival')
+        assert page.locator('#adminSupply').is_hidden()
+        assert page.evaluate('me().pack.wood===7&&!G.cell(state,17,14).structure&&G.packLimit(state,me())===600')
+        switch(page, 'admin')
+        assert page.evaluate('me().pack.plank===1003&&G.cell(state,17,14).structure==="woodtable"&&G.cell(state,18,13).structure==="stonewall"')
+        page.locator('#saveBtn').click()
+        page.reload(wait_until='domcontentloaded')
+        ready(page)
+        assert page.locator('#localModeSelect').input_value() == 'survival'
+        assert page.evaluate('me().pack.wood') == 7
+        choose(page, 'admin')
+        assert page.evaluate('me().pack.plank===1003&&G.cell(state,17,14).structure==="woodtable"')
+        # A normal save remains intact and the admin marker is never written to it.
+        assert page.evaluate('JSON.parse(localStorage.getItem(SAVE)).players.local.pack.wood===7&&!JSON.parse(localStorage.getItem(SAVE)).adminSandbox')
+        assert page.evaluate('JSON.parse(localStorage.getItem(ADMIN_SAVE)).adminSandbox===true')
+        # Online URL must hide the selector before joining any server.
+        page.goto(URL + '&online=1', wait_until='domcontentloaded')
+        page.wait_for_function('typeof view!=="undefined"&&!!view')
+        assert page.locator('#localModeChoice').is_hidden()
+        assert page.locator('#localModeBtn').is_hidden()
+        assert page.locator('#adminSupply').is_hidden()
+        assert page.evaluate('switchLocalMode("admin")===false')
+        assert not errors, errors
+        assert not [r for r in requests if r.startswith(('http:', 'https:'))], requests
+        print('PASS: real mode selection, all supplies, building, timed FIFO, restock, separate persistent saves, LAN UI disabled, offline.', flush=True)
+        browser.close()
+
+
+if __name__ == '__main__':
+    run()
