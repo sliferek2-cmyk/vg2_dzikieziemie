@@ -76,8 +76,7 @@ async function send(cmd){if(!me())return;try{if(online){await api('/api/action',
 function adminPlacement(){return !online&&!!me()&&G.admin(state,me())&&mode==='build'&&Object.hasOwn(G.BUILD,item);}
 /** Return a read-only placement assessment shared by the map, hover and click. */
 function placementError(t){
- if(!t)return 'Nie wskazano ziemi. Wybierz pole kursorem lub na siatce budowy.';
- return G.buildError(state,me(),t.x,t.y,item);
+ return SurvivalHUD.placementError(G,state,me(),t,item);
 }
 /** Tilt the existing third-person camera toward the terrain; do not change simulation rules. */
 function prepareBuildCamera(){
@@ -97,7 +96,7 @@ function placementGrid(){
  return '<div class="section" id="adminPlacementGrid"><h3>Wskaż pole budowy</h3><p class="muted">Kliknij zielone pole na siatce lub zamknij panel (B/Esc) i kliknij ziemię w TPP. Północ jest u góry. ● to Twoja pozycja; × oznacza przeszkodę lub niespełniony warunek.</p><div class="placeGrid">'+cells.join('')+'</div><small>Wybrano: '+esc(G.BUILD[item].name)+'</small></div>';
 }
 /** Select a tool or building mode and update the hotbar. */
-function selectMode(m,id=''){if(m==='tool'&&me()&&!me().tools.includes(id)){notice('Wykonaj narzędzie w zakładce Wyprawa.',true);return;}mode=m;item=id;hover=null;setPanel(false);if(adminPlacement()&&view.cameraMode!=='third')prepareBuildCamera();if(me()){const tool=m==='tool'?id:null;if(online)send({type:'equip',tool});else G.command(state,playerId,{type:'equip',tool});}refresh(true);const desc=TOOLS.find(t=>t[0]===id);if(m==='tool'&&desc)notice(desc[2]);if(m==='build')notice('Budowanie: '+G.BUILD[id].name+(adminPlacement()?' · kliknij ziemię w TPP lub B → siatka budowy.':' · kliknij ziemię.'));if(m==='plant')notice('Sadzenie: '+G.CROPS[id].name+' · kliknij pole.');}
+function selectMode(m,id=''){if(m==='tool'&&me()&&!me().tools.includes(id)){notice('Wykonaj narzędzie w zakładce Wyprawa.',true);return;}mode=m;item=id;hover=null;setPanel(false);if(adminPlacement())prepareBuildCamera();if(me()){const tool=m==='tool'?id:null;if(online)send({type:'equip',tool});else G.command(state,playerId,{type:'equip',tool});}refresh(true);const desc=TOOLS.find(t=>t[0]===id);if(m==='tool'&&desc)notice(desc[2]);if(m==='build')notice('Budowanie: '+G.BUILD[id].name+(adminPlacement()?' · kliknij ziemię w TPP lub B → siatka budowy.':' · kliknij ziemię.'));if(m==='plant')notice('Sadzenie: '+G.CROPS[id].name+' · kliknij pole.');}
 /** Describe the selected action without guessing the hovered object. */
 function toolInfo(){if(mode==='gate')return '<b>Portal</b>Wskaż teren obok magazynu.';if(mode==='tool'){const t=TOOLS.find(t=>t[0]===item);return `<b>${t[1]}</b>${t[2]}${item==='bucket'?`<br>Woda: ${me()?.bucket||0}/3`:''}`;}if(mode==='build')return `<b>${esc(G.BUILD[item].name)}</b>Wybierz miejsce. R: obrót.`;if(mode==='plant')return `<b>${esc(G.CROPS[item].name)}</b>Wybierz przygotowane pole.`;if(mode==='demolish')return '<b>Rozbiórka</b>Wybierz element.';return '<b>Wolne ręce</b>Kliknij ziemię lub obiekt.';}
 /** Human-readable target name and contextual action. */
@@ -154,7 +153,9 @@ function refresh(full=false){if(!me())return;refreshProcessing();
 const poseText=me().lift>0?'W powietrzu':me().crouching?'Kucasz · Q, aby wstać':'';
 const s=state,a=me(),x=G.clamp(Math.round(a.x),0,G.W-1),y=G.clamp(Math.round(a.y),0,G.H-1),b=G.BIOMES[G.biome(x,y)],w=G.WEATHER[s.weather];
  const panelOpen=!$('gamePanel').hidden;
- if(panelOpen)$('resources').innerHTML=SurvivalHUD.resources(a.pack||s.stock,G.RES).map(r=>`<div class="res"><span>${esc(r.name)}</span><b>${r.count}</b></div>`).join('');
+ if(panelOpen){const resources=$('resources'),html=SurvivalHUD.resources(a.pack||s.stock,G.RES).map(r=>`<div class="res"><span>${esc(r.name)}</span><b>${r.count}</b></div>`).join('');
+  if(resources.dataset.last!==html){resources.innerHTML=html;resources.dataset.last=html;}
+ }
  $('worldinfo').innerHTML=`<span id="poseInfo">${poseText}</span><div class="region">${s.expedition&&Expedition.valley(x,y)?"Dolina Echa":b.name}</div><div class="weather">${w.name} · ${b.temp+w.heat}°C · ${G.clock(s)}</div>${isAdmin?'<div class="mode-label">ADMIN / TEST · SOLO</div>':''}`;
  $('rain').classList.toggle('on',s.weather==='rain');
  $('status').innerHTML=`<strong>${esc(a.name)} · poziom ${G.level(a.xp)}</strong><div class="line"><span>Sytość</span><span>${Math.round(a.hunger)}%</span></div><div class="bar"><i style="width:${G.clamp(a.hunger,0,100)}%"></i></div><div class="line"><span>Nawodnienie</span><span>${Math.round(a.thirst??100)}%</span></div><div class="bar hydration"><i style="width:${G.clamp(a.thirst??100,0,100)}%"></i></div><small>${a.pack?'Plecak '+(G.L.weight(a.pack)/10).toFixed(1)+' / '+G.packLimitLabel(s,a):a.xp+' XP'}</small>`;

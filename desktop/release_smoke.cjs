@@ -109,13 +109,20 @@ async function chooseStable(kind){
  await until(()=>run('document.getElementById("joinModal").hidden&&!!me()'),'stable mode selected');
  assert.equal(await run('G.admin(state,me())'),kind==='admin');
 }
+/** Confirm the actual desktop panel cannot clip its construction controls at full stock. */
+async function assertAdminPanelLayout(){
+ const layout=await run('(()=>{const p=document.getElementById("gamePanel"),r=document.getElementById("resources"),s=document.getElementById("side");const pr=p.getBoundingClientRect(),rr=r.getBoundingClientRect(),sr=s.getBoundingClientRect();return {count:r.children.length,summary:rr.height,space:sr.height,top:sr.top,bottom:sr.bottom,panelBottom:pr.bottom,panelScroll:p.scrollTop}})()');
+ assert.ok(layout.count>=70&&layout.summary<=129&&layout.space>=100&&layout.top<layout.bottom&&layout.bottom<=layout.panelBottom+1&&layout.panelScroll===0,JSON.stringify(layout));
+}
 /** Exercise Admin on the freshly updated stable game and preserve the original survival save. */
 async function exerciseStableAdmin(){
  assert.equal(await run('G.admin(state,me())'),false);
  assert.equal(await run('me().pack.wood'),9);
  await run('document.getElementById("localModeBtn").click();true');await chooseStable('admin');
  assert.equal(await run('Object.keys(G.L.WEIGHTS).every(k=>me().pack[k]===1000)&&G.packLimit(state,me())===Infinity'),true);
- await run('document.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyB",key:"b"}));document.querySelector("#side [data-mode=build][data-item=woodtable]").click();true');
+ await run('document.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyB",key:"b"}));true');
+ await assertAdminPanelLayout();
+ await run('document.querySelector("#side [data-mode=build][data-item=woodtable]").click();true');
  assert.equal(await run('view.cameraMode==="third"&&document.getElementById("gamePanel").hidden'),true);
  const point=await run('(()=>{view.camera(me());const p=view.project([17,height(17,14)+.015,14]),r=canvas.getBoundingClientRect();return {x:Math.round(p.x+r.left),y:Math.round(p.y+r.top)};})()');
  stable.webContents.sendInputEvent({type:'mouseMove',...point});stable.webContents.sendInputEvent({type:'mouseDown',button:'left',clickCount:1,...point});stable.webContents.sendInputEvent({type:'mouseUp',button:'left',clickCount:1,...point});

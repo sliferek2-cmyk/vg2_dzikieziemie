@@ -225,3 +225,7 @@ Zatwierdzony zakres PR #29: 19 dodatkowych receptur, razem 42. Glina z wodą →
 Oddzielna lokalna piaskownica solo, niezależna od Survival i partycji MOD. Wybór w kreatorze, 1000 szt. każdego surowca, narzędzia i poziomy budowy, brak limitu plecaka, ręczne dopełnienie, rzeczywiste wydatki, czas i kolizje. Podgląd budowy korzysta z tej samej walidacji co silnik. W TPP celowanie kursorem, alternatywnie siatka 7×7 w panelu Budowa. Uprawnienie w pamięci lokalnego świata, niedostępne przez JSON i LAN. Brak automatycznego importu zapisów MOD; domyślny Survival nadal od zera. Integracja zachowuje pełnoekranowy HUD.
 
 Zachowuje rzemiosło 0.10.2 i jego potrzeby, jakość, świeżość, wszystkie receptury; pełny katalog materiałów w Admin, normalna progresja specjalizacji i psucie produktów.
+
+## Poprawka HUD Admin/Test 0.10.4
+
+Niezależne, ograniczone wysokością przewijanie listy zasobów i zawartości panelu. Widoczne przyciski budowy także przy pełnym katalogu materiałów i małym oknie. Wybór konstrukcji ustawia przygotowaną kamerę TPP; podgląd sprawdza fizycznie dostępne dojście. Brak zmian reguł świata i zapisów.

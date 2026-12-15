@@ -29,6 +29,11 @@ function resources(ledger,names){
 function questProgress(expedition){
  return expedition?'Zwoje '+expedition.pages.length+'/3 · Portal '+expedition.stage+'/3':'';
 }
-const api={shortcut,targetLabel,toolSlots,resources,questProgress};
+/** Validate the terrain and the actor's reachable approach using the real engine rules. */
+function placementError(G,s,a,target,id){
+ if(!target)return 'Nie wskazano ziemi. Wybierz pole kursorem lub na siatce budowy.';
+ return G.buildError(s,a,target.x,target.y,id)||(G.pathfind(s,a,target.x,target.y,true)===null?'Brak dostępnej drogi.':'');
+}
+const api={shortcut,targetLabel,toolSlots,resources,questProgress,placementError};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SurvivalHUD=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
