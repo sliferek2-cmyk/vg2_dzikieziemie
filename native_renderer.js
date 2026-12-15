@@ -65,48 +65,216 @@ class NativeChunks{
 /** Conservative sphere/frustum test; keep partially visible chunks. */
 function nativeVisible(mesh,cam){if(!mesh.center)return true;const d=V.sub(mesh.center,cam.eye),f=V.dot(d,cam.forward),r=mesh.radius;if(f < -r||f>85+r)return false;const hor=Math.abs(V.dot(d,cam.right)),vert=Math.abs(V.dot(d,cam.up));return hor*cam.lens[0] <= f+r*Math.hypot(1,cam.lens[0])&&vert*cam.lens[1] <= f+r*Math.hypot(1,cam.lens[1]);}
 /** More rounded, articulated human proportions and separate leather and cloth surfaces. */
-function nativeHuman(m,a,angle,time,tool,player=false){
- const look=G.appearance(a.look),bend=a.bend||0,air=Math.min(1,(a.lift||0)*4);
- const x=a.x,z=a.y,y=height(x,z)+(a.lift||0)-.225*bend,moving=a.path?.length>0,step=moving?Math.sin(time*10)*.13:0,coat=a.look?rgb(G.LOOK.coat[look.coat]):player?rgb('746048'):a.name==='Mira'?rgb('93684a'):rgb('64774d'),skin=a.look?rgb(G.LOOK.skin[look.skin]):rgb('be9576'),pants=rgb('4e493d'),leather=rgb('453326'),hair=a.look?rgb(G.LOOK.hair[look.hair]):rgb('3e2d24'),metal=rgb('a69d87');
- const p=(xx,yy,zz)=>[x+xx*Math.cos(angle)+zz*Math.sin(angle),y+yy,z-xx*Math.sin(angle)+zz*Math.cos(angle)];
- const rod=(a,b,r1,r2,c,n=10)=>m.rod(p(...a),p(...b),r1,r2,c,n),blob=(a,rx,ry,rz,c,n=14,r=8,seed=5)=>m.blob(...p(...a),rx,ry,rz,c,n,r,seed),box=(a,w,h,d,c)=>m.box(...p(...a),w,h,d,c,angle);
+/** Body presets adjust anatomical widths, never physics or camera height. */
+function humanBuild(index){return [{shoulder:1,waist:1,hip:1,depth:1,limb:1},{shoulder:.87,waist:.82,hip:.87,depth:.88,limb:.85},{shoulder:1.13,waist:.94,hip:1.01,depth:1.05,limb:1.10},{shoulder:1.12,waist:1.24,hip:1.15,depth:1.20,limb:1.16}][index]||{shoulder:1,waist:1,hip:1,depth:1,limb:1};}
+/** Interpolate cross sections with bounded cubic tangents to avoid bulges at joints. */
+function humanProfile(rows,y){
+ let j=0;while(j<rows.length-2&&y>rows[j+1][0])j++;
+ const a=rows[j],b=rows[j+1],h=b[0]-a[0],t=Math.max(0,Math.min(1,(y-a[0])/h));
+ const prev=rows[Math.max(0,j-1)],next=rows[Math.min(rows.length-1,j+2)],out=[];
+ for(let k=1;k<a.length;k++){
+  const d=(b[k]-a[k])/h;
+  const l=j===0?d:(a[k]-prev[k])/(a[0]-prev[0]);
+  const r=j===rows.length-2?d:(next[k]-b[k])/(next[0]-b[0]);
+  const tangent=(x,z)=>x*z<=0?0:2*x*z/(x+z);
+  const p=tangent(l,d),q=tangent(d,r),t2=t*t,t3=t2*t;
+  out.push((2*t3-3*t2+1)*a[k]+(t3-2*t2+t)*h*p+(-2*t3+3*t2)*b[k]+(t3-t2)*h*q);
+ }
+ return out;
+}
+/** Build a continuous ring surface and derive smooth vertex normals from both tangents. */
+function humanSurface(m,sample,col,segments,rings){
+ const pts=[],normals=[];
+ for(let j=0;j<=rings;j++){const row=[];for(let i=0;i<segments;i++)row.push(sample(j/rings,i*TAU/segments));pts.push(row);}
+ for(let j=0;j<=rings;j++){const row=[];for(let i=0;i<segments;i++){
+  const du=V.sub(pts[j][(i+1)%segments],pts[j][(i+segments-1)%segments]);
+  const dv=V.sub(pts[Math.min(rings,j+1)][i],pts[Math.max(0,j-1)][i]);
+  const cross=V.cross(du,dv),len=Math.hypot(...cross);row.push(len>1e-12?V.mul(cross,1/len):[0,j===0?-1:1,0]);
+ }normals.push(row);}
+ for(let j=0;j<rings;j++)for(let i=0;i<segments;i++){
+  const k=(i+1)%segments,a=pts[j][i],b=pts[j][k],c=pts[j+1][k],d=pts[j+1][i];
+  const na=normals[j][i],nb=normals[j][k],nc=normals[j+1][k],nd=normals[j+1][i];
+  const co=typeof col==='function'?col((j+.5)/rings,(i+.5)*TAU/segments):col;
+  m.smoothTri(a,b,c,co,na,nb,nc);m.smoothTri(a,c,d,co,na,nc,nd);
+ }
+}
+/** Loft smooth elliptical sections along a curving local body axis. */
+function humanLoft(m,rows,col,segments=16,rings=12){
+ const lo=rows[0][0],hi=rows[rows.length-1][0];
+ humanSurface(m,(t,a)=>{const y=lo+(hi-lo)*t,[x,z,rx,rz]=humanProfile(rows,y);return [x+Math.sin(a)*rx,y,z+Math.cos(a)*rz];},col,segments,rings);
+}
+/** Use a smooth anatomical skull with separate front and rear cranial depths. */
+const HUMAN_HEAD=[[.790,.009,.019,.018,.010],[.800,.034,.043,.033,.006],[.818,.049,.053,.045,.002],[.842,.057,.058,.053,-.001],[.867,.062,.060,.060,-.004],[.888,.063,.060,.063,-.005],[.912,.060,.054,.061,-.005],[.936,.047,.043,.049,-.005],[.952,.024,.024,.028,-.005],[.961,.001,.001,.001,-.005]];
+/** Face widths retain skull height and give the jaw and temples distinct profiles. */
+function humanHeadSection(y,face){
+ let [w,f,b,z]=humanProfile(HUMAN_HEAD,y);
+ if(y>.936){const taper=Math.sqrt(Math.max(.00002,1-((y-.900)/.061)**2))/Math.sqrt(1-(.036/.061)**2);w=.047*taper;f=.043*taper;b=.049*taper;z=-.005;}
+ const jaw=Math.max(0,1-Math.abs(y-.825)/.065);return [w*([1,1.10+.07*jaw,.91-.045*jaw][face]||1),f,b,z];
+}
+/** Sculpt sockets, cheeks, brow, nasal bridge and chin into the continuous face. */
+function humanFaceDetail(x,y,face){
+ const w=[1,1.12,.91][face]||1,xx=x/w;
+ const bump=(a,b,sx,sy)=>Math.exp(-(((xx-a)/sx)**2+((y-b)/sy)**2));
+ const pair=(a,b,sx,sy)=>bump(a,b,sx,sy)+bump(-a,b,sx,sy);
+ return .008*bump(0,.866,.010,.025)+.018*bump(0,.847,.012,.010)+.005*pair(.010,.843,.009,.006)
+ -.0065*pair(.027,.875,.016,.009)+.0045*pair(.027,.889,.020,.008)+.004*pair(.036,.850,.018,.015)
+ +.003*bump(0,.825,.021,.010)+.004*bump(0,.809,.024,.010);
+}
+/** Resolve the face surface depth for conforming eyelids, pupils and lips. */
+function humanFaceZ(x,y,face){const [w,f,,z]=humanHeadSection(y,face),c=Math.sqrt(Math.max(0,1-(x/Math.max(.001,w))**2));return z+f*c+humanFaceDetail(x,y,face)*c*c;}
+/** Sample a closed skull; facial relief is only present on its forward half. */
+function humanHeadPoint(y,a,face){const [w,f,b,z]=humanHeadSection(y,face),x=Math.sin(a)*w,c=Math.cos(a);return [x,y,z+c*(c>=0?f:b)+(c>0?humanFaceDetail(x,y,face)*c*c:0)];}
+/** A small surface patch follows the underlying face rather than floating as a separate ball. */
+function humanFacePatch(m,face,x,y,rx,ry,col,offset=.0005,tilt=0,almond=false){
+ const n=m.humanDetail?20:10,rows=m.humanDetail?3:2,cs=Math.cos(tilt),sn=Math.sin(tilt),point=(t,a)=>{
+  const u=Math.cos(a)*rx*t,v=Math.sin(a)*ry*t*(almond?.62+.38*Math.abs(Math.sin(a)):1);
+  const xx=x+u*cs-v*sn,yy=y+u*sn+v*cs;
+  return [xx,yy,humanFaceZ(xx,yy,face)+offset];
+ },normal=p=>{const e=.0007,x=p[0],y=p[1];return V.unit([humanFaceZ(x-e,y,face)-humanFaceZ(x+e,y,face),humanFaceZ(x,y-e,face)-humanFaceZ(x,y+e,face),2*e]);};
+ for(let j=0;j<rows;j++)for(let i=0;i<n;i++){
+  const a=i*TAU/n,b=(i+1)*TAU/n,p=point(j/rows,a),q=point((j+1)/rows,a),r=point((j+1)/rows,b),s=point(j/rows,b);
+  m.smoothTri(p,q,r,col,normal(p),normal(q),normal(r));if(j)m.smoothTri(p,r,s,col,normal(p),normal(r),normal(s));
+ }
+}
+/** Fit distinct haircuts to the skull with modeled strand relief, not a helmet or a photograph. */
+function humanHair(m,look,hair,detail){
+ if(look.style===3)return;
+ const style=look.style,face=look.face,vol=style===0?.0048:style===1?.0095:.0065;
  m.material=6;
- // Shins, articulated knees, broad thighs, boots with sole and wrap detail.
+ humanSurface(m,(t,a)=>{
+  const c=Math.cos(a),line=.880+.035*c+.006*Math.max(0,c)**2;
+  const swept=style===1?.011*Math.sin(a+.7)*Math.max(0,c):0;
+  const y=line+swept+(.961-line-swept)*t,p=humanHeadPoint(y,a,face);
+  const ridge=(.55+.45*Math.cos(a*18+t*(style===1?10:4)))*.0020;
+  const v=(vol+ridge)*Math.sqrt(Math.max(0,1-t*t))*(.32+.68*Math.sin(Math.PI*t*.85));
+  return [p[0]+Math.sin(a)*v,y+vol*.65*t,p[2]+Math.cos(a)*v];
+ },(t,a)=>shade(hair,.91+.11*(.5+.5*Math.cos(a*18+t*(style===1?10:4)))+.045*t),detail?48:22,detail?24:10);
+ if(style===2){m.blob(0,.928,-.071,.034,.029,.031,hair,detail?28:16,detail?18:10);m.material=6;m.blob(0,.918,-.066,.022,.012,.023,shade(hair,.76),16,8);}
+}
+/** Sculpt a proportionate, neutral face including ears, almond eyes, nose, lips and optional facial hair. */
+function humanHead(m,look,skin,hair,detail){
+ const face=look.face,w=[1,1.12,.91][face]||1;
+ m.humanDetail=detail;m.material=9;
+ humanSurface(m,(t,a)=>humanHeadPoint(.790+.171*t,a,face),skin,detail?48:22,detail?42:18);
  for(const i of [-1,1]){
-  const k=i*step*(1-bend*.6)-.08*air;
-  const foot=.225*bend+.06*air;
-  const knee=[i*.075,.235+foot*.5,k*.65+.16*bend+.14*air];
-  rod([i*.066,.43,0],knee,.063,.045,pants);
-  rod(knee,[i*.08,.095+foot,k],.045,.037,pants);
-  blob([i*.080,.064+foot,k+.033],.049,.057,.079,leather,14,7,i+10);
-  box([i*.080,.018+foot,k+.033],.100,.021,.154,rgb('292720'));
-  for(let j=0;j<3;j++)rod([i*.08,.105+foot+j*.019,k],[i*.08,.112+foot+j*.019,k],.046,.046,rgb('796348'),10);
+  m.blob(i*.061*w,.868,-.002,.010,.022,.012,skin,detail?24:14,detail?16:9);
+  m.blob(i*.065*w,.868,.007,.005,.012,.005,shade(skin,.91),14,9);
+  const x=i*.027*w,y=.875;
+  humanFacePatch(m,face,x,y,.0146*w,.0057,shade(skin,.72),.0008,-i*.04,true);
+  humanFacePatch(m,face,x,y,.0128*w,.0043,rgb('d8d1c3'),.0013,-i*.04,true);
+  humanFacePatch(m,face,x,y,.0046,.0046,rgb('62634f'),.0020);
+  humanFacePatch(m,face,x,y,.0025,.0029,rgb('252b28'),.0026);
+  humanFacePatch(m,face,x-.0012,y+.0015,.0009,.0009,rgb('eee8db'),.0031);
+  humanFacePatch(m,face,x,.891,.015*w,.0019,shade(hair,1.05),.0008,-i*.10,true);
+  humanFacePatch(m,face,i*.009,.842,.0028,.0012,shade(skin,.73),.0007,i*.22,true);
  }
- // Tunic silhouette, layered leather vest, seams, waist belt and buckle.
- blob([0,.558,0],.133,.203,.094,coat,16,10);blob([0,.623,.014],.141,.128,.088,shade(coat,.93),16,7);
- for(const side of [-1,1])blob([side*.107,.655,0],.066,.062,.066,coat,12,6);
- blob([0,.716,0],.084,.034,.072,leather,16,6);
- rod([-.116,.675,.063],[-.045,.445,.087],.019,.015,leather);rod([.116,.675,.063],[.045,.445,.087],.019,.015,leather);box([0,.438,0],.268,.053,.183,leather);box([0,.437,.100],.064,.043,.017,metal);box([0,.437,.110],.037,.024,.008,leather);for(let i=-1;i<=1;i++)box([i*.042,.475,.09],.006,.032,.009,shade(coat,.68));
- // Scale the head independently toward adult proportions, retaining a natural eye line.
- const width=[1,1.12,.91][look.face];
- const headPoint=(a)=>[a[0]*.74*width,.855+(a[1]-.817)*.74,a[2]*.74],hb=(a,rx,ry,rz,c,n=14,r=8,seed=5)=>blob(headPoint(a),rx*.74*width,ry*.74,rz*.74,c,n,r,seed),hr=(a,b,r1,r2,c,n=10)=>rod(headPoint(a),headPoint(b),r1*.74,r2*.74,c,n);
- m.material=9;rod([0,.681,0],[0,.80,0],.047,.042,skin);hb([0,.817,0],.086,.111,.080,skin,22,14);hb([0,.775,.014],.069,.055,.069,shade(skin,.97),18,10);
- for(const i of [-1,1]){hb([i*.082,.821,-.004],.014,.025,.016,shade(skin,.94),12,7);hb([i*.036,.823,.054],.025,.018,.012,shade(skin,1.02),12,8);hb([i*.031,.841,.074],.016,.0075,.007,rgb('d8cbb5'),14,7);hb([i*.031,.841,.080],.006,.006,.003,rgb('4b5548'),10,6);hr([i*.014,.852,.075],[i*.047,.851,.070],.0045,.003,hair,8);}
- hb([0,.825,.083],.012,.025,.022,shade(skin,1.025),15,9);hb([0,.785,.085],.023,.004,.004,rgb('884434'),16,6);m.material=6;
- const style=a.look?look.style:(a.name==='Mira'?2:0);
- if(style!==3){
-  hb([0,.889,-.016],.094,.06,.093,hair,22,12);
-  for(let i=-3;i<=3;i++)hr([i*.022,.908,-.04],[i*.024,.855,-.075],.009,.006,shade(hair,1.11),7);
-  if(style===1)hb([.027,.894,.046],.067,.035,.048,hair,16,8);
-  if(style===2)hb([0,.884,-.09],.048,.052,.045,hair,15,9);
+ humanFacePatch(m,face,0,.825,.018,.0027,blend(skin,rgb('955746'),.31),.001,0,true);
+ humanFacePatch(m,face,0,.8246,.017,.00065,shade(skin,.67),.0017,0,true);
+ if(look.beard){
+  for(const i of [-1,1])humanFacePatch(m,face,i*.010,.833,.013,.0034,shade(hair,1.08),.0015,-i*.12,true);
+  if(look.beard===2){
+   humanFacePatch(m,face,0,.806,.026*w,.0115,shade(hair,1.07),.002,0,true);
+   for(const i of [-1,1])humanFacePatch(m,face,i*.034*w,.820,.011,.0105,shade(hair,1.12),.0013,i*.75,true);
+  }
  }
- const beard=a.look?look.beard:(a.name==='Mira'?0:2);
- if(beard)hb([0,.797,.087],.032,.006,.008,hair);
- if(beard===2)hb([0,.754,.049],.062,.032,.031,hair,18,8);
- // The grip and tool share the same wrist; a swing rotates around that joint.
- for(const i of [-1,1]){const active=i===1&&tool&&a.swingPhase!==undefined,raise=active?.18*Math.sin(Math.PI*a.swingPhase):0,forward=active?.23*Math.sin(Math.PI*a.swingPhase):0,swing=i===1&&tool?-.018:i*step;const elbow=[i*.19,.51+raise*.55,swing+forward*.55],hand=[i*.205,.37+raise,swing+.07+forward];m.material=6;rod([i*.126,.665,0],elbow,.052,.040,coat);m.material=9;rod(elbow,hand,.038,.028,skin);m.material=6;const wrist=V.add(V.mul(elbow,.26),V.mul(hand,.74));rod(wrist,hand,.038,.036,leather);for(let j=0;j<3;j++){const v=V.add(V.mul(wrist,1-j*.3),V.mul(hand,j*.3));rod(v,V.add(v,[0,-.007,.001]),.04,.04,rgb('8a7054'),8);}m.material=9;blob(hand,.034,.042,.032,skin,14,9);m.material=6;if(i===1&&tool){const handWorld=p(...hand),temp=new NativeMesh();nativeTool(temp,0,0,0,tool);const baseTilt=['shovel','hoe','rake'].includes(tool)?1.05:-.13,tilt=active?baseTilt-.52+1.9*a.swingPhase:baseTilt;appendBasis(m,temp,handWorld,[Math.cos(angle),0,-Math.sin(angle)],[Math.sin(angle)*Math.sin(tilt),Math.cos(tilt),Math.cos(angle)*Math.sin(tilt)],[Math.sin(angle)*Math.cos(tilt),-Math.sin(tilt),Math.cos(angle)*Math.cos(tilt)]);}}
- if(player){m.material=4;blob([0,.57,-.115],.113,.14,.08,rgb('705035'),14,8,9);rod([-.103,.67,-.173],[.099,.47,-.173],.015,.015,rgb('b09564'));}
- if(a.carry){m.material=4;box([0,.47,.21],.24,.17,.18,BOARD);}m.material=0;
+ humanHair(m,look,hair,detail);
+}
+/** Tailored torso profile, flared hem and adult shoulder/waist proportions. */
+function humanTorsoRows(body){
+ const S=body.shoulder,W=body.waist,H=body.hip,D=body.depth;
+ return [[.398,0,0,.124*H,.078*D],[.440,0,0,.119*H,.072*D],[.485,0,0,.094*W,.061*D],[.535,0,0,.084*W,.057*D],[.594,0,0,.100*S,.063*D],[.650,0,0,.120*S,.070*D],[.691,0,0,.129*S,.064*D],[.723,0,-.004,.105*S,.055*D],[.750,0,-.002,.057,.041],[.763,0,0,.037,.032]];
+}
+/** Get a point on the tunic surface for attached belts, trim and shoulder straps. */
+function humanTorsoPoint(rows,y,a,offset=0){const [x,z,rx,rz]=humanProfile(rows,y);return [x+Math.sin(a)*(rx+offset),y,z+Math.cos(a)*(rz+offset)];}
+/** Trace trim along the real curved cloth surface rather than through the mesh. */
+function humanTrim(m,rows,lo,hi,a0,a1,r,col){
+ const edge=(t,side)=>{const y=lo+(hi-lo)*t,[,,rx,rz]=humanProfile(rows,y),a=a0+(a1-a0)*t+side*r/Math.max(.035,rx);return {p:humanTorsoPoint(rows,y,a,.003),n:V.unit([Math.sin(a)/rx,0,Math.cos(a)/rz])};};
+ for(let i=0;i<14;i++){const a=edge(i/14,-1),b=edge(i/14,1),c=edge((i+1)/14,1),d=edge((i+1)/14,-1);m.smoothTri(a.p,b.p,c.p,col,a.n,b.n,c.n);m.smoothTri(a.p,c.p,d.p,col,a.n,c.n,d.n);}
+}
+/** Build the torso, collar and travel clothing as continuous tailored surfaces. */
+function humanTorso(m,body,coat,skin,leather,player,detail){
+ const S=body.shoulder,D=body.depth,N=detail?28:14,rows=humanTorsoRows(body);
+ m.material=6;
+ humanLoft(m,rows,(t,a)=>shade(coat,.98+.045*Math.cos(a)-.018*Math.cos(t*9)),N,detail?30:14);
+ m.material=9;
+ humanLoft(m,[[.745,0,0,.038,.033],[.765,0,0,.036,.032],[.782,0,.001,.033,.030],[.792,0,.002,.033,.033]],skin,detail?28:16,detail?12:6);
+ m.material=6;
+ const collar=[.742,.751,.763].map(y=>{const [x,z,rx,rz]=humanProfile(rows,y);return [y,x,z,rx+.0025,rz+.0025];});
+ humanLoft(m,collar,shade(coat,.78),N,8);
+ const belt=[.450,.454,.477,.482].map((y,i)=>{const [x,z,rx,rz]=humanProfile(rows,y),d=i===0||i===3?.002:.004;return [y,x,z,rx+d,rz+d];});
+ humanLoft(m,belt,leather,N,6);
+ const buckle=humanTorsoPoint(rows,.466,0,.008);
+ m.material=10;m.box(...buckle,.032,.024,.009,rgb('a49b7b'));m.material=6;m.box(buckle[0],buckle[1],buckle[2]+.005,.020,.014,.004,leather);
+ humanTrim(m,rows,.486,.749,0,0,.0025,shade(coat,.78));
+ for(let j=0;j<5;j++){const p=humanTorsoPoint(rows,.515+j*.040,0,.003);m.blob(...p,.004,.004,.0025,rgb('928365'),8,5);}
+ if(player){
+  m.material=4;m.blob(0,.573,-.092*D,.086*S,.121,.054,leather,detail?24:14,detail?16:9);
+  m.material=6;
+  for(const i of [-1,1]){humanTrim(m,rows,.485,.718,i*.76,i*.85,.0055,leather);humanTrim(m,rows,.718,.752,i*.85,i*1.7,.0055,leather);}
+ }
+}
+/** Build articulated legs, trousers and boots with smooth knee-to-ankle transitions. */
+function humanLeg(m,i,body,bend,air,step,pants,leather,detail){
+ const h=.225*bend+.055*air*(1-bend),k=i*step*(1-bend*.6)-.06*air,x=i*.064*body.hip,L=body.limb,N=detail?22:10;
+ m.material=6;
+ humanLoft(m,[[.085+h,x,k,.032*L,.033*L],[.145+h*.82,x,k,.037*L,.037*L],[.240+h*.50,x,k*.58+.13*bend+.09*air,.042*L,.043*L],[.322+h*.20,x,k*.20+.052*bend,.054*L,.051*L],[.407,x*.89,0,.051*L,.050*L],[.449,x*.85,0,.046*L,.044*L]],pants,N,detail?23:10);
+ humanLoft(m,[[.007+h,x,k+.028,.035*L,.067],[.020+h,x,k+.028,.041*L,.074],[.051+h,x,k+.024,.043*L,.073],[.079+h,x,k+.010,.037*L,.056],[.120+h*.92,x,k,.035*L,.040],[.157+h*.77,x,k,.038*L,.039]],leather,N,detail?19:8);
+ humanLoft(m,[[.010+h,x,k+.028,.041*L,.074],[.022+h,x,k+.028,.042*L,.075]],rgb('302923'),N,3);
+ humanLoft(m,[[.137+h*.81,x,k,.039*L,.041],[.149+h*.79,x,k,.041*L,.042],[.157+h*.77,x,k,.038*L,.039]],shade(leather,.75),N,3);
+}
+/** Build an arm with a tapered sleeve, forearm and rounded hand; return the shared grip. */
+function humanArm(m,i,body,coat,skin,leather,step,tool,phase,detail){
+ const active=i===1&&tool&&Number.isFinite(phase),raise=active?.135*Math.sin(Math.PI*phase):0,forward=active?.17*Math.sin(Math.PI*phase):0;
+ const sx=i*.109*body.shoulder,ex=i*(.146*body.shoulder+.008),hx=i*(.153*body.shoulder+.010),L=body.limb,N=detail?22:10;
+ const z=i===1&&tool?.014:i*step*.58,hand=[hx,.355+raise,z+.024+forward],ey=.516+raise*.55,ez=z+forward*.55;
+ // A smooth forearm and sleeve join at the cuff, not at an exposed spherical joint.
+ m.material=9;
+ humanLoft(m,[[hand[1]+.014,hx,hand[2],.023*L,.023*L],[hand[1]+.049,hx,hand[2]-.005,.027*L,.027*L],[ey-.025,ex,ez,.033*L,.031*L],[ey+.025,ex,ez,.034*L,.033*L]],skin,N,detail?15:7);
+ m.material=6;
+ humanLoft(m,[[ey-.014,ex,ez,.035*L,.035*L],[ey+.020,ex,ez,.038*L,.038*L],[.619+raise*.15,i*.135*body.shoulder,z*.3,.046*L,.046*L],[.685,sx,0,.046*L,.045*L],[.709,sx-i*.011,0,.031*L,.032*L],[.725,i*.078*body.shoulder,0,.009,.009]],coat,N,detail?19:9);
+ humanLoft(m,[[hand[1]+.012,hx,hand[2],.026*L,.027*L],[hand[1]+.020,hx,hand[2],.029*L,.029*L],[hand[1]+.040,hx,hand[2]-.003,.027*L,.028*L]],leather,N,5);
+ m.material=9;m.blob(...hand,.025*L,.040,.023*L,skin,detail?22:14,detail?15:9);
+ m.blob(hx-i*.020*L,hand[1]+.003,hand[2]+.012,.011,.022,.013,skin,12,8);
+ return hand;
+}
+/** Rescale tool geometry and its normals, preserving the original grip at local origin. */
+function humanToolScale(m,id){const scale=id==='pick'?[.46,.65,.70]:id==='bucket'?[.68,.68,.68]:[.67,.66,.72];for(let i=0;i<m.a.length;i+=9){for(let j=0;j<3;j++)m.a[i+j]*=scale[j];const n=V.unit([m.a[i+3]/scale[0],m.a[i+4]/scale[1],m.a[i+5]/scale[2]]);for(let j=0;j<3;j++)m.a[i+3+j]=n[j];}return m;}
+/** Draw a proportionate tool beside the body, with its shaft pivoting around the hand. */
+function humanHeldTool(m,hand,tool,phase){
+ const temp=new NativeMesh();nativeTool(temp,0,0,0,tool);humanToolScale(temp,tool);
+ const active=Number.isFinite(phase),swing=active?Math.sin(Math.PI*phase):0,tilt=tool==='bucket'?0:['pick','axe'].includes(tool)?2.30-2.0*swing:.82-.68*swing;
+ appendBasis(m,temp,hand,[1,0,0],[0,Math.cos(tilt),Math.sin(tilt)],[0,-Math.sin(tilt),Math.cos(tilt)]);
+}
+/** Reuse the immutable torso/head across frames; cap memory for different saved looks. */
+const HUMAN_STATIC_CACHE=new Map();
+function humanStatic(look,body,coat,skin,leather,hair,player,detail){
+ const key=JSON.stringify([look,coat,skin,hair,player,detail]);let mesh=HUMAN_STATIC_CACHE.get(key);
+ if(mesh)return mesh;
+ mesh=new NativeMesh();humanTorso(mesh,body,coat,skin,leather,player,detail);const head=new NativeMesh();humanHead(head,look,skin,hair,detail);humanCopy(mesh,head,0,-.012,0,0);
+ if(HUMAN_STATIC_CACHE.size>=16)HUMAN_STATIC_CACHE.delete(HUMAN_STATIC_CACHE.keys().next().value);
+ HUMAN_STATIC_CACHE.set(key,mesh);return mesh;
+}
+/** Append a local anatomical mesh with rigid yaw, including its correctly rotated normals. */
+function humanCopy(out,local,x,y,z,angle){const c=Math.cos(angle),s=Math.sin(angle),a=local.a;for(let i=0;i<a.length;i+=9)out.a.push(x+a[i]*c+a[i+2]*s,y+a[i+1],z-a[i]*s+a[i+2]*c,a[i+3]*c+a[i+5]*s,a[i+4],-a[i+3]*s+a[i+5]*c,a[i+6],a[i+7],a[i+8]);for(const tag of local.tags)out.tags.push(tag);}
+/** Cache motionless limbs; moving actors still regenerate their articulated geometry. */
+const HUMAN_POSE_CACHE=new Map();
+function humanPoseMesh(look,body,coat,skin,pants,leather,bend,air,step,tool,phase,detail){
+ const stable=!bend&&!air&&!step&&!Number.isFinite(phase),key=stable?JSON.stringify([look,coat,skin,tool,detail]):null;
+ if(key&&HUMAN_POSE_CACHE.has(key))return HUMAN_POSE_CACHE.get(key);
+ const local=new NativeMesh();
+ for(const i of [-1,1]){humanLeg(local,i,body,bend,air,step,pants,leather,detail);const hand=humanArm(local,i,body,coat,skin,leather,step,tool,phase,detail);if(i===1&&tool)humanHeldTool(local,hand,tool,phase);}
+ if(key){if(HUMAN_POSE_CACHE.size>=16)HUMAN_POSE_CACHE.delete(HUMAN_POSE_CACHE.keys().next().value);HUMAN_POSE_CACHE.set(key,local);}
+ return local;
+}
+/** Shared procedural character for the creator, NPCs and all three game renderers. */
+function nativeHuman(m,a,angle,time,tool,player=false){
+ const look=G.appearance(a.look),body=humanBuild(look.body),bend=G.clamp(a.bend||0,0,1),air=G.clamp((a.lift||0)*4,0,1),x=a.x,z=a.y,y=height(x,z)+(a.lift||0)-.225*bend,step=a.path?.length?Math.sin(time*10)*.105:0;
+ const coat=a.look?rgb(G.LOOK.coat[look.coat]):player?rgb('746048'):a.name==='Mira'?rgb('93684a'):rgb('64774d'),skin=a.look?rgb(G.LOOK.skin[look.skin]):rgb('be9576'),pants=rgb('4e493d'),leather=rgb('453326'),hair=a.look?rgb(G.LOOK.hair[look.hair]):rgb('3e2d24'),detail=!!a.preview;
+ if(!a.look){look.style=a.name==='Mira'?2:0;look.beard=a.name==='Mira'?0:2;}
+ humanCopy(m,humanStatic(look,body,coat,skin,leather,hair,player,detail),x,y,z,angle);
+ humanCopy(m,humanPoseMesh(look,body,coat,skin,pants,leather,bend,air,step,tool,a.swingPhase,detail),x,y,z,angle);
+ if(a.carry){const cargo=new NativeMesh();cargo.material=4;cargo.box(0,.47,.21,.24,.17,.18,BOARD);humanCopy(m,cargo,x,y,z,angle);}
+ m.material=0;
 }
 /** Copy a local mesh using a rigid orthonormal basis, preserving surface normals. */
 function appendBasis(out,source,origin,right,up,forward){const map=v=>V.add(V.add(V.mul(right,v[0]),V.mul(up,v[1])),V.mul(forward,v[2]));for(let i=0;i<source.a.length;i+=9)out.a.push(...V.add(origin,map(source.a.slice(i,i+3))),...map(source.a.slice(i+3,i+6)),...source.a.slice(i+6,i+9));out.tags.push(...source.tags);}

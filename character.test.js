@@ -6,7 +6,7 @@ const {createServer}=require('./server.js');
 
 test('appearance validation and legacy save defaults',()=>{
  const s=G.createWorld({demo:true}),p=G.join(s,'a','Ada',{style:3,face:-2,coat:'1',skin:999});
- assert.deepEqual(p.look,{style:3,face:0,beard:0,coat:0,skin:0,hair:0});
+ assert.deepEqual(p.look,{style:3,face:0,beard:0,coat:0,skin:0,hair:0,body:0});
  for(const key of ['look','bend','lift','vy','gear'])delete p[key];
  G.upgradeWorld(s);
  assert.equal(p.look.face,0);
@@ -77,4 +77,13 @@ test('LAN transmits the selected face and motion to a second player',async()=>{
   assert.equal(state.players[a.id].look.style,2);
   assert(state.players[a.id].lift>0);
  }finally{await new Promise(resolve=>server.close(resolve));}
+});
+
+test('body presets migrate, validate and persist without altering gameplay',()=>{
+ const s=G.createWorld({demo:true}),p=G.join(s,'body','Ada',{body:3});
+ assert.equal(p.look.body,3);assert.equal(G.appearance({body:99}).body,0);
+ assert.equal(G.appearance({body:'2'}).body,0);
+ assert.equal(G.appearance({}).body,0);
+ const restored=G.upgradeWorld(JSON.parse(JSON.stringify(s)));
+ assert.deepEqual(restored.players.body.look,p.look);
 });

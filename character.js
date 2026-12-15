@@ -1,5 +1,5 @@
 'use strict';
-let draftLook;
+let draftLook,portraitBuffer;
 /** Copy validated selections for offline or LAN play. */
 function chosenLook(){return G.appearance(draftLook);}
 /** Render unlocks independently from the overall character level. */
@@ -15,24 +15,29 @@ function talentButtons(a){
 function portrait(){
  const surface=$('portrait'),ctx=surface.getContext('2d');
  const mesh=new NativeMesh(),ground=height(17,13);
- nativeHuman(mesh,{x:17,y:13,look:chosenLook()},0,0,null,true);
+ nativeHuman(mesh,{x:17,y:13,look:chosenLook(),preview:true},0,0,null,true);
  const angle=Number($('rotate').value)*Math.PI/180;
  const cos=Math.cos(angle),sin=Math.sin(angle);
- const img=ctx.createImageData(surface.width,surface.height);
+ const sample=2,w=surface.width*sample,h=surface.height*sample;
+ const img=ctx.createImageData(w,h);
  const depth=new Float32Array(img.width*img.height).fill(-Infinity);
- const camera=CreatorStudio.camera(surface.width,surface.height),scale=camera.scale;
+ const camera=CreatorStudio.camera(w,h),scale=camera.scale;
  for(let i=0;i<mesh.a.length;i+=27){
   const points=[];
   for(let j=i;j<i+27;j+=9){
    const [x,y,z,nx,ny,nz]=mesh.a.slice(j,j+6);
    const screenX=(x-17)*cos+(z-13)*sin;
    const screenZ=(z-13)*cos-(x-17)*sin;
-   const light=.63+.56*Math.max(0,ny*.55+(nz*cos-nx*sin)*.68-(nx*cos+nz*sin)*.46);
-   points.push([surface.width/2+screenX*scale,surface.height/2-(y-ground-camera.centerY)*scale,screenZ,light]);
+   const front=nz*cos-nx*sin,side=nx*cos+nz*sin;
+   const light=.56+.49*Math.max(0,ny*.55+front*.72-side*.43)+.11*Math.max(0,front*.62+side*.78);
+   points.push([w/2+screenX*scale,h/2-(y-ground-camera.centerY)*scale,screenZ,light]);
   }
   paintFaceTriangle(img,depth,points,mesh.a.slice(i+6,i+9));
  }
- ctx.putImageData(img,0,0);
+ portraitBuffer??=document.createElement('canvas');
+ if(portraitBuffer.width!==w||portraitBuffer.height!==h){portraitBuffer.width=w;portraitBuffer.height=h;}
+ portraitBuffer.getContext('2d').putImageData(img,0,0);
+ ctx.clearRect(0,0,surface.width,surface.height);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(portraitBuffer,0,0,surface.width,surface.height);
 }
 /** Interpolate depth and lighting to resolve overlapping facial features. */
 function paintFaceTriangle(img,depth,[a,b,c],rgb){
@@ -65,12 +70,12 @@ function openCreator(){
  $('localModeChoice').hidden=online;$('localModeSelect').value=online?'survival':localMode;
  $('options').replaceChildren();
  // Studio owns the camera, pointer gestures and non-destructive appearance actions.
- for(const [key,label] of Object.entries({face:'Twarz',skin:'Odcień skóry',style:'Fryzura',hair:'Włosy',beard:'Zarost',coat:'Strój'})){
+ for(const [key,label] of Object.entries({body:'Budowa ciała',face:'Twarz',skin:'Odcień skóry',style:'Fryzura',hair:'Włosy',beard:'Zarost',coat:'Strój'})){
   const row=document.createElement('div');
   row.textContent=label;
   $('options').append(row);
   const values=G.LOOK[key];
-  if(['style','face','beard'].includes(key)){
+  if(['style','face','beard','body'].includes(key)){
    const select=document.createElement('select');
    select.setAttribute('aria-label',label);
    select.dataset.look=key;

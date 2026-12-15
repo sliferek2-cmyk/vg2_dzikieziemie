@@ -1,0 +1,48 @@
+# Test the actual offline game. The sample is a screenshot, not a fictional render.
+name: Smooth procedural character
+on:
+  push:
+    branches: [chatgpt/procedural-human-smooth]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build identical standalone games and run full Node regression
+        run: |
+          node build.js
+          cmp Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
+          node --test *.test.js
+      - name: Install Chromium
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          if [ ! -x /usr/bin/chromium ]; then
+            sudo ln -s "$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" /usr/bin/chromium
+          fi
+      - name: Exercise creator and original UI offline
+        run: |
+          python procedural_human_browser_test.py
+          python creator_studio_browser_test.py
+          python browser_test.py
+          python admin_mode_browser_test.py
+      - name: Upload actual creator screenshots and playable candidate
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: procedural-human-sample
+          path: |
+            creator-preview/*.png
+            Dzikie_Ziemie_Native.html
+          if-no-files-found: error
