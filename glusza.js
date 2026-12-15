@@ -1,4 +1,4 @@
-/* Głusza · shared textures, instanced firs and WebXR view models. */
+/* Głusza · CC0 instanced trees, shared textures and WebXR view models. */
 const Glusza=(()=>{
 const T=GluszaThree,{RoundedBoxGeometry}=T;
 const maps={ground,normal,bark,rock,sky};
@@ -16,6 +16,17 @@ function texture(key,repeat=1){
   map.repeat.setScalar(repeat);
   map.anisotropy=lowPower?1:4;
   cache.set(key+repeat,map);return map;
+}
+/** Small seamless leaf reflectance map for the shrub's modeled pointed leaves. */
+function shrubTexture(){
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+ const ctx=canvas.getContext('2d'),img=ctx.createImageData(128,128);
+ for(let y=0;y<128;y++)for(let x=0;x<128;x++){
+  const a=x*TAU/128,b=y*TAU/128,i=(y*128+x)*4;
+  const v=225+10*Math.sin(8*a+Math.sin(b*4))+9*Math.cos(11*b+Math.sin(a*6))+5*Math.sin(21*a+17*b);
+  img.data[i]=v;img.data[i+1]=Math.min(255,v+5);img.data[i+2]=v-9;img.data[i+3]=255;
+ }
+ ctx.putImageData(img,0,0);const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=lowPower?1:4;return map;
 }
 /** Draw instanced forest silhouettes with transparent needle clusters. */
 function forest(scene,trees){
@@ -233,7 +244,7 @@ function convert(source,materials){
     b.uv.push(x*.56,z*.56);
    }else{
     for(let n=6;n<9;n++)b.col.push(Math.pow(v[j+n],1.9)*(id===4?6:id===5?3:1));
-    b.uv.push(Math.abs(v[i+3])>.65?z:x,Math.abs(v[i+4])>.65?z:y);
+    if(id===5)b.uv.push(x*.9+z*.37,y*.95+z*.51);else if(id===11)b.uv.push((x+y*.52)*9,(z+y*.72)*9);else b.uv.push(Math.abs(v[i+3])>.65?z:x,Math.abs(v[i+4])>.65?z:y);
    }
   }
  }
@@ -274,7 +285,7 @@ class Wilderness{
   scene.add(this.sun,this.sun.target,this.ambient,this.gateLight);
   const Surface=this.lite?T.MeshLambertMaterial:T.MeshStandardMaterial;
   const opts={side:T.DoubleSide,vertexColors:true};
-  this.materials={0:new Surface(opts),1:new Surface({...opts,map:texture('ground'),normalMap:this.lite?null:texture('normal'),normalScale:new T.Vector2(.65,.65)}),4:new Surface({...opts,map:texture('bark')}),5:new Surface({...opts,map:texture('rock')}),8:new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})};
+  this.materials={0:new Surface(opts),1:new Surface({...opts,map:texture('ground'),normalMap:this.lite?null:texture('normal'),normalScale:new T.Vector2(.65,.65)}),4:new Surface({...opts,map:texture('bark')}),5:new Surface({...opts,map:texture('rock')}),8:new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}),11:new Surface({...opts,map:shrubTexture()})};
   const terrain=nativeLandscape();
   // Fine, curved grass in the foreground between the larger clumps.
   const rand=randomGenerator(81);
@@ -301,6 +312,7 @@ class Wilderness{
    this.horizon.push({x,z,y:-1.3,size:3+G.hash(i,9)*6});
   }
   forest(scene,this.horizon);
+  this.grove=new TreeModels.Grove(T,scene,this.lite);
  }
  /** Shared camera basis. */
  camera(a){return nativeCamera.call(this,a);}
@@ -313,14 +325,14 @@ class Wilderness{
   const cells=Object.entries(s.cells),key=cells.map(([k,c])=>k+cellVisualKey(c)).join('|');
   if(key===this.signature)return;
   this.signature=key;
-  const trees=[],m=new NativeMesh(),shadows=[];
+  const m=new NativeMesh(),shadows=[];
   // Ground contact remains visible under overcast light and without shadow mapping.
   for(const [k,c] of cells){
    const [x,z]=k.split(',').map(Number);
    m.material=0;
    if(c.structure||c.node?.amount||c.site?.type==='cave')shadows.push([x,z,c.structure ? .64 : c.node?.type==='tree' ? .72 : .48]);
-   if(G.treeStage(c.node)==='standing'&&G.biome(x,z)==='forest')trees.push({x,z,y:height(x,z),size:G.treeLength(x,z)});
-   else nativeCell(m,x,z,c);
+   const radius=c.node?.type==='tree'?TreeModels.dimensions(TreeModels.assetFor(x,z),G.treeLength(x,z)).rootRadius:null;
+   nativeCell(m,x,z,c,radius);
   }
   if(!this.shadeMat){
    const pad=document.createElement('canvas');pad.width=pad.height=96;
@@ -342,15 +354,6 @@ class Wilderness{
   geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   this.scene.add(this.shades=new T.Mesh(geo,this.shadeMat));
-  const sig=trees.map(t=>t.x+','+t.z).join('|');
-  if(sig!==this.firKey){
-   if(this.firs)for(const obj of Object.values(this.firs)){
-    this.scene.remove(obj);obj.dispose();obj.geometry.dispose();
-    if(obj===this.firs.crowns)obj.material.map.dispose();
-    obj.material.dispose();
-   }
-   this.firKey=sig;this.firs=forest(this.scene,trees);
-  }
   removeGroup(this.scene,this.staticMesh);
   this.scene.add(this.staticMesh=convert(m,this.materials));
  }
@@ -364,6 +367,7 @@ class Wilderness{
   lens.aspect=w/h;lens.fov=360/Math.PI*Math.atan(1/cam.lens[1]);lens.updateProjectionMatrix();
   lens.position.set(...cam.eye);lens.lookAt(...V.add(cam.eye,cam.forward));
   if(this.dirty||s.treeRevision!==this.rev||t-this.lastScene>.6){this.sync(s);this.dirty=false;this.rev=s.treeRevision;this.lastScene=t;}
+  this.grove.update(s);
   const light=nativeLight(s),day=.42+.58*light.day;
   this.dome.position.copy(lens.position);this.dome.material.color.setScalar(day*(light.wet?.47:.95));
   this.scene.fog.color.setRGB(...light.sky.map(c=>c*.66));this.scene.fog.density=light.wet?.082:.052;
@@ -376,7 +380,7 @@ class Wilderness{
    this.gateLight.intensity=1.2+.22*Math.sin(t*3);
   }else this.gateLight.intensity=0;
   removeGroup(this.scene,this.moving);
-  this.scene.add(this.moving=convert(nativeActors(s,id,tool,heading,t,target,cam,this.cameraMode),this.materials));
+  this.scene.add(this.moving=convert(nativeActors(s,id,tool,heading,t,target,cam,this.cameraMode,true),this.materials));
   r.clear();r.render(this.scene,lens);
   this.visibleTriangles=r.info.render.triangles;
   if(this.cameraMode==='first'){

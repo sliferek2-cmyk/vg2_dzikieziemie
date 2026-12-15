@@ -1,5 +1,6 @@
 /* Unit and integration tests for the isolated Admin/Test world. */
 'use strict';
+const {walkToRange}=require('./test_walk.cjs');
 const test=require('node:test'),assert=require('node:assert/strict');
 const G=require('./engine.js'),L=G.L,R=G.Processing;
 const {createServer}=require('./server.js');
@@ -7,10 +8,10 @@ const {createServer}=require('./server.js');
 function fixture(){const s=G.newAdminWorld();return{s,a:s.players.local};}
 /** Round-trip the exact JSON used by the local save system. */
 function copy(s){return JSON.parse(JSON.stringify(s));}
-/** Route a real local action and advance the simulation until it has resolved. */
+/** Explicitly approach and perform a real local action. */
 function act(s,a,mode,item,x,y){
+ walkToRange(s,a,x,y);
  assert.equal(G.command(s,a.id,{type:'act',mode,item,x,y}),'');
- for(let i=0;i<200&&(a.pending||a.path.length);i++)G.tick(s,.1);
  assert.equal(a.pending,null);assert.equal(a.lastError,'');
 }
 /** Use the same HTTP request as a regular LAN client. */

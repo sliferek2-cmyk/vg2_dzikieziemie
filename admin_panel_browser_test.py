@@ -92,7 +92,7 @@ def exercise(browser, html, width, height):
         tile='#adminPlacementGrid [data-place-x="17"][data-place-y="14"]'
         assert 'free' in page.locator(tile).get_attribute('class')
         click_visible(page,tile)
-        assert page.evaluate('me().pending?.mode==="build"')
+        assert page.evaluate('!me().pending&&!me().path.length')
         page.evaluate('for(let i=0;i<200&&(me().pending||me().path.length);i++)G.tick(state,.1);refresh(true)')
         assert page.evaluate('G.cell(state,17,14).structure==="woodtable"&&me().pack.wood===997&&!me().lastError')
         assert_layout(page)

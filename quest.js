@@ -29,7 +29,7 @@ function questHTML(a,s){
  if(step&&e.pages.includes(e.stage))html+='<p>'+step[1]+' · '+costs(a,step[3])+'</p>';
  if(!e.gate&&e.pages.includes(0))html+='<button data-mode="gate">Wskaż fundament przy magazynie</button>';
  if(e.gate)html+='<button data-quest="visit" data-key="'+(E.valley(Math.round(a.x),Math.round(a.y))?'33,3':G.key(e.gate.x,e.gate.y))+'">'+(step?'Dobuduj · '+step[1]:'Przejdź przez portal')+'</button>';
- html+='<h3>Odkryte miejsca</h3><small>Kliknij, by podejść i zbadać. Ruch · WASD</small><div class="questGrid">';
+ html+='<h3>Odkryte miejsca</h3><small>Podejdź WASD do współrzędnych; kliknij, aby zbadać w zasięgu.</small><div class="questGrid">';
  const sites=e.sites.filter(k=>a.seen[k]&&E.valley(...k.split(',').map(Number))===E.valley(Math.round(a.x),Math.round(a.y)));
  for(const k of sites.sort((u,v)=>Number(s.cells[v].site.type==='cave')-Number(s.cells[u].site.type==='cave'))){
   const site=s.cells[k].site,tool=E.deposits[site.type]?.[2],wait=Math.ceil(site.ready-s.time);
@@ -50,6 +50,8 @@ function handleQuest({quest,key}){
  if(quest==='equip')return selectMode('tool',key);
  if(quest==='visit'){
   const [x,y]=key.split(',').map(Number);
+  const error=G.actionRangeError(state,me(),x,y);
+  if(error){setPanel(false);notice(error+' Cel: '+x+', '+y+'.',true);return;}
   return send({type:'act',mode:'interact',x,y});
  }
 

@@ -1,12 +1,13 @@
 /* Unit and integration tests for new default survival progression. */
 'use strict';
+const {walkToRange}=require('./test_walk.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),G=require('./engine.js'),L=G.L;
 /** Step real authority deterministically. */
 function step(s,seconds){for(let i=0;i<Math.ceil(seconds*10);i++)G.tick(s,.1);}
 /** Start a clean production survival world. */
 function fixture(){const s=G.createWorld(),p=G.join(s,'p','Tester');return{s,p};}
-/** Walk to a tile and let the normal pending command execute. */
-function action(s,p,mode,t,item){assert.equal(G.command(s,p.id,{type:'act',mode,...t,item}),'');for(let i=0;i<400&&(p.pending||p.path.length);i++)G.tick(s,.1);assert.equal(p.pending,null);assert.equal(p.lastError,'');}
+/** Walk explicitly and perform the in-range command. */
+function action(s,p,mode,t,item){walkToRange(s,p,t.x,t.y);assert.equal(G.command(s,p.id,{type:'act',mode,...t,item}),'');assert.equal(p.pending,null);assert.equal(p.lastError,'');}
 /** Complete one forestry cycle through normal commands. */
 function timber(s,p){const t=G.closest(s,p,c=>G.treeStage(c.node)==='standing');assert.ok(t);for(let i=0;i<G.TREE.hits;i++){action(s,p,'tool',t,'axe');step(s,.6);}for(let i=0;i<50&&G.treeStage(G.cell(s,t.x,t.y).node)==='falling';i++)step(s,.1);assert.equal(G.treeStage(G.cell(s,t.x,t.y).node),'fallen');for(let i=0;i<G.TREE.cuts;i++){action(s,p,'tool',t,'axe');step(s,.6);}action(s,p,'interact',t);}
 /** Complete one mining cycle and collect only after the physical debris stops. */

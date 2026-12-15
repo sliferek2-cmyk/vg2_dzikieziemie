@@ -1,5 +1,6 @@
 """Real offline Chromium HUD regression, using the existing game and renderers."""
 from pathlib import Path
+from manual_test_helpers import walk_to
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).parent
@@ -46,6 +47,7 @@ def exercise(browser, width, height, cpu):
     page.evaluate('G.tick(state,.5);refresh(true)')
     assert page.evaluate('state.time') > before
     for key in ['17,12', '18,12']:
+        walk_to(page, *map(int, key.split(',')))
         page.locator('[data-quest=visit][data-key="'+key+'"]').click()
         page.evaluate('for(let i=0;i<20;i++)G.tick(state,.1);refresh(true)')
     page.locator('[data-quest=make][data-key=axe]').click()

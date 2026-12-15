@@ -27,7 +27,7 @@ def switch(page, kind):
 
 
 def settle(page):
-    """Advance the genuine routed command, not a direct build call."""
+    """Advance the authoritative clock; actions must already be resolved without walking."""
     page.evaluate('for(let i=0;i<200&&(me().pending||me().path.length);i++)G.tick(state,.1);refresh(true)')
 
 
@@ -53,7 +53,7 @@ def build(page, kind, x, y, grid=False):
         assert point, (x, y)
         page.mouse.move(*point)
         page.mouse.click(*point)
-        assert page.evaluate('me().pending?.mode==="build"'), page.locator('#notice').inner_text()
+        assert page.evaluate('!me().pending&&!me().path.length'), page.locator('#notice').inner_text()
     settle(page)
     assert page.evaluate('([x,y,kind])=>G.cell(state,x,y).structure===kind && !me().lastError', [x, y, kind]), page.locator('#notice').inner_text()
 

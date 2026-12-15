@@ -20,6 +20,9 @@ const newHasHUD=fs.readFileSync(path.join(source,'Dzikie_Ziemie_Native.html'),'u
 const oldHasCraft=fs.readFileSync(path.join(base,'Dzikie_Ziemie_Native.html'),'utf8').includes('const MOD_RECIPES=');
 const newHasAdmin=fs.readFileSync(path.join(source,'Dzikie_Ziemie_Native.html'),'utf8').includes('id="localModeSelect"');
 const newHasCraft=fs.readFileSync(path.join(source,'Dzikie_Ziemie_Native.html'),'utf8').includes('const MOD_RECIPES=');
+/** Check the exact release bytes for embedded models. */
+function hasTreeModels(root){return /\bconst TreeModels\s*=/.test(fs.readFileSync(path.join(root,'Dzikie_Ziemie_Native.html'),'utf8'));}
+const oldHasTrees=hasTreeModels(base),newHasTrees=hasTreeModels(source);
 const key=mod.id+'--'+mod.commit;
 const received=[];
 /** Supply the exact release and pinned snapshot bytes, without touching live main during tests. */
@@ -163,6 +166,8 @@ async function stablePage(){
    await until(()=>run('!!me()&&joined&&frameCount>0'),'stable world');
    if(phase==='install')await run('me().pack.wood=9;save(true);true');
    assert.equal(await run('me().pack.wood'),9);
+   assert.equal(await run('typeof TreeModels!=="undefined"'),phase==='updated'?newHasTrees:oldHasTrees);
+   if(phase==='updated'&&newHasTrees)assert.deepEqual(await run('TreeModels.assets.map(a=>a.name)'),['Pine_4','CommonTree_5','PalmTree_1']);
    if(phase==='updated')assert.equal(await run("typeof G.Processing.enqueue"),'function');
    const hasCraft=phase==='updated'?newHasCraft:oldHasCraft;
    if(phase==='updated'){

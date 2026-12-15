@@ -1,5 +1,6 @@
 """Deterministic Chromium regression for the offline UI, farming, construction and storage."""
 from pathlib import Path
+from manual_test_helpers import walk_to
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).parent
@@ -7,6 +8,7 @@ ROOT = Path(__file__).parent
 
 def click_tile(page, x, z, y_offset=0.025):
     """Use actual camera projection and real mouse input, not a direct engine call."""
+    walk_to(page, x, z)
     coords = page.evaluate('([x,z,o])=>{const p=view.project([x,height(x,z)+o,z]);const r=canvas.getBoundingClientRect();return p&&[p.x+r.left,p.y+r.top]}', [x, z, y_offset])
     assert coords, (x, z)
     page.mouse.click(*coords)

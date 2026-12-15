@@ -22,7 +22,7 @@ def run():
         page.wait_for_function('typeof view!=="undefined" && me()')
         page.locator('#joinBtn').click()
         page.evaluate("setCamera('third')")
-        page.evaluate("state.npcs={};me().x=17;me().y=10;me().path=[];view.yaw=0;view.dirty=true")
+        page.evaluate("state.npcs={};me().x=18;me().y=10;me().path=[];view.yaw=0;view.dirty=true")
         page.locator('#hotbar button[data-item="axe"]').click()
         page.keyboard.press('l')
         page.keyboard.press('Escape')

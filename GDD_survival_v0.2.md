@@ -229,3 +229,6 @@ Zachowuje rzemiosło 0.10.2 i jego potrzeby, jakość, świeżość, wszystkie r
 ## Poprawka HUD Admin/Test 0.10.4
 
 Niezależne, ograniczone wysokością przewijanie listy zasobów i zawartości panelu. Widoczne przyciski budowy także przy pełnym katalogu materiałów i małym oknie. Wybór konstrukcji ustawia przygotowaną kamerę TPP; podgląd sprawdza fizycznie dostępne dojście. Brak zmian reguł świata i zapisów.
+
+## Sterowanie ręczne — 0.10.6
+Ruch przez WASD/strzałki: autorytatywny pojedynczy krok do sąsiedniego dostępnego pola. LPM/F wykonują akcję natychmiast tylko w rzeczywistym zasięgu 1,01 Manhattan i właściwym regionie, bez trasy i bez odłożonej czynności. Stacje, budowanie, dziennik i magazyny nie zlecają dojścia. NPC zachowują routing. Migracja zapisów usuwa kolejkę ruchu/czynności gracza. Zintegrowane modele CC0 z #39 i układ Admin z 0.10.4.

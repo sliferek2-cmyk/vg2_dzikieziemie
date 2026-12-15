@@ -1,11 +1,12 @@
 'use strict';
+const {walkToRange}=require('./test_walk.cjs');
 const test=require('node:test'),assert=require('node:assert/strict');
 const G=require('./engine'),E=require('./expedition'),{createServer}=require('./server');
-/** Simulate travel and completion on the regular tick path. */
+/** Walk manually to a reachable tile, then execute the immediate action. */
 function act(s,p,x,y,mode='interact',item){
- assert.equal(G.command(s,p.id,{type:'act',mode,x,y,item}),'',[x,y].join());
- for(let i=0;i<200&&p.pending;i++)G.tick(s,.1);
- assert.equal(p.pending,null);return p.lastError;
+ walkToRange(s,p,x,y);
+ const error=G.command(s,p.id,{type:'act',mode,x,y,item});G.tick(s,.1);
+ assert.equal(p.pending,null);return error;
 }
 test('from bare hands to the valley and back with real costs and no injected stock',()=>{
  const s=G.newExpedition(),a=G.join(s,'a'),b=G.join(s,'b');

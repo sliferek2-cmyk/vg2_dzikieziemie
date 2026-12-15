@@ -1,5 +1,6 @@
 """Offline Three.js renderer, journal, first tool, camera and save regression."""
 from pathlib import Path
+from manual_test_helpers import walk_to
 from playwright.sync_api import sync_playwright
 
 
@@ -21,6 +22,7 @@ def run():
         assert p.evaluate("view.backend.includes('Three.js') && !me().tools.length && mode==='interact'")
         p.keyboard.press('j')
         for key in ['17,12', '18,12']:
+            walk_to(p, *map(int, key.split(',')))
             p.locator('[data-quest=visit][data-key="'+key+'"]').click()
             p.evaluate('for(let i=0;i<20;i++)G.tick(state,.1);refresh(true)')
         p.locator('[data-quest=make][data-key=axe]').click()

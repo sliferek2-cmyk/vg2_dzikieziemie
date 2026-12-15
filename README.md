@@ -1,6 +1,6 @@
 # Dzikie Ziemie • Głusza i zapomniane przejście
 
-## Aktualizacje z GitHuba • 0.10.4
+## Aktualizacje z GitHuba • 0.10.6
 
 **Jeżeli masz już 0.9**, zamknij grę i rozpakuj nowy ZIP do tego samego katalogu nadrzędnego. Połącz foldery Dzikie-Ziemie i zezwól na zastąpienie plików gry. Folder `resources` ma leżeć obok dotychczasowego `DzikieZiemie.exe`. Uruchom ten EXE. Nie musisz drugi raz pobierać Electron. W menu pojawi się panel GitHub z numerem wersji i identyfikatorem kompilacji.
 
@@ -66,7 +66,7 @@ Jeśli masz wcześniejszy zapis, gra może go wznowić. Aby zacząć wyprawę, w
 
 ## Pierwsza wyprawa
 
-1. Stwórz postać. W panelu **Wyprawa** kliknij suche gałęzie i otoczaki. Bohater sam do nich podejdzie. W świecie możesz też użyć wolnych rąk (0) i kliknąć cel albo nacisnąć F.
+1. Stwórz postać. Podejdź WASD do suchych gałęzi i otoczaków. W panelu **Wyprawa** sprawdź ich współrzędne; zbieraj w zasięgu za pomocą wolnych rąk (0), LPM lub F.
 2. Przewiń do Rzemiosła. Wykonaj siekierę i kilof. Wybierz narzędzie z dolnego paska. Zbieraj drewno i kamień, a następnie postaw magazyn za 7 drewna i 2 kamienia. Do kopania piasku i gliny potrzebujesz łopaty.
 3. Plecak mieści 60 kg. Każdy magazyn mieści 240 kg. Otwórz **Plecak** przy magazynie, żeby przenieść przedmioty. Musisz mieć przy sobie materiały potrzebne do budowy. Warsztat wymaga też miedzi i żelaza, studnia gliny, a kamienny mur piasku i gliny.
 4. Odwiedź groty w lesie, na pustyni i w dżungli. Podejdź do wejścia i zbadaj zwój. Każdy gracz odkrywa mapę osobno. Drużyna wspólnie poznaje zapiski i buduje jedną bramę.
@@ -126,7 +126,7 @@ Przed wejściem do świata ustaw imię, twarz, odcień skóry, fryzurę, kolor w
 
 **HUD survivalowy (0.10.1):** świat zajmuje całe okno; panel jest zamknięty domyślnie. Tab lub I — plecak, J — wyprawa, B — budowa, O — osada, U — uprawy, K — postać, L — las. Ponowne naciśnięcie skrótu lub Esc zamyka panel; wybór narzędzia lub elementu budowlanego wraca do gry. Podczas otwartego panelu nie są wysyłane nowe klawiaturowe komendy ruchu, lecz świat i kolejki produkcji działają dalej. W FPP pozostaje mały celownik; zniknęła przestrzenna ramka terenu. Kontekstowe opisy pojawiają się przy istotnych celach i w trybach pracy. Nieposiadane narzędzia to puste miejsca hotbara. Pełne instrukcje i wybór kamery są w menu Pomoc / Panel, C nadal przełącza kamery.
 
-C — zmiana kamery; WASD / strzałki — ruch; PPM + przeciągnięcie — obrót kamery; rolka — zoom w widoku z przodu lub zza pleców; LPM — akcja lub cel. F — interakcja. R — obrót elementu budowlanego. 1–6 — siekiera, kilof, łopata, motyka, grabie, wiadro. 0 — wolne ręce; Esc zamyka panel, a w świecie wybiera wolne ręce.
+C — zmiana kamery; WASD / strzałki — ruch; PPM + przeciągnięcie — obrót kamery; rolka — zoom w widoku z przodu lub zza pleców; LPM — czynność w zasięgu, bez automatycznego chodzenia. F — interakcja w zasięgu. R — obrót elementu budowlanego. 1–6 — siekiera, kilof, łopata, motyka, grabie, wiadro. 0 — wolne ręce; Esc zamyka panel, a w świecie wybiera wolne ręce.
 
 Motyką przygotuj grunt, grabiami popraw glebę, posadź nasiona z zakładki Uprawy, napełnij wiadro przy studni i podlewaj. W zakładkach Osada i Budowa zmienisz priorytety NPC i postawisz elementy budowlane. Zapis offline jest przechowywany w localStorage, jeżeli przeglądarka go zezwala. Wersja 0.6 zachowuje klucz zapisu 0.4 i migruje strukturę stanu drzewa oraz dodatkowe typy zapasów. Zapisy starsze niż 0.4 nie są importowane automatycznie.
 
@@ -188,3 +188,14 @@ Wydanie 0.10.3 zachowuje wszystkie funkcje rzemiosła 0.10.2: 19 nowych receptur
 ## Poprawka dostępności budowania 0.10.4
 
 Pełny katalog Admina zawiera 75 widocznych stosów zasobów. W 0.10.3 nieograniczona sekcja zasobów wypychała panel budowy poza ekran nawet w 1920×1080. Sekcja ma teraz niezależne przewijanie i wysokość maks. 128 px lub 18% okna; zawartość zakładki ma własny obszar przewijania. Wybór konstrukcji zawsze przygotowuje kamerę TPP, a siatka odrzuca również cele bez dostępnej drogi. Nie zmieniono kosztów, fizyki, zapisów ani LAN. Test regresji sprawdza widoczne współrzędne, realne kliknięcia i przewijanie zamiast automatycznego przewijania niewidocznych kontrolek.
+
+## Sterowanie i modele 3D — kandydat 0.10.6
+
+Połączono grafikę CC0 z #39, poprawkę panelu Admin 0.10.4 i ręczne sterowanie. WASD/strzałki zlecają tylko pojedyncze sąsiednie kroki. LPM i F nie wyznaczają tras; narzędzie, zbiór, budowa, portal i stanowisko działają w dotychczasowym zasięgu (odległość Manhattan 1,01). Dalszy cel pokazuje komunikat o konieczności podejścia. Panel Wyprawa i magazyny wskazują współrzędne bez automatycznego ruchu. Stare zapisy anulują oczekujące akcje i trasy gracza, zachowując jego pozycję i ekwipunek; NPC zachowują wyszukiwanie ścieżek. Wersja kandydacka, fizyczne GPU i Windows niezweryfikowane.
+
+## Drzewa z gotowych modeli — kandydat 0.10.6
+
+W rendererze Głusza zamiast proceduralnych drzew i płaskich sylwetek w obszarze rozgrywki użyto trzech oryginalnych modeli CC0 Quaternius: Pine_4, CommonTree_5, PalmTree_1. Siatki, normalne, UV i tekstury liści osadzono w HTML; mapy kory sosny i drzewa liściastego zastąpiono mniejszymi mapami CC0 z wcześniejszego pakietu autora. Palma zachowuje oryginalne mapy. Pochodzenie, pełne identyfikatory źródeł i licencja: `vendor/LICENSE-trees.txt`. Współdzielone instancjonowane siatki obejmują korony, oryginalną nasadę i powierzchnie cięcia wszystkich drzew. Żywe drzewo ma jednolitą korę aż do gruntu, bez dodatkowego walca/pniaka. Oryginalną siatkę kory rozdziela się na płaszczyźnie cięcia, a słoje stają się widoczne dopiero po ścięciu. Kamienie mają nieregularne zaokrąglone powierzchnie z gładkimi normalnymi, a krzewy rozgałęzione pędy, modelowane spiczaste liście z teksturą i drobne owoce. Tylko daleki las dekoracyjny pozostaje uproszczony. Drzewo podąża za G.treePose podczas ścinki i upadku, pniak i surowce pozostają w istniejącym systemie; CPU i natywny WebGL nadal działają jak wcześniej. Nie dodano nowego silnika ani pobierania w czasie gry.
+
+Zatwierdzony zakres PR #27 trafia bezpośrednio do głównej aplikacji. Bez instalacji osobnego MOD-u, importowania zapisów czy dodatkowych pobrań modeli w czasie gry. Zachowano HUD, rzemiosło i Admin/Survival. Fizyczne GPU i Windows pozostają do sprawdzenia; CPU i WebGL są alternatywnymi trybami renderowania.
+
