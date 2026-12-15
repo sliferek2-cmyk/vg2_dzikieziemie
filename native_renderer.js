@@ -123,10 +123,10 @@ function treeTube(m,points,radii,col,seed,sides=8){
 /** Deterministic curved trunk centreline in the same cut-plane coordinate system
  * as the authoritative falling rigid body. Length never depends on visual seed. */
 function treeLayout(x,z,seed){
- const y=height(x,z),h=G.treeLength(x,z),s=Math.floor(G.hash(x,z,seed+109)*2147483647),base=[x,y+TreePhysics.CUT,z];
+ const h=G.treeLength(x,z),s=Math.floor(G.hash(x,z,seed+109)*2147483647),base=G.treePose(x,z,{type:"tree",stage:"standing",amount:G.TREE.hits}).base;
  const a=G.hash(s,4,91)*TAU,lean=.035+.045*G.hash(s,5,92);
  const points=Array.from({length:6},(_,i)=>{
-  const f=i/5,curve=lean*f*f,bend=Math.sin(f*Math.PI*1.5)*lean*.32;
+  const f=i/5,curve=i<2?0:lean*f*f,bend=i<2?0:Math.sin(f*Math.PI*1.5)*lean*.32;
   return [x+Math.cos(a)*curve-Math.sin(a)*bend,base[1]+h*f,z+Math.sin(a)*curve+Math.cos(a)*bend];
  });
  return {base,h,seed:s,points,radii:[.112,.095,.075,.050,.029,.010]};
@@ -138,7 +138,7 @@ function treeAxisPoint(layout,f){
 }
 /** Root flare follows local terrain and is identical on the standing tree and stump. */
 function treeBase(m,layout,bark){
- const [x,cut,z]=layout.base,y=cut-TreePhysics.CUT,s=layout.seed;
+ const [x,,z]=layout.base,y=height(x,z),s=layout.seed;
  m.material=MATERIAL.wood;
  treeTube(m,[[x,y-.025,z],[x,y+.07,z],layout.base],[.145,.128,.112],bark,s,10);
  for(let i=0;i<5;i++){
@@ -265,7 +265,7 @@ function trunkPoint(pose,d){return V.add(pose.base,V.mul(pose.axis,d));}
 /** Show each material as a distinct physical object or bundle beside the stump. */
 function nativeTreeLoot(m,x,z,n){const loot=n.loot||{},[dx,dz]=n.dir||[1,0],[bx,bz]=G.treeLootOrigin(x,z,n),side=[-dz,dx],base=(u,v)=>[bx+dx*u+side[0]*v,bz+dz*u+side[1]*v];const at=(u,v,h)=>{const [xx,zz]=base(u,v);return [xx,height(xx,zz)+h,zz];};for(let i=0;i<(loot.wood||0);i++){const u=.24+i*.61;cutLog(m,at(u,-.54,.12),at(u+.52,-.54,.12),.11);}for(let i=0;i<(loot.bark||0);i++){const p=at(.29+i*.11,.48,.055);m.material=4;m.box(...p,.19,.035,.075,rgb('50341e'),i*.6);m.box(p[0],p[1]+.022,p[2],.145,.014,.059,rgb('a87742'),i*.6);}for(let i=0;i<(loot.stick||0);i++){const u=.70+(i%3)*.10,v=.46+Math.floor(i/3)*.095;m.material=4;m.rod(at(u,v,.045),at(u+.28,v+.08*Math.sin(i),.065),.018,.012,rgb('a67c4e'),5);}for(let i=0;i<(loot.leaf||0);i++){const u=1.22+(i%3)*.10,v=.47+Math.floor(i/3)*.09,p=at(u,v,.035);m.material=3;m.blob(...p,.075,.035,.055,rgb(i%2?'758343':'526b35'),6,3,i);}m.material=0;}
 /** Render static stages; falling geometry is appended to the per-frame mesh. */
-function nativeForestryCell(m,x,z,c){const n=c.node,stage=G.treeStage(n);if(stage==='standing'){nativeTree(m,x,z,G.biome(x,z),x+z);if(n.amount<G.TREE.hits){const y=height(x,z);m.material=6;m.box(x,y+TreePhysics.CUT,z+.102,.12,.038+(G.TREE.hits-n.amount)*.04,.027,rgb('d8ac71'));m.material=0;}return;}if(stage==='stump'&&(c.structure||c.floor||c.roof))return;nativeStump(m,x,z);if(stage==='fallen'){if(n.amount===G.TREE.cuts)nativeFallingTree(m,x,z,n);else{const pose=G.treePose(x,z,n),length=G.treeLength(x,z)*n.amount/G.TREE.cuts;cutLog(m,trunkPoint(pose,.2),trunkPoint(pose,Math.max(.35,length)),.105);}}if(stage==='fallen'||stage==='debris')nativeTreeLoot(m,x,z,n);}
+function nativeForestryCell(m,x,z,c){const n=c.node,stage=G.treeStage(n);if(stage==='standing'){nativeTree(m,x,z,G.biome(x,z),x+z);if(n.amount<G.TREE.hits){m.material=6;m.box(x,G.treePose(x,z,n).base[1],z+.102,.12,.038+(G.TREE.hits-n.amount)*.04,.027,rgb('d8ac71'));m.material=0;}return;}if(stage==='stump'&&(c.structure||c.floor||c.roof))return;nativeStump(m,x,z);if(stage==='fallen'){if(n.amount===G.TREE.cuts)nativeFallingTree(m,x,z,n);else{const pose=G.treePose(x,z,n),length=G.treeLength(x,z)*n.amount/G.TREE.cuts;cutLog(m,trunkPoint(pose,.2),trunkPoint(pose,Math.max(.35,length)),.105);}}if(stage==='fallen'||stage==='debris')nativeTreeLoot(m,x,z,n);}
 /** Add a cell's visible geometry; resource amounts and crop stages remain authoritative. */
 function nativeCell(m,x,z,c){if(c.node){if(c.node.type==='tree')nativeForestryCell(m,x,z,c);else resource(m,x,z,c);}if(c.structure||c.floor||c.roof||c.dug)structure(m,x,z,c);if(c.crop)crops(m,x,z,c.crop);}
 /** Identify only visual changes, quantizing plant growth to avoid per-frame mesh rebuilds. */
