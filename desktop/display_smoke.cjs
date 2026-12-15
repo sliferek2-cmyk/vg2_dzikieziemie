@@ -66,7 +66,18 @@ app.on('browser-window-created',(_,win)=>{
    await sleep(1500);click(500,350);await wait('document.pointerLockElement===canvas');
    await run("window.dispatchEvent(new Event('blur'));true");
    await wait('!document.pointerLockElement&&!pressed.size');
-   console.log('PASS FPP capture, TPP cursor bounds, Tab, reacquire, blur');app.exit(0);
+   console.log('PASS FPP capture, TPP cursor bounds, Tab, reacquire, blur');
+   await run("G.toggleAdmin(state,true);selectMode('build','wall');true");
+   await sleep(1400);click(480,350);await wait('document.pointerLockElement===canvas');
+   key('Escape');await wait("mode==='interact'&&!Field.active()");
+   await run("selectMode('build','woodtable');clickAt({x:17,y:14});true");
+   key('E');await wait("processingTarget?.station==='woodtable'&&!document.pointerLockElement");
+   await run("document.querySelector('[data-p-action=target][data-recipe=boards]').click();true");
+   await wait("!!$('stationAmount')?.open");
+   await run("$('stationAmount').querySelector('input').value=me().pack.plank+3;$('stationAmount').querySelector('button').click();true");
+   await wait("me().pack.plank===1003");
+   key('Escape');await wait("!processingTarget&&!Field.active()");
+   console.log('PASS Escape while captured, station shortcut, desktop target order and output');app.exit(0);
   }catch(e){console.error(e);app.exit(1);}
  });
 });

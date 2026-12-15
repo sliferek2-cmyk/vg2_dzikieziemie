@@ -76,3 +76,11 @@ Jeśli obraz się zacina, wybierz w ustawieniach Głusza · Lekka i zastosuj zmi
 Wybierz Ustawienia → Grafika w menu albo Esc → Grafika w grze i kliknij Zastosuj zmiany. Okno z obramowaniem ma własny pasek tytułu. Okno bez obramowania wykorzystuje obszar roboczy monitora. Pełny ekran przełącza się też przez F11. Ustawienie rozdzielczości wyznacza rozmiar obrazu 3D dopasowanego do proporcji okna, bez zmieniania rozdzielczości pulpitu. W trybie okienkowym gra dopasowuje również rozmiar okna do dostępnego miejsca. Profile Lekka i CPU zachowują limity wydajności.
 
 Kliknij teren, aby przejąć mysz. W pierwszej osobie rozglądaj się swobodnie. W pozostałych kamerach trzymaj PPM i poruszaj myszą, a po puszczeniu PPM przesuwaj celownik po terenie. Lewy Alt zwalnia mysz. Tab otwiera panel i również ją zwalnia. Po przełączeniu aplikacji kliknij teren, by wznowić sterowanie.
+
+0.12.2 • Budowanie i stanowiska
+
+Esc odwołuje budowę lub rozbiórkę, a kolejne naciśnięcie otwiera menu. Po postawieniu stanowiska w terenie gra kończy stawianie. Siatka admina pozostaje otwarta do wyjścia przez Esc lub użycia stanowiska.
+
+Stań na sąsiednim polu, bez skosu. E otwiera pobliskie stanowisko, F wskazane celownikiem. Jeśli w zasięgu jest kilka obiektów, przełączaj je w panelu. Stół drwala przetwarza drewno i włókna, stół kamieniarza kamień i glinę, piec wytapia metale i wypala ceramikę, filtr uzdatnia wodę, a stół żywności służy do przygotowania posiłków. Studnia napełnia wiadro, zagroda pozwala karmić zwierzęta i odbierać produkty. Warsztat wytwarza narzędzia dla osady i przyjmuje zlecenia dla mieszkańców.
+
+Składniki trzymaj w plecaku. Produkcja w kolejce wymaga obecności przy właściwym stanowisku. Po oddaleniu wróć na miejsce wskazane przy pierwszym zleceniu. Gotowe produkty trafiają do ekwipunku. Proste narzędzia osobiste nadal można wykonać na początku wyprawy.

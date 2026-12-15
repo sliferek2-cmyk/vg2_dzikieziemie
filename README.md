@@ -2,6 +2,15 @@
 
 
 
+
+## 0.12.2 • Budowanie i stanowiska
+
+**Esc** odwołuje budowę lub rozbiórkę, a kolejne naciśnięcie otwiera menu. Po postawieniu stanowiska w terenie gra kończy stawianie. Siatka admina pozostaje otwarta do wyjścia przez Esc lub użycia stanowiska.
+
+Stań na sąsiednim polu, bez skosu. **E** otwiera pobliskie stanowisko, **F** wskazane celownikiem. Jeśli w zasięgu jest kilka obiektów, przełączaj je w panelu. Stół drwala przetwarza drewno i włókna, stół kamieniarza kamień i glinę, piec wytapia metale i wypala ceramikę, filtr uzdatnia wodę, a stół żywności służy do przygotowania posiłków. Studnia napełnia wiadro, zagroda pozwala karmić zwierzęta i odbierać produkty. Warsztat wytwarza narzędzia dla osady i przyjmuje zlecenia dla mieszkańców.
+
+Składniki trzymaj w plecaku. Produkcja w kolejce wymaga obecności przy właściwym stanowisku. Po oddaleniu wróć na miejsce wskazane przy pierwszym zleceniu. Gotowe produkty trafiają do ekwipunku. Proste narzędzia osobiste nadal można wykonać na początku wyprawy.
+
 ## 0.12.1 • Okno i mysz
 
 Wybierz **Ustawienia → Grafika** w menu albo **Esc → Grafika** w grze i kliknij **Zastosuj zmiany**. Okno z obramowaniem ma własny pasek tytułu. Okno bez obramowania wykorzystuje obszar roboczy monitora. Pełny ekran przełącza się też przez F11. Ustawienie rozdzielczości wyznacza rozmiar obrazu 3D dopasowanego do proporcji okna, bez zmieniania rozdzielczości pulpitu. W trybie okienkowym gra dopasowuje również rozmiar okna do dostępnego miejsca. Profile Lekka i CPU zachowują limity wydajności.
@@ -14,7 +23,7 @@ Kliknij teren, aby przejąć mysz. W pierwszej osobie rozglądaj się swobodnie.
 - **Admin → Włącz admina** w solo zachowuje postać i świat. Plecak i narzędzia testowe są tymczasowe. Budowa, postępy, przeniesione przedmioty i zmiany w świecie pozostają w zapisie. W panelu Admin ustaw godzinę, tempo doby (pauza, ×1, ×10, ×60) oraz pogodę. Zatwierdź przyciskiem **Zastosuj czas i pogodę**. Zmiana godziny nie przewija symulacji. Blokada pogody i tempo wygasają po wyłączeniu admina lub wczytaniu świata. Starsze zapisy Admin/Test otwiera **Postać i zapisy → Osobna piaskownica**.
 - **Esc → Grafika → Zastosuj zmiany** przełącza renderer bez ponownego wchodzenia do świata. **Głusza · Wysoka** używa cieni 2048 i podwyższonej rozdzielczości do 8,3 mln pikseli. Obciąża GPU mocniej od Auto. **Lekka** wyłącza dynamiczne cienie i ogranicza szerokość obrazu do 720 pikseli.
 
-## Aktualizacje z GitHuba • 0.12.1
+## Aktualizacje z GitHuba • 0.12.2
 
 **Płynność gry.** Gra przechowuje geometrię nieruchomych złóż i roślin, ponownie wykorzystuje bufory animacji i upraszcza odległe drzewa, krzewy i postacie. Głusza preferuje wydajny układ graficzny i w trybie Auto ogranicza liczbę pikseli sceny do odpowiednika 2560 × 1440. Przy spadkach płynności wybierz w menu **Głusza · Lekka** i zastosuj zmiany. Ten tryb wyłącza wielopróbkowanie i cienie dynamiczne. Tryb CPU automatycznie dostosowuje skalę obrazu. HUD, zasięg działań, fizyka i zapisy pozostają niezależne od poziomu szczegółów.
 

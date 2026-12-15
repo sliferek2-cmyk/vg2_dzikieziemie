@@ -373,7 +373,12 @@ function command(s,id,cmd){const a=s.players[id];if(!a||!cmd||typeof cmd!=='obje
  case 'process-resource':if(cmd.recipe==='catch-fish'||Object.hasOwn(R.MOD_RECIPES,cmd.recipe)){error='Ta receptura wymaga kolejki produkcji.';break;}error=R.process(api,s,a,cmd.x,cmd.y,cmd.recipe,cmd.count);break;
   case 'wood-process':error=R.woodProcess(api,s,a,cmd.x,cmd.y,cmd.recipe,cmd.count);break;
   case 'make':return E.command(api,s,a,cmd);
- case 'craftNearby':return craftNearby(s,a);
+ case 'craftNearby':
+  if(cmd.x!==undefined||cmd.y!==undefined){
+   const denied=R.access(api,s,a,cmd.x,cmd.y,'workshop');
+   if(denied)return denied;
+  }
+  return craftNearby(s,a);
  case 'gear':{
   const next=(a.gear||0)+1;
   if(next>3||level(a.xp)<next*2)return 'Zbyt niski poziom lub osiągnięto najwyższą jakość.';
