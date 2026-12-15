@@ -148,13 +148,58 @@ function hydrateSoil(soil,b,w,dt){
  soil.moist=clamp((Number.isFinite(soil.moist)?soil.moist:b.moist)+((w.rain||0)-evap)*dt+released,0,100);
 }
 /** Update water even when ripe; frost pauses biological growth, not snow retention. */
-function grow(c,b,w,dt){hydrateSoil(c,b,w,dt);if(c.progress>=1||w.frozen)return;const q=suitability(c,b,w),inc=Math.min(1-c.progress,dt*q*(w.growth??1)/CROPS[c.type].seconds);c.progress+=inc;c.sum+=inc*q;c.weight+=inc;}
+function grow(c,b,w,dt,waterDt=dt){hydrateSoil(c,b,w,waterDt);if(c.progress>=1||w.frozen)return;const q=suitability(c,b,w),inc=Math.min(1-c.progress,dt*q*(w.growth??1)/CROPS[c.type].seconds);c.progress+=inc;c.sum+=inc*q;c.weight+=inc;}
 /** Unplanted fields retain their moisture and snow reserve for the next sowing. */
-function updateFieldWater(s,c,x,y,dt){
+function updateFieldWater(s,c,x,y,dt,waterDt=dt){
  const b=BIOMES[biome(x,y)],w=environment(s,x,y);
- if(c.crop)grow(c.crop,b,w,dt);
- else if(c.structure==='field'){c.fieldWater=c.fieldWater||{moist:b.moist};hydrateSoil(c.fieldWater,b,w,dt);}
+ if(c.crop)grow(c.crop,b,w,dt,waterDt);
+ else if(c.structure==='field'){c.fieldWater=c.fieldWater||{moist:b.moist};hydrateSoil(c.fieldWater,b,w,waterDt);}
 }
+/** Supported offline test rates; invalid inputs cannot alter the calendar. */
+const CALENDAR_RATES=Object.freeze([0,1,10,60,600,3600]);
+/** Resolve an explicit test rate, defaulting to normal speed. */
+function calendarRate(value){return CALENDAR_RATES.includes(value)?value:1;}
+/** Update only soil water during a calendar jump, splitting intervals at weather boundaries.
+ * Plant growth, NPCs, clothing, resources and all gameplay timers are intentionally untouched.
+ */
+function integrateCalendarWater(s,seconds){
+ if(s.climateMode!=='calendar'||!Number.isFinite(seconds)||seconds<=0||seconds>Climate.YEAR_DAYS*Climate.DAY_SECONDS)return false;
+ const fields=Object.entries(s.cells).filter(([,c])=>c.crop||c.structure==='field').map(([k,c])=>{
+  const [x,y]=k.split(',').map(Number),b=BIOMES[biome(x,y)];
+  if(!c.crop&&!c.fieldWater)c.fieldWater={moist:b.moist};
+  return {x,y,c,b,soil:c.crop||c.fieldWater};
+ });
+ if(!fields.length)return true;
+ const offset=Number.isFinite(s.calendarOffset)?s.calendarOffset:0,start=Math.max(0,s.time+offset);
+ let cursor=0;
+ while(seconds-cursor>1e-8){
+  const absolute=start+cursor,untilWeather=(Math.floor(absolute/Climate.WEATHER_SECONDS)+1)*Climate.WEATHER_SECONDS-absolute;
+  const span=Math.min(seconds-cursor,150,Math.max(1e-7,untilWeather));
+  const p=Climate.at(s.time,'calendar',offset+cursor+span/2);
+  for(const f of fields)hydrateSoil(f.soil,f.b,environment(s,f.x,f.y,p),span);
+  cursor+=span;
+ }
+ return true;
+}
+/** Advance a local calendar without advancing the simulation clock or executing game actions.
+ * This API is deliberately not exposed through command() or the LAN HTTP interface.
+ */
+function advanceCalendar(s,seconds){
+ if(!integrateCalendarWater(s,seconds))return false;
+ s.calendarOffset=(Number.isFinite(s.calendarOffset)?s.calendarOffset:0)+seconds;
+ syncClimate(s);return true;
+}
+/** Calculate time until the next dawn, weather period or season. At a boundary, jump to the following one. */
+function calendarJumpSeconds(s,target){
+ if(s.climateMode!=='calendar')return 0;
+ const p=climateProfile(s);
+ if(target==='weather')return p.weatherRemainingSeconds;
+ if(target==='season')return p.remainingSeconds;
+ if(target==='day')return Climate.DAY_SECONDS-Math.max(0,p.elapsed+p.calendarOffset)%Climate.DAY_SECONDS;
+ return 0;
+}
+/** Apply one whitelisted calendar jump and preserve independent gameplay timers. */
+function jumpCalendar(s,target){return advanceCalendar(s,calendarJumpSeconds(s,target));}
 /** Explain why manual watering is unnecessary; precipitation must actually reach the plot. */
 function irrigationReason(s,c,x,y){
  const w=environment(s,x,y);
@@ -219,7 +264,7 @@ function updateRock(s,c,x,y,dt){const n=c.node,stage=rockStage(n);if(stage==='br
 function climateProfile(s){const mode=s.climateMode==='trial'?'trial':'calendar',offset=mode==='trial'?0:(Number.isFinite(s.calendarOffset)?s.calendarOffset:0);return s.climate&&s.climate.elapsed===s.time&&s.climate.mode===mode&&s.climate.calendarOffset===offset&&Number.isFinite(s.climate.basinShape)&&Number.isFinite(s.climate.puddle)?s.climate:Climate.at(s.time,mode,offset);}
 /** Use the same calendar and offset for renderer cache keys as the authority. */
 function visualProfile(s){return Climate.visualProfile(climateProfile(s));}
-/** Publish the common calendar and notify players only at five-minute boundaries. */
+/** Publish the common calendar and notify players when season or weather changes. */
 function syncClimate(s,announce=true){
  const old=s.climate,p=climateProfile(s),seasonChanged=old?.index!==p.index||old?.season!==p.season,weatherChanged=s.weather!==p.weather,oldShape=old?.basinShape??1;
  s.climate=p;s.weatherIndex=p.weatherIndex;s.weather=p.weather;
@@ -321,10 +366,10 @@ function perform(s,a,cmd){const {x,y}=cmd,c=cell(s,x,y);switch(cmd.mode){case'to
 /** Validate commands at the authority boundary, including roles and resource amounts. */
 function command(s,id,cmd){const a=s.players[id];if(!a||!cmd||typeof cmd!=='object')return 'Brak gracza.';let error='';switch(cmd.type){case'move':case'act':{if(!inside(cmd.x,cmd.y))return 'Poza mapą.';const near=cmd.type==='act';if(near&&!['build','demolish','plant','water','interact','tool'].includes(cmd.mode))return 'Nieznana akcja.';if(!route(s,a,cmd.x,cmd.y,near))return 'Brak dostępnej drogi.';a.pending=near?{mode:cmd.mode,item:cmd.item,x:cmd.x,y:cmd.y,rot:cmd.rot===1?1:0}:null;break;}case'equip':if(cmd.tool!==null&&(!Object.hasOwn(TOOLS,cmd.tool)||!a.tools.includes(cmd.tool)))return 'Nieprawidłowe narzędzie.';a.equipped=cmd.tool;break;case'priority':{const n=s.npcs[cmd.npc];if(!n||!Object.hasOwn(JOBS,cmd.job)||!Number.isInteger(cmd.value)||cmd.value<0||cmd.value>4)return 'Nieprawidłowy priorytet.';n.priorities[cmd.job]=cmd.value;break;}case'talent':if(cmd.skill!=='farm'||skill(a,'farm')<15||a.talents.farm)return 'Talent dostępny od rolnictwa 15.';a.talents.farm=true;break;case'transfer':error=transferStock(s,a,cmd.x,cmd.y,cmd.direction,cmd.kind,cmd.amount);break;case'sell':if(survival(s)){if(!nearMarket(s,a)){error='Wybuduj kram handlowy i podejdź do niego.';break;}if(!Number.isInteger(cmd.grade)||cmd.grade<0||cmd.grade>3)error='Niepoprawna jakość.';else{const k='grain'+cmd.grade,coins={coin:PRICES[cmd.grade]};if(!L.has(a.pack,{[k]:1})||L.weight(a.pack)-L.WEIGHTS[k]+L.weight(coins)>L.PACK_LIMIT)error='Brak plonu lub miejsca.';else{L.remove(a.pack,{[k]:1});L.add(a.pack,coins,L.PACK_LIMIT);}}}else error=market(s,'sell',cmd.grade);break;case'buy':if(survival(s)){if(!nearMarket(s,a)){error='Wybuduj kram handlowy i podejdź do niego.';break;}const deal=cmd.item==='seed'?{coin:3,item:{seed:3}}:cmd.item==='food'?{coin:4,item:{food:4}}:null;if(!deal)error='Nieznany towar.';else if(!L.has(a.pack,{coin:deal.coin})||L.weight(a.pack)-deal.coin*L.WEIGHTS.coin+L.weight(deal.item)>L.PACK_LIMIT)error='Brak monet lub miejsca.';else{L.remove(a.pack,{coin:deal.coin});L.add(a.pack,deal.item,L.PACK_LIMIT);}break;}if(cmd.item==='seed'){if(spend(s,{coin:3}))s.stock.seed+=3;else error='Brak monet.';}else if(cmd.item==='food'){if(spend(s,{coin:4}))s.stock.food+=4;else error='Brak monet.';}else error='Nieznany towar.';break;case'eat':if(actorSpend(s,a,{food:1}))a.hunger=100;else error='Brak żywności.';break;case'order':if(survival(s)&&!targets(s,c=>c.structure==='workshop').length)error='Najpierw wybuduj warsztat.';else if(s.orders<20)s.orders++;else error='Kolejka pełna.';break;default:error='Nieznane polecenie.';}a.lastError=error;return error;}
 /** Advance the authoritative simulation by a bounded delta in seconds. */
-function tick(s,dt){dt=clamp(dt,0,.5);s.time+=dt;syncClimate(s);for(const [k,c] of Object.entries(s.cells)){const [x,y]=k.split(',').map(Number);if(c.node?.type==='tree')updateTree(s,c,x,y,dt);else if(c.node?.type==='rock')updateRock(s,c,x,y,dt);else if(c.node&&!c.node.amount&&c.node.regen<=s.time&&!c.structure&&!c.floor){c.node.amount=c.node.type==='bush'?2:3;}if(c.crop||c.structure==='field')updateFieldWater(s,c,x,y,dt);if(c.trainee)updateTraining(s,c,x,y,dt);if(c.pen){c.pen.feed=clamp(c.pen.feed-dt*.42,0,100);if(c.pen.feed>0&&c.pen.eggs<5){c.pen.progress+=dt/18;if(c.pen.progress>=1){c.pen.progress-=1;c.pen.eggs++;}}}}
+function tick(s,dt,climateSpeed=1){dt=Number.isFinite(dt)?clamp(dt,0,.5):0;const rate=s.climateMode==='calendar'?calendarRate(climateSpeed):1;if(rate!==1){integrateCalendarWater(s,dt*rate);s.calendarOffset=(Number.isFinite(s.calendarOffset)?s.calendarOffset:0)+dt*(rate-1);}s.time+=dt;syncClimate(s);for(const [k,c] of Object.entries(s.cells)){const [x,y]=k.split(',').map(Number);if(c.node?.type==='tree')updateTree(s,c,x,y,dt);else if(c.node?.type==='rock')updateRock(s,c,x,y,dt);else if(c.node&&!c.node.amount&&c.node.regen<=s.time&&!c.structure&&!c.floor){c.node.amount=c.node.type==='bush'?2:3;}if(c.crop||c.structure==='field')updateFieldWater(s,c,x,y,dt,rate===1?dt:0);if(c.trainee)updateTraining(s,c,x,y,dt);if(c.pen){c.pen.feed=clamp(c.pen.feed-dt*.42,0,100);if(c.pen.feed>0&&c.pen.eggs<5){c.pen.progress+=dt/18;if(c.pen.progress>=1){c.pen.progress-=1;c.pen.eggs++;}}}}
  for(const a of Object.values(s.players)){a.hunger=clamp(a.hunger-dt*.035,0,100);advance(s,a,dt);if(!a.path.length&&a.pending){const p=a.pending;a.pending=null;if(Math.abs(a.x-p.x)+Math.abs(a.y-p.y)<=1.01)a.lastError=perform(s,a,p);}}
  for(const a of Object.values(s.npcs)){a.hunger=clamp(a.hunger-dt*.16,0,100);a.energy=clamp(a.energy-dt*(a.task?.type==='rest'?0:.22),0,100);advance(s,a,dt);if(a.path.length)continue;if(a.task){if(Math.abs(a.x-a.task.x)+Math.abs(a.y-a.task.y)>1.01){a.task=null;continue;}a.task.remaining-=dt;if(a.task.remaining<=0)finishTask(s,a);}else chooseTask(s,a);}}
 /** A compact time-of-day display; each new world starts at 06:00. */
 function clock(s){const m=Math.floor(dayHour(s)*60+1e-8)%1440;return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;}
-const api={L,Climate,climateProfile,visualProfile,syncClimate,terrainFor,alignClimateBodies,environment,waterContact,updateWetness,movementSpeed,nearMarket,survival,stores,syncStock,carried,actorSpend,canCarry,receive,transferStock,deliverCargo,capture,releaseEscort,beginTraining,updateTraining,W,H,START,RES,TREE,ROCK,DAY_SECONDS,dayHour,rockStage,rockOccupied,makeRockFragments,advanceRockFragment,strikeRock,takeRockLoot,updateRock,treeStage,treeOccupied,forestryTarget,touchTree,fallDirection,treeLength,treePose,treeLootOrigin,beginTreeFall,migrateTree,terrainHeight:P.terrainHeight,terrainBasin:P.basin,terrainTriangles:P.terrainTriangles,puddleTriangles:P.puddleTriangles,markSwing,chopTree,takeTreeLoot,updateTree,upgradeWorld,TOOLS,SKILLS,JOBS,BIOMES,WEATHER,CROPS,QUAL,PRICES,BUILD,clamp,key,hash,inside,biome,water,cell,editCell,dist,level,skill,gain,log,actor,createWorld,join,afford,spend,walkable,pathfind,advance,route,makeCrop,suitability,hydrateSoil,grow,updateFieldWater,irrigationReason,retainFieldWater,harvestResult,deposit,gather,build,demolish,plant,irrigate,reap,targets,closest,assign,chooseTask,finishTask,market,useTool,perform,command,tick,clock};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Game=api;
+const api={L,Climate,CALENDAR_RATES,calendarRate,integrateCalendarWater,advanceCalendar,calendarJumpSeconds,jumpCalendar,climateProfile,visualProfile,syncClimate,terrainFor,alignClimateBodies,environment,waterContact,updateWetness,movementSpeed,nearMarket,survival,stores,syncStock,carried,actorSpend,canCarry,receive,transferStock,deliverCargo,capture,releaseEscort,beginTraining,updateTraining,W,H,START,RES,TREE,ROCK,DAY_SECONDS,dayHour,rockStage,rockOccupied,makeRockFragments,advanceRockFragment,strikeRock,takeRockLoot,updateRock,treeStage,treeOccupied,forestryTarget,touchTree,fallDirection,treeLength,treePose,treeLootOrigin,beginTreeFall,migrateTree,terrainHeight:P.terrainHeight,terrainBasin:P.basin,terrainTriangles:P.terrainTriangles,puddleTriangles:P.puddleTriangles,markSwing,chopTree,takeTreeLoot,updateTree,upgradeWorld,TOOLS,SKILLS,JOBS,BIOMES,WEATHER,CROPS,QUAL,PRICES,BUILD,clamp,key,hash,inside,biome,water,cell,editCell,dist,level,skill,gain,log,actor,createWorld,join,afford,spend,walkable,pathfind,advance,route,makeCrop,suitability,hydrateSoil,grow,updateFieldWater,irrigationReason,retainFieldWater,harvestResult,deposit,gather,build,demolish,plant,irrigate,reap,targets,closest,assign,chooseTask,finishTask,market,useTool,perform,command,tick,clock};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Game=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

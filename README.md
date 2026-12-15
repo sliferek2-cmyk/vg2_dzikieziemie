@@ -1,5 +1,9 @@
 # Dzikie Ziemie 0.8 — Przetrwanie, magazyny i zdobywanie mieszkańców
 
+## Test kalendarza w uruchomionej grze
+
+W migawce testowej offline kliknij **Czas ×1** w nagłówku. Wybierz pauzę kalendarza, ×1, ×10, ×60, ×600 lub ×3600. Przy ×3600 jedna doba trwa sekundę aktywnej symulacji, sezon 10 s, pełny rok 40 s (przy dostatecznej płynności gry). Skoki do następnej pogody, doby lub sezonu zachowują czas akcji `s.time`, integrują retencję pól po drodze, zapisują nowy kalendarz i wracają do ×1. Prędkość nie jest zapisywana; po ponownym otwarciu obowiązuje ×1. Ruch, wzrost, głód, ubiór, działania NPC i produkcja nie są przyspieszane. Pauza zatrzymuje wyłącznie kalendarz i zmiany wody gleby, nie zatrzymuje całej gry. Panel nie działa w LAN; serwer nigdy nie przyjmuje polecenia zmiany czasu. Migawka klimatu oparta na #21 jest osobnym MOD offline, nie zintegrowanym wydaniem 0.10.0.
+
 ## Pogoda, doba i kalendarz
 
 Domyślnie jedna godzina aktywnej symulacji to jedna pełna doba świata (3600 s), jedna godzina w świecie to 150 s symulacji. Dzień 06:00–18:00, noc 18:00–06:00. Start: dzień 1, rok 1, godz. 06:00. Numer dnia i sezonu zmienia się o świcie. Każda pora roku trwa dokładnie 10 dób świata (10 h gry); pełny rok trwa 40 dób świata (40 h gry).

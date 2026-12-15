@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - chatgpt/pogoda-kalendarz
+      - chatgpt/pogoda-test-czasu
 concurrency:
   group: calendar-${{ github.ref }}
   cancel-in-progress: true
@@ -42,10 +43,22 @@ jobs:
         if: success() || failure()
         run: |
           status=0
-          for script in climate_browser_test.py browser_test.py forestry_browser_test.py camera_mining_browser_test.py survival_browser_test.py; do
+          for script in time_preview_browser_test.py climate_browser_test.py browser_test.py forestry_browser_test.py camera_mining_browser_test.py survival_browser_test.py; do
             echo "::group::$script"
             python "$script" || status=1
             echo "::endgroup::"
           done
           python climate_browser_test.py --gpu || status=1
+          python time_preview_browser_test.py --gpu || status=1
           exit "$status"
+      - name: Save tested snapshot and checksum
+        if: success()
+        run: sha256sum Dzikie_Ziemie_Native.html | tee weather-snapshot-sha256.txt
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: weather-time-snapshot
+          path: |
+            Dzikie_Ziemie_Native.html
+            weather-snapshot-sha256.txt
+          if-no-files-found: error
