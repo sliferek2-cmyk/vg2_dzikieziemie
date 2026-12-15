@@ -1,6 +1,7 @@
 """Build the portable Windows game from a pinned, verified Electron distribution."""
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import tempfile
 import urllib.request
@@ -14,10 +15,11 @@ URL = 'https://github.com/electron/electron/releases/download/v45.7.0/' + NAME
 
 def stage(target):
     """Prepare an isolated application with local controls and the LAN simulation."""
-    for name in ['desktop/package.json', 'desktop/main.cjs', 'desktop/lan.cjs',
-                 'desktop/preload.cjs', 'desktop/menu.html', 'desktop/menu.js',
-                 'vendor/maps.js', 'tree_physics.js', 'logistics.js', 'engine.js',
-                 'expedition.js', 'server.js', 'Dzikie_Ziemie_Native.html']:
+    manifest = json.loads((ROOT / 'desktop/update.json').read_text(encoding='utf-8'))
+    for name in ['desktop/package.json', 'desktop/main.cjs', 'desktop/updates.cjs',
+                 'desktop/update.json', *manifest['files']]:
+        if name in manifest['files'] and hashlib.sha256((ROOT / name).read_bytes()).hexdigest() != manifest['files'][name]:
+            raise ValueError(f'Run node build.js before packaging: {name}')
         file = target / ('package.json' if name == 'desktop/package.json' else name)
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_bytes((ROOT / name).read_bytes())
@@ -28,7 +30,9 @@ def stage(target):
         raise ValueError('Missing game entry point')
     game = original.replace(anchor, controls + '\n' + anchor)
     game = game.replace('PPM obraca kamerę', 'Tab uwalnia mysz')
-    (target / 'desktop/game.html').write_text(game, encoding='utf-8')
+    if hashlib.sha256(game.encode('utf-8')).hexdigest() != manifest['game']:
+        raise ValueError('Run node build.js before packaging the desktop overlay')
+    (target / 'desktop/game.html').write_bytes(game.encode('utf-8'))
 
 
 def package(runtime, output):

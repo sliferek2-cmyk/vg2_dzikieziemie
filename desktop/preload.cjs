@@ -4,5 +4,6 @@ contextBridge.exposeInMainWorld('desktopGame',{
  play:(mode,ip,quality)=>ipcRenderer.invoke('play',mode,ip,quality),
  home:()=>ipcRenderer.invoke('menu'),quit:()=>ipcRenderer.invoke('quit'),
  api:(route,body,token)=>ipcRenderer.invoke('game-api',route,body,token),
+ updates:(action,value)=>ipcRenderer.invoke("updates",action,value),
  addresses:()=>ipcRenderer.invoke('addresses')
 });

@@ -33,3 +33,25 @@ for(const mode of ['solo','host','join'])get(mode).onclick=async()=>{
  get('info').textContent=await desktopGame.play(mode,get('ip').value.trim(),get('quality').value)||'';
 };
 get('quit').onclick=()=>desktopGame.quit();
+/** Keep LAN messages and update messages independent. */
+async function refreshUpdates(action='status',value){
+ const api=desktopGame.updates;
+ try{
+  const s=await api(action,value);
+  get('version').textContent='GITHUB　/　'+s.version+' · '+s.revision;
+  get('auto').checked=s.auto;
+  get('auto').disabled=s.busy;
+  get('check').disabled=s.busy||s.pending;
+  get('check').textContent=s.busy?'Sprawdzanie…':'Sprawdź i pobierz';
+  get('restart').hidden=!s.pending;
+  get('back').hidden=!s.back||s.pending;
+  get('back').disabled=s.busy;
+  get('syncStatus').textContent=s.message||(s.auto?'Automatyczne aktualizacje włączone.':'Sprawdzanie automatyczne wyłączone.');
+ }catch{get('syncStatus').textContent='Aktualizacje niedostępne. Możesz grać offline.';}
+}
+get('check').onclick=()=>refreshUpdates('check');
+get('auto').onchange=()=>refreshUpdates('auto',get('auto').checked);
+get('restart').onclick=()=>refreshUpdates('restart');
+get('back').onclick=()=>refreshUpdates('back');
+refreshUpdates('ready');
+setInterval(()=>refreshUpdates(),1200);
