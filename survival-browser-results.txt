@@ -1,0 +1,3 @@
+PASS: new survival start, empty settlement, real renderer
+PASS: construction and physical storage transfer via UI
+PASS: F capture, timed training, NPC roster, save/restore and zero external requests

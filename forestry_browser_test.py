@@ -20,6 +20,7 @@ def run():
         html=html.replace("!new URLSearchParams(location.search).has('cpu')",'false',1)
         page.set_content(html.replace('<head>','<head>'+shim,1),wait_until='domcontentloaded')
         page.wait_for_function('typeof view!=="undefined" && me()')
+        page.evaluate("state=G.createWorld({demo:true});G.join(state,playerId,'Tester');view.dirty=true;refresh(true)")
         page.evaluate("setCamera('third')")
         page.evaluate("state.npcs={};me().x=17;me().y=10;me().path=[];view.yaw=0;view.dirty=true")
         page.locator('#hotbar button[data-item="axe"]').click()

@@ -26,6 +26,7 @@ def run():
         html = html.replace("!new URLSearchParams(location.search).has('cpu')", 'false', 1)
         page.set_content(html.replace('<head>', '<head>' + storage, 1), wait_until='domcontentloaded')
         page.wait_for_function('typeof view!=="undefined" && me()')
+        page.evaluate("state=G.createWorld({demo:true});G.join(state,playerId,'Tester');view.dirty=true;refresh(true)")
         page.evaluate("state.npcs={};setCamera('third')")
 
         def advance(seconds=0):

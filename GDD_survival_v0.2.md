@@ -184,3 +184,15 @@ Pierwszeństwo: ustalenie własności osad i reguł współpracy/konfliktu. W mi
 - Decyzja prototypu: doba 48 min, trzy uderzenia kilofem i dziewięć odłamków. Parametry podlegają balansowi; w tej wersji odłamki zbierane są wspólnie.
 - Wspólny stan serwera i trybu offline, migracja zapisów, brak zewnętrznych bibliotek.
 - Repozytorium i współpraca: https://github.com/sliferek2-cmyk/vg2_dzikieziemie oraz issue #1.
+
+
+## Aneks v0.8 — survival i logistyka, bez gotowej osady
+
+Wymagania właściciela: gracz rozpoczyna bez budynków i NPC. Magazyn i pozostałe stanowiska muszą zostać wybudowane. Mieszkańcy są dostępni dopiero po schwytaniu poza osadą; brak darmowych wędrowców przy bazie.
+
+Kontrakt rozgrywki:
+- fizyczny surowiec → plecak gracza lub ładunek NPC → transport → osobny wybudowany magazyn → konsumpcja/produkcja; limity masy 60/240 kg na potrzeby prototypu; bez teleportacji towarów między magazynami;
+- osobisty ekwipunek finansuje budowę; wymagana obecność przy magazynie i kramie; brak gotowych warsztatów, upraw, studni czy zagród;
+- napotkany NPC poza obozem → schwytanie → eskorta → przygotowane posłanie + 4 żywności z pobliskiego magazynu → 30 s przyuczenia → aktywny mieszkaniec z zawodem/predyspozycją;
+- w wersji 0.8 pojmanie następuje przez F; docelowo wymagane walka, obezwładnianie, kontrola eskorty i ucieczki; stawki, masy i czas przyuczenia podlegają balansowi; oddzielne frakcje i rozbudowana symulacja mieszkańców pozostają przyszłymi zadaniami.
+- Serwer autorytatywny zabezpiecza transfery oraz unikalność NPC. Zasady obowiązują offline i LAN. Współpraca z Codex: issue #1, osobne gałęzie i PR, integracja źródeł przed odtworzeniem HTML.

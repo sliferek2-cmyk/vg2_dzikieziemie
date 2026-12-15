@@ -2,7 +2,7 @@
 'use strict';
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),G=require('./engine.js');
 /** Create an isolated game server. Never expose this demonstration server to the public internet. */
-function createServer(){const world=G.createWorld(),sessions=new Map();let seq=0;const page=fs.readFileSync(path.join(__dirname,'Dzikie_Ziemie_Native.html'));
+function createServer({demo=false}={}){const world=G.createWorld({demo}),sessions=new Map();let seq=0;const page=fs.readFileSync(path.join(__dirname,'Dzikie_Ziemie_Native.html'));
  /** Send a JSON response with caching disabled. */
  function json(res,status,body){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(body));}
  /** Parse at most 4 KB of JSON request body. */
@@ -10,7 +10,7 @@ function createServer(){const world=G.createWorld(),sessions=new Map();let seq=0
  /** Return a valid session and extend its activity timestamp. */
  function auth(req){const token=(req.headers.authorization||'').replace(/^Bearer /,'');const session=sessions.get(token);if(session)session.last=Date.now();return session;}
  /** Disconnect players who have not contacted the server for 45 seconds. */
- function prune(){for(const [token,s] of sessions){if(Date.now()-s.last>45000){delete world.players[s.id];sessions.delete(token);}}}
+ function prune(){for(const [token,s] of sessions){if(Date.now()-s.last>45000){G.releaseEscort(world,world.players[s.id]);delete world.players[s.id];sessions.delete(token);}}}
  /** Route same-origin game requests and reject unsupported paths. */
  const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'http://localhost');if(req.method==='GET'&&(url.pathname==='/'||url.pathname==='/Dzikie_Ziemie_Native.html')){if(!url.searchParams.has('online')){res.writeHead(302,{Location:'/?online=1'});res.end();return;}res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(page);return;}
  if(req.method==='POST'&&url.pathname==='/api/join'){prune();const d=await body(req);let t=typeof d.token==='string'?d.token:'',session=sessions.get(t);if(session){session.last=Date.now();return json(res,200,{id:session.id,token:t,state:world});}if(Object.keys(world.players).length>=10)return json(res,409,{error:'Serwer pełny (10/10).'});const id='p'+(++seq);t=crypto.randomBytes(24).toString('hex');G.join(world,id,typeof d.name==='string'?d.name.trim()||'Wędrowiec':'Wędrowiec');sessions.set(t,{id,last:Date.now(),actionAt:0,count:0});return json(res,200,{id,token:t,state:world});}
