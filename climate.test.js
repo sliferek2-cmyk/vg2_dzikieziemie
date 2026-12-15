@@ -40,7 +40,7 @@ test('integration: authoritative tick transitions once and migration preserves w
 });
 test('integration: frost pauses crops, exposed rain hydrates and snow slows both actors',()=>{
  const s=G.createWorld({demo:true});s.npcs={};G.join(s,'p');const c=G.makeCrop('wheat',17,13),b=G.BIOMES.forest;
- s.time=750;G.syncClimate(s,false);const original={...c};G.grow(c,b,G.environment(s,17,13),1);assert.deepEqual(c,original);
+ s.time=750;G.syncClimate(s,false);const original={...c};G.grow(c,b,G.environment(s,17,13),1);assert.equal(c.progress,original.progress);assert.equal(c.moist,original.moist);assert.equal(c.snowWater,1);
  s.time=450;G.syncClimate(s,false);G.grow(c,b,G.environment(s,17,13),1);assert.ok(c.moist>original.moist);assert.ok(c.progress>0);
  const a={x:17,y:13,path:[{x:18,y:13}],npc:false},n={x:17,y:13,path:[{x:18,y:13}],npc:true};
  s.time=150;G.syncClimate(s,false);G.advance(s,a,.1);G.advance(s,n,.1);const dry=[a.x-17,n.x-17];

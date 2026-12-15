@@ -5,11 +5,11 @@ const test=require('node:test'),assert=require('node:assert/strict'),P=require('
 function findBasin(s){for(let y=1;y<G.H-1;y++)for(let x=1;x<G.W-1;x++){const b=P.basin(x,y);if(b&&G.biome(x,y)==='forest'&&G.walkable(s,x,y)&&!G.cell(s,x,y).node&&!G.cell(s,x,y).structure)return b;}throw Error('No forest basin');}
 /** Numerical comparison for shared ground/water coordinates. */
 function close(a,b,tol=1e-8){assert.ok(Math.abs(a-b)<=tol,a+' != '+b);}
-test('terrain depression exists when dry; real floor is below all eight rim vertices',()=>{
+test('potential basin floor is below all eight rim vertices; initial summer is dry',()=>{
  const s=G.createWorld(),b=findBasin(s);close(P.terrainVertex(b.x,b.z),b.floor);close(P.terrainHeight(b.x,b.z),b.floor);assert.ok(b.floor<P.baseTerrainHeight(b.x,b.z));assert.ok(b.capacity>=.09);
  assert.equal(P.basin(b.x,b.z),b);assert.equal(P.basin(17,13),null);assert.equal(P.terrainTriangles(b.x,b.z).length,8);
  for(const tri of P.terrainTriangles(b.x,b.z)){const x=tri.reduce((n,p)=>n+p[0],0)/3,y=tri.reduce((n,p)=>n+p[1],0)/3,z=tri.reduce((n,p)=>n+p[2],0)/3;close(P.terrainHeight(x,z),y);}
- assert.equal(G.environment(s,b.x,b.z).waterLevel,null);
+ assert.equal(G.environment(s,b.x,b.z).waterLevel,null);assert.equal(G.terrainBasin(b.x,b.z,G.climateProfile(s).basinShape),null);
 });
 test('real horizontal water clipped inside the dry basin expands as it fills and cannot overflow',()=>{
  const b=findBasin(G.createWorld()),small=P.puddleTriangles(b.x,b.z,b.floor+.02),big=P.puddleTriangles(b.x,b.z,b.floor+.08);

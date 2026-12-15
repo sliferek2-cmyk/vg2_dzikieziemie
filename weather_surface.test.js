@@ -8,7 +8,7 @@ test('rain accumulates and drains; tropical winter remains rainy, desert dries q
  assert.equal(C.at(300).puddle,0);assert.equal(C.at(345).puddle,.5);assert.equal(C.at(390).puddle,1);
  assert.equal(local(390).puddleDepth,.12);assert.equal(local(750).puddleDepth,0);assert.equal(local(750,'jungle').puddleDepth,.12);
  assert.ok(local(600,'desert').puddleDepth>0);assert.equal(local(645,'desert').puddleDepth,0);
- assert.equal(local(975).puddleDepth,.12);assert.equal(local(1075).puddleDepth,0);
+ assert.equal(local(975).puddleDepth,.12);assert.ok(local(1075).puddleDepth>0);assert.ok(local(1200).puddleDepth>0);assert.equal(local(1290).puddleDepth,0);
 });
 test('drifts grow and melt and reduce movement without becoming an impassable wall',()=>{
  assert.equal(local(600).driftHeight,0);assert.equal(local(637.5).driftHeight,.525);assert.equal(local(675).driftHeight,1.05);
@@ -50,6 +50,6 @@ test('E2E simulation: 4800 ticks reproduce phases and deterministic second clien
 test('shared CPU/GPU geometry: pools, tall drift, flowers, material tags and chunk cache',()=>{
  const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path'),ctx=vm.createContext({Game:G,console});
  for(const name of ['renderer.js','visuals.js','native_renderer.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,name),'utf8'),ctx);
- const r=vm.runInContext(`(()=>{const a=new NativeMesh(),b=new NativeMesh(),c=new NativeMesh();let spot;for(let z=1;z<G.H-1;z++)for(let x=1;x<G.W-1;x++){const p=G.terrainBasin(x,z);if(p)spot=p;}nativePuddle(a,spot.x,spot.z,spot.floor+.06);nativeDrift(b,17,13,1.05);nativeBloom(c,17,13,1);const merged=mergeWeatherMesh(compileNative(a),compileNative(b)),base=G.createWorld();base.cells={};base.time=750;const cache=new NativeChunks(),one=cache.refresh(base),two=cache.refresh(base),drifts=one.reduce((n,m)=>n+m.surfaceCounts.drifts,0);base.time=1055;const spring=cache.refresh(base),plants=spring.reduce((n,m)=>n+m.surfaceCounts.plants,0);return {water:a.tags.length>0&&a.tags.every(t=>t===2),height:Math.max(...b.a.filter((_,i)=>i%9===1)),flowers:c.tags.includes(6),merged:merged.tags.length===a.tags.length+b.tags.length,packed:gpuVertices(merged).length===merged.a.length/9*10,stable:one.every((m,i)=>m===two[i]),drifts,plants};})()`,ctx);
+ const r=vm.runInContext(`(()=>{const a=new NativeMesh(),b=new NativeMesh(),c=new NativeMesh();let spot;for(let z=1;z<G.H-1;z++)for(let x=1;x<G.W-1;x++){const p=G.terrainBasin(x,z);if(p)spot=p;}nativePuddle(a,spot.x,spot.z,spot.floor+.06,1);nativeDrift(b,17,13,1.05);nativeBloom(c,17,13,1);const merged=mergeWeatherMesh(compileNative(a),compileNative(b)),base=G.createWorld();base.cells={};base.time=750;const cache=new NativeChunks(),one=cache.refresh(base),two=cache.refresh(base),drifts=one.reduce((n,m)=>n+m.surfaceCounts.drifts,0);base.time=1055;const spring=cache.refresh(base),plants=spring.reduce((n,m)=>n+m.surfaceCounts.plants,0);return {water:a.tags.length>0&&a.tags.every(t=>t===2),height:Math.max(...b.a.filter((_,i)=>i%9===1)),flowers:c.tags.includes(6),merged:merged.tags.length===a.tags.length+b.tags.length,packed:gpuVertices(merged).length===merged.a.length/9*10,stable:one.every((m,i)=>m===two[i]),drifts,plants};})()`,ctx);
  assert.ok(r.water&&r.flowers&&r.merged&&r.packed&&r.stable);assert.ok(r.height>=1.04);assert.ok(r.drifts>0&&r.plants>0);
 });

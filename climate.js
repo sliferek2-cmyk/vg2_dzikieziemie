@@ -27,14 +27,22 @@ function at(time){
  return {elapsed,index,season:season.id,seasonName:season.name,weather:season.weather,night,
   hour:((night?18:6)+within*12/PHASE_SECONDS)%24,snow,...seasonalSurface(season.id,within,index,snow),remainingSeconds:Math.max(0,PHASE_SECONDS-within)};
 }
+/** Terrain recovery uses 5% steps so physics and cached renderer vertices agree exactly.
+ * First summer starts flat; rain forms shallow basins, snow retains them, summer infiltration precedes leveling.
+ */
+function basinShape(season,t,index){
+ const shape=season==='autumn'?unit(t/45):season==='summer'?(index===0?0:unit(1-Math.max(0,t-90)/60)):1;
+ return Math.round(shape*20)/20;
+}
 /** Model rain accumulation, runoff, snowmelt and spring bloom without mutable per-tile state. */
 function seasonalSurface(season,t,index,snow){
- const rain=unit(t/90),melt=unit(t/SNOW_SECONDS)*unit(1-Math.max(0,t-SNOW_SECONDS)/100);
- const puddle=season==='autumn'?rain:season==='spring'?melt:0;
- const junglePool=season==='winter'?1:season==='spring'?unit(1-t/100):puddle;
+ const rain=unit(t/90),melt=unit(t/SNOW_SECONDS)*(1-.65*unit(Math.max(0,t-SNOW_SECONDS)/225));
+ const summerPool=index>0?.35*unit(1-t/90):0;
+ const puddle=season==='autumn'?rain:season==='spring'?melt:season==='summer'?summerPool:0;
+ const junglePool=season==='winter'?1:season==='spring'?1-.65*unit(t/300):puddle;
  const desertPool=season==='autumn'?rain*.45:season==='winter'?unit(1-t/45)*.45:0;
  const bloom=season==='spring'?unit((t-35)/120):season==='summer'&&index>0?unit(1-t/90):0;
- return {puddle,junglePool,desertPool,bloom};
+ return {puddle,junglePool,desertPool,bloom,basinShape:basinShape(season,t,index)};
 }
 /** Derive stable, spatially correlated pooling, drifting and plant patches from tile and terrain. */
 function site(x,y,height=()=>0){
@@ -66,11 +74,12 @@ function local(profile,biome,baseTemperature,cell={},location={},water=false){
  const temperature=baseTemperature+heat,frozen=temperature<=0;
  const melt=profile.season==='spring'&&snow>0?.6*snow:0;
  const rain=sheltered||frozen?0:w.rain+melt;
+ const naturalIrrigation=!sheltered&&(weather==='rain'||weather==='snow'||snow>0);
  const growth=frozen?0:(profile.night?.55:1)*(weather==='rain'?.8:1);
  const groundPenalty=sheltered||cell.floor?0:Math.max(.35*snow,weather==='rain'?.15:0);
  const windPenalty=!sheltered&&weather==='wind'?.10:0,features=surface(profile,biome,cell,location,water);
  const localPenalty=Math.max(.12*features.puddleDepth/.12,.15*features.driftHeight/1.05);
- return {...profile,...w,...features,weather,heat,temperature,frozen,snow,groundSnow:cell.floor||water?0:snow,sheltered,rain,
+ return {...profile,...w,...features,weather,heat,temperature,frozen,snow,groundSnow:cell.floor||water?0:snow,sheltered,rain,naturalIrrigation,
   evaporation:sheltered?0:w.evaporation,growth,movement:(1-groundPenalty)*(1-windPenalty)*(1-localPenalty)};
 }
 /** Validate a saved clothing wetness percentage. */
@@ -99,7 +108,7 @@ function wetStatus(value){const n=clampWetness(value);return n>=70?'Przemoczone'
 /** Quantize visual surface fractions only; gameplay uses continuous values. */
 function visualProfile(time){
  const p=at(time),q=v=>Math.round(v*10)/10,snow=q(p.snow),puddle=q(p.puddle),junglePool=q(p.junglePool),desertPool=q(p.desertPool),bloom=q(p.bloom);
- return {...p,snow,puddle,junglePool,desertPool,bloom,key:[p.season,snow,puddle,junglePool,desertPool,bloom].join(':')};
+ return {...p,snow,puddle,junglePool,desertPool,bloom,key:[p.season,snow,puddle,junglePool,desertPool,bloom,p.basinShape].join(':')};
 }
 /** Interpolate RGB channels without mutating their original material. */
 function mix(color,target,amount){return color.map((v,i)=>v+(target[i]-v)*amount);}
@@ -115,6 +124,6 @@ function tint(color,p,biome,tag){
 }
 /** Format a nonnegative remaining duration for the HUD. */
 function countdown(seconds){const n=Math.max(0,Math.ceil(seconds-1e-8));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');}
-const api={PHASE_SECONDS,DAY_SECONDS,SNOW_SECONDS,SEASONS,WEATHER,at,seasonalSurface,site,surface,local,clampWetness,snowWetRate,wetClothing,wetStatus,visualProfile,tint,countdown};
+const api={PHASE_SECONDS,DAY_SECONDS,SNOW_SECONDS,SEASONS,WEATHER,at,basinShape,seasonalSurface,site,surface,local,clampWetness,snowWetRate,wetClothing,wetStatus,visualProfile,tint,countdown};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Climate=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

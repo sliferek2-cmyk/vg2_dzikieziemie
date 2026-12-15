@@ -63,6 +63,10 @@ def run(gpu=False):
             const b=G.terrainBasin(x,y);if(b&&G.walkable(state,x,y)&&G.environment(state,x,y).puddleDepth>.03){me().x=x;me().y=y;me().path=[];G.tick(state,.25);refresh(true);return;}}throw Error('missing puddle');}""")
         assert 'Mokre' in page.locator('#status').inner_text() or 'Przemoczone' in page.locator('#status').inner_text()
         assert page.evaluate('me().clothingWetness>=25 && G.waterContact(state,me().x,me().y)>0')
+        page.evaluate("""()=>{state.time=1290;G.syncClimate(state,false);view.dirty=true;view.draw(state,playerId,null,heading,1290,null);refresh(true);}""")
+        assert page.evaluate('G.climateProfile(state).puddle===0 && G.climateProfile(state).basinShape===1')
+        page.evaluate("""()=>{state.time=1350;G.syncClimate(state,false);view.dirty=true;view.draw(state,playerId,null,heading,1350,null);refresh(true);}""")
+        assert page.evaluate('view.terrainGeometryKey===0 && G.climateProfile(state).basinShape===0')
         assert not errors, errors
         assert not [r for r in requests if r.startswith(('http://', 'https://'))], requests
         browser.close()

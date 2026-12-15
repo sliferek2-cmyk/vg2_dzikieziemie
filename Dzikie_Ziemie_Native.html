@@ -10,8 +10,8 @@ const STEP=1/120, GRAVITY=9.81, RELEASE=.48, CUT=.17;
 /** Original dry terrain before adding permanent rain-collecting depressions. */
 function baseTerrainHeight(x,z){const edge=Math.min(1,Math.max(0,(Math.hypot(x-17,z-13)-4.5)/6));const h=(Math.sin(x*.31)*Math.cos(z*.27)*.62+Math.sin(z*.45+x*.18)*.33+Math.cos(x*.17-z*.24)*.42);const lake=Math.max(0,1-((x-7)**2/18+(z-20)**2/11));return h*edge-lake*.55;}
 const BASINS=new Map();
-/** Fixed basin floor and spill rim; computed from dry topography, independent of rain or world state. */
-function basin(x,z){
+/** Potential basin at maximum erosion, cached independently of world state. */
+function potentialBasin(x,z){
  if(!Number.isInteger(x)||!Number.isInteger(z)||x<1||z<1||x>34||z>24||Math.hypot(x-17,z-13)<2.6||((x-7)**2/18+(z-20)**2/11)<1.5)return null;
  const key=x+','+z;if(BASINS.has(key))return BASINS.get(key);
  const wet=(Math.sin(x*.91+z*.67)+Math.cos(x*.53-z*.91)+.42)/1.8;
@@ -20,27 +20,34 @@ function basin(x,z){
  const result=wet>.40&&span<.20?Object.freeze({x,z,rim:low,floor:Math.min(center,low)-(.09+.07*Math.min(1,wet)),capacity:low-(Math.min(center,low)-(.09+.07*Math.min(1,wet)))}):null;
  BASINS.set(key,result);return result;
 }
+/** Actual basin at the shared seasonal shape fraction. Shape zero restores the original terrain. */
+function basin(x,z,shape=1){
+ const b=potentialBasin(x,z),f=Number.isFinite(shape)?clamp(shape,0,1):1;
+ if(!b||f===0)return null;if(f===1)return b;
+ const dry=baseTerrainHeight(x,z),floor=dry+(b.floor-dry)*f;
+ return {...b,floor,capacity:Math.max(0,b.rim-floor)};
+}
 /** Sample the very same half-unit grid vertex that the terrain mesh uses. */
-function terrainVertex(x,z){const b=basin(x,z);return b?b.floor:baseTerrainHeight(x,z);}
+function terrainVertex(x,z,shape=1){const b=basin(x,z,shape);return b?b.floor:baseTerrainHeight(x,z);}
 /** Piecewise planar ground shared by collision, actors, trees and both landscape meshes. */
-function terrainHeight(x,z){
+function terrainHeight(x,z,shape=1){
  const x0=Math.floor(x*2)/2,z0=Math.floor(z*2)/2,u=(x-x0)*2,v=(z-z0)*2;
- const a=terrainVertex(x0,z0),b=terrainVertex(x0+.5,z0),c=terrainVertex(x0+.5,z0+.5),d=terrainVertex(x0,z0+.5);
+ const a=terrainVertex(x0,z0,shape),b=terrainVertex(x0+.5,z0,shape),c=terrainVertex(x0+.5,z0+.5,shape),d=terrainVertex(x0,z0+.5,shape);
  return u+v<=1?a+(b-a)*u+(d-a)*v:c+(d-c)*(1-u)+(b-c)*(1-v);
 }
 /** Return the eight exact terrain triangles inside a tile, with the landscape's winding. */
-function terrainTriangles(x,z){
- const triangles=[],p=(a,b)=>[a,terrainVertex(a,b),b];
+function terrainTriangles(x,z,shape=1){
+ const triangles=[],p=(a,b)=>[a,terrainVertex(a,b,shape),b];
  for(let dz=-.5;dz<.5;dz+=.5)for(let dx=-.5;dx<.5;dx+=.5){
  const a=p(x+dx,z+dz),b=p(x+dx+.5,z+dz),c=p(x+dx+.5,z+dz+.5),d=p(x+dx,z+dz+.5);
  triangles.push([a,d,b],[b,d,c]);
  }return triangles;
 }
 /** Clip the real terrain triangles against a horizontal water plane, then flatten the wetted area. */
-function puddleTriangles(x,z,level){
- const b=basin(x,z);if(!b||!Number.isFinite(level)||level<=b.floor)return [];
+function puddleTriangles(x,z,level,shape=1){
+ const b=basin(x,z,shape);if(!b||!Number.isFinite(level)||level<=b.floor)return [];
  level=Math.min(level,b.rim);const out=[];
- for(const tri of terrainTriangles(x,z)){
+ for(const tri of terrainTriangles(x,z,shape)){
  const poly=[];for(let i=0;i<3;i++){const a=tri[i],c=tri[(i+1)%3],inside=a[1]<level,next=c[1]<level;
  if(inside)poly.push([a[0],level,a[2]]);
  if(inside!==next){const t=(level-a[1])/(c[1]-a[1]);poly.push([a[0]+(c[0]-a[0])*t,level,a[2]+(c[2]-a[2])*t]);}}
@@ -61,6 +68,12 @@ function pose(b){const s=Math.sin(b.angle),c=Math.cos(b.angle),u=b.u-b.length*s/
 function samples(b){return [[0,.12],[.23,.10],[.46,.08],[.68,.22],[.88,.33],[1.04,.32]].map(([f,r])=>({d:(f-.5)*b.length,r}));}
 /** Obtain contact geometry and angular Jacobians for a support sphere. */
 function contact(b,sample,terrain){const sn=Math.sin(b.angle),cs=Math.cos(b.angle),u=b.u+sample.d*sn,h=b.h+sample.d*cs,g=ground(b,u,terrain),e=.015,slope=(ground(b,u+e,terrain)-ground(b,u-e,terrain))/(2*e),norm=Math.hypot(slope,1),nx=-slope/norm,ny=1/norm;return {depth:sample.r-(h-g)*ny,nx,ny,ju:sample.d*cs,jh:-sample.d*sn};}
+/** Re-seat sleeping debris when a shallow depression forms or levels, without creating motion or loot. */
+function alignResting(b,terrain=terrainHeight){
+ if(b.phase!=='rest')return b;
+ const lift=Math.max(...samples(b).map(s=>{const c=contact(b,s,terrain);return c.depth/c.ny;}));
+ if(Number.isFinite(lift))b.h+=lift-.001;return b;
+}
 /** Return maximum penetration of the collision proxy below the terrain. */
 function penetration(b,terrain=terrainHeight){return Math.max(0,...samples(b).map(s=>contact(b,s,terrain).depth));}
 /** Apply a normal or tangential impulse, with the appropriate rotational inertia. */
@@ -76,7 +89,7 @@ function substep(b,terrain=terrainHeight){if(b.phase==='rest')return b;b.age+=ST
  if(b.contact){b.vu*=.99;b.omega*=.985;}const speed=Math.hypot(b.vu,b.vh)+Math.abs(b.omega)*b.length/2;b.rest=b.contact&&speed<.13?b.rest+STEP:0;if(b.rest>=.24){b.phase='rest';b.vu=b.vh=b.omega=0;}return b;}
 /** Accumulate variable frame durations into identical fixed simulation steps. */
 function advance(b,dt,terrain=terrainHeight){if(b.phase==='rest'||!Number.isFinite(dt)||dt<=0)return b;b.accumulator+=Math.min(dt,.5);while(b.accumulator+1e-10>=STEP&&b.phase!=='rest'){b.accumulator=Math.max(0,b.accumulator-STEP);substep(b,terrain);}if(b.phase==='rest')b.accumulator=0;return b;}
-const api={STEP,GRAVITY,RELEASE,CUT,baseTerrainHeight,basin,terrainVertex,terrainHeight,terrainTriangles,puddleTriangles,ground,create,hingePose,pose,samples,contact,penetration,impulse,resolveVelocity,resolvePosition,substep,advance};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.TreePhysics=api;
+const api={STEP,GRAVITY,RELEASE,CUT,baseTerrainHeight,potentialBasin,basin,terrainVertex,terrainHeight,terrainTriangles,puddleTriangles,ground,create,hingePose,pose,samples,contact,alignResting,penetration,impulse,resolveVelocity,resolvePosition,substep,advance};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.TreePhysics=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
 </script><script>/* Dependency-free inventory and container rules shared by browser and LAN authority. */
 (function(root){'use strict';
@@ -133,14 +146,22 @@ function at(time){
  return {elapsed,index,season:season.id,seasonName:season.name,weather:season.weather,night,
   hour:((night?18:6)+within*12/PHASE_SECONDS)%24,snow,...seasonalSurface(season.id,within,index,snow),remainingSeconds:Math.max(0,PHASE_SECONDS-within)};
 }
+/** Terrain recovery uses 5% steps so physics and cached renderer vertices agree exactly.
+ * First summer starts flat; rain forms shallow basins, snow retains them, summer infiltration precedes leveling.
+ */
+function basinShape(season,t,index){
+ const shape=season==='autumn'?unit(t/45):season==='summer'?(index===0?0:unit(1-Math.max(0,t-90)/60)):1;
+ return Math.round(shape*20)/20;
+}
 /** Model rain accumulation, runoff, snowmelt and spring bloom without mutable per-tile state. */
 function seasonalSurface(season,t,index,snow){
- const rain=unit(t/90),melt=unit(t/SNOW_SECONDS)*unit(1-Math.max(0,t-SNOW_SECONDS)/100);
- const puddle=season==='autumn'?rain:season==='spring'?melt:0;
- const junglePool=season==='winter'?1:season==='spring'?unit(1-t/100):puddle;
+ const rain=unit(t/90),melt=unit(t/SNOW_SECONDS)*(1-.65*unit(Math.max(0,t-SNOW_SECONDS)/225));
+ const summerPool=index>0?.35*unit(1-t/90):0;
+ const puddle=season==='autumn'?rain:season==='spring'?melt:season==='summer'?summerPool:0;
+ const junglePool=season==='winter'?1:season==='spring'?1-.65*unit(t/300):puddle;
  const desertPool=season==='autumn'?rain*.45:season==='winter'?unit(1-t/45)*.45:0;
  const bloom=season==='spring'?unit((t-35)/120):season==='summer'&&index>0?unit(1-t/90):0;
- return {puddle,junglePool,desertPool,bloom};
+ return {puddle,junglePool,desertPool,bloom,basinShape:basinShape(season,t,index)};
 }
 /** Derive stable, spatially correlated pooling, drifting and plant patches from tile and terrain. */
 function site(x,y,height=()=>0){
@@ -172,11 +193,12 @@ function local(profile,biome,baseTemperature,cell={},location={},water=false){
  const temperature=baseTemperature+heat,frozen=temperature<=0;
  const melt=profile.season==='spring'&&snow>0?.6*snow:0;
  const rain=sheltered||frozen?0:w.rain+melt;
+ const naturalIrrigation=!sheltered&&(weather==='rain'||weather==='snow'||snow>0);
  const growth=frozen?0:(profile.night?.55:1)*(weather==='rain'?.8:1);
  const groundPenalty=sheltered||cell.floor?0:Math.max(.35*snow,weather==='rain'?.15:0);
  const windPenalty=!sheltered&&weather==='wind'?.10:0,features=surface(profile,biome,cell,location,water);
  const localPenalty=Math.max(.12*features.puddleDepth/.12,.15*features.driftHeight/1.05);
- return {...profile,...w,...features,weather,heat,temperature,frozen,snow,groundSnow:cell.floor||water?0:snow,sheltered,rain,
+ return {...profile,...w,...features,weather,heat,temperature,frozen,snow,groundSnow:cell.floor||water?0:snow,sheltered,rain,naturalIrrigation,
   evaporation:sheltered?0:w.evaporation,growth,movement:(1-groundPenalty)*(1-windPenalty)*(1-localPenalty)};
 }
 /** Validate a saved clothing wetness percentage. */
@@ -205,7 +227,7 @@ function wetStatus(value){const n=clampWetness(value);return n>=70?'Przemoczone'
 /** Quantize visual surface fractions only; gameplay uses continuous values. */
 function visualProfile(time){
  const p=at(time),q=v=>Math.round(v*10)/10,snow=q(p.snow),puddle=q(p.puddle),junglePool=q(p.junglePool),desertPool=q(p.desertPool),bloom=q(p.bloom);
- return {...p,snow,puddle,junglePool,desertPool,bloom,key:[p.season,snow,puddle,junglePool,desertPool,bloom].join(':')};
+ return {...p,snow,puddle,junglePool,desertPool,bloom,key:[p.season,snow,puddle,junglePool,desertPool,bloom,p.basinShape].join(':')};
 }
 /** Interpolate RGB channels without mutating their original material. */
 function mix(color,target,amount){return color.map((v,i)=>v+(target[i]-v)*amount);}
@@ -221,7 +243,7 @@ function tint(color,p,biome,tag){
 }
 /** Format a nonnegative remaining duration for the HUD. */
 function countdown(seconds){const n=Math.max(0,Math.ceil(seconds-1e-8));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');}
-const api={PHASE_SECONDS,DAY_SECONDS,SNOW_SECONDS,SEASONS,WEATHER,at,seasonalSurface,site,surface,local,clampWetness,snowWetRate,wetClothing,wetStatus,visualProfile,tint,countdown};
+const api={PHASE_SECONDS,DAY_SECONDS,SNOW_SECONDS,SEASONS,WEATHER,at,basinShape,seasonalSurface,site,surface,local,clampWetness,snowWetRate,wetClothing,wetStatus,visualProfile,tint,countdown};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Climate=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
 </script><script>/* Wilds & Hearth: deterministic, server-authoritative gameplay rules. No browser dependencies. */
@@ -327,7 +349,7 @@ function pathfind(s,from,tx,ty,near=false){if(!inside(tx,ty))return null;const s
 /** Move an actor along its current path using continuous positions. */
 /** Sample actual terrain and puddle depth at a continuous position; lakes remain non-walkable. */
 function waterContact(s,x,y,profile=climateProfile(s)){
- const e=environment(s,x,y,profile),floor=P.terrainHeight(x,y),tileX=Math.round(x),tileY=Math.round(y);
+ const e=environment(s,x,y,profile),floor=P.terrainHeight(x,y,profile.basinShape),tileX=Math.round(x),tileY=Math.round(y);
  const level=water(tileX,tileY)?-.16:e.waterLevel;
  return Number.isFinite(level)?Math.max(0,level-floor):0;
 }
@@ -361,7 +383,34 @@ function makeCrop(type,x,y){const b=BIOMES[biome(x,y)];return {type,moist:b.mois
 /** Compute current environmental suitability; no biome is an absolute lock. */
 function suitability(c,b,w){const spec=CROPS[c.type],t=clamp(1-Math.abs(b.temp+w.heat-spec.temp)/30,.15,1),m=clamp(1-Math.abs(c.moist-spec.moist)/75,.05,1);return clamp(t*.40+m*.42+(c.soil/100)*.18,.05,1);}
 /** Integrate growth and historical stress for an individual crop. */
-function grow(c,b,w,dt){if(c.progress>=1)return;if(w.frozen)return;c.moist=clamp(c.moist+(w.rain-Math.max(0,b.temp+w.heat)*.025-(w.evaporation||0))*dt,0,100);const q=suitability(c,b,w),inc=Math.min(1-c.progress,dt*q*(w.growth??1)/CROPS[c.type].seconds);c.progress+=inc;c.sum+=inc*q;c.weight+=inc;}
+/** Snow water equivalent is stored while frozen, then slowly infiltrates the soil during thaw. */
+function hydrateSoil(soil,b,w,dt){
+ if(!Number.isFinite(dt)||dt<=0)return;
+ let reserve=Number.isFinite(soil.snowWater)?clamp(soil.snowWater,0,100):0;
+ if(w.weather==='snow'&&!w.sheltered){reserve=clamp(reserve+dt,0,100);soil.snowWater=reserve;}
+ if(w.frozen)return;
+ const released=Math.min(reserve,1.6*dt);
+ if(reserve>0)soil.snowWater=reserve-released;
+ const evap=Math.max(0,b.temp+(w.heat||0))*.025+(w.evaporation||0);
+ soil.moist=clamp((Number.isFinite(soil.moist)?soil.moist:b.moist)+((w.rain||0)-evap)*dt+released,0,100);
+}
+/** Update water even when ripe; frost pauses biological growth, not snow retention. */
+function grow(c,b,w,dt){hydrateSoil(c,b,w,dt);if(c.progress>=1||w.frozen)return;const q=suitability(c,b,w),inc=Math.min(1-c.progress,dt*q*(w.growth??1)/CROPS[c.type].seconds);c.progress+=inc;c.sum+=inc*q;c.weight+=inc;}
+/** Unplanted fields retain their moisture and snow reserve for the next sowing. */
+function updateFieldWater(s,c,x,y,dt){
+ const b=BIOMES[biome(x,y)],w=environment(s,x,y);
+ if(c.crop)grow(c.crop,b,w,dt);
+ else if(c.structure==='field'){c.fieldWater=c.fieldWater||{moist:b.moist};hydrateSoil(c.fieldWater,b,w,dt);}
+}
+/** Explain why manual watering is unnecessary; precipitation must actually reach the plot. */
+function irrigationReason(s,c,x,y){
+ const w=environment(s,x,y);
+ if(w.frozen)return 'Zamarznięta gleba — rośliny czekają na odwilż.';
+ if(w.naturalIrrigation||(c.crop?.snowWater||0)>0)return 'Naturalne nawodnienie — podlewanie niepotrzebne.';
+ return '';
+}
+/** Store soil water independently of a harvested plant. */
+function retainFieldWater(c){c.fieldWater={moist:c.crop.moist,snowWater:c.crop.snowWater||0};}
 /** Determine yield and grade from history and the harvester's farming skill. */
 function harvestResult(c,a){const q=clamp((c.weight?c.sum/c.weight:0)*.82+skill(a,'farm')/100*.18+(a.talents.farm?.05:0),0,1);return {kind:'grain',grade:q>=.90?3:q>=.74?2:q>=.51?1:0,amount:Math.max(1,Math.round(CROPS[c.type].yield*(.45+q*.75)))};}
 /** Deposit a physical cargo into the settlement's stock. */
@@ -381,11 +430,11 @@ function fallDirection(s,a,x,y){const away={x:x-a.x,y:y-a.y};const dirs=[[1,0],[
 /** Determine the length of the tree model, shared by simulation and graphics. */
 function treeLength(x,y){return 1.8+hash(x,y,77)*1.3;}
 /** Build a shared physical pose from authoritative state, with a static legacy fallback. */
-function treePose(x,y,n){if(n.physics)return P.pose(n.physics);const dir=n.dir||[1,0],angle=treeStage(n)==='standing'?0:Math.PI/2;return {base:[x,P.terrainHeight(x,y)+P.CUT,y],axis:[dir[0]*Math.sin(angle),Math.cos(angle),dir[1]*Math.sin(angle)],dir,angle};}
+function treePose(x,y,n,shape=1){if(n.physics)return P.pose(n.physics);const dir=n.dir||[1,0],angle=treeStage(n)==='standing'?0:Math.PI/2;return {base:[x,P.terrainHeight(x,y,shape)+P.CUT,y],axis:[dir[0]*Math.sin(angle),Math.cos(angle),dir[1]*Math.sin(angle)],dir,angle};}
 /** Initialise a cut tree with gravity, angular velocity and a stump hinge. */
-function beginTreeFall(s,a,x,y,n){n.stage='falling';n.fallStart=s.time;n.dir=fallDirection(s,a,x,y);n.amount=TREE.cuts;n.loot={};n.physics=P.create(x,y,n.dir,treeLength(x,y));}
+function beginTreeFall(s,a,x,y,n){n.stage='falling';n.fallStart=s.time;n.dir=fallDirection(s,a,x,y);n.amount=TREE.cuts;n.loot={};n.physics=P.create(x,y,n.dir,treeLength(x,y),terrainFor(s));}
 /** Convert a legacy animation into a valid physics snapshot, preserving loot and lifecycle. */
-function migrateTree(s,x,y,n){const stage=treeStage(n);if(n.physics||!['falling','fallen','debris'].includes(stage))return;n.dir=n.dir||[1,0];n.physics=P.create(x,y,n.dir,treeLength(x,y));if(stage==='falling'){let elapsed=clamp(s.time-(n.fallStart??s.time),0,10);while(elapsed>1e-8&&n.physics.phase!=='rest'){const dt=Math.min(.5,elapsed);P.advance(n.physics,dt);elapsed-=dt;}if(n.physics.phase==='rest')n.stage='fallen';}else{for(let i=0;i<40&&n.physics.phase!=='rest';i++)P.advance(n.physics,.5);}}
+function migrateTree(s,x,y,n){const stage=treeStage(n);if(n.physics||!['falling','fallen','debris'].includes(stage))return;n.dir=n.dir||[1,0];n.physics=P.create(x,y,n.dir,treeLength(x,y),terrainFor(s));if(stage==='falling'){let elapsed=clamp(s.time-(n.fallStart??s.time),0,10);while(elapsed>1e-8&&n.physics.phase!=='rest'){const dt=Math.min(.5,elapsed);P.advance(n.physics,dt,terrainFor(s));elapsed-=dt;}if(n.physics.phase==='rest')n.stage='fallen';}else{for(let i=0;i<40&&n.physics.phase!=='rest';i++)P.advance(n.physics,.5,terrainFor(s));}}
 /** Determine a ground-based loot anchor from the settled trunk's actual base. */
 function treeLootOrigin(x,y,n){const p=treePose(x,y,n);return [p.base[0],p.base[2]];}
 /** Record a short swing for animated feedback, shared across clients. */
@@ -398,28 +447,44 @@ function chopTree(s,a,x,y){const n=cell(s,x,y).node,stage=treeStage(n);if(!stage
 /** Collect the actual pile; clearing it prevents duplicate pickup by other players. */
 function takeTreeLoot(s,a,c){const n=c.node;if(!n||!Object.values(n.loot||{}).some(v=>v>0))return null;const cargo={items:{...n.loot}};n.loot={};if(treeStage(n)==='debris'){n.stage='stump';n.regen=s.time+TREE.regrowSeconds;delete n.dir;delete n.fallStart;delete n.physics;}gain(a,'gather',2);touchTree(s);return cargo;}
 /** Complete falling and regrowth as authoritative state transitions. */
-function updateTree(s,c,x,y,dt){const n=c.node,stage=treeStage(n);if(stage==='falling'){if(!n.physics)migrateTree(s,x,y,n);P.advance(n.physics,dt);if(n.physics.phase==='rest'){n.stage='fallen';touchTree(s);}}else if(stage==='stump'&&n.regen<=s.time&&!c.structure&&!c.floor&&!c.roof){c.node={type:'tree',amount:TREE.hits,regen:0};touchTree(s);}}
+function updateTree(s,c,x,y,dt){const n=c.node,stage=treeStage(n);if(stage==='falling'){if(!n.physics)migrateTree(s,x,y,n);P.advance(n.physics,dt,terrainFor(s));if(n.physics.phase==='rest'){n.stage='fallen';touchTree(s);}}else if(stage==='stump'&&n.regen<=s.time&&!c.structure&&!c.floor&&!c.roof){c.node={type:'tree',amount:TREE.hits,regen:0};touchTree(s);}}
 /** Rock lifecycle, compatible with intact and exhausted nodes from older saves. */
 function rockStage(n){return n?.type==='rock'?(n.stage||(n.amount>0?'solid':'depleted')):null;}
 /** Prevent construction while uncollected stone remains at the mining site. */
 function rockOccupied(c){const stage=rockStage(c.node);return !!stage&&stage!=='depleted';}
 /** Deterministic radial debris velocities, one fragment for every recoverable stone unit. */
-function makeRockFragments(x,y){return Array.from({length:ROCK.fragments},(_,i)=>{const a=i*2.399963+hash(x,y,91)*6.283185,r=.09+hash(i,x,y)*.12,xx=x+Math.cos(a)*r,yy=y+Math.sin(a)*r,size=.075+hash(i,y,x)*.055;return{x:xx,y:yy,z:P.terrainHeight(xx,yy)+.25+hash(i,x,7)*.15,vx:Math.cos(a)*(.32+hash(i,x,11)*.40),vy:Math.sin(a)*(.32+hash(i,y,12)*.40),vz:.55+hash(i,y,13)*.75,size,angle:a,spin:(hash(i,x,14)-.5)*9,rest:false};});}
+function makeRockFragments(x,y,terrain=P.terrainHeight){return Array.from({length:ROCK.fragments},(_,i)=>{const a=i*2.399963+hash(x,y,91)*6.283185,r=.09+hash(i,x,y)*.12,xx=x+Math.cos(a)*r,yy=y+Math.sin(a)*r,size=.075+hash(i,y,x)*.055;return{x:xx,y:yy,z:terrain(xx,yy)+.25+hash(i,x,7)*.15,vx:Math.cos(a)*(.32+hash(i,x,11)*.40),vy:Math.sin(a)*(.32+hash(i,y,12)*.40),vz:.55+hash(i,y,13)*.75,size,angle:a,spin:(hash(i,x,14)-.5)*9,rest:false};});}
 /** Integrate each fragment with gravity, ground restitution, friction and an explicit sleep condition. */
-function advanceRockFragment(f,dt){if(f.rest)return;let left=dt;while(left>1e-8&&!f.rest){const h=Math.min(left,1/120);left-=h;f.vz-=ROCK.gravity*h;f.x=clamp(f.x+f.vx*h,0,W-1);f.y=clamp(f.y+f.vy*h,0,H-1);f.z+=f.vz*h;f.angle+=f.spin*h;const floor=P.terrainHeight(f.x,f.y)+f.size*.72;if(f.z<=floor){f.z=floor;f.vz=f.vz<-.22?-f.vz*.24:0;f.vx*=.72;f.vy*=.72;f.spin*=.64;if(Math.hypot(f.vx,f.vy,f.vz)<.12){f.vx=f.vy=f.vz=f.spin=0;f.rest=true;}}}}
+function advanceRockFragment(f,dt,terrain=P.terrainHeight){if(f.rest)return;let left=dt;while(left>1e-8&&!f.rest){const h=Math.min(left,1/120);left-=h;f.vz-=ROCK.gravity*h;f.x=clamp(f.x+f.vx*h,0,W-1);f.y=clamp(f.y+f.vy*h,0,H-1);f.z+=f.vz*h;f.angle+=f.spin*h;const floor=terrain(f.x,f.y)+f.size*.72;if(f.z<=floor){f.z=floor;f.vz=f.vz<-.22?-f.vz*.24:0;f.vx*=.72;f.vy*=.72;f.spin*=.64;if(Math.hypot(f.vx,f.vy,f.vz)<.12){f.vx=f.vy=f.vz=f.spin=0;f.rest=true;}}}}
 /** Hit rock without granting inventory; the last hit releases physical fragments. */
-function strikeRock(s,a,x,y){const n=cell(s,x,y).node;if(rockStage(n)!=='solid')return 'Kilof wymaga całej skały; odłamki zbierz rękami (F).';if(!a.tools?.includes('pick'))return 'Brak kilofa.';if(a.swing?.end>s.time)return 'Poczekaj na zakończenie uderzenia.';markSwing(s,a,x,y,'pick');gain(a,'mine',4);n.amount=Math.max(0,n.amount-1);if(n.amount===0){n.stage='breaking';n.fragments=makeRockFragments(x,y);log(s,`${a.name}: skała rozpada się na odłamki.`);}else log(s,`${a.name}: skała pęka (${ROCK.hits-n.amount}/${ROCK.hits}).`);touchTree(s);return '';}
+function strikeRock(s,a,x,y){const n=cell(s,x,y).node;if(rockStage(n)!=='solid')return 'Kilof wymaga całej skały; odłamki zbierz rękami (F).';if(!a.tools?.includes('pick'))return 'Brak kilofa.';if(a.swing?.end>s.time)return 'Poczekaj na zakończenie uderzenia.';markSwing(s,a,x,y,'pick');gain(a,'mine',4);n.amount=Math.max(0,n.amount-1);if(n.amount===0){n.stage='breaking';n.fragments=makeRockFragments(x,y,terrainFor(s));log(s,`${a.name}: skała rozpada się na odłamki.`);}else log(s,`${a.name}: skała pęka (${ROCK.hits-n.amount}/${ROCK.hits}).`);touchTree(s);return '';}
 /** Atomically collect settled debris; a second player cannot collect it again. */
 function takeRockLoot(s,a,c){const n=c.node;if(rockStage(n)!=='rubble')return null;const amount=n.fragments.length;n.fragments=[];n.stage='depleted';n.regen=s.time+ROCK.regrowSeconds;gain(a,'mine',2);touchTree(s);return {kind:'stone',amount};}
 /** Keep fragment motion authoritative and regenerate the site only after collection. */
-function updateRock(s,c,x,y,dt){const n=c.node,stage=rockStage(n);if(stage==='breaking'){for(const f of n.fragments)advanceRockFragment(f,dt);if(n.fragments.every(f=>f.rest)){n.stage='rubble';touchTree(s);}}else if(stage==='depleted'&&n.regen<=s.time&&!c.structure&&!c.floor&&!c.roof){c.node={type:'rock',amount:ROCK.hits,regen:0};touchTree(s);}}
+function updateRock(s,c,x,y,dt){const n=c.node,stage=rockStage(n);if(stage==='breaking'){const terrain=terrainFor(s);for(const f of n.fragments)advanceRockFragment(f,dt,terrain);if(n.fragments.every(f=>f.rest)){n.stage='rubble';touchTree(s);}}else if(stage==='depleted'&&n.regen<=s.time&&!c.structure&&!c.floor&&!c.roof){c.node={type:'rock',amount:ROCK.hits,regen:0};touchTree(s);}}
 /** Return a climate profile derived from authoritative simulation time, even in migrated saves. */
-function climateProfile(s){return s.climate?.elapsed===s.time&&Number.isFinite(s.climate.puddle)?s.climate:Climate.at(s.time);}
+function climateProfile(s){return s.climate?.elapsed===s.time&&Number.isFinite(s.climate.basinShape)?s.climate:Climate.at(s.time);}
 /** Publish the common calendar and notify players only at five-minute boundaries. */
-function syncClimate(s,announce=true){const p=Climate.at(s.time),changed=s.weatherIndex!==p.index;s.climate=p;s.weatherIndex=p.index;s.weather=p.weather;if(changed&&announce)log(s,`Pora roku: ${p.seasonName}. Pogoda: ${WEATHER[p.weather].name.toLowerCase()}.`);return p;}
+function syncClimate(s,announce=true){
+ const p=Climate.at(s.time),changed=s.weatherIndex!==p.index,oldShape=s.climate?.basinShape??1;
+ s.climate=p;s.weatherIndex=p.index;s.weather=p.weather;
+ if(oldShape!==p.basinShape)alignClimateBodies(s);
+ if(changed&&announce)log(s,`Pora roku: ${p.seasonName}. Pogoda: ${WEATHER[p.weather].name.toLowerCase()}.`);return p;
+}
+/** Capture a world-specific terrain sampler for physics; no mutable global state in the engine. */
+function terrainFor(s){const shape=climateProfile(s).basinShape;return (x,y)=>P.terrainHeight(x,y,shape);}
+/** Keep settled trees and stone fragments supported during small terrain changes. */
+function alignClimateBodies(s){
+ const terrain=terrainFor(s);let changed=false;
+ for(const c of Object.values(s.cells||{})){
+  const n=c.node;if(n?.physics?.phase==='rest'){P.alignResting(n.physics,terrain);changed=true;}
+  for(const f of n?.fragments||[])if(f.rest){f.z=terrain(f.x,f.y)+f.size*.72;changed=true;}
+ }
+ if(changed)touchTree(s);
+}
 /** Compute the environment of one cell; shelter and biome affect the local result. */
 function environment(s,x,y,profile=climateProfile(s)){
- x=Math.round(x);y=Math.round(y);const b=biome(x,y),basin=P.basin(x,y),site=Climate.site(x,y,P.baseTerrainHeight);
+ x=Math.round(x);y=Math.round(y);const b=biome(x,y),basin=P.basin(x,y,profile.basinShape),site=Climate.site(x,y,P.baseTerrainHeight);
  return Climate.local(profile,b,BIOMES[b].temp,cell(s,x,y),{...site,pool:basin?1:0,capacity:basin?.capacity??0,floor:basin?.floor},water(x,y));
 }
 /** The visual sun and HUD share the five-minute day and five-minute night clock. */
@@ -429,13 +494,13 @@ function upgradeWorld(s){s.scenario=s.scenario||'demo';delete s.dayOffset;for(co
 /** Validate and place a single modular construction component. */
 function build(s,a,x,y,id,rot=0){const def=Object.hasOwn(BUILD,id)?BUILD[id]:null;if(!def||!inside(x,y)||water(x,y))return 'Nie można budować w tym miejscu.';const c=cell(s,x,y);if(level(a.xp)<def.level)return `Wymagany poziom ${def.level}.`;if(c.node?.amount||treeOccupied(c)||rockOccupied(c)||c.wanderer||c.encounter)return 'Najpierw usuń przeszkodę.';if(c[def.layer])return 'To miejsce jest już zajęte.';if(id==='roof'&&!c.floor&&!c.structure)return 'Dach wymaga elementu podparcia.';if(def.solid&&[...Object.values(s.players),...Object.values(s.npcs)].some(p=>dist(p,{x,y})<.65))return 'Ktoś stoi w miejscu budowy.';if(!actorSpend(s,a,def.cost))return 'Brak surowców w ekwipunku.';const e=editCell(s,x,y);e[def.layer]=def.layer==='structure'?id:true;if(def.layer==='structure')e.rot=rot%2;if(id==='storage'&&survival(s)){e.inventory=L.empty();syncStock(s);}if(id==='pen')e.pen={feed:survival(s)?0:55,progress:0,eggs:0};gain(a,'build',5);log(s,`${a.name}: ${def.name} — zbudowano.`);return '';}
 /** Remove the topmost built layer and refund part of its material cost. */
-function demolish(s,a,x,y){const c=cell(s,x,y);const id=c.roof?'roof':c.structure|| (c.floor?'floor':null);if(!id)return 'Brak konstrukcji.';const d=BUILD[id];const refund=Object.fromEntries(Object.entries(d.cost).map(([k,v])=>[k,Math.floor(v/2)]));if(survival(s)){if(id==='storage'&&L.weight(c.inventory)>0)return 'Opróżnij magazyn przed rozbiórką.';if(id==='bed'&&(c.trainee||Object.values(s.npcs).some(n=>n.home?.x===x&&n.home?.y===y)))return 'To posłanie jest zajęte.';if(!canCarry(s,a,{items:refund}))return 'Za mało miejsca na odzyskane materiały.';}delete c[d.layer];if(d.layer==='structure'){delete c.crop;delete c.pen;delete c.rot;delete c.soilBonus;}if(survival(s)){if(id==='storage')delete c.inventory;receive(s,a,{items:refund});syncStock(s);}else for(const [k,v] of Object.entries(d.cost))s.stock[k]+=Math.floor(v/2);log(s,`${a.name}: rozebrano ${d.name.toLowerCase()}.`);return '';}
+function demolish(s,a,x,y){const c=cell(s,x,y);const id=c.roof?'roof':c.structure|| (c.floor?'floor':null);if(!id)return 'Brak konstrukcji.';const d=BUILD[id];const refund=Object.fromEntries(Object.entries(d.cost).map(([k,v])=>[k,Math.floor(v/2)]));if(survival(s)){if(id==='storage'&&L.weight(c.inventory)>0)return 'Opróżnij magazyn przed rozbiórką.';if(id==='bed'&&(c.trainee||Object.values(s.npcs).some(n=>n.home?.x===x&&n.home?.y===y)))return 'To posłanie jest zajęte.';if(!canCarry(s,a,{items:refund}))return 'Za mało miejsca na odzyskane materiały.';}delete c[d.layer];if(d.layer==='structure'){delete c.crop;delete c.fieldWater;delete c.pen;delete c.rot;delete c.soilBonus;}if(survival(s)){if(id==='storage')delete c.inventory;receive(s,a,{items:refund});syncStock(s);}else for(const [k,v] of Object.entries(d.cost))s.stock[k]+=Math.floor(v/2);log(s,`${a.name}: rozebrano ${d.name.toLowerCase()}.`);return '';}
 /** Plant a selected species in a prepared field. */
-function plant(s,a,c,x,y,type){if(c.structure!=='field'||c.crop)return 'Wybierz puste pole.';if(!Object.hasOwn(CROPS,type))return 'Nieznana roślina.';if(!actorSpend(s,a,{seed:1}))return 'Brak nasion.';c.crop=makeCrop(type,x,y);c.crop.soil=clamp(c.crop.soil+(c.soilBonus||0),0,100);gain(a,'farm',3);return '';}
+function plant(s,a,c,x,y,type){if(c.structure!=='field'||c.crop)return 'Wybierz puste pole.';if(!Object.hasOwn(CROPS,type))return 'Nieznana roślina.';if(!actorSpend(s,a,{seed:1}))return 'Brak nasion.';c.crop=makeCrop(type,x,y);if(c.fieldWater){c.crop.moist=clamp(c.fieldWater.moist,0,100);c.crop.snowWater=clamp(c.fieldWater.snowWater||0,0,100);delete c.fieldWater;}c.crop.soil=clamp(c.crop.soil+(c.soilBonus||0),0,100);gain(a,'farm',3);return '';}
 /** Irrigate using water drawn from a nearby constructed well. */
-function irrigate(s,a,c,x,y){if(!c.crop)return 'Nie ma tu roślin.';const wells=targets(s,t=>t.structure==='well');if(!wells.some(t=>dist(t,{x,y})<=8))return 'Potrzebna studnia w promieniu 8 pól.';c.crop.moist=clamp(c.crop.moist+(a.talents.farm?36:28),0,100);gain(a,'farm',1);return '';}
+function irrigate(s,a,c,x,y){if(!c.crop)return 'Nie ma tu roślin.';const reason=irrigationReason(s,c,x,y);if(reason)return reason;const wells=targets(s,t=>t.structure==='well');if(!wells.some(t=>dist(t,{x,y})<=8))return 'Potrzebna studnia w promieniu 8 pól.';c.crop.moist=clamp(c.crop.moist+(a.talents.farm?36:28),0,100);gain(a,'farm',1);return '';}
 /** Harvest mature crops, returning their cargo and a seed. */
-function reap(s,a,c){if(!c.crop||c.crop.progress<.99999)return null;const result=harvestResult(c.crop,a);if(survival(s)){const bundle={items:{['grain'+result.grade]:result.amount,seed:1}};if(!canCarry(s,a,bundle))return null;delete c.crop;gain(a,'farm',6);return {...result,items:bundle.items};}delete c.crop;s.stock.seed++;gain(a,'farm',6);return result;}
+function reap(s,a,c){if(!c.crop||c.crop.progress<.99999)return null;const result=harvestResult(c.crop,a);if(survival(s)){const bundle={items:{['grain'+result.grade]:result.amount,seed:1}};if(!canCarry(s,a,bundle))return null;retainFieldWater(c);delete c.crop;gain(a,'farm',6);return {...result,items:bundle.items};}retainFieldWater(c);delete c.crop;s.stock.seed++;gain(a,'farm',6);return result;}
 /** Enumerate actual cells that satisfy a predicate. */
 function targets(s,pred){return Object.entries(s.cells).map(([k,v])=>{const [x,y]=k.split(',').map(Number);return{x,y,v};}).filter(t=>pred(t.v,t.x,t.y)).map(({x,y})=>({x,y}));}
 /** Find an available, reachable target by distance. */
@@ -452,7 +517,7 @@ function chooseTask(s,a){const reserved=new Set(Object.values(s.npcs).filter(n=>
  const jobs=Object.keys(JOBS).filter(j=>a.priorities[j]>0).sort((j,k)=>a.priorities[j]-a.priorities[k]);
  for(const j of jobs){if(j==='gather'&&a.tools?.includes('axe')){if(assign(s,a,'collectTree',find(c=>treeStage(c.node)==='debris'),.6))return;if(assign(s,a,'section',find(c=>treeStage(c.node)==='fallen'),1.1))return;if(s.stock.wood<95&&assign(s,a,'gather',find(c=>treeStage(c.node)==='standing'),1.1))return;}
  if(j==='mine'&&a.tools?.includes('pick')){if(assign(s,a,'collectRock',find(c=>rockStage(c.node)==='rubble'),.6))return;if(s.stock.stone<65&&assign(s,a,'mine',find(c=>rockStage(c.node)==='solid'),1.7))return;}
- if(j==='farm'){if(assign(s,a,'harvest',find(c=>c.crop?.progress>=.99999),1))return;if(s.stock.seed>0&&assign(s,a,'plant',find(c=>c.structure==='field'&&!c.crop),.8))return;if(assign(s,a,'water',find((c,x,y)=>c.crop&&c.crop.moist<Math.max(10,CROPS[c.crop.type].moist-23)&&targets(s,v=>v.structure==='well').some(w=>dist(w,{x,y})<=8)),.7))return;}
+ if(j==='farm'){if(assign(s,a,'harvest',find(c=>c.crop?.progress>=.99999),1))return;if(s.stock.seed>0&&assign(s,a,'plant',find(c=>c.structure==='field'&&!c.crop),.8))return;if(assign(s,a,'water',find((c,x,y)=>c.crop&&!irrigationReason(s,c,x,y)&&c.crop.moist<Math.max(10,CROPS[c.crop.type].moist-23)&&targets(s,v=>v.structure==='well').some(w=>dist(w,{x,y})<=8)),.7))return;}
  if(j==='herd'){if(assign(s,a,'eggs',find(c=>c.pen?.eggs>0),1))return;if(s.stock.food>0&&assign(s,a,'feed',find(c=>c.pen&&c.pen.feed<30),.8))return;}
  if(j==='craft'&&s.orders>0&&afford(s,{wood:3,stone:2})&&assign(s,a,'craft',find(c=>c.structure==='workshop'),2))return;}
  a.status='Czas wolny';if(hash(Math.floor(s.time),Number(a.id.slice(1))||1,4)>.6){const tx=START.x+Math.floor(hash(Math.floor(s.time),a.x|0,8)*7)-3,ty=START.y+Math.floor(hash(Math.floor(s.time),a.y|0,9)*7)-3;route(s,a,tx,ty,false);}}
@@ -488,6 +553,7 @@ function useTool(s,a,x,y,id){
  case'bucket':{
   if(c.structure==='well'||water(x,y)){a.bucket=3;log(s,`${a.name}: napełniono wiadro.`);return '';}
   if(!c.crop)return 'Wiadro: wybierz studnię, wodę lub roślinę.';
+  const reason=irrigationReason(s,c,x,y);if(reason)return reason;
   if(!a.bucket)return 'Wiadro jest puste. Napełnij je przy studni.';
   if(c.crop.moist>=99)return 'Gleba jest już nasiąknięta.';
   a.bucket--;c.crop.moist=clamp(c.crop.moist+(a.talents.farm?36:28),0,100);gain(a,'farm',1);return '';
@@ -500,12 +566,12 @@ function perform(s,a,cmd){const {x,y}=cmd,c=cell(s,x,y);switch(cmd.mode){case'to
 /** Validate commands at the authority boundary, including roles and resource amounts. */
 function command(s,id,cmd){const a=s.players[id];if(!a||!cmd||typeof cmd!=='object')return 'Brak gracza.';let error='';switch(cmd.type){case'move':case'act':{if(!inside(cmd.x,cmd.y))return 'Poza mapą.';const near=cmd.type==='act';if(near&&!['build','demolish','plant','water','interact','tool'].includes(cmd.mode))return 'Nieznana akcja.';if(!route(s,a,cmd.x,cmd.y,near))return 'Brak dostępnej drogi.';a.pending=near?{mode:cmd.mode,item:cmd.item,x:cmd.x,y:cmd.y,rot:cmd.rot===1?1:0}:null;break;}case'equip':if(cmd.tool!==null&&(!Object.hasOwn(TOOLS,cmd.tool)||!a.tools.includes(cmd.tool)))return 'Nieprawidłowe narzędzie.';a.equipped=cmd.tool;break;case'priority':{const n=s.npcs[cmd.npc];if(!n||!Object.hasOwn(JOBS,cmd.job)||!Number.isInteger(cmd.value)||cmd.value<0||cmd.value>4)return 'Nieprawidłowy priorytet.';n.priorities[cmd.job]=cmd.value;break;}case'talent':if(cmd.skill!=='farm'||skill(a,'farm')<15||a.talents.farm)return 'Talent dostępny od rolnictwa 15.';a.talents.farm=true;break;case'transfer':error=transferStock(s,a,cmd.x,cmd.y,cmd.direction,cmd.kind,cmd.amount);break;case'sell':if(survival(s)){if(!nearMarket(s,a)){error='Wybuduj kram handlowy i podejdź do niego.';break;}if(!Number.isInteger(cmd.grade)||cmd.grade<0||cmd.grade>3)error='Niepoprawna jakość.';else{const k='grain'+cmd.grade,coins={coin:PRICES[cmd.grade]};if(!L.has(a.pack,{[k]:1})||L.weight(a.pack)-L.WEIGHTS[k]+L.weight(coins)>L.PACK_LIMIT)error='Brak plonu lub miejsca.';else{L.remove(a.pack,{[k]:1});L.add(a.pack,coins,L.PACK_LIMIT);}}}else error=market(s,'sell',cmd.grade);break;case'buy':if(survival(s)){if(!nearMarket(s,a)){error='Wybuduj kram handlowy i podejdź do niego.';break;}const deal=cmd.item==='seed'?{coin:3,item:{seed:3}}:cmd.item==='food'?{coin:4,item:{food:4}}:null;if(!deal)error='Nieznany towar.';else if(!L.has(a.pack,{coin:deal.coin})||L.weight(a.pack)-deal.coin*L.WEIGHTS.coin+L.weight(deal.item)>L.PACK_LIMIT)error='Brak monet lub miejsca.';else{L.remove(a.pack,{coin:deal.coin});L.add(a.pack,deal.item,L.PACK_LIMIT);}break;}if(cmd.item==='seed'){if(spend(s,{coin:3}))s.stock.seed+=3;else error='Brak monet.';}else if(cmd.item==='food'){if(spend(s,{coin:4}))s.stock.food+=4;else error='Brak monet.';}else error='Nieznany towar.';break;case'eat':if(actorSpend(s,a,{food:1}))a.hunger=100;else error='Brak żywności.';break;case'order':if(survival(s)&&!targets(s,c=>c.structure==='workshop').length)error='Najpierw wybuduj warsztat.';else if(s.orders<20)s.orders++;else error='Kolejka pełna.';break;default:error='Nieznane polecenie.';}a.lastError=error;return error;}
 /** Advance the authoritative simulation by a bounded delta in seconds. */
-function tick(s,dt){dt=clamp(dt,0,.5);s.time+=dt;syncClimate(s);for(const [k,c] of Object.entries(s.cells)){const [x,y]=k.split(',').map(Number);if(c.node?.type==='tree')updateTree(s,c,x,y,dt);else if(c.node?.type==='rock')updateRock(s,c,x,y,dt);else if(c.node&&!c.node.amount&&c.node.regen<=s.time&&!c.structure&&!c.floor){c.node.amount=c.node.type==='bush'?2:3;}if(c.crop)grow(c.crop,BIOMES[biome(x,y)],environment(s,x,y),dt);if(c.trainee)updateTraining(s,c,x,y,dt);if(c.pen){c.pen.feed=clamp(c.pen.feed-dt*.42,0,100);if(c.pen.feed>0&&c.pen.eggs<5){c.pen.progress+=dt/18;if(c.pen.progress>=1){c.pen.progress-=1;c.pen.eggs++;}}}}
+function tick(s,dt){dt=clamp(dt,0,.5);s.time+=dt;syncClimate(s);for(const [k,c] of Object.entries(s.cells)){const [x,y]=k.split(',').map(Number);if(c.node?.type==='tree')updateTree(s,c,x,y,dt);else if(c.node?.type==='rock')updateRock(s,c,x,y,dt);else if(c.node&&!c.node.amount&&c.node.regen<=s.time&&!c.structure&&!c.floor){c.node.amount=c.node.type==='bush'?2:3;}if(c.crop||c.structure==='field')updateFieldWater(s,c,x,y,dt);if(c.trainee)updateTraining(s,c,x,y,dt);if(c.pen){c.pen.feed=clamp(c.pen.feed-dt*.42,0,100);if(c.pen.feed>0&&c.pen.eggs<5){c.pen.progress+=dt/18;if(c.pen.progress>=1){c.pen.progress-=1;c.pen.eggs++;}}}}
  for(const a of Object.values(s.players)){a.hunger=clamp(a.hunger-dt*.035,0,100);advance(s,a,dt);if(!a.path.length&&a.pending){const p=a.pending;a.pending=null;if(Math.abs(a.x-p.x)+Math.abs(a.y-p.y)<=1.01)a.lastError=perform(s,a,p);}}
  for(const a of Object.values(s.npcs)){a.hunger=clamp(a.hunger-dt*.16,0,100);a.energy=clamp(a.energy-dt*(a.task?.type==='rest'?0:.22),0,100);advance(s,a,dt);if(a.path.length)continue;if(a.task){if(Math.abs(a.x-a.task.x)+Math.abs(a.y-a.task.y)>1.01){a.task=null;continue;}a.task.remaining-=dt;if(a.task.remaining<=0)finishTask(s,a);}else chooseTask(s,a);}}
 /** A compact time-of-day display; trial starts at 06:00. */
 function clock(s){const m=Math.floor(dayHour(s)*60+1e-8)%1440;return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;}
-const api={L,Climate,climateProfile,syncClimate,environment,waterContact,updateWetness,movementSpeed,nearMarket,survival,stores,syncStock,carried,actorSpend,canCarry,receive,transferStock,deliverCargo,capture,releaseEscort,beginTraining,updateTraining,W,H,START,RES,TREE,ROCK,DAY_SECONDS,dayHour,rockStage,rockOccupied,makeRockFragments,advanceRockFragment,strikeRock,takeRockLoot,updateRock,treeStage,treeOccupied,forestryTarget,touchTree,fallDirection,treeLength,treePose,treeLootOrigin,beginTreeFall,migrateTree,terrainHeight:P.terrainHeight,terrainBasin:P.basin,terrainTriangles:P.terrainTriangles,puddleTriangles:P.puddleTriangles,markSwing,chopTree,takeTreeLoot,updateTree,upgradeWorld,TOOLS,SKILLS,JOBS,BIOMES,WEATHER,CROPS,QUAL,PRICES,BUILD,clamp,key,hash,inside,biome,water,cell,editCell,dist,level,skill,gain,log,actor,createWorld,join,afford,spend,walkable,pathfind,advance,route,makeCrop,suitability,grow,harvestResult,deposit,gather,build,demolish,plant,irrigate,reap,targets,closest,assign,chooseTask,finishTask,market,useTool,perform,command,tick,clock};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Game=api;
+const api={L,Climate,climateProfile,syncClimate,terrainFor,alignClimateBodies,environment,waterContact,updateWetness,movementSpeed,nearMarket,survival,stores,syncStock,carried,actorSpend,canCarry,receive,transferStock,deliverCargo,capture,releaseEscort,beginTraining,updateTraining,W,H,START,RES,TREE,ROCK,DAY_SECONDS,dayHour,rockStage,rockOccupied,makeRockFragments,advanceRockFragment,strikeRock,takeRockLoot,updateRock,treeStage,treeOccupied,forestryTarget,touchTree,fallDirection,treeLength,treePose,treeLootOrigin,beginTreeFall,migrateTree,terrainHeight:P.terrainHeight,terrainBasin:P.basin,terrainTriangles:P.terrainTriangles,puddleTriangles:P.puddleTriangles,markSwing,chopTree,takeTreeLoot,updateTree,upgradeWorld,TOOLS,SKILLS,JOBS,BIOMES,WEATHER,CROPS,QUAL,PRICES,BUILD,clamp,key,hash,inside,biome,water,cell,editCell,dist,level,skill,gain,log,actor,createWorld,join,afford,spend,walkable,pathfind,advance,route,makeCrop,suitability,hydrateSoil,grow,updateFieldWater,irrigationReason,retainFieldWater,harvestResult,deposit,gather,build,demolish,plant,irrigate,reap,targets,closest,assign,chooseTask,finishTask,market,useTool,perform,command,tick,clock};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Game=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
 </script><script>/* Dependency-free WebGL renderer: procedural terrain, meshes, lighting and third-person camera. */
 'use strict';
@@ -517,7 +583,11 @@ function rgb(hex){return [0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255);}
 /** Vary the color of procedural detail without random flicker. */
 function shade(c,s){return c.map(v=>Math.max(0,Math.min(1,v*s)));}
 /** Terrain follows the same grid as the simulation; a level camp ensures easy construction. */
-function height(x,z){return G.terrainHeight(x,z);}
+let renderTerrainShape=1;
+/** Set a view-local terrain fraction before rendering or picking. */
+function setTerrainShape(profile){renderTerrainShape=profile?.basinShape??1;return renderTerrainShape;}
+/** Sample the same seasonal terrain as physics. */
+function height(x,z){return G.terrainHeight(x,z,renderTerrainShape);}
 /** Smooth terrain color, based on climate and proximity to the encampment. */
 function groundColor(x,z){const b=G.biome(Math.round(x),Math.round(z)),h=G.hash(Math.round(x*2),Math.round(z*2),11),camp=Math.hypot(x-17,z-12.5);if(camp<4.2)return shade(rgb('8c7854'),.85+.22*h);if(b==='desert')return shade(rgb('bd9d66'),.89+.19*h);if(b==='jungle')return shade(rgb('4b6b3b'),.8+.35*h);return shade(rgb('788351'),.79+.29*h);}
 /** Append a lit triangle to an interleaved mesh. */
@@ -547,7 +617,7 @@ function rockPickTargets(s){return Object.entries(s.cells).filter(([k,c])=>['bre
 function rockPick(p,targets){for(const t of targets)for(const f of t.fragments)if(Math.hypot(p[0]-f.x,p[1]-f.z,p[2]-f.y)<f.size*1.35+.035)return{x:t.x,y:t.y};return null;}
 function forestryPickTargets(s){return Object.entries(s.cells).filter(([k,c])=>['fallen','debris','falling'].includes(G.treeStage(c.node))).map(([k,c])=>{const [x,y]=k.split(',').map(Number);return{x,y,n:c.node};});}
 /** Ray sample against the trunk axis or its detached material piles. */
-function forestryPick(p,targets,s){for(const t of targets){const pose=G.treePose(t.x,t.y,t.n),[dx,dz]=pose.dir,dy=p[1]-height(p[0],p[2]),stage=G.treeStage(t.n),length=G.treeLength(t.x,t.y),delta=V.sub(p,pose.base),along=V.dot(delta,pose.axis),off=V.sub(delta,V.mul(pose.axis,along));if(dy<-.035)continue;if(stage==='falling'||stage==='fallen'){const full=stage==='falling'||t.n.amount===G.TREE.cuts,end=full?length+.25:Math.max(.35,length*t.n.amount/G.TREE.cuts),start=full?-.16:.18;if(along>=start&&along<=end&&Math.hypot(...off)<(full&&along>length*.5?.62:.23))return{x:t.x,y:t.y};}const [bx,bz]=G.treeLootOrigin(t.x,t.y,t.n),u=(p[0]-bx)*dx+(p[2]-bz)*dz,v=-(p[0]-bx)*dz+(p[2]-bz)*dx;if(Object.values(t.n.loot||{}).some(v=>v>0)&&u>=.08&&u<=2.0&&Math.abs(v)<.88&&dy<.27)return{x:t.x,y:t.y};if(Math.hypot(p[0]-t.x,p[2]-t.y)<.22&&dy<.22)return{x:t.x,y:t.y};}return null;}
+function forestryPick(p,targets,s){for(const t of targets){const pose=G.treePose(t.x,t.y,t.n,renderTerrainShape),[dx,dz]=pose.dir,dy=p[1]-height(p[0],p[2]),stage=G.treeStage(t.n),length=G.treeLength(t.x,t.y),delta=V.sub(p,pose.base),along=V.dot(delta,pose.axis),off=V.sub(delta,V.mul(pose.axis,along));if(dy<-.035)continue;if(stage==='falling'||stage==='fallen'){const full=stage==='falling'||t.n.amount===G.TREE.cuts,end=full?length+.25:Math.max(.35,length*t.n.amount/G.TREE.cuts),start=full?-.16:.18;if(along>=start&&along<=end&&Math.hypot(...off)<(full&&along>length*.5?.62:.23))return{x:t.x,y:t.y};}const [bx,bz]=G.treeLootOrigin(t.x,t.y,t.n),u=(p[0]-bx)*dx+(p[2]-bz)*dz,v=-(p[0]-bx)*dz+(p[2]-bz)*dx;if(Object.values(t.n.loot||{}).some(v=>v>0)&&u>=.08&&u<=2.0&&Math.abs(v)<.88&&dy<.27)return{x:t.x,y:t.y};if(Math.hypot(p[0]-t.x,p[2]-t.y)<.22&&dy<.22)return{x:t.x,y:t.y};}return null;}
 /** Render one tree, including branching trunks and climate-specific foliage. */
 function tree(m,x,z,b,seed){const y=height(x,z),h=1.45+G.hash(x|0,z|0,77)*.95;m.shadow(x,z,.58,.55);const top=[x+.10,y+h*.78,z-.03];m.rod([x,y,z],top,.115,.045,WOOD,7);if(b==='desert'){for(let i=0;i<7;i++){const a=i*TAU/7,p=[x+Math.cos(a)*.62,y+h*.66,z+Math.sin(a)*.62],q=[x+Math.cos(a)*.24,y+h*.95,z+Math.sin(a)*.24],r=[p[0]+Math.sin(a)*.13,p[1],p[2]-Math.cos(a)*.13];m.tri(top,q,p,rgb('738342'));m.tri(q,r,p,rgb('52733b'));}return;}const col=b==='jungle'?rgb('356044'):LEAF;for(let i=0;i<4;i++){const a=i*TAU/4+seed*.1,xx=x+Math.sin(a)*.32,zz=z+Math.cos(a)*.32,yy=y+h*.66+(i%2)*.22;m.rod([x,y+h*.45,z],[xx,yy,zz],.05,.018,WOOD,6);m.blob(xx,yy+.23,zz,.49,.43,.48,shade(col,.87+i*.08),7,3,seed+i);}m.blob(x+.04,y+h*.94,z,.48,.46,.49,shade(col,1.1),8,4,seed);}
 /** Draw a finite resource node. */
@@ -565,7 +635,7 @@ function structure(m,x,z,c){const y=height(x,z),rot=(c.rot||0)*Math.PI/2;const b
 /** Render crop growth as individual stems rather than a flat icon. */
 function crops(m,x,z,c){const y=height(x,z)+.07,hh=.05+c.progress*.39,col=c.progress>.85?GOLD:rgb('69953d');for(let i=0;i<12;i++){const xx=x-.32+(i%4)*.21,zz=z-.29+Math.floor(i/4)*.28;const h=hh*(.8+G.hash(i,x,z)*.4);m.rod([xx,y,zz],[xx+.023,y+h,zz],.012,.006,col,4);m.blob(xx+.023,y+h,zz,.028,.05,.028,col,5,2,i);}}
 /** Construct all static world objects from authoritative cells. */
-function scene(s){const m=new Mesh();for(const [k,c] of Object.entries(s.cells)){const [x,z]=k.split(',').map(Number);if(c.node)resource(m,x,z,c);if(c.structure||c.floor||c.roof||c.dug)structure(m,x,z,c);if(c.crop)crops(m,x,z,c.crop);}const profile=G.Climate.visualProfile(s.time);for(let z=0;z<G.H;z++)for(let x=0;x<G.W;x++){const e=G.environment(s,x,z,profile);if(e.puddleDepth>.008)for(const [a,b,c] of G.puddleTriangles(x,z,e.waterLevel))m.tri(a,b,c,rgb('628f9d'),[0,1,0]);}return m;}
+function scene(s){const profile=G.Climate.visualProfile(s.time);setTerrainShape(profile);const m=new Mesh();for(const [k,c] of Object.entries(s.cells)){const [x,z]=k.split(',').map(Number);if(c.node)resource(m,x,z,c);if(c.structure||c.floor||c.roof||c.dug)structure(m,x,z,c);if(c.crop)crops(m,x,z,c.crop);}for(let z=0;z<G.H;z++)for(let x=0;x<G.W;x++){const e=G.environment(s,x,z,profile);if(e.puddleDepth>.008)for(const [a,b,c] of G.puddleTriangles(x,z,e.waterLevel,profile.basinShape))m.tri(a,b,c,rgb('628f9d'),[0,1,0]);}return m;}
 /** Position and orient a visible tool. Geometry is different for all six tools. */
 function toolMesh(m,x,y,z,id,angle){const pos=(a,b,c)=>[x+a*Math.cos(angle)+c*Math.sin(angle),y+b,z-a*Math.sin(angle)+c*Math.cos(angle)];const rod=(a,b,r,col)=>m.rod(pos(...a),pos(...b),r,r,col,6);if(id==='bucket'){m.rod(pos(0,-.17,0),pos(0,.02,0),.09,.115,BOARD,9);m.rod(pos(0,.015,0),pos(0,.025,0),.10,.10,rgb('64777e'),10);rod([-.09,.02,0],[0,.14,0],.01,IRON);rod([0,.14,0],[.09,.02,0],.01,IRON);return;}rod([0,-.29,0],[0,.40,0],.025,BOARD);if(id==='axe'){m.box(...pos(.09,.30,0),.22,.21,.067,IRON,angle);m.box(...pos(.17,.30,0),.055,.23,.035,rgb('bec7c6'),angle);}if(id==='pick'){rod([-.24,.26,0],[0,.39,0],.032,IRON);rod([0,.39,0],[.24,.26,0],.032,IRON);}if(id==='shovel'){m.box(...pos(0,-.34,0),.20,.22,.045,IRON,angle);rod([-.08,.44,0],[.08,.44,0],.025,WOOD);}if(id==='hoe'){m.box(...pos(.10,-.27,0),.22,.06,.11,IRON,angle);}if(id==='rake'){m.box(...pos(0,-.30,0),.28,.05,.04,IRON,angle);for(let i=-3;i<=3;i++)rod([i*.04,-.30,0],[i*.04,-.39,0],.01,IRON);}}
 /** Articulated actor with walking animation, equipment and visible cargo. */
@@ -577,25 +647,25 @@ function animated(s,local,tool,heading,time,target,hideLocal=false){const m=new 
 function program(gl,vert,frag){const make=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};const p=gl.createProgram();gl.attachShader(p,make(gl.VERTEX_SHADER,vert));gl.attachShader(p,make(gl.FRAGMENT_SHADER,frag));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));return p;}
 /** Perspective renderer with CPU-generated geometry and GPU lighting/fog. */
 class View3D {
- constructor(canvas){this.canvas=canvas;const gl=this.gl=canvas.getContext('webgl',{antialias:true,alpha:true,preserveDrawingBuffer:true});if(!gl)throw Error('WebGL nie jest dostępny. Włącz akcelerację sprzętową przeglądarki.');this.p=program(gl,`attribute vec3 p,n,c;uniform vec3 eye,right,up,forward;uniform vec2 lens;varying vec3 color;varying float depth;varying vec3 world;void main(){vec3 d=p-eye;float z=dot(d,forward);gl_Position=vec4(dot(d,right)*lens.x,dot(d,up)*lens.y,z*1.003-.160,z);float sun=max(0.,dot(normalize(n),normalize(vec3(-.6,.88,.48))));color=c*(.60+.48*sun);depth=z;world=p;}`,`precision mediump float;varying vec3 color;varying float depth;varying vec3 world;uniform vec3 fog;uniform float light;void main(){float haze=1.-exp(-max(0.,depth-7.)*.035);vec3 col=color*light;gl_FragColor=vec4(mix(col,fog,min(.92,haze)),1.);}`);gl.useProgram(this.p);this.attrs=['p','n','c'].map(n=>gl.getAttribLocation(this.p,n));this.unis=Object.fromEntries(['eye','right','up','forward','lens','fog','light'].map(n=>[n,gl.getUniformLocation(this.p,n)]));this.buffers=[gl.createBuffer(),gl.createBuffer(),gl.createBuffer()];this.counts=[0,0,0];this.upload(0,landscape(),gl.STATIC_DRAW);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);this.yaw=0;this.pitch=.28;this.distance=3.45;this.lastScene=-999;}
+ constructor(canvas){this.canvas=canvas;const gl=this.gl=canvas.getContext('webgl',{antialias:true,alpha:true,preserveDrawingBuffer:true});if(!gl)throw Error('WebGL nie jest dostępny. Włącz akcelerację sprzętową przeglądarki.');this.p=program(gl,`attribute vec3 p,n,c;uniform vec3 eye,right,up,forward;uniform vec2 lens;varying vec3 color;varying float depth;varying vec3 world;void main(){vec3 d=p-eye;float z=dot(d,forward);gl_Position=vec4(dot(d,right)*lens.x,dot(d,up)*lens.y,z*1.003-.160,z);float sun=max(0.,dot(normalize(n),normalize(vec3(-.6,.88,.48))));color=c*(.60+.48*sun);depth=z;world=p;}`,`precision mediump float;varying vec3 color;varying float depth;varying vec3 world;uniform vec3 fog;uniform float light;void main(){float haze=1.-exp(-max(0.,depth-7.)*.035);vec3 col=color*light;gl_FragColor=vec4(mix(col,fog,min(.92,haze)),1.);}`);gl.useProgram(this.p);this.attrs=['p','n','c'].map(n=>gl.getAttribLocation(this.p,n));this.unis=Object.fromEntries(['eye','right','up','forward','lens','fog','light'].map(n=>[n,gl.getUniformLocation(this.p,n)]));this.buffers=[gl.createBuffer(),gl.createBuffer(),gl.createBuffer()];this.counts=[0,0,0];this.upload(0,landscape(),gl.STATIC_DRAW);this.terrainGeometryKey=renderTerrainShape;gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);this.yaw=0;this.pitch=.28;this.distance=3.45;this.lastScene=-999;}
  /** Upload a mesh once; buffers are reused throughout the game. */
  upload(i,m,usage){const gl=this.gl;gl.bindBuffer(gl.ARRAY_BUFFER,this.buffers[i]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.a),usage);this.counts[i]=m.a.length/9;}
  /** Build an orthonormal camera basis from player position, orbit and pitch. */
  camera(a){const forward=[Math.sin(this.yaw),0,-Math.cos(this.yaw)],center=[a.x,height(a.x,a.y)+.65,a.y];const eye=V.add(V.sub(center,V.mul(forward,this.distance)),[0,1.10+this.distance*this.pitch,0]);const look=V.add(center,V.add(V.mul(forward,1.55),[0,.13,0]));const f=V.unit(V.sub(look,eye)),r=V.unit(V.cross(f,[0,1,0])),u=V.cross(r,f);const lens=1/Math.tan(54*Math.PI/360);this.cam={eye,forward:f,right:r,up:u,lens:[lens/(this.canvas.width/this.canvas.height),lens]};return this.cam;}
  /** Render static terrain, mutable constructions and animated actors. */
- draw(s,id,tool,heading,t,target){const gl=this.gl,cv=this.canvas;const dpr=Math.min(devicePixelRatio||1,1.5),w=Math.max(1,Math.round(cv.clientWidth*dpr)),h=Math.max(1,Math.round(cv.clientHeight*dpr));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}const a=s.players[id];if(!a)return;this.camera(a);if(t-this.lastScene>.7||this.dirty){this.upload(1,scene(s),gl.DYNAMIC_DRAW);this.lastScene=t;this.dirty=false;}this.upload(2,animated(s,id,tool,heading,t,target),gl.DYNAMIC_DRAW);gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);for(const k of ['eye','forward','right','up'])gl.uniform3fv(this.unis[k],this.cam[k]);gl.uniform2fv(this.unis.lens,this.cam.lens);const wet=s.weather==='rain'||s.weather==='cloud';gl.uniform3fv(this.unis.fog,wet?[.55,.61,.59]:[.70,.73,.65]);gl.uniform1f(this.unis.light,wet?.83:1.06);for(let i=0;i<3;i++){gl.bindBuffer(gl.ARRAY_BUFFER,this.buffers[i]);this.attrs.forEach((v,j)=>{gl.enableVertexAttribArray(v);gl.vertexAttribPointer(v,3,gl.FLOAT,false,36,j*12);});gl.drawArrays(gl.TRIANGLES,0,this.counts[i]);}}
+ draw(s,id,tool,heading,t,target){const gl=this.gl,cv=this.canvas;const dpr=Math.min(devicePixelRatio||1,1.5),w=Math.max(1,Math.round(cv.clientWidth*dpr)),h=Math.max(1,Math.round(cv.clientHeight*dpr));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}const a=s.players[id];if(!a)return;const shape=setTerrainShape(G.climateProfile(s)),changed=shape!==this.terrainGeometryKey;if(changed){this.upload(0,landscape(),gl.STATIC_DRAW);this.terrainGeometryKey=shape;}this.camera(a);if(changed||t-this.lastScene>.7||this.dirty){this.upload(1,scene(s),gl.DYNAMIC_DRAW);this.lastScene=t;this.dirty=false;}this.upload(2,animated(s,id,tool,heading,t,target),gl.DYNAMIC_DRAW);gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);for(const k of ['eye','forward','right','up'])gl.uniform3fv(this.unis[k],this.cam[k]);gl.uniform2fv(this.unis.lens,this.cam.lens);const wet=s.weather==='rain'||s.weather==='cloud';gl.uniform3fv(this.unis.fog,wet?[.55,.61,.59]:[.70,.73,.65]);gl.uniform1f(this.unis.light,wet?.83:1.06);for(let i=0;i<3;i++){gl.bindBuffer(gl.ARRAY_BUFFER,this.buffers[i]);this.attrs.forEach((v,j)=>{gl.enableVertexAttribArray(v);gl.vertexAttribPointer(v,3,gl.FLOAT,false,36,j*12);});gl.drawArrays(gl.TRIANGLES,0,this.counts[i]);}}
  /** Project a world point onto the canvas in CSS pixels. */
  project(p){if(!this.cam)return null;const c=this.cam,d=V.sub(p,c.eye),z=V.dot(d,c.forward);if(z<.1)return null;return{x:(.5+.5*V.dot(d,c.right)*c.lens[0]/z)*this.canvas.clientWidth,y:(.5-.5*V.dot(d,c.up)*c.lens[1]/z)*this.canvas.clientHeight,z};}
  /** Ray march through actual world geometry; build mode deliberately targets the terrain. */
- pick(px,py,s,ground=false){if(!this.cam)return null;const c=this.cam,nx=px/this.canvas.clientWidth*2-1,ny=1-py/this.canvas.clientHeight*2;const ray=V.unit(V.add(c.forward,V.add(V.mul(c.right,nx/c.lens[0]),V.mul(c.up,ny/c.lens[1]))));const forestry=ground?[]:forestryPickTargets(s),rocks=ground?[]:rockPickTargets(s);for(let t=.25;t<50;t+=.065){const p=V.add(c.eye,V.mul(ray,t)),x=Math.round(p[0]),y=Math.round(p[2]);if(!ground){const hit=forestryPick(p,forestry,s)||rockPick(p,rocks);if(hit)return hit;}if(!G.inside(x,y))continue;const cell=G.cell(s,x,y),dy=p[1]-height(p[0],p[2]),d=Math.hypot(p[0]-x,p[2]-y);if(!ground&&d<.48&&dy>.02){const top=cell.node?.amount?(cell.node.type==='tree'?(G.treeStage(cell.node)==='standing'?G.treeLength(x,y)+.35:0):cell.node.type==='rock'?.65:.55):cell.roof?1.55:cell.structure?({field:.4,well:1.2,storage:.6,workshop:.8,pen:.5,bed:.4}[cell.structure]||1.05):cell.wanderer?.95:0;if(dy<top)return{x,y};}if(dy<=.035)return{x,y};}return null;}
+ pick(px,py,s,ground=false){setTerrainShape(G.climateProfile(s));if(!this.cam)return null;const c=this.cam,nx=px/this.canvas.clientWidth*2-1,ny=1-py/this.canvas.clientHeight*2;const ray=V.unit(V.add(c.forward,V.add(V.mul(c.right,nx/c.lens[0]),V.mul(c.up,ny/c.lens[1]))));const forestry=ground?[]:forestryPickTargets(s),rocks=ground?[]:rockPickTargets(s);for(let t=.25;t<50;t+=.065){const p=V.add(c.eye,V.mul(ray,t)),x=Math.round(p[0]),y=Math.round(p[2]);if(!ground){const hit=forestryPick(p,forestry,s)||rockPick(p,rocks);if(hit)return hit;}if(!G.inside(x,y))continue;const cell=G.cell(s,x,y),dy=p[1]-height(p[0],p[2]),d=Math.hypot(p[0]-x,p[2]-y);if(!ground&&d<.48&&dy>.02){const top=cell.node?.amount?(cell.node.type==='tree'?(G.treeStage(cell.node)==='standing'?G.treeLength(x,y)+.35:0):cell.node.type==='rock'?.65:.55):cell.roof?1.55:cell.structure?({field:.4,well:1.2,storage:.6,workshop:.8,pen:.5,bed:.4}[cell.structure]||1.05):cell.wanderer?.95:0;if(dy<top)return{x,y};}if(dy<=.035)return{x,y};}return null;}
 }
 
 /** A portable software 3D renderer for browsers without WebGL. It uses the same
  * world meshes, perspective, near clipping, lighting and picking as the GPU path. */
 class SoftwareView {
- constructor(canvas){this.canvas=canvas;this.ctx=canvas.getContext('2d',{alpha:true});if(!this.ctx)throw Error('Brak obsługi Canvas 2D.');this.gl=null;this.yaw=0;this.pitch=.28;this.distance=3.45;this.lastScene=-999;this.lastDraw=-999;this.terrain=landscape();this.model=null;this.backend='Canvas 3D';}
+ constructor(canvas){this.canvas=canvas;this.ctx=canvas.getContext('2d',{alpha:true});if(!this.ctx)throw Error('Brak obsługi Canvas 2D.');this.gl=null;this.yaw=0;this.pitch=.28;this.distance=3.45;this.lastScene=-999;this.lastDraw=-999;this.terrain=landscape();this.terrainGeometryKey=renderTerrainShape;this.model=null;this.backend='Canvas 3D';}
  /** Render the same real triangles with depth sorting, clipping and Lambert lighting. */
- draw(s,id,tool,heading,t,target){const cv=this.canvas,w=Math.max(1,Math.round(cv.clientWidth)),h=Math.max(1,Math.round(cv.clientHeight));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;this.lastDraw=-999;}const a=s.players[id];if(!a)return;if(t-this.lastDraw<.085&&!this.dirty)return;this.lastDraw=t;this.camera(a);if(!this.model||t-this.lastScene>.7||this.dirty){this.model=scene(s);this.lastScene=t;this.dirty=false;}const c=this.cam,ctx=this.ctx,triangles=[],wet=s.weather==='rain'||s.weather==='cloud',fog=wet?[.55,.61,.59]:[.70,.73,.65],light=wet?.83:1.06,sun=V.unit([-.6,.88,.48]),sx=w*.5,sy=h*.5,lx=sx*c.lens[0],ly=sy*c.lens[1];
+ draw(s,id,tool,heading,t,target){const cv=this.canvas,w=Math.max(1,Math.round(cv.clientWidth)),h=Math.max(1,Math.round(cv.clientHeight));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;this.lastDraw=-999;}const a=s.players[id];if(!a)return;if(t-this.lastDraw<.085&&!this.dirty)return;this.lastDraw=t;const shape=setTerrainShape(G.climateProfile(s)),changed=shape!==this.terrainGeometryKey;if(changed){this.terrain=landscape();this.terrainGeometryKey=shape;}this.camera(a);if(changed||!this.model||t-this.lastScene>.7||this.dirty){this.model=scene(s);this.lastScene=t;this.dirty=false;}const c=this.cam,ctx=this.ctx,triangles=[],wet=s.weather==='rain'||s.weather==='cloud',fog=wet?[.55,.61,.59]:[.70,.73,.65],light=wet?.83:1.06,sun=V.unit([-.6,.88,.48]),sx=w*.5,sy=h*.5,lx=sx*c.lens[0],ly=sy*c.lens[1];
   /** Convert one mesh vertex from world to eye space. */
   const eye=(arr,i)=>{const dx=arr[i]-c.eye[0],dy=arr[i+1]-c.eye[1],dz=arr[i+2]-c.eye[2];return [dx*c.right[0]+dy*c.right[1]+dz*c.right[2],dx*c.up[0]+dy*c.up[1]+dz*c.up[2],dx*c.forward[0]+dy*c.forward[1]+dz*c.forward[2]];};
   /** Clip a polygon against the near plane before perspective division. */
@@ -672,13 +742,13 @@ function cutLog(m,a,b,r=.105){m.material=4;m.rod(a,b,r,r*.91,rgb('69462e'),12);c
 /** A cut stump stays in the world until regrowth or construction. */
 function nativeStump(m,x,z){const y=height(x,z);m.material=4;m.rod([x,y-.025,z],[x,y+.17,z],.145,.112,rgb('69462e'),12);cutEnd(m,[x,y+.17,z],[0,1,0],.112);m.material=0;}
 /** Transform the entire tree and lighting normals to the authoritative rigid-body pose. */
-function nativeFallingTree(m,x,z,n){const source=new NativeMesh();nativeTree(source,x,z,G.biome(x,z),x+z,false);const pose=G.treePose(x,z,n);appendTilted(m,source,[x,height(x,z),z],pose.dir,pose.angle,pose.base);}
+function nativeFallingTree(m,x,z,n){const source=new NativeMesh();nativeTree(source,x,z,G.biome(x,z),x+z,false);const pose=G.treePose(x,z,n,renderTerrainShape);appendTilted(m,source,[x,height(x,z),z],pose.dir,pose.angle,pose.base);}
 /** Return a point on the physically settled trunk's axis. */
 function trunkPoint(pose,d){return V.add(pose.base,V.mul(pose.axis,d));}
 /** Show each material as a distinct physical object or bundle beside the stump. */
 function nativeTreeLoot(m,x,z,n){const loot=n.loot||{},[dx,dz]=n.dir||[1,0],[bx,bz]=G.treeLootOrigin(x,z,n),side=[-dz,dx],base=(u,v)=>[bx+dx*u+side[0]*v,bz+dz*u+side[1]*v];const at=(u,v,h)=>{const [xx,zz]=base(u,v);return [xx,height(xx,zz)+h,zz];};for(let i=0;i<(loot.wood||0);i++){const u=.24+i*.61;cutLog(m,at(u,-.54,.12),at(u+.52,-.54,.12),.11);}for(let i=0;i<(loot.bark||0);i++){const p=at(.29+i*.11,.48,.055);m.material=4;m.box(...p,.19,.035,.075,rgb('50341e'),i*.6);m.box(p[0],p[1]+.022,p[2],.145,.014,.059,rgb('a87742'),i*.6);}for(let i=0;i<(loot.stick||0);i++){const u=.70+(i%3)*.10,v=.46+Math.floor(i/3)*.095;m.material=4;m.rod(at(u,v,.045),at(u+.28,v+.08*Math.sin(i),.065),.018,.012,rgb('a67c4e'),5);}for(let i=0;i<(loot.leaf||0);i++){const u=1.22+(i%3)*.10,v=.47+Math.floor(i/3)*.09,p=at(u,v,.035);m.material=3;m.blob(...p,.075,.035,.055,rgb(i%2?'758343':'526b35'),6,3,i);}m.material=0;}
 /** Render static stages; falling geometry is appended to the per-frame mesh. */
-function nativeForestryCell(m,x,z,c){const n=c.node,stage=G.treeStage(n);if(stage==='standing'){nativeTree(m,x,z,G.biome(x,z),x+z);if(n.amount<G.TREE.hits){const y=height(x,z);m.material=6;m.box(x,y+.22,z+.102,.12,.038+(G.TREE.hits-n.amount)*.04,.027,rgb('d8ac71'));m.material=0;}return;}if(stage==='stump'&&(c.structure||c.floor||c.roof))return;nativeStump(m,x,z);if(stage==='fallen'){if(n.amount===G.TREE.cuts)nativeFallingTree(m,x,z,n);else{const pose=G.treePose(x,z,n),length=G.treeLength(x,z)*n.amount/G.TREE.cuts;cutLog(m,trunkPoint(pose,.2),trunkPoint(pose,Math.max(.35,length)),.105);}}if(stage==='fallen'||stage==='debris')nativeTreeLoot(m,x,z,n);}
+function nativeForestryCell(m,x,z,c){const n=c.node,stage=G.treeStage(n);if(stage==='standing'){nativeTree(m,x,z,G.biome(x,z),x+z);if(n.amount<G.TREE.hits){const y=height(x,z);m.material=6;m.box(x,y+.22,z+.102,.12,.038+(G.TREE.hits-n.amount)*.04,.027,rgb('d8ac71'));m.material=0;}return;}if(stage==='stump'&&(c.structure||c.floor||c.roof))return;nativeStump(m,x,z);if(stage==='fallen'){if(n.amount===G.TREE.cuts)nativeFallingTree(m,x,z,n);else{const pose=G.treePose(x,z,n,renderTerrainShape),length=G.treeLength(x,z)*n.amount/G.TREE.cuts;cutLog(m,trunkPoint(pose,.2),trunkPoint(pose,Math.max(.35,length)),.105);}}if(stage==='fallen'||stage==='debris')nativeTreeLoot(m,x,z,n);}
 /** Add a cell's visible geometry; resource amounts and crop stages remain authoritative. */
 /** Angular stone shard, with broken facets and a deterministic shape. */
 function stoneShard(m,x,y,z,rx,ry,rz,seed,angle=0){const points=[],n=7;for(let i=0;i<n;i++){const a=i*TAU/n+angle,r=.75+.25*G.hash(i,seed,41);points.push([x+Math.cos(a)*rx*r,y+ry*(G.hash(i,seed,42)*.28-.14),z+Math.sin(a)*rz*r]);}const top=[x+rx*.15,y+ry,z-rz*.1],bottom=[x-rx*.1,y-ry*.68,z+rz*.12];m.material=5;for(let i=0;i<n;i++){const a=points[i],b=points[(i+1)%n],c=shade(rgb('8d8980'),.78+.38*G.hash(i,seed,43));m.tri(a,b,top,c);m.tri(b,a,bottom,shade(c,.86));}m.material=0;}
@@ -690,8 +760,8 @@ function nativeCell(m,x,z,c){if(c.node){if(c.node.type==='tree')nativeForestryCe
 /** Identify only visual changes, quantizing plant growth to avoid per-frame mesh rebuilds. */
 function cellVisualKey(c){return JSON.stringify([c.node?.type,!!c.node?.amount,G.treeStage(c.node),['tree','rock'].includes(c.node?.type)?c.node.amount:null,G.rockStage(c.node),G.rockStage(c.node)==='rubble'?c.node.fragments:null,c.node?.dir,G.treeStage(c.node)==='fallen'?c.node?.physics:null,c.node?.loot,c.structure,c.floor,c.roof,c.rot,c.dug,c.raked,c.crop?.type,Math.floor((c.crop?.progress||0)*12)]);}
 /** Horizontal water surface clipped against exactly the same triangles as terrain collision. */
-function nativePuddle(m,x,z,level){
- m.material=2;for(const [a,b,c] of G.puddleTriangles(x,z,level))m.tri(a,b,c,rgb('628f9d'),[0,1,0]);m.material=0;
+function nativePuddle(m,x,z,level,shape=renderTerrainShape){
+ m.material=2;for(const [a,b,c] of G.puddleTriangles(x,z,level,shape))m.tri(a,b,c,rgb('628f9d'),[0,1,0]);m.material=0;
 }
 /** Raised snow banks taper to terrain, with a wind-shaped ridge and a distinct snow material. */
 function nativeDrift(m,x,z,h){
@@ -708,7 +778,7 @@ function nativeBloom(m,x,z,density){
 }
 /** Emit only visible features; shared geometry is consumed by CPU and GPU renderers. */
 function nativeWeatherCell(m,x,z,e){
- if(e.puddleDepth>.008)nativePuddle(m,x,z,e.waterLevel);
+ if(e.puddleDepth>.008)nativePuddle(m,x,z,e.waterLevel,e.basinShape);
  if(e.driftHeight>.045)nativeDrift(m,x,z,e.driftHeight);
  if(e.vegetation>.10)nativeBloom(m,x,z,e.vegetation);
 }
@@ -722,7 +792,7 @@ class NativeChunks{
  constructor(size=5){this.size=size;this.chunks=new Map();}
  /** Return active mesh chunks; unchanged buffers retain their identity. */
  refresh(s,profile=G.Climate.visualProfile(s.time)){
- const groups=new Map();
+ const shape=setTerrainShape(profile),groups=new Map();
  /** Find or create a chunk, including empty world tiles with seasonal geometry. */
  const group=(x,z)=>{const gx=Math.floor(x/this.size),gz=Math.floor(z/this.size),key=gx+','+gz;let g=groups.get(key);if(!g){g={x:gx*this.size+(this.size-1)/2,z:gz*this.size+(this.size-1)/2,items:[],sig:[],seasonal:[]};groups.set(key,g);}return g;};
  for(const [k,c] of Object.entries(s.cells)){const [x,z]=k.split(',').map(Number),g=group(x,z);g.items.push([x,z,c]);g.sig.push(k+cellVisualKey(c));}
@@ -731,9 +801,9 @@ class NativeChunks{
  }
  for(const key of this.chunks.keys())if(!groups.has(key))this.chunks.delete(key);
  for(const [key,g] of groups){const sig=g.sig.join('|'),old=this.chunks.get(key);if(old?.sig===sig&&old.climateKey===profile.key)continue;
-  let base=old?.sig===sig?old.base:null;if(!base){const m=new NativeMesh();for(const [x,z,c] of g.items)nativeCell(m,x,z,c);base=compileNative(m);}
+  let base=old?.sig===sig&&old.terrainGeometryKey===shape?old.base:null;if(!base){const m=new NativeMesh();for(const [x,z,c] of g.items)nativeCell(m,x,z,c);base=compileNative(m);}
   const weather=new NativeMesh(),surfaceCounts={puddles:0,drifts:0,plants:0};for(const [x,z,e] of g.seasonal){nativeWeatherCell(weather,x,z,e);if(e.puddleDepth>.008)surfaceCounts.puddles++;if(e.driftHeight>.045)surfaceCounts.drifts++;if(e.vegetation>.10)surfaceCounts.plants++;}
-  this.chunks.set(key,{...mergeWeatherMesh(climateMesh(base,profile),compileNative(weather)),base,sig,climateKey:profile.key,surfaceCounts,center:[g.x,1.3,g.z],radius:this.size*.81+4.0});
+  this.chunks.set(key,{...mergeWeatherMesh(climateMesh(base,profile),compileNative(weather)),base,sig,climateKey:profile.key,terrainGeometryKey:shape,surfaceCounts,center:[g.x,1.3,g.z],radius:this.size*.81+4.0});
  }return [...this.chunks.values()];
  }
 }
@@ -786,7 +856,11 @@ function compileNative(mesh){return{a:new Float32Array(mesh.a),tags:new Uint8Arr
 /** Recolor a shared CPU/GPU mesh without changing vertices, normals, topology or the cached original. */
 function climateMesh(mesh,profile){if(profile.season==='summer'&&profile.snow===0&&!profile.bloom)return mesh;const a=new Float32Array(mesh.a);for(let i=0,t=0;i<a.length;i+=27,t++){const tag=mesh.tags[t];if(tag!==1&&tag!==3&&tag!==8)continue;const x=Math.round((a[i]+a[i+9]+a[i+18])/3),z=Math.round((a[i+2]+a[i+11]+a[i+20])/3),b=G.biome(x,z);if(b!=='forest')continue;for(let k=0;k<27;k+=9){const j=i+k+6,c=G.Climate.tint([a[j],a[j+1],a[j+2]],profile,b,tag);a.set(c,j);}}return {...mesh,a};}
 /** Refresh terrain colors only when the seasonal/quantized snow key changes. */
-function updateTerrainClimate(view,profile){if(view.terrainClimateKey===profile.key)return false;view.terrainBase=view.terrainBase||view.terrain;view.terrain=climateMesh(view.terrainBase,profile);view.terrainClimateKey=profile.key;return true;}
+function updateTerrainClimate(view,profile){
+ const shape=setTerrainShape(profile);if(view.terrainClimateKey===profile.key)return false;
+ if(view.terrainGeometryKey!==undefined&&view.terrainGeometryKey!==shape){view.terrainBase=compileNative(nativeLandscape());view.terrainGeometryKey=shape;}
+ view.terrainBase=view.terrainBase||view.terrain;view.terrain=climateMesh(view.terrainBase,profile);view.terrainClimateKey=profile.key;return true;
+}
 /** Light changes continuously with the authoritative game clock. */
 function nativeLight(s,a=null){const hours=G.dayHour(s),alt=Math.sin((hours-6)*Math.PI/12),day=Math.min(1,Math.max(0,(alt+.10)/.60)),az=(hours-6)*Math.PI/12,dir=V.unit([-.8*Math.cos(az)-.25,Math.max(.26,alt),.62*Math.sin(az)+.45]),weather=a?G.environment(s,Math.round(a.x),Math.round(a.y)).weather:s.weather||G.climateProfile(s).weather,wet=['rain','cloud','snow'].includes(weather);return{dir,day,wet,ambient:(.14+.43*day)*(wet?.87:1),sun:(.04+.95*day)*(wet?.52:1),sky:wet?[.10+.45*day,.13+.48*day,.18+.44*day]:[.13+.55*day,.16+.57*day,.23+.53*day]};}
 /** Shared camera, projection, and picking follow the simulation's coordinate system. */
@@ -812,7 +886,7 @@ function nearClip(vertices,near=.07){const out=[];for(let i=0;i<vertices.length;
 function nativeSky(ctx,w,h,light){const day=light.day,wet=light.wet,top=wet?[22+67*day,31+79*day,41+80*day]:[12+day*84,18+day*149,33+day*162],bottom=wet?[29+140*day,36+141*day,46+124*day]:[27+day*200,30+day*195,47+day*162],grad=ctx.createLinearGradient(0,0,0,h*.75);grad.addColorStop(0,`rgb(${top.map(Math.round).join(',')})`);grad.addColorStop(1,`rgb(${bottom.map(Math.round).join(',')})`);ctx.fillStyle=grad;ctx.fillRect(0,0,w,h);if(!wet&&day>.04){const sx=w*.23,sy=h*.13,r=w*.24,g=ctx.createRadialGradient(sx,sy,1,sx,sy,r);g.addColorStop(0,'rgba(255,235,174,.85)');g.addColorStop(.12,'rgba(255,223,150,.36)');g.addColorStop(1,'rgba(255,222,154,0)');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);}}
 /** Pure-JS rasterizer. Perspective-correct interpolated coordinates, z-buffer and material sampling. */
 class NativeCPU{
- constructor(canvas){this.canvas=canvas;this.ctx=canvas.getContext('2d',{alpha:false});if(!this.ctx)throw Error('Brak Canvas 2D');this.gl=null;this.backend='Własny silnik CPU 3D';this.yaw=0;this.pitch=.12;this.firstPitch=-.10;this.cameraMode="first";this.distance=3.65;this.lastDraw=-999;this.lastScene=-999;this.lastShadow=-999;this.terrain=compileNative(nativeLandscape());this.shadowMap=new NativeShadow(256);this.cache=new NativeChunks();this.dirty=true;this.scale=.70;}
+ constructor(canvas){this.canvas=canvas;this.ctx=canvas.getContext('2d',{alpha:false});if(!this.ctx)throw Error('Brak Canvas 2D');this.gl=null;this.backend='Własny silnik CPU 3D';this.yaw=0;this.pitch=.12;this.firstPitch=-.10;this.cameraMode="first";this.distance=3.65;this.lastDraw=-999;this.lastScene=-999;this.lastShadow=-999;this.terrain=compileNative(nativeLandscape());this.terrainGeometryKey=renderTerrainShape;this.shadowMap=new NativeShadow(256);this.cache=new NativeChunks();this.dirty=true;this.scale=.70;}
  /** Camera uses the shared native perspective and game projection. */
  camera(a){return nativeCamera.call(this,a);}
  /** Reuse the game's world-to-screen projection. */
@@ -820,7 +894,7 @@ class NativeCPU{
  /** Reuse accurate ray-based grid picking. */
  pick(px,py,s,ground=false){return View3D.prototype.pick.call(this,px,py,s,ground);}
  /** Render a frame into a real depth buffer, with material and shadow sampling. */
- draw(s,id,tool,heading,t,target){const start=performance.now(),a=s.players[id];if(!a)return;const w=Math.max(1,Math.min(850,Math.round(this.canvas.clientWidth*this.scale))),h=Math.max(1,Math.round(w*this.canvas.clientHeight/this.canvas.clientWidth));if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;this.zbuffer=new Float32Array(w*h);this.lastDraw=-999;}if(t-this.lastDraw<.10&&!this.dirty&&this.treeRevision===s.treeRevision)return;this.lastDraw=t;this.camera(a);const profile=G.Climate.visualProfile(s.time),climateChanged=updateTerrainClimate(this,profile);let rebuild=climateChanged||!this.model||t-this.lastScene>1.3||this.dirty||this.treeRevision!==s.treeRevision;if(rebuild){this.treeRevision=s.treeRevision;this.model=this.cache.refresh(s,profile);this.lastScene=t;this.dirty=false;}this.actors=compileNative(nativeActors(s,id,tool,heading,t,target,this.cam,this.cameraMode));const light=nativeLight(s,a);if(rebuild||t-this.lastShadow>1.1){this.shadowMap.build([this.terrain,...this.model,this.actors],light.dir);this.lastShadow=t;}nativeSky(this.ctx,w,h,light);const img=this.ctx.getImageData(0,0,w,h),pixels=img.data,zbuf=this.zbuffer;zbuf.fill(0);this.visibleTriangles=0;const cam=this.cam,lx=w*.5*cam.lens[0],ly=h*.5*cam.lens[1];const shadow=this.shadowMap;
+ draw(s,id,tool,heading,t,target){const start=performance.now(),a=s.players[id];if(!a)return;const w=Math.max(1,Math.min(850,Math.round(this.canvas.clientWidth*this.scale))),h=Math.max(1,Math.round(w*this.canvas.clientHeight/this.canvas.clientWidth));if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;this.zbuffer=new Float32Array(w*h);this.lastDraw=-999;}if(t-this.lastDraw<.10&&!this.dirty&&this.treeRevision===s.treeRevision)return;this.lastDraw=t;const profile=G.Climate.visualProfile(s.time),climateChanged=updateTerrainClimate(this,profile);this.camera(a);let rebuild=climateChanged||!this.model||t-this.lastScene>1.3||this.dirty||this.treeRevision!==s.treeRevision;if(rebuild){this.treeRevision=s.treeRevision;this.model=this.cache.refresh(s,profile);this.lastScene=t;this.dirty=false;}this.actors=compileNative(nativeActors(s,id,tool,heading,t,target,this.cam,this.cameraMode));const light=nativeLight(s,a);if(rebuild||t-this.lastShadow>1.1){this.shadowMap.build([this.terrain,...this.model,this.actors],light.dir);this.lastShadow=t;}nativeSky(this.ctx,w,h,light);const img=this.ctx.getImageData(0,0,w,h),pixels=img.data,zbuf=this.zbuffer;zbuf.fill(0);this.visibleTriangles=0;const cam=this.cam,lx=w*.5*cam.lens[0],ly=h*.5*cam.lens[1];const shadow=this.shadowMap;
   /** Transform a vertex and its Lambert term into camera coordinates. */
   const eye=(arr,i)=>{const x=arr[i],y=arr[i+1],z=arr[i+2],dx=x-cam.eye[0],dy=y-cam.eye[1],dz=z-cam.eye[2],f=arr[i+3]*light.dir[0]+arr[i+4]*light.dir[1]+arr[i+5]*light.dir[2];return[dx*cam.right[0]+dy*cam.right[1]+dz*cam.right[2],dx*cam.up[0]+dy*cam.up[1]+dz*cam.up[2],dx*cam.forward[0]+dy*cam.forward[1]+dz*cam.forward[2],x,y,z,Math.max(0,f)];};
   /** Perspective divide while storing reciprocal depth and attributes divided by depth. */
@@ -862,7 +936,7 @@ function gpuTexture(gl,internal,format,type,w,h,data,unit){const t=gl.createText
 function gpuUniforms(gl,p,names){return Object.fromEntries(names.map(k=>[k,gl.getUniformLocation(p,k)]));}
 /** Native WebGL 2 renderer with the same material, shadow, and terrain data as CPU mode. */
 class NativeGPU{
- constructor(canvas,gl){this.canvas=canvas;this.gl=gl;this.backend='Własny silnik WebGL 2';this.yaw=0;this.pitch=.12;this.firstPitch=-.10;this.cameraMode="first";this.distance=3.65;this.lastScene=-999;this.lastShadow=-999;this.dirty=true;this.cache=new NativeChunks();this.terrain=compileNative(nativeLandscape());this.shadowMap=new NativeShadow(256);this.p=program(gl,NATIVE_VERTEX,NATIVE_FRAGMENT);this.sky=program(gl,SKY_VERTEX,SKY_FRAGMENT);this.u=gpuUniforms(gl,this.p,['eye','right','up','forward','lens','sunDir','shadowDir','fog','ambient','sun','day','time','shadowScale','shadowOrigin','noiseMap','shadowMap']);this.skyU=gpuUniforms(gl,this.sky,['day','wet','aspect']);this.buffers=new Map();this.actorBuffer=gl.createBuffer();this.vao=gl.createVertexArray();gl.bindVertexArray(this.vao);this.noise=gpuTexture(gl,gl.R8,gl.RED,gl.UNSIGNED_BYTE,256,256,Uint8Array.from(NATIVE_TEXTURE,v=>Math.round(v*255)),0);this.shadows=gpuTexture(gl,gl.R32F,gl.RED,gl.FLOAT,256,256,this.shadowMap.map,1);gl.disable(gl.CULL_FACE);gl.enable(gl.DEPTH_TEST);gl.useProgram(this.p);gl.uniform1i(this.u.noiseMap,0);gl.uniform1i(this.u.shadowMap,1);gl.uniform1f(this.u.shadowScale,this.shadowMap.size/this.shadowMap.extent);gl.uniform1f(this.u.shadowOrigin,this.shadowMap.origin);}
+ constructor(canvas,gl){this.canvas=canvas;this.gl=gl;this.backend='Własny silnik WebGL 2';this.yaw=0;this.pitch=.12;this.firstPitch=-.10;this.cameraMode="first";this.distance=3.65;this.lastScene=-999;this.lastShadow=-999;this.dirty=true;this.cache=new NativeChunks();this.terrain=compileNative(nativeLandscape());this.terrainGeometryKey=renderTerrainShape;this.shadowMap=new NativeShadow(256);this.p=program(gl,NATIVE_VERTEX,NATIVE_FRAGMENT);this.sky=program(gl,SKY_VERTEX,SKY_FRAGMENT);this.u=gpuUniforms(gl,this.p,['eye','right','up','forward','lens','sunDir','shadowDir','fog','ambient','sun','day','time','shadowScale','shadowOrigin','noiseMap','shadowMap']);this.skyU=gpuUniforms(gl,this.sky,['day','wet','aspect']);this.buffers=new Map();this.actorBuffer=gl.createBuffer();this.vao=gl.createVertexArray();gl.bindVertexArray(this.vao);this.noise=gpuTexture(gl,gl.R8,gl.RED,gl.UNSIGNED_BYTE,256,256,Uint8Array.from(NATIVE_TEXTURE,v=>Math.round(v*255)),0);this.shadows=gpuTexture(gl,gl.R32F,gl.RED,gl.FLOAT,256,256,this.shadowMap.map,1);gl.disable(gl.CULL_FACE);gl.enable(gl.DEPTH_TEST);gl.useProgram(this.p);gl.uniform1i(this.u.noiseMap,0);gl.uniform1i(this.u.shadowMap,1);gl.uniform1f(this.u.shadowScale,this.shadowMap.size/this.shadowMap.extent);gl.uniform1f(this.u.shadowOrigin,this.shadowMap.origin);}
  /** Camera and interaction use the identical CPU implementation. */
  camera(a){return nativeCamera.call(this,a);}
  /** Convert a 3D point to a HUD screen position. */
@@ -874,7 +948,7 @@ class NativeGPU{
  /** Bind position, normal, color and material, and issue one triangle draw. */
  drawMesh(mesh,buf){const gl=this.gl;gl.bindBuffer(gl.ARRAY_BUFFER,buf);for(let i=0;i<4;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===3?1:3,gl.FLOAT,false,40,i*12);}gl.drawArrays(gl.TRIANGLES,0,mesh.a.length/9);this.visibleTriangles+=mesh.a.length/27;}
  /** Update authoritative geometry and render an accelerated frame. */
- draw(s,id,tool,heading,t,target){const gl=this.gl,a=s.players[id];if(!a)return;const start=performance.now(),w=Math.max(1,Math.round(this.canvas.clientWidth*Math.min(devicePixelRatio||1,1.5))),h=Math.max(1,Math.round(this.canvas.clientHeight*Math.min(devicePixelRatio||1,1.5)));if(w!==this.canvas.width||h!==this.canvas.height){this.canvas.width=w;this.canvas.height=h;}this.camera(a);const profile=G.Climate.visualProfile(s.time),climateChanged=updateTerrainClimate(this,profile);const rebuild=climateChanged||!this.model||t-this.lastScene>.7||this.dirty||this.treeRevision!==s.treeRevision;if(rebuild){this.treeRevision=s.treeRevision;this.model=this.cache.refresh(s,profile);this.syncBuffers();this.lastScene=t;this.dirty=false;}this.actors=compileNative(nativeActors(s,id,tool,heading,t,target,this.cam,this.cameraMode));gl.bindBuffer(gl.ARRAY_BUFFER,this.actorBuffer);gl.bufferData(gl.ARRAY_BUFFER,gpuVertices(this.actors),gl.DYNAMIC_DRAW);const light=nativeLight(s,a);if(rebuild||t-this.lastShadow>.8){this.shadowMap.build([this.terrain,...this.model,this.actors],light.dir);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.shadows);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,256,gl.RED,gl.FLOAT,this.shadowMap.map);this.lastShadow=t;}gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);gl.useProgram(this.sky);gl.uniform1f(this.skyU.day,light.day);gl.uniform1f(this.skyU.wet,light.wet?1:0);gl.uniform1f(this.skyU.aspect,w/h);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);gl.useProgram(this.p);for(const k of ['eye','right','up','forward'])gl.uniform3fv(this.u[k],this.cam[k]);gl.uniform2fv(this.u.lens,this.cam.lens);gl.uniform3fv(this.u.sunDir,light.dir);gl.uniform3fv(this.u.shadowDir,this.shadowMap.dir);gl.uniform3fv(this.u.fog,light.sky);for(const k of ['ambient','sun','day'])gl.uniform1f(this.u[k],light[k]);gl.uniform1f(this.u.time,t);this.visibleTriangles=0;this.drawMesh(this.terrain,this.buffers.get(this.terrain));for(const chunk of this.model)if(nativeVisible(chunk,this.cam))this.drawMesh(chunk,this.buffers.get(chunk));this.drawMesh(this.actors,this.actorBuffer);if(this.cameraMode==="first"){gl.clear(gl.DEPTH_BUFFER_BIT);const vm=compileNative(nativeViewModel(this.cam,a,tool,t,s));gl.bindBuffer(gl.ARRAY_BUFFER,this.actorBuffer);gl.bufferData(gl.ARRAY_BUFFER,gpuVertices(vm),gl.DYNAMIC_DRAW);this.drawMesh(vm,this.actorBuffer);}this.lastRenderMs=performance.now()-start;}
+ draw(s,id,tool,heading,t,target){const gl=this.gl,a=s.players[id];if(!a)return;const start=performance.now(),w=Math.max(1,Math.round(this.canvas.clientWidth*Math.min(devicePixelRatio||1,1.5))),h=Math.max(1,Math.round(this.canvas.clientHeight*Math.min(devicePixelRatio||1,1.5)));if(w!==this.canvas.width||h!==this.canvas.height){this.canvas.width=w;this.canvas.height=h;}const profile=G.Climate.visualProfile(s.time),climateChanged=updateTerrainClimate(this,profile);this.camera(a);const rebuild=climateChanged||!this.model||t-this.lastScene>.7||this.dirty||this.treeRevision!==s.treeRevision;if(rebuild){this.treeRevision=s.treeRevision;this.model=this.cache.refresh(s,profile);this.syncBuffers();this.lastScene=t;this.dirty=false;}this.actors=compileNative(nativeActors(s,id,tool,heading,t,target,this.cam,this.cameraMode));gl.bindBuffer(gl.ARRAY_BUFFER,this.actorBuffer);gl.bufferData(gl.ARRAY_BUFFER,gpuVertices(this.actors),gl.DYNAMIC_DRAW);const light=nativeLight(s,a);if(rebuild||t-this.lastShadow>.8){this.shadowMap.build([this.terrain,...this.model,this.actors],light.dir);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.shadows);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,256,gl.RED,gl.FLOAT,this.shadowMap.map);this.lastShadow=t;}gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);gl.useProgram(this.sky);gl.uniform1f(this.skyU.day,light.day);gl.uniform1f(this.skyU.wet,light.wet?1:0);gl.uniform1f(this.skyU.aspect,w/h);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);gl.useProgram(this.p);for(const k of ['eye','right','up','forward'])gl.uniform3fv(this.u[k],this.cam[k]);gl.uniform2fv(this.u.lens,this.cam.lens);gl.uniform3fv(this.u.sunDir,light.dir);gl.uniform3fv(this.u.shadowDir,this.shadowMap.dir);gl.uniform3fv(this.u.fog,light.sky);for(const k of ['ambient','sun','day'])gl.uniform1f(this.u[k],light[k]);gl.uniform1f(this.u.time,t);this.visibleTriangles=0;this.drawMesh(this.terrain,this.buffers.get(this.terrain));for(const chunk of this.model)if(nativeVisible(chunk,this.cam))this.drawMesh(chunk,this.buffers.get(chunk));this.drawMesh(this.actors,this.actorBuffer);if(this.cameraMode==="first"){gl.clear(gl.DEPTH_BUFFER_BIT);const vm=compileNative(nativeViewModel(this.cam,a,tool,t,s));gl.bindBuffer(gl.ARRAY_BUFFER,this.actorBuffer);gl.bufferData(gl.ARRAY_BUFFER,gpuVertices(vm),gl.DYNAMIC_DRAW);this.drawMesh(vm,this.actorBuffer);}this.lastRenderMs=performance.now()-start;}
 }
 /** Prefer direct WebGL 2; CPU mode is explicit and uses the same native art, not the old renderer. */
 async function initializeRenderer(canvas){if(!new URLSearchParams(location.search).has('cpu')){try{const gl=canvas.getContext('webgl2',{alpha:false,antialias:true});if(gl)return{canvas,view:new NativeGPU(canvas,gl)};}catch(e){console.warn('Native WebGL 2 unavailable:',e);const replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);canvas=replacement;}}return{canvas,view:new NativeCPU(canvas)};}
@@ -911,7 +985,7 @@ function selectMode(m,id=''){mode=m;item=id;if(me()){const tool=m==='tool'?id:nu
 /** Describe the selected action without guessing the hovered object. */
 function toolInfo(){if(mode==='tool'){const t=TOOLS.find(t=>t[0]===item);return `<b>${t[1]}</b>${t[2]}${item==='bucket'?`<br>Woda: ${me()?.bucket||0}/3`:''}`;}if(mode==='build')return `<b>${esc(G.BUILD[item].name)}</b>Wybierz miejsce. R: obrót.`;if(mode==='plant')return `<b>${esc(G.CROPS[item].name)}</b>Wybierz przygotowane pole.`;if(mode==='demolish')return '<b>Rozbiórka</b>Wybierz element.';return '<b>Wolne ręce</b>Kliknij ziemię lub obiekt.';}
 /** Human-readable target name and contextual action. */
-function targetInfo(t){if(!t||!state)return '';const c=G.cell(state,t.x,t.y),stage=G.treeStage(c.node),rock=G.rockStage(c.node);if(rock==='solid')return `Skała · pęknięcia ${G.ROCK.hits-c.node.amount}/${G.ROCK.hits} · kilof`;if(rock==='breaking')return 'Skała rozpada się · zaczekaj';if(rock==='rubble')return `Odłamki: ${c.node.fragments.length} kamienia · F lub 0`; if(stage==='standing')return `Drzewo · cięcia ${G.TREE.hits-c.node.amount}/${G.TREE.hits} · siekiera`;if(stage==='falling')return 'Drzewo w ruchu · '+(c.node.physics?.phase==='hinge'?'przechyla się':'spada i zderza z podłożem')+' — zaczekaj';if(stage==='fallen')return `Powalony pień · rozrąbano ${G.TREE.cuts-c.node.amount}/${G.TREE.cuts} · siekiera${c.node.loot?.wood?' · F: zbierz':''}`;if(stage==='debris')return `Surowce na ziemi · F lub 0: ${Object.entries(c.node.loot||{}).map(([k,v])=>v+' '+G.RES[k].toLowerCase()).join(', ')}`;if(stage==='stump'&&!c.structure&&!c.floor)return 'Pniak · drzewo odrośnie';if(c.node?.amount)return ({tree:'Drzewo · siekiera',rock:'Skała · kilof',bush:'Krzew · wolne ręce'})[c.node.type]+` (${c.node.amount})`;if(c.crop)return G.CROPS[c.crop.type].name+` · ${Math.round(c.crop.progress*100)}% · wilgoć ${Math.round(c.crop.moist)}%`;if(c.wanderer)return G.survival(state)?`${c.wanderer.name} · F: schwyć i eskortuj`:'Wędrowiec · F: przyjmij';if(c.structure==='bed'&&c.trainee)return `${c.trainee.name} · przyuczenie ${Math.ceil(c.trainee.remaining)} s`;if(c.structure==='bed'&&me()?.escort)return 'Posłanie · F: rozpocznij przyuczenie';if(c.structure==='market')return 'Kram handlowy · handel w zakładce Uprawy';if(c.structure==='storage'&&G.survival(state))return `Magazyn · ${G.L.weight(c.inventory)/10}/240 kg · F: podejdź`;if(c.structure)return G.BUILD[c.structure].name+(c.structure==='well'?' · wiadro':c.structure==='field'?' · grabie / nasiona':'');if(G.water(t.x,t.y))return 'Woda · wiadro';return `Ziemia · ${G.BIOMES[G.biome(t.x,t.y)].name}`;}
+function targetInfo(t){if(!t||!state)return '';const c=G.cell(state,t.x,t.y),stage=G.treeStage(c.node),rock=G.rockStage(c.node);if(rock==='solid')return `Skała · pęknięcia ${G.ROCK.hits-c.node.amount}/${G.ROCK.hits} · kilof`;if(rock==='breaking')return 'Skała rozpada się · zaczekaj';if(rock==='rubble')return `Odłamki: ${c.node.fragments.length} kamienia · F lub 0`; if(stage==='standing')return `Drzewo · cięcia ${G.TREE.hits-c.node.amount}/${G.TREE.hits} · siekiera`;if(stage==='falling')return 'Drzewo w ruchu · '+(c.node.physics?.phase==='hinge'?'przechyla się':'spada i zderza z podłożem')+' — zaczekaj';if(stage==='fallen')return `Powalony pień · rozrąbano ${G.TREE.cuts-c.node.amount}/${G.TREE.cuts} · siekiera${c.node.loot?.wood?' · F: zbierz':''}`;if(stage==='debris')return `Surowce na ziemi · F lub 0: ${Object.entries(c.node.loot||{}).map(([k,v])=>v+' '+G.RES[k].toLowerCase()).join(', ')}`;if(stage==='stump'&&!c.structure&&!c.floor)return 'Pniak · drzewo odrośnie';if(c.node?.amount)return ({tree:'Drzewo · siekiera',rock:'Skała · kilof',bush:'Krzew · wolne ręce'})[c.node.type]+` (${c.node.amount})`;if(c.crop){const reason=G.irrigationReason(state,c,t.x,t.y);return G.CROPS[c.crop.type].name+` · ${Math.round(c.crop.progress*100)}% · wilgoć ${Math.round(c.crop.moist)}%`+(reason?' · '+reason:'');}if(c.wanderer)return G.survival(state)?`${c.wanderer.name} · F: schwyć i eskortuj`:'Wędrowiec · F: przyjmij';if(c.structure==='bed'&&c.trainee)return `${c.trainee.name} · przyuczenie ${Math.ceil(c.trainee.remaining)} s`;if(c.structure==='bed'&&me()?.escort)return 'Posłanie · F: rozpocznij przyuczenie';if(c.structure==='market')return 'Kram handlowy · handel w zakładce Uprawy';if(c.structure==='storage'&&G.survival(state))return `Magazyn · ${G.L.weight(c.inventory)/10}/240 kg · F: podejdź`;if(c.structure)return G.BUILD[c.structure].name+(c.structure==='well'?' · wiadro':c.structure==='field'?' · grabie / nasiona':'');if(G.water(t.x,t.y))return 'Woda · wiadro';return `Ziemia · ${G.BIOMES[G.biome(t.x,t.y)].name}`;}
 /** Draw a compact world overview with player and NPC positions. */
 function minimap(){const ctx=mini.getContext('2d'),sx=mini.width/G.W,sy=mini.height/G.H,profile=G.Climate.visualProfile(state.time),forestColor='rgb('+G.Climate.tint([.39,.49,.30],profile,'forest',1).map(v=>Math.round(v*255)).join(',')+')';for(let y=0;y<G.H;y++)for(let x=0;x<G.W;x++){const c=G.cell(state,x,y);ctx.fillStyle=G.water(x,y)?'#4f8d94':({desert:'#bc9b61',forest:forestColor,jungle:'#365a3e'})[G.biome(x,y)];if(G.treeStage(c.node)==='standing')ctx.fillStyle='#283e2c';else if(G.treeOccupied(c))ctx.fillStyle='#d0a474';if(c.structure||c.floor)ctx.fillStyle='#b79869';if(c.wanderer)ctx.fillStyle='#e7b558';if(c.trainee)ctx.fillStyle='#d99569';ctx.fillRect(x*sx,y*sy,sx+.3,sy+.3);}for(const a of Object.values(state.npcs)){ctx.fillStyle='#e7c592';ctx.fillRect(a.x*sx-1,a.y*sy-1,3,3);}for(const a of Object.values(state.players)){ctx.fillStyle=a.id===playerId?'#fff5ce':'#6dc8de';ctx.beginPath();ctx.arc(a.x*sx,a.y*sy,3,0,TAU);ctx.fill();}}
 /** Show a physical warehouse, personal ledger and validated transfer controls. */
