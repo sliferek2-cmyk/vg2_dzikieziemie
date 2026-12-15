@@ -1,9 +1,11 @@
 """Verify the real offline creator, Admin UI, survival isolation and timed construction."""
 from pathlib import Path
+import sys
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).parent
-URL = (ROOT / 'Dzikie_Ziemie_Native.html').as_uri() + '?cpu=1'
+QUALITY = sys.argv[1] if len(sys.argv) > 1 else 'cpu'
+URL = (ROOT / 'Dzikie_Ziemie_Native.html').as_uri() + '?' + QUALITY + '=1'
 
 
 def ready(page):
@@ -24,20 +26,37 @@ def switch(page, kind):
     choose(page, kind)
 
 
-def build(page, kind, x, y):
-    """Choose a real construction button and route the ordinary world click."""
+def settle(page):
+    """Advance the genuine routed command, not a direct build call."""
+    page.evaluate('for(let i=0;i<200&&(me().pending||me().path.length);i++)G.tick(state,.1);refresh(true)')
+
+
+def build(page, kind, x, y, grid=False):
+    """Choose a real menu button and click the projected terrain or visible placement grid."""
     page.locator('[data-tab=build]').click()
     button = page.locator(f'#side button[data-mode="build"][data-item="{kind}"]')
     assert button.is_enabled()
     button.click()
-    page.evaluate('([x,y])=>{clickAt({x,y});for(let i=0;i<100&&(me().pending||me().path.length);i++)G.tick(state,.1);refresh(true)}', [x, y])
-    assert page.evaluate('([x,y,kind])=>G.cell(state,x,y).structure===kind && !me().lastError', [x, y, kind])
+    assert page.evaluate('view.cameraMode') == 'third'
+    if grid:
+        tile = page.locator(f'#adminPlacementGrid button[data-place-x="{x}"][data-place-y="{y}"]')
+        assert 'free' in tile.get_attribute('class')
+        tile.click()
+    else:
+        # Project the real terrain with the live camera. No call to clickAt, send or Game.build.
+        point = page.evaluate('([x,y])=>{view.camera(me());const p=view.project([x,height(x,y)+.015,y]),r=canvas.getBoundingClientRect();return p&&[p.x+r.left,p.y+r.top]}', [x, y])
+        assert point, (x, y)
+        page.mouse.move(*point)
+        page.mouse.click(*point)
+        assert page.evaluate('me().pending?.mode==="build"'), page.locator('#notice').inner_text()
+    settle(page)
+    assert page.evaluate('([x,y,kind])=>G.cell(state,x,y).structure===kind && !me().lastError', [x, y, kind]), page.locator('#notice').inner_text()
 
 
 def run():
     """Exercise all user-visible mode transitions with actual localStorage and Chromium."""
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox', '--disable-dev-shm-usage'])
+        browser = pw.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
         page = browser.new_page(viewport={'width': 1440, 'height': 900}, offline=True)
         page.add_init_script('window.requestAnimationFrame=()=>0')
         errors, requests = [], []
@@ -45,6 +64,8 @@ def run():
         page.on('request', lambda r: requests.append(r.url))
         page.goto(URL, wait_until='domcontentloaded')
         ready(page)
+        backend = page.evaluate('view.backend')
+        assert {'cpu':'CPU','native':'WebGL 2','lite':'Three.js'}[QUALITY] in backend, backend
         assert page.locator('#localModeSelect').input_value() == 'survival'
         assert page.evaluate('G.L.weight(me().pack)') == 0
         choose(page, 'survival')
@@ -58,6 +79,10 @@ def run():
         assert page.evaluate('G.packLimit(state,me())===Infinity')
         page.locator('[data-tab=storage]').click()
         assert 'bez limitu (Admin)' in page.locator('#side').inner_text()
+        page.keyboard.press('b')
+        assert page.locator('[data-tab=build]').evaluate("b=>b.classList.contains('active')")
+        # In the original revision FPP ignored the click position. New selection must change camera.
+        assert page.evaluate('view.cameraMode') == 'first'
         build(page, 'woodtable', 17, 14)
         assert page.evaluate('me().pack.wood') == 997
         page.evaluate('clickAt({x:17,y:14},true)')
@@ -71,7 +96,15 @@ def run():
         page.evaluate('for(let i=0;i<3;i++)G.tick(state,.5);refresh(true)')
         assert page.evaluate('[me().pack.wood,me().pack.plank]') == [996, 1003]
         page.keyboard.press('Escape')
-        build(page, 'stonewall', 18, 13)
+        build(page, 'stonewall', 18, 13, grid=True)
+        # Blocked placement is clickable for explanation, but never spends or queues anything.
+        page.locator('#adminPlacementGrid button[data-place-x="17"][data-place-y="12"]').click()
+        assert 'przeszkod' in page.locator('#notice').inner_text().lower()
+        assert page.evaluate('!me().pending && !G.cell(state,17,12).structure')
+        page.locator('#side button[data-mode=build][data-item=roof]').click()
+        page.locator('#adminPlacementGrid button[data-place-x="16"][data-place-y="14"]').click()
+        assert 'podparcia' in page.locator('#notice').inner_text()
+        assert page.evaluate('!me().pending')
         page.locator('#adminSupply').click()
         page.wait_for_function('me().pack.wood===1000')
         assert page.evaluate('me().pack.plank') == 1003
@@ -99,7 +132,7 @@ def run():
         assert page.evaluate('switchLocalMode("admin")===false')
         assert not errors, errors
         assert not [r for r in requests if r.startswith(('http:', 'https:'))], requests
-        print('PASS: real mode selection, all supplies, building, timed FIFO, restock, separate persistent saves, LAN UI disabled, offline.', flush=True)
+        print('PASS '+backend+': real terrain mouse click, placement grid, blocked tile feedback, timed FIFO, restock, separate persistent saves, LAN disabled, offline.', flush=True)
         browser.close()
 
 

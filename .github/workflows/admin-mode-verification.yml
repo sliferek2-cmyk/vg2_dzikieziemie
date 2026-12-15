@@ -49,6 +49,10 @@ jobs:
             echo "::endgroup::"
           done
           exit "$status"
+      - name: Verify actual placement on both WebGL renderers with software GPU
+        run: |
+          python admin_mode_browser_test.py native
+          python admin_mode_browser_test.py lite
       - name: Stage unchanged stable application from the base commit
         run: |
           mkdir -p "$RUNNER_TEMP/stable-source"
@@ -56,7 +60,8 @@ jobs:
           python "$RUNNER_TEMP/stable-source/desktop/pack.py" --stage "$RUNNER_TEMP/stable-app"
       - name: Verify real stable Electron MOD installation and separate worlds
         run: |
-          xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/admin_mod_smoke.cjs "$RUNNER_TEMP/stable-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-admin" "$GITHUB_WORKSPACE/Dzikie_Ziemie_Native.html" "$GITHUB_SHA"
+          git show b57e5141560cac33f80c939dfffdad8f676e0198:Dzikie_Ziemie_Native.html > "$RUNNER_TEMP/admin-r1.html"
+          xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/admin_mod_smoke.cjs "$RUNNER_TEMP/stable-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-admin" "$GITHUB_WORKSPACE/Dzikie_Ziemie_Native.html" "$GITHUB_SHA" "$RUNNER_TEMP/admin-r1.html" "b57e5141560cac33f80c939dfffdad8f676e0198"
       - name: Save tested candidate HTML
         uses: actions/upload-artifact@v4
         with:
