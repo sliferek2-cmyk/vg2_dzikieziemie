@@ -1,7 +1,34 @@
-# Dzikie Ziemie 0.7 — Kamery, postacie i górnictwo
+# Dzikie Ziemie • Głusza i zapomniane przejście
 
-## Uruchomienie
-Rozpakuj ZIP. Otwórz `Dzikie_Ziemie_Native.html` w Chrome lub Edge albo kliknij `Graj.bat` (Windows). Gra nie potrzebuje połączenia z internetem, npm ani gotowego silnika graficznego. Wybiera własny renderer WebGL 2, gdy przeglądarka go obsługuje, lub własny renderer CPU. Etykieta u góry ekranu pokazuje faktyczny tryb. Parametr `?cpu=1` wymusza CPU.
+## Jak zagrać
+
+Rozpakuj ZIP i otwórz `Dzikie_Ziemie.html` w Chrome lub Edge. W Windows możesz uruchomić `Graj.bat`. Oba pliki HTML mają tę samą zawartość i działają offline. Tryb LAN opisano niżej.
+
+W lewym górnym rogu świata sprawdzisz aktywny renderer. Domyślnie działa Głusza na Three.js r183 z WebGL 2. Dopisanie `?lite` do adresu gry zmniejsza rozdzielczość i wyłącza dynamiczne cienie. Tryb włącza się też automatycznie po wykryciu SwiftShader lub llvmpipe. Parametry `?native` i `?cpu` wybierają wcześniejsze renderery. W LAN użyj np. `/?online=1&lite`. Bez WebGL gra korzysta z renderera CPU.
+
+Jeśli masz wcześniejszy zapis, gra może go wznowić. Aby zacząć wyprawę, wybierz **Pomoc → Nowy świat**. Reset zastępuje bieżącą wyprawę. Oryginalne zapisy v4 i v5 pozostają pod starymi kluczami. Nowy zapis korzysta z klucza `dzikie-ziemie-expedition`.
+
+## Pierwsza wyprawa
+
+1. Stwórz postać. W panelu **Wyprawa** kliknij suche gałęzie i otoczaki. Bohater sam do nich podejdzie. W świecie możesz też użyć wolnych rąk (0) i kliknąć cel albo nacisnąć F.
+2. Przewiń do Rzemiosła. Wykonaj siekierę i kilof. Wybierz narzędzie z dolnego paska. Zbieraj drewno i kamień, a następnie postaw magazyn za 7 drewna i 2 kamienia. Do kopania piasku i gliny potrzebujesz łopaty.
+3. Plecak mieści 60 kg. Każdy magazyn mieści 240 kg. Otwórz **Plecak** przy magazynie, żeby przenieść przedmioty. Musisz mieć przy sobie materiały potrzebne do budowy. Warsztat wymaga też miedzi i żelaza, studnia gliny, a kamienny mur piasku i gliny.
+4. Odwiedź groty w lesie, na pustyni i w dżungli. Podejdź do wejścia i zbadaj zwój. Każdy gracz odkrywa mapę osobno. Drużyna wspólnie poznaje zapiski i buduje jedną bramę.
+5. Wybierz fundament w panelu Wyprawa i kliknij wolne pole do czterech pól od magazynu. Dobuduj łuk i pieczęć. Przejdź do Doliny Echa. Wrócisz przez tamtejszą bramę. Groty są punktami interakcji przy wejściach. Dolina to wydzielona część jednej mapy.
+
+## Osada
+
+Znajdź wędrowca poza osadą, użyj F i odprowadź go do wolnego posłania. W magazynie do pięciu pól od posłania umieść 4 żywności. Użyj F przy posłaniu. Przyuczenie trwa 30 sekund. Potem przydziel priorytety pracy w panelu Osada. Eskorta jest uproszczona. Mieszkańcy korzystają z magazynów, a handel gracza wymaga kramu.
+
+## Grafika i licencje
+
+`glusza.js` korzysta z lokalnej biblioteki Three.js 0.183.2 i modelu generic-hand z WebXR Input Profiles z pozycjami spoczynku i chwytu. Pliki licencji MIT znajdują się w `vendor/` i obu HTML. Tekstury Poly Haven (CC0) to forest_ground_04, bark_willow_02, rock_boulder_dry oraz kloofendal_48d_partly_cloudy_puresky. Renderowanie dłoni dotyczy kamery pierwszoosobowej. Postacie widoczne w świecie i w kreatorze zachowują modele proceduralne.
+
+`node build.js` osadza w HTML gotowe pliki z vendor i źródła gry. Bibliotekę można ponownie zbudować z `vendor/entry.mjs` za pomocą esbuild 0.27.3 i three 0.183.2, z opcjami `--bundle --target=es2020 --global-name=GluszaThree --minify --outfile=vendor/three.js`. W wersji dołączonej do repozytorium ujednolicono białe znaki w źródłach shaderów.
+
+## Weryfikacja wyprawy
+
+Uruchom `node build.js`, `node --test *.test.js` i skrypty `python expedition_browser_test.py`, `python browser_test.py`, `python forestry_browser_test.py`, `python camera_mining_browser_test.py` oraz `python survival_browser_test.py`. Testy UI potrzebują Playwright i Chromium. Test wyprawy zaczyna w nowej grze. Pozostałe skrypty sprawdzają wcześniejsze scenariusze na zapisach demonstracyjnych lub regułach wersji 0.8. Raporty starszych wydań dotyczą wskazanych w nich wersji.
 
 ## Kreator i ruch postaci
 
@@ -10,7 +37,6 @@ Przed wejściem do świata ustaw imię, twarz, odcień skóry, fryzurę, kolor w
 - Spacja uruchamia skok. Kolejny skok jest dostępny po lądowaniu. Kolizje i wyznaczanie trasy pozostają oparte na siatce terenu.
 - Q przełącza kucanie. Postać porusza się wolniej, ugina kolana i obniża kamerę. Wstań przed skokiem.
 - C zmienia kamerę. Widok z przodu pozwala obejrzeć postać w grze.
-- W zakładce Osada znajdziesz pozycje wędrowców. Wskaż jednego i naciśnij F. Schwytanie i oswojenie kosztuje 4 żywności i trwa 4 sekundy. Każdy przyjęty mieszkaniec może wykonywać wszystkie pięć zawodów. Liczba 1 oznacza najwyższy priorytet, a 0 wyłącza pracę.
 - W zakładce Postać rozwijaj sześć talentów od biegłości 15. Przy warsztacie możesz samodzielnie wytwarzać narzędzia. F przy warsztacie zleca produkcję mieszkańcom.
 - Poziomy 2, 4 i 6 odblokowują kolejne jakości uzbrojenia do kupienia za monety. Na tym etapie jest to parametr wyposażenia w karcie postaci. Demo nie zawiera walki.
 
@@ -43,7 +69,7 @@ Przed wejściem do świata ustaw imię, twarz, odcień skóry, fryzurę, kolor w
 ## Sterowanie
 C — zmiana kamery; WASD / strzałki — ruch; PPM + przeciągnięcie — obrót kamery; rolka — zoom w widoku z przodu lub zza pleców; LPM — akcja lub cel. F — interakcja. R — obrót elementu budowlanego. 1–6 — siekiera, kilof, łopata, motyka, grabie, wiadro. 0 lub Esc — wolne ręce.
 
-Motyką przygotuj grunt, grabiami popraw glebę, posadź nasiona z zakładki Uprawy, napełnij wiadro przy studni i podlewaj. W zakładkach Osada i Budowa zmienisz priorytety NPC i postawisz elementy budowlane. Zachowano reguły gry z wersji 0.3. Zapis offline jest przechowywany w localStorage, jeżeli przeglądarka go zezwala. Wersja 0.6 zachowuje klucz zapisu 0.4 i migruje strukturę stanu drzewa oraz dodatkowe typy zapasów. Zapisy starsze niż 0.4 nie są importowane automatycznie.
+Motyką przygotuj grunt, grabiami popraw glebę, posadź nasiona z zakładki Uprawy, napełnij wiadro przy studni i podlewaj. W zakładkach Osada i Budowa zmienisz priorytety NPC i postawisz elementy budowlane. Zapis offline jest przechowywany w localStorage, jeżeli przeglądarka go zezwala. Wersja 0.6 zachowuje klucz zapisu 0.4 i migruje strukturę stanu drzewa oraz dodatkowe typy zapasów. Zapisy starsze niż 0.4 nie są importowane automatycznie.
 
 ## Multiplayer LAN
 Opcjonalny Node.js 20+; nie wymaga pakietów npm. Uruchom `Serwer_LAN.bat` albo `node server.js`. Host otwiera http://localhost:8080, pozostali gracze adres IP hosta z tym samym portem. Maksymalnie 10 graczy we wspólnym świecie i jednej osadzie. Serwer demonstracyjny przechowuje stan w pamięci, bez trwałego zapisu. Nie udostępniaj go publicznie w internecie.
@@ -54,7 +80,7 @@ Opcjonalny Node.js 20+; nie wymaga pakietów npm. Uruchom `Serwer_LAN.bat` albo 
 ## Ograniczenia i weryfikacja
 W wersji 0.6 zaliczono 44/44 testy logiki, fizyki, serwera i części renderera. W 0.7 wynik wynosi 55/55. Deterministyczny test UI leśnictwa 0.6 zakończył się pomyślnie (rzeczywiste kliknięcia, wybór celu, fizyczne fazy upadku, rozrąbywanie i zbieranie). W 0.7 ponowiono scenariusze regresji UI rolnictwa, budowania, zapisu i leśnictwa; raporty zaktualizowano. W środowisku testowym WebGL 2 nie zwrócił kontekstu: nie zweryfikowano działania jego shaderów ani wydajności GPU. Zweryfikowano renderowanie CPU w Chromium. Przeglądarka testowa blokowała bezpośrednią nawigację `file://`; użyto zawartości identycznego HTML z emulowanym magazynem zapisu i bez połączenia z internetem. CPU jest wolniejszy; przykładowy pomiar po optymalizacji to 121–177 ms na klatkę w środowisku testowym, bez gwarancji wydajności na konkretnym komputerze. Dokładny zakres testu UI znajduje się w `browser-results.txt`.
 
-Grafika proceduralna, nie fotorealistyczna. Animacje postaci uproszczone, brak pełnego systemu walki, chwytania NPC, trwałości narzędzi, oddzielnych osad graczy i trwałego zapisu świata LAN. Nie testowano z dziesięcioma rzeczywistymi graczami. Nie użyto Babylon.js, Three.js ani zewnętrznych zasobów graficznych.
+Grafika proceduralna, nie fotorealistyczna. Animacje postaci uproszczone, brak pełnego systemu walki, trwałości narzędzi, oddzielnych osad graczy i trwałego zapisu świata LAN. Nie testowano z dziesięcioma rzeczywistymi graczami.
 
 
 ## Historia projektu

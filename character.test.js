@@ -5,7 +5,7 @@ const G=require('./engine.js');
 const {createServer}=require('./server.js');
 
 test('appearance validation and legacy save defaults',()=>{
- const s=G.createWorld(),p=G.join(s,'a','Ada',{style:3,face:-2,coat:'1',skin:999});
+ const s=G.createWorld({demo:true}),p=G.join(s,'a','Ada',{style:3,face:-2,coat:'1',skin:999});
  assert.deepEqual(p.look,{style:3,face:0,beard:0,coat:0,skin:0,hair:0});
  for(const key of ['look','bend','lift','vy','gear'])delete p[key];
  G.upgradeWorld(s);
@@ -15,7 +15,7 @@ test('appearance validation and legacy save defaults',()=>{
 });
 
 test('one jump per landing, crouch slows walking and blocks takeoff',()=>{
- const s=G.createWorld(),p=G.join(s,'a');
+ const s=G.createWorld({demo:true}),p=G.join(s,'a');
  G.command(s,'a',{type:'jump'});
  G.tick(s,.3);
  assert(p.lift>.6);
@@ -34,7 +34,7 @@ test('one jump per landing, crouch slows walking and blocks takeoff',()=>{
 });
 
 test('one reservation per wanderer, save during taming, all jobs enabled',()=>{
- const s=G.createWorld(),p=G.join(s,'a'),q=G.join(s,'b');
+ const s=G.createWorld({demo:true}),p=G.join(s,'a'),q=G.join(s,'b');
  s.npcs={};
  const food=s.stock.food,cmd={mode:'interact',x:22,y:17};
  assert.equal(G.perform(s,p,cmd),'');
@@ -48,7 +48,7 @@ test('one reservation per wanderer, save during taming, all jobs enabled',()=>{
 });
 
 test('workshop requires proximity, talent and gear do not alter crop prices',()=>{
- const s=G.createWorld(),p=G.join(s,'a');
+ const s=G.createWorld({demo:true}),p=G.join(s,'a');
  const prices=[...G.PRICES];
  assert(G.command(s,'a',{type:'craftNearby'}));
  assert(G.command(s,'a',{type:'gear'}));
@@ -65,7 +65,7 @@ test('workshop requires proximity, talent and gear do not alter crop prices',()=
 });
 
 test('LAN transmits the selected face and motion to a second player',async()=>{
- const {server,world}=createServer();
+ const {server,world}=createServer({demo:true});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const base='http://127.0.0.1:'+server.address().port+'/api/';
  try{

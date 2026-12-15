@@ -15,7 +15,7 @@ def run():
         page.on('request', lambda r: requests.append(r.url))
         page.set_default_timeout(12000)
         html = (ROOT / 'Dzikie_Ziemie_Native.html').read_text(encoding='utf-8')
-        shim = "<script>window.requestAnimationFrame=()=>0;Object.defineProperty(window,'localStorage',{configurable:true,value:{store:{},getItem(k){return this.store[k]??null},setItem(k,v){this.store[k]=String(v)}}});</script>"
+        shim = "<script>window.requestAnimationFrame=()=>0;Object.defineProperty(window,'localStorage',{configurable:true,value:{store:{},getItem(k){if(!this.store[k]){const old=Game.createWorld({demo:true});Game.join(old,'local');this.store[k]=JSON.stringify(old)}return this.store[k]},setItem(k,v){this.store[k]=String(v)}}});</script>"
         html = html.replace("!new URLSearchParams(location.search).has('cpu')", 'false', 1)
         page.set_content(html.replace('<head>', '<head>' + shim, 1), wait_until='domcontentloaded')
         page.wait_for_function('typeof view!=="undefined" && me()')

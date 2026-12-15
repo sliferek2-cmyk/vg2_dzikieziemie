@@ -2,7 +2,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),G=require('./engine.js');
 /** Make an isolated world with a nearby demonstration tree and no workers. */
-function fixture(){const s=G.createWorld(),p=G.join(s,'p','Drwal'),t={x:13,y:14};s.npcs={};p.x=14;p.y=14;return{s,p,t,c:G.cell(s,t.x,t.y)};}
+function fixture(){const s=G.createWorld({demo:true}),p=G.join(s,'p','Drwal'),t={x:13,y:14};s.npcs={};p.x=14;p.y=14;return{s,p,t,c:G.cell(s,t.x,t.y)};}
 /** Advance authoritative time in small increments. */
 function step(s,seconds){for(let i=0;i<Math.ceil(seconds*10);i++)G.tick(s,.1);}
 /** Apply one axe strike, then let its cooldown expire. */

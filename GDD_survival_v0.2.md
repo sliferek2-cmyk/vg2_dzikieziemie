@@ -190,3 +190,17 @@ Pierwszeństwo: ustalenie własności osad i reguł współpracy/konfliktu. W mi
 Wygląd, skok oraz kucanie należą do stanu gracza. Autorytatywna symulacja LAN sprawdza wybory kreatora, a zapis offline uzupełnia starsze dane. Skok wpływa na wysokość modelu i kamery. Nawigacja nadal używa siatki 2D.
 
 Wędrowcy przechodzą czterosekundowy etap oswajania z jednorazową rezerwacją żywności. Następnie działają według potrzeb, priorytetów i dostępności stanowisk. Samodzielna produkcja narzędzi daje doświadczenie rzemiosła. Talenty dotyczą pracy i zużycia materiałów. Cena zboża zależy od jakości. Poziom udostępnia zakup jakości wyposażenia, bez automatycznego zwiększania siły postaci. Walka pozostaje poza zakresem prototypu.
+
+## Wyprawa po wersji 0.8
+
+Nowa gra zaczyna się bez zapasów, narzędzi, zabudowań i podległych mieszkańców. Pierwsze materiały pochodzą z gałęzi i otoczaków. Bogatsze złoża wymagają odpowiedniego narzędzia. Wyprawa używa fizycznych magazynów oraz eskorty i trzydziestosekundowego przyuczenia z wersji 0.8. Zastępuje to wcześniejszy czterosekundowy etap oswajania. Świat offline i serwer LAN uruchamiają tę samą funkcję newExpedition.
+
+Gracze odkrywają teren w promieniu pięciu pól. Zapiski z trzech grot można odczytać w dowolnej kolejności. Ich treść jest wspólna dla osady. Portal powstaje w ustalonej kolejności.
+
+| Zwój | Etap | Materiały |
+|---|---|---|
+| Grota Korzeni | Fundament | 4 drewna, 3 kamienia, 3 gliny, 4 piasku |
+| Jaskinia Słońca | Łuk | 4 kamienia, 3 żelaza |
+| Grota Deszczu | Pieczęć | 3 miedzi, 2 żelaza |
+
+Budowniczy opłaca etap z osobistego plecaka. Dolinę Echa oddziela urwisko. Portal umożliwia przejście w obie strony. Groty mają widoczne wejścia ze zwojami. Podziemne korytarze i osobne mapy pozostają poza zakresem prototypu. Three.js wyświetla świat i dłonie. Ruch, fizyka i przyznawanie zasobów pozostają w symulacji gry.
