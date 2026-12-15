@@ -18,6 +18,16 @@
       "promotable": false
     },
     {
+      "id": "admin-survival",
+      "title": "Admin / Survival — budowanie i testy",
+      "description": "Dwa osobne światy. Admin: 1000 każdego surowca, wszystkie narzędzia, wszystkie konstrukcje, udźwig bez limitu i ręczne uzupełnianie. Koszty i czas produkcji działają normalnie. Tryb lokalny solo, bez uprawnień LAN. Tylko do testów.",
+      "commit": "b57e5141560cac33f80c939dfffdad8f676e0198",
+      "sha256": "9f44c88c2bb26909b9a2f5866f582376c669e25bef7de70eccfebc4c849003b5",
+      "testOnly": true,
+      "promotable": false,
+      "revision": 1
+    },
+    {
       "id": "craft-survival-test",
       "title": "Rzemiosło i potrzeby postaci — MOD testowy",
       "description": "Rewizja 1. 19 nowych receptur: glina, ceramika, włókna, tkactwo, jakość, specjalizacje, nawodnienie, dieta i konserwacja. Solo offline, osobny zapis. Aktualizacje tylko do zgodnych rewizji po potwierdzeniu. Bez promocji do stabilnej gry.",
