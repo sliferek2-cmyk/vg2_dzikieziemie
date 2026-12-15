@@ -49,6 +49,7 @@ const VillagerVisual=class {
    }if(o.isSkinnedMesh)skins++;});
    if(!walk||!(walk.duration>0)||!skins||!textures||!VillagerVisual.rightHand(model)||triangles>120000)throw Error('Model lacks valid walk, skin, textures, right wrist or exceeds triangle budget');
    this.model=model;this.walk=VillagerVisual.inPlace(walk);
+   this.design=AvatarDesign.prepare(T,model);this.toolMeshes=new Map();
    Object.assign(this,VillagerVisual.fit(size,center,bounds.min.y),{triangles,skins,textures,ready:true});
   }catch(e){this.error=String(e);console.warn('Villager asset unavailable; using original model',e);}
  }
@@ -57,7 +58,10 @@ const VillagerVisual=class {
   const T=this.T,model=T.cloneSkeleton(this.model),offset=new T.Group(),pivot=new T.Group(),root=new T.Group();
   offset.position.set(...this.offset);offset.add(model);pivot.scale.setScalar(this.scale);pivot.add(offset);root.add(pivot);
   root.name='villager:player';const mixer=new T.AnimationMixer(model),action=mixer.clipAction(this.walk);
-  action.play();return {root,pivot,model,mixer,action,hand:VillagerVisual.rightHand(model),phase:null};
+  const design=AvatarDesign.attach(T,model,this.design),hand=VillagerVisual.rightHand(model);
+  root.updateMatrixWorld(true);
+  const grip=AvatarDesign.gripAnchor(T,design.mesh,hand);
+  action.play();return {root,pivot,model,mixer,action,hand,grip,design,phase:null};
  }
  /** Advance the real walk clip or hold its selected idle frame. Crouch is a prototype height approximation. */
  apply(entry,pose){
@@ -69,21 +73,24 @@ const VillagerVisual=class {
  }
  /** Start collecting visible players for this frame. */
  begin(state){this.ids=new Set(Object.keys(state.players));this.active.clear();}
- /** Draw the existing tool geometry at the animated right-hand bone; never change inventory. */
+ /** Render a proportionate tool centered on the moving, animated palm. */
  heldTool(mesh,entry,angle,tool,actor){
   if(!tool||!entry.hand)return;
-  const T=this.T,p=entry.hand.getWorldPosition(new T.Vector3()),temp=new NativeMesh();
-  nativeTool(temp,0,0,0,tool);
-  const tilt=(['shovel','hoe','rake'].includes(tool)?1.05:-.13)+(Number.isFinite(actor.swingPhase)?1.5*actor.swingPhase:0);
-  appendBasis(mesh,temp,[p.x,p.y,p.z],[Math.cos(angle),0,-Math.sin(angle)],
-   [Math.sin(angle)*Math.sin(tilt),Math.cos(tilt),Math.cos(angle)*Math.sin(tilt)],
-   [Math.sin(angle)*Math.cos(tilt),-Math.sin(tilt),Math.cos(angle)*Math.cos(tilt)]);
+  const T=this.T,p=entry.hand.localToWorld(entry.grip.clone());
+  let temp=this.toolMeshes.get(tool);
+  if(!temp){
+   temp=new NativeMesh();nativeTool(temp,0,0,0,tool);
+   AvatarDesign.scaleTool(temp,AvatarDesign.toolScale(tool));this.toolMeshes.set(tool,temp);
+  }
+  const axes=AvatarDesign.toolBasis(T,angle,p,entry.root.position,tool,actor.swingPhase);
+  appendBasis(mesh,temp,p.toArray(),...axes);
  }
  /** Replace the player body and attach equipment to the real rig. */
  place(mesh,a,angle,time,tool){
   if(!this.ready||!VillagerVisual.eligible(this.ids,a))return false;
   this.active.add(a.id);let entry=this.entries.get(a.id);
   if(!entry){entry=this.createEntry();this.entries.set(a.id,entry);this.scene.add(entry.root);}
+  AvatarDesign.apply(this.T,entry.design,G.appearance(a.look),G.LOOK);
   this.apply(entry,VillagerVisual.pose(a,angle,time,height(a.x,a.y)));
   this.heldTool(mesh,entry,angle,tool,a);
   if(a.carry){mesh.material=4;mesh.box(a.x+Math.sin(angle)*.21,height(a.x,a.y)+.47+(a.lift||0)-.16*(a.bend||0),a.y+Math.cos(angle)*.21,.24,.17,.18,BOARD,angle);mesh.material=0;}
@@ -91,10 +98,10 @@ const VillagerVisual=class {
  }
  /** Release hidden, disconnected or first-person entries without disposing shared resources. */
  finish(){
-  for(const [id,e] of this.entries)if(!this.active.has(id)){this.scene.remove(e.root);e.mixer.stopAllAction();e.mixer.uncacheRoot(e.model);this.entries.delete(id);}
+  for(const [id,e] of this.entries)if(!this.active.has(id)){this.scene.remove(e.root);e.mixer.stopAllAction();e.mixer.uncacheRoot(e.model);AvatarDesign.dispose(e.design);this.entries.delete(id);}
  }
  /** Render the actual GLB and PBR textures in the rotatable character creator. */
- portrait(surface,degrees,framing={centerY:.48,scale:surface.height*.86}){
+ portrait(surface,degrees,framing={centerY:.48,scale:surface.height*.86},look=G.appearance(null)){
   if(!this.ready)return false;const T=this.T;
   try{
    if(!this.portraitEntry){
@@ -110,6 +117,7 @@ const VillagerVisual=class {
    camera.aspect=surface.width/surface.height;camera.updateProjectionMatrix();
    const distance=surface.height/(2*framing.scale*Math.tan(camera.fov*Math.PI/360));
    camera.position.set(0,framing.centerY,distance);camera.lookAt(0,framing.centerY,0);
+   AvatarDesign.apply(T,entry.design,G.appearance(look),G.LOOK);
    this.apply(entry,{x:0,y:0,z:0,angle:degrees*Math.PI/180,bend:0,moving:false,phase:0});
    r.render(scene,camera);const ctx=surface.getContext('2d');ctx.clearRect(0,0,surface.width,surface.height);ctx.drawImage(r.domElement,0,0);return true;
   }catch(e){console.warn('Villager portrait unavailable',e);return false;}

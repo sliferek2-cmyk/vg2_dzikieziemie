@@ -43,7 +43,7 @@ def run():
         baseline = page.evaluate("chosenLook()")
         page.evaluate("Math.random=()=>.999")
         page.locator("#creatorRandom").click()
-        assert page.evaluate("Object.entries(chosenLook()).every(([k,i])=>i===G.LOOK[k].length-1)")
+        assert page.evaluate("[...document.querySelectorAll('#options [data-look]')].every(e=>chosenLook()[e.dataset.look]===G.LOOK[e.dataset.look].length-1)")
         page.locator("#creatorReset").click()
         assert page.evaluate("chosenLook()") == baseline
         page.locator("#creatorBody").click()

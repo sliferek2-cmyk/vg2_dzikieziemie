@@ -348,7 +348,11 @@ const LOOK={
  coat:['9b5137','3b695b','4b6582','947338','693f52','464c50'],
  style:['Krótkie','Przedziałek','Kok','Wygolona głowa'],
  face:['Owalna','Szeroka','Smukła'],
- beard:['Bez zarostu','Wąsy','Broda']
+ beard:['Bez zarostu','Wąsy','Broda'],
+ body:['Naturalna','Smukła','Atletyczna','Masywna'],
+ haircut:['Naturalne loki','Krótkie loki','Zaczesane w bok','Bujne loki'],
+ jaw:['Naturalna','Szeroka','Wąska'],
+ nose:['Naturalny','Drobny','Wyrazisty']
 };
 const PERKS={
  farm:'Nawadnianie · więcej wody z wiadra',

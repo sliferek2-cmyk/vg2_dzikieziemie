@@ -6,7 +6,7 @@ const {createServer}=require('./server.js');
 
 test('appearance validation and legacy save defaults',()=>{
  const s=G.createWorld({demo:true}),p=G.join(s,'a','Ada',{style:3,face:-2,coat:'1',skin:999});
- assert.deepEqual(p.look,{style:3,face:0,beard:0,coat:0,skin:0,hair:0});
+ assert.deepEqual(p.look,{style:3,face:0,beard:0,coat:0,skin:0,hair:0,body:0,haircut:0,jaw:0,nose:0});
  for(const key of ['look','bend','lift','vy','gear'])delete p[key];
  G.upgradeWorld(s);
  assert.equal(p.look.face,0);
@@ -77,4 +77,14 @@ test('LAN transmits the selected face and motion to a second player',async()=>{
   assert.equal(state.players[a.id].look.style,2);
   assert(state.players[a.id].lift>0);
  }finally{await new Promise(resolve=>server.close(resolve));}
+});
+
+test('new body, haircut, jaw and nose choices persist and invalid indexes migrate safely',()=>{
+ const s=G.createWorld({demo:true}),p=G.join(s,'custom','Ada',{body:3,haircut:2,jaw:1,nose:2});
+ assert.equal(p.look.body,3);assert.equal(p.look.haircut,2);assert.equal(p.look.jaw,1);assert.equal(p.look.nose,2);
+ const copy=G.upgradeWorld(JSON.parse(JSON.stringify(s)));
+ assert.deepEqual(copy.players.custom.look,p.look);
+ assert.equal(G.appearance({body:9,haircut:-1,nose:1.5}).body,0);
+ assert.equal(G.appearance({body:9,haircut:-1,nose:1.5}).haircut,0);
+ assert.equal(G.appearance({body:9,haircut:-1,nose:1.5}).nose,0);
 });

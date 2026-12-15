@@ -1,0 +1,63 @@
+# Reuse the model candidate's exact CC0 preparation; no publication of stable files.
+name: Customizable villager and proportional tools
+on:
+  push:
+    branches: [chatgpt/creator-villager-customization]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch and optimize the genuine CC0 rig once
+        run: |
+          set -euo pipefail
+          if [ -f vendor/villager-rigged.glb ] && [ -f vendor/three-villager.js ] && [ -f vendor/villager-provenance.json ]; then
+            node -e "const fs=require('fs'),c=require('crypto'),p=require('./vendor/villager-provenance.json');if(c.createHash('sha256').update(fs.readFileSync('vendor/villager-rigged.glb')).digest('hex')!==p.optimizedSha256)throw Error('Asset checksum mismatch');console.log(p)"
+          else
+            mkdir -p "$RUNNER_TEMP/villager-deps"
+            npm install --prefix "$RUNNER_TEMP/villager-deps" --no-save --no-package-lock three@0.183.2 esbuild@0.27.3 @gltf-transform/cli@4.2.0
+            curl --fail --location --retry 2 --max-time 180 --max-filesize 41943040 --proto '=https' \
+              https://grab3d.com/dl/medieval-villager-rigged/medieval-villager-rigged.glb \
+              -o "$RUNNER_TEMP/villager-original.glb"
+            node tools/villager-build.cjs --inspect-original "$RUNNER_TEMP/villager-original.glb"
+            CLI="$RUNNER_TEMP/villager-deps/node_modules/.bin/gltf-transform"
+            "$CLI" weld "$RUNNER_TEMP/villager-original.glb" "$RUNNER_TEMP/villager-welded.glb"
+            "$CLI" simplify "$RUNNER_TEMP/villager-welded.glb" "$RUNNER_TEMP/villager-simplified.glb" --ratio 0.22 --error 0.025
+            "$CLI" resize "$RUNNER_TEMP/villager-simplified.glb" "$RUNNER_TEMP/villager-final.glb" --width 2048 --height 2048
+            node tools/villager-build.cjs "$RUNNER_TEMP/villager-final.glb" "$RUNNER_TEMP/villager-deps"
+            node -e "const fs=require('fs'),c=require('crypto'),i=require('./tools/villager-build.cjs').inspectGLB;const orig=fs.readFileSync(process.env.RUNNER_TEMP+'/villager-original.glb'),final=fs.readFileSync('vendor/villager-rigged.glb'),sha=b=>c.createHash('sha256').update(b).digest('hex');fs.writeFileSync('vendor/villager-provenance.json',JSON.stringify({source:'https://grab3d.com/dl/medieval-villager-rigged/medieval-villager-rigged.glb',license:'CC0-1.0',origin:'AI-assisted, Grab3D',originalSha256:sha(orig),optimizedSha256:sha(final),original:i(orig,false),optimized:i(final)},null,2)+'\n');"
+            cat vendor/villager-provenance.json
+          fi
+      - name: Build and verify Node regression
+        run: |
+          node build.js
+          cmp Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
+          node --test *.test.js
+      - name: Install Chromium
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Render actual model and exercise creator
+        run: |
+          python creator_studio_rig_browser_test.py
+          python creator_studio_browser_test.py
+      - name: Upload real screenshots and playable offline sample
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: customizable-villager-sample
+          path: |
+            creator-preview/*.png
+            Dzikie_Ziemie_Native.html
+          if-no-files-found: error

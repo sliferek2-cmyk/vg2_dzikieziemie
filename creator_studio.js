@@ -1,7 +1,7 @@
 /* Shared camera and accessible, deterministic creator controls. */
 'use strict';
 const CreatorStudio=(()=>{
- let mode='body',editable=true,redraw=()=>{},readLook=()=>({}),applyLook=()=>{},baseline={};
+ let mode='body',editable=true,redraw=()=>{},readLook=()=>({}),applyLook=()=>{},baseline={},supportedKeys=null;
  const el=id=>document.getElementById(id);
  /** Wrap a finite angle to the slider interval, preserving both endpoints. */
  function normalizeAngle(value){
@@ -44,10 +44,10 @@ const CreatorStudio=(()=>{
  /** Apply validated appearance controls without changing the saved name or world. */
  function restore(){if(editable)applyLook({...baseline});}
  /** Choose a supported appearance and redraw once. */
- function randomize(){if(editable)applyLook(randomLook(G.LOOK));}
+ function randomize(){if(editable){const options=supportedKeys?Object.fromEntries(supportedKeys.map(k=>[k,G.LOOK[k]])):G.LOOK;applyLook({...readLook(),...randomLook(options)});}}
  /** Bind pointer, keyboard, slider and camera controls; repeated opens replace handlers. */
- function bind(render,{getLook=()=>({}),setLook=()=>{}}={}){
-  redraw=render;readLook=getLook;applyLook=setLook;baseline={...readLook()};
+ function bind(render,{getLook=()=>({}),setLook=()=>{},keys=null}={}){
+  redraw=render;readLook=getLook;applyLook=setLook;baseline={...readLook()};supportedKeys=keys;
   mode='body';
   const surface=el('portrait'),slider=el('rotate');
   let drag=null;

@@ -8,3 +8,6 @@ Testy: node build.js; node --test *.test.js; python creator_studio_browser_test.
 
 ## Połączona próbka
 Na gałęzi creator-studio-villager podgląd używa rzeczywistego GLB Medieval Villager, a nie proceduralnego modelu. Jest to pojedynczy gotowy wygląd: kontrolki zmiany twarzy, koloru, fryzury oraz losowania ukryto uczciwie; przy braku Three.js pozostaje dotychczasowy działający kreator. Próbka nie jest wydaniem, nie zastępuje testów stabilnej aktualizacji.
+
+## Rzeczywista personalizacja modelu CC0
+Gałąź creator-villager-customization rozszerza walidowane dane wyglądu o body, haircut, jaw i nose, z migracją domyślną dla dawnych zapisów. Trzy.js odkształca oryginalną siatkę w pozycji spoczynkowej, zachowując szkielet, a kolory skóry, włosów i płaszcza są wyliczane z lokalnych masek atlasu. Każdy gracz ma własne atrybuty geometrii i materiał, wspólne tekstury pozostają niezmienione. Dostępne są cztery warianty istniejących loków, nie cztery oddzielne profesjonalne modele fryzur; włosy są częścią jednej siatki. Nie ma jeszcze modeli kobiecych, niezależnych fryzur ani osobnego morfu mimiki. CPU i natywny WebGL zachowują poprzedni zestaw opcji. Narzędzia są skalowane i mocowane względem rzeczywistej dłoni; w animacji użycia pozostaje przybliżony ruch narzędzia, a nie osobne klipy kopania.

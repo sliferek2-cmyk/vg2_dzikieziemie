@@ -61,3 +61,15 @@
 
 #joinModal #options[hidden],#joinModal .creator-actions[hidden]{display:none!important}
 #joinModal #creatorModelNote{font-size:13px;line-height:1.55;background:#1f3227}
+
+/* Structured appearance groups and a live identity, without hiding usable options. */
+#joinModal .studio-identity{font:400 27px Georgia,serif;color:#f1e7d0;margin-top:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#joinModal .creator-group{margin:12px 0 16px;padding:0 12px 7px;border:1px solid #d5bd8433;border-radius:8px;background:#15251d66}
+#joinModal .creator-group h2{font:600 11px system-ui,sans-serif;letter-spacing:1.6px;text-transform:uppercase;color:#d9bd82;margin:0;padding:13px 0 5px}
+#joinModal .creator-field{display:grid;grid-template-columns:minmax(105px,1fr) minmax(0,1.55fr);align-items:center;gap:8px;min-height:44px;color:#c5cec2;font-size:13px;border-bottom:1px solid #e4d7ba21}
+#joinModal .creator-field:last-child{border-bottom:0}
+#joinModal .creator-field select{font-size:13px}
+#joinModal #creatorModelNote{font-size:12px;padding:8px 10px;margin:6px 0 10px}
+#joinModal .creator-actions{position:sticky;bottom:0;padding:8px 0;background:#19281f;z-index:2}
+@media(max-height:620px) and (min-width:761px){#joinModal .studio-identity{font-size:20px;margin-top:6px}}
+@media(max-width:760px){#joinModal .studio-identity{font-size:21px;margin-top:7px}#joinModal .creator-actions{position:static}}

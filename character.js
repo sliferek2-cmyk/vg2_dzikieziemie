@@ -16,10 +16,11 @@ function portrait(){
  const surface=$('portrait'),ctx=surface.getContext('2d');
  const rig=typeof view!=='undefined'&&view?.villagers?.ready?view.villagers:null;
  if(rig){
-  const shown=rig.portrait(surface,Number($('rotate').value),CreatorStudio.camera(surface.width,surface.height));
-  CreatorStudio.setAppearanceEditable(false,shown?'Wędrowiec · model Medieval Villager (CC0). Ten model ma jeden gotowy wygląd; możesz obejrzeć twarz i sylwetkę oraz wybrać imię.':'Nie udało się wyświetlić modelu 3D w podglądzie. Wygląd w grze jest stały.');
+  const shown=rig.portrait(surface,Number($('rotate').value),CreatorStudio.camera(surface.width,surface.height),chosenLook());
   if(shown)return;
- }else CreatorStudio.setAppearanceEditable(true);
+  $('creatorModelNote').textContent='Nie udało się odświeżyć teksturowanego podglądu. W grze działa ten sam zapis wyglądu.';
+  $('creatorModelNote').hidden=false;
+ }
  const mesh=new NativeMesh(),ground=height(17,13);
  nativeHuman(mesh,{x:17,y:13,look:chosenLook()},0,0,null,true);
  const angle=Number($('rotate').value)*Math.PI/180;
@@ -62,49 +63,68 @@ function paintFaceTriangle(img,depth,[a,b,c],rgb){
   img.data[4*index+3]=255;
  }
 }
-/** Bind the initial appearance controls to the shared portrait. */
+/** Select only controls that actually affect the current renderer. */
+function creatorFields(rigged){
+ return rigged?[
+  ['Sylwetka i ubiór',[['body','Budowa ciała'],['coat','Kolor płaszcza']]],
+  ['Twarz',[['face','Kształt twarzy'],['jaw','Szczęka'],['nose','Nos'],['skin','Odcień skóry']]],
+  ['Włosy',[['haircut','Fryzura'],['hair','Kolor włosów']]]
+ ]:[
+  ['Wygląd podstawowy',[['face','Twarz'],['skin','Odcień skóry'],['style','Fryzura'],['hair','Włosy'],['beard','Zarost'],['coat','Strój']]]
+ ];
+}
+/** Change the actual camera to the region being edited. */
+function focusCreatorField(key){
+ if(['body','coat'].includes(key))CreatorStudio.setMode('body');
+ else if(['face','jaw','nose','skin','haircut','hair','style','beard'].includes(key))CreatorStudio.setMode('face');
+ else portrait();
+}
+/** Construct a real, accessible appearance control with its supported palette. */
+function creatorControl(key,label){
+ const row=document.createElement('div');row.className='creator-field';
+ const title=document.createElement('span');title.textContent=label;row.append(title);
+ const values=G.LOOK[key],swatches=['skin','hair','coat'].includes(key);
+ if(!swatches){
+  const select=document.createElement('select');select.setAttribute('aria-label',label);select.dataset.look=key;
+  values.forEach((v,i)=>select.add(new Option(v,i)));
+  select.selectedIndex=draftLook[key];
+  select.onchange=()=>{draftLook[key]=select.selectedIndex;focusCreatorField(key);};
+  row.append(select);
+ }else{
+  const group=document.createElement('div');group.className='swatches';group.dataset.look=key;
+  values.forEach((color,i)=>{
+   const chip=document.createElement('button');chip.type='button';chip.style.setProperty('--paint','#'+color);
+   chip.setAttribute('aria-label',label+' '+(i+1));chip.setAttribute('aria-pressed',String(i===draftLook[key]));chip.dataset.index=i;
+   chip.onclick=()=>{group.children[draftLook[key]].setAttribute('aria-pressed','false');chip.setAttribute('aria-pressed','true');draftLook[key]=i;focusCreatorField(key);};
+   group.append(chip);
+  });
+  row.append(group);
+ }
+ return row;
+}
+/** Display the same name and body selection that will enter the world. */
+function updateCreatorIdentity(){
+ const name=$('name').value.trim().slice(0,22)||'Wędrowiec';
+ $('creatorIdentity').textContent=name;
+}
+/** Bind the actual supported fields to the shared preview and existing save contract. */
 function openCreator(){
- const saved=me();
- draftLook=G.appearance(saved?.look||{hair:1,skin:1,style:1,coat:1,beard:2});
- $('name').value=saved?.name||'Wędrowiec';
+ const saved=me(),rigged=!!(typeof view!=='undefined'&&view?.villagers?.ready&&view.villagers.design);
+ draftLook=G.appearance(saved?.look||{hair:2,skin:1,coat:1});
+ $('name').value=saved?.name||'Wędrowiec';$('name').oninput=updateCreatorIdentity;updateCreatorIdentity();
  $('worldMode').textContent=online?'Wspólny świat LAN':localMode==='admin'?'Admin/Test · osobny świat':'Survival · osada offline';
  $('localModeChoice').hidden=online;$('localModeSelect').value=online?'survival':localMode;
  $('options').replaceChildren();
- // Studio owns the camera, pointer gestures and non-destructive appearance actions.
- for(const [key,label] of Object.entries({face:'Twarz',skin:'Odcień skóry',style:'Fryzura',hair:'Włosy',beard:'Zarost',coat:'Strój'})){
-  const row=document.createElement('div');
-  row.textContent=label;
-  $('options').append(row);
-  const values=G.LOOK[key];
-  if(['style','face','beard'].includes(key)){
-   const select=document.createElement('select');
-   select.setAttribute('aria-label',label);
-   select.dataset.look=key;
-   values.forEach((v,i)=>select.add(new Option(v,i)));
-   select.selectedIndex=draftLook[key];
-   select.onchange=()=>{draftLook[key]=select.selectedIndex;portrait();};
-   row.append(select);
-  }else{
-   const group=document.createElement('div');
-   group.className='swatches';group.dataset.look=key;
-   values.forEach((color,i)=>{
-    const chip=document.createElement('button');
-    chip.style.setProperty('--paint','#'+color);
-    chip.setAttribute('aria-label',label+' '+(i+1));
-    chip.setAttribute('aria-pressed',i===draftLook[key]);
-    chip.dataset.index=i;
-    chip.onclick=()=>{
-     group.children[draftLook[key]].setAttribute('aria-pressed',false);
-     chip.setAttribute('aria-pressed',true);
-     draftLook[key]=i;portrait();
-    };
-    group.append(chip);
-   });
-   row.append(group);
-  }
+ const groups=creatorFields(rigged);
+ for(const [heading,fields] of groups){
+  const section=document.createElement('section');section.className='creator-group';
+  const h=document.createElement('h2');h.textContent=heading;section.append(h);
+  for(const [key,label] of fields)section.append(creatorControl(key,label));
+  $('options').append(section);
  }
  $('joinModal').hidden=false;
- CreatorStudio.bind(portrait,{getLook:chosenLook,setLook:applyCreatorLook});
+ CreatorStudio.bind(portrait,{getLook:chosenLook,setLook:applyCreatorLook,keys:groups.flatMap(([,fields])=>fields.map(([key])=>key))});
+ CreatorStudio.setAppearanceEditable(true,rigged?'Zmieniaj rzeczywistą sylwetkę, rysy twarzy, cztery warianty loków i kolory.':'Tryb podstawowy — pełna personalizacja teksturowanego modelu wymaga Three.js / WebGL 2.');
  portrait();
 }
 /** Apply an appearance to the existing widgets, then render the same authoritative selection. */
