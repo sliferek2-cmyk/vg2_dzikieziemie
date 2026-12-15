@@ -48,6 +48,30 @@ function tree(m,x,z,b,seed){const y=height(x,z),h=1.45+G.hash(x|0,z|0,77)*.95;m.
 /** Draw a finite resource node. */
 function resource(m,x,z,c){const y=height(x,z),n=c.node,b=G.biome(x,z);if(!n.amount){if(n.type==='tree')m.rod([x,y,z],[x,y+.12,z],.13,.14,WOOD);return;}if(n.type==='tree')tree(m,x,z,b,x+z);if(n.type==='rock'){m.shadow(x,z,.5,.5);m.blob(x,y+.22,z,.44,.37,.38,STONE,7,4,x+z);m.blob(x+.32,y+.10,z+.18,.20,.16,.22,shade(STONE,.82),6,3,x);}if(n.type==='bush'){m.blob(x,y+.20,z,.31,.28,.30,rgb('526b34'),7,3,x+z);for(let i=0;i<4;i++)m.blob(x+.19*Math.sin(i*2),y+.24,z+.19*Math.cos(i*2),.045,.045,.045,rgb('a75440'),5,2,i);}}
 /** Build a plank platform, wall, roof or functional station from individual components. */
+/** Shared fire-station body and flame geometry for native CPU and WebGL renderers. */
+function fireStructure(m,x,z,c){
+ const y=height(x,z),id=c.structure,f=c.fire,stone=rgb('77736a'),wood=rgb('61442d'),ash=rgb('292622'),brick=rgb('925b43');
+ const box=(xx,yy,zz,w,h,d,col,rot=0)=>m.box(x+xx,y+yy,z+zz,w,h,d,col,rot);
+ if(id==='torch'){
+  box(0,.52,0,.07,1.04,.07,wood);box(0,1.03,0,.17,.14,.17,ash);
+ }else if(id==='oven'){
+  box(0,.36,0,.85,.72,.75,brick);box(0,.33,.386,.30,.29,.025,ash);box(.19,.85,-.16,.19,.28,.21,brick);
+ }else{
+  const h=id==='hearth'?.32:.13;
+  for(let i=0;i<8;i++){const a=i*TAU/8;box(Math.cos(a)*.35,h/2,Math.sin(a)*.35,.25,h,.25,shade(stone,.85+i%3*.09),a);}
+  box(0,.055,0,.48,.10,.48,ash);box(0,.13,0,.43,.09,.09,wood,.65);box(0,.14,0,.40,.09,.09,wood,-.65);
+ }
+ if(f?.fuel){const damp=f.moisture>G.Fire.DRY_LIMIT?rgb('454a47'):wood;for(let i=0;i<Math.min(3,f.fuel);i++)box(.36,.09+i*.07,-.32,.27,.065,.09,damp);}
+ if(!f?.lit)return;
+ const flameY=id==='torch'?1.12:id==='oven'?.23:id==='hearth'?.19:.16,flameZ=id==='oven'?.40:0;
+ const scale=Math.max(.15,Math.ceil(f.heat/20)/5)*(id==='torch'?.55:id==='oven'?.48:1);
+ for(let i=0;i<3;i++){const a=i*Math.PI*2/3,dx=Math.cos(a)*.09*scale,dz=Math.sin(a)*.09*scale;
+  const b=[x+dx,y+flameY,z+flameZ+dz],tip=[b[0]+.035*scale,y+flameY+.48*scale,b[2]];
+  m.tri([b[0]-.12*scale,b[1],b[2]],[b[0]+.12*scale,b[1],b[2]],tip,rgb('f19738'));
+  m.tri([b[0],b[1],b[2]-.10*scale],[b[0],b[1],b[2]+.10*scale],tip,rgb('ffcc55'));
+  m.tri([b[0]-.045*scale,b[1]+.025,b[2]],[b[0]+.045*scale,b[1]+.025,b[2]],[b[0],b[1]+.23*scale,b[2]],rgb('ffec91'));
+ }
+}
 function structure(m,x,z,c){const y=height(x,z),rot=(c.rot||0)*Math.PI/2;const box=(xx,yy,zz,w,h,d,col,rr=0)=>m.box(x+xx,y+yy,z+zz,w,h,d,col,rr);if(c.dug&&!c.structure)box(0,.01,0,.75,.035,.75,rgb('735239'));if(c.floor){for(let i=0;i<7;i++)box(0,.055,(i-3)*.14,.99,.10,.135,shade(BOARD,.84+i%3*.08));}switch(c.structure){case'wall':case'door':case'stonewall':case'fence':{const st=c.structure,base=st==='stonewall'?STONE:WOOD,h=st==='fence'?.46:1.04;const local=(a,b)=>[a*Math.cos(rot)+b*Math.sin(rot),-a*Math.sin(rot)+b*Math.cos(rot)];for(const off of [-.44,.44]){const [xx,zz]=local(off,0);box(xx,h/2,zz,.095,h,.095,shade(base,.72));}if(st==='stonewall'){for(let j=0;j<4;j++)for(let i=0;i<3;i++){const [xx,zz]=local((i-1)*.30,0);box(xx,.13+j*.25,zz,.29,.238,.17,shade(STONE,.83+(i+j)%3*.1),rot);}}else if(st==='door'){box(0,.98,0,.95,.12,.12,WOOD,rot);const [xx,zz]=local(-.38,0);box(xx,.48,zz,.14,.95,.13,BOARD,rot);}else if(st==='fence'){for(const yy of [.17,.39])box(0,yy,0,.99,.09,.07,BOARD,rot);}else {for(let j=0;j<7;j++)box(0,.095+j*.136,0,.87,.13,.09,shade(BOARD,.86+(j%3)*.08),rot);}break;}
  case'field':{box(0,.024,0,.92,.035,.90,rgb(c.raked?'52371e':'65452c'));for(let i=0;i<4;i++)box((i-1.5)*.22,.052,0,.15,.06,.84,shade(rgb('805739'),.9+i%2*.12));break;}
  case'storage':{m.shadow(x,z,.56,.52);box(0,.26,0,.72,.44,.66,WOOD);for(const off of [-.27,.27])box(off,.29,0,.07,.5,.70,BOARD);box(0,.51,0,.76,.09,.70,BOARD);box(0,.31,.34,.12,.15,.035,IRON);break;}
@@ -55,6 +79,7 @@ function structure(m,x,z,c){const y=height(x,z),rot=(c.rot||0)*Math.PI/2;const b
  case'well':{m.shadow(x,z,.52,.52);for(let j=0;j<3;j++)for(let i=0;i<10;i++){const a=(i+j*.5)*TAU/10;box(Math.sin(a)*.31,.08+j*.14,Math.cos(a)*.31,.20,.13,.14,shade(STONE,.83+(i%3)*.09),a);}m.rod([x,y+.035,z],[x,y+.05,z],.27,.27,rgb('416b70'),12);for(const off of [-.35,.35])box(off,.62,0,.08,1.14,.08,WOOD);box(0,1.17,0,.86,.10,.13,BOARD);m.rod([x,y+.97,z-.015],[x,y+.46,z-.015],.012,.012,rgb('c4ac75'),5);break;}
  case'market':{m.shadow(x,z,.56,.52);for(const xx of [-.38,.38])for(const zz of [-.29,.29])box(xx,.47,zz,.07,.94,.07,WOOD);box(0,.43,0,.84,.09,.63,BOARD);box(0,.94,0,.89,.06,.75,rgb('b78d59'));for(let i=0;i<3;i++)box((i-1)*.23,.54,0,.19,.15,.25,shade(BOARD,.75+i*.1));break;}
  case'workshop':{m.shadow(x,z,.56,.55);for(const xx of [-.33,.33])for(const zz of [-.26,.26])box(xx,.25,zz,.085,.48,.085,WOOD);box(0,.52,0,.88,.11,.73,BOARD);box(0,.64,0,.29,.16,.21,rgb('454b4d'));box(0,.75,0,.43,.07,.20,IRON);break;}
+ case'campfire':case'hearth':case'torch':case'oven':fireStructure(m,x,z,c);break;
  case'pen':{for(const off of [-.44,.44]){box(off,.27,0,.06,.09,.91,BOARD);box(0,.27,off,.91,.09,.06,BOARD);}for(const xx of [-.44,.44])for(const zz of [-.44,.44])box(xx,.22,zz,.08,.42,.08,WOOD);box(.19,.10,.18,.30,.15,.25,WOOD);break;}}
  if(c.roof){const cy=y+1.12;const a=[x-.54,cy,z-.54],b=[x+.54,cy,z-.54],d=[x-.54,cy,z+.54],e=[x+.54,cy,z+.54],f=[x,cy+.36,z-.54],g=[x,cy+.36,z+.54];m.quad(a,d,g,f,rgb('81633c'));m.quad(f,g,e,b,rgb('9d7845'));m.tri(a,f,b,WOOD);m.tri(d,e,g,WOOD);for(let i=0;i<6;i++)m.rod([x-.55,cy,z-.48+i*.19],[x,cy+.37,z-.48+i*.19],.018,.018,rgb('c09a5a'),4);}}
 /** Render crop growth as individual stems rather than a flat icon. */

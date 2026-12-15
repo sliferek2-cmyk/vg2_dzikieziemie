@@ -1,6 +1,6 @@
 /* Dependency-free inventory and container rules shared by browser and LAN authority. */
 (function(root){'use strict';
-const WEIGHTS={wood:25,bark:3,stick:2,leaf:1,stone:15,fiber:2,seed:1,food:4,egg:3,coin:1,tool:20,clay:12,grain0:3,grain1:3,grain2:3,grain3:3};
+const WEIGHTS={wood:25,bark:3,stick:2,leaf:1,stone:15,fiber:2,seed:1,food:4,egg:3,coin:1,tool:20,clay:12,brick:10,grain0:3,grain1:3,grain2:3,grain3:3};
 const PACK_LIMIT=600, STORE_LIMIT=2400;
 /** Empty item ledger; weights are integers in tenths of a kilogram. */
 function empty(){return Object.fromEntries(Object.keys(WEIGHTS).map(k=>[k,0]));}

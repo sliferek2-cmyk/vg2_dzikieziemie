@@ -1,5 +1,13 @@
 # Dzikie Ziemie 0.8 — Przetrwanie, magazyny i zdobywanie mieszkańców
 
+## Ogień i opady — MOD pogody r2
+
+Budowa: Ognisko, Pochodnia stojąca, Palenisko otwarte, Piec zamknięty. F na konstrukcji lub zakładka Ogień, podejdź, dołóż kłodę, rozpal. Zapas 8 kłód, jedna aktywna kłoda pali się 60–180 s zależnie od typu. Mokry zapas (>15%) nie rozpala się ani nie zasila kolejnego cyklu paliwa. Deszcz moczy odsłonięty zapas 4 pkt/s, śnieg 1,2 pkt/s. Kłody dodane podczas odkrytych opadów zaczynają z wilgotnością 80% (deszcz), 35% (śnieg); wilgoć jest średnią zapasu w palenisku, nie wszystkich materiałów w plecaku. Suszenie: pod dachem 2,5 pkt/s, na słońcu 1,6, nocą 0,4, na mrozie 0,2. Silny wiatr blokuje zapalenie odkrytego ognia i zwiększa spalanie o 25%.
+
+Przy pełnej sile ognia i ciągłych opadach odkryta pochodnia gaśnie po 10 s deszczu, ognisko 25 s, otwarte palenisko 40 s; śnieg działa ok. cztery razy wolniej. Dach i zamknięty piec chronią przed opadami. Nie ma pożarów budynków ani przenośnej pochodni. Ogień jest rysowany przez wspólną geometrię obu rendererów, bez pełnego dynamicznego oświetlenia otoczenia.
+
+Zleć pieczenie jajka (1 jajo → 2 żywności, 20 s) albo wypalanie cegieł (2 gliny → 2 cegły, 45 s; palenisko/piec). Składniki rezerwowane raz; postęp zatrzymuje się przy sile ognia poniżej 30% lub zgaśnięciu; po rozpaleniu wznawia się. Produkt czeka na odbiór, przepełniony plecak go nie niszczy. Rozbiórka wymaga pustego, zgaszonego stanowiska bez zadania. To niezależne pojedyncze zlecenia cieplne w migawce pogodowej, nie pełna kolejka FIFO stabilnego wydania. Skok i przyspieszenie kalendarza przeliczają wilgotność i gaszenie przez pogodę, ale nie zużywają opału ani nie przyspieszają obróbki. W pauzie kalendarza bieżące opady nadal oddziałują na ogień. Zapis #22 pozostaje zgodny.
+
 ## Test kalendarza w uruchomionej grze
 
 W migawce testowej offline kliknij **Czas ×1** w nagłówku. Wybierz pauzę kalendarza, ×1, ×10, ×60, ×600 lub ×3600. Przy ×3600 jedna doba trwa sekundę aktywnej symulacji, sezon 10 s, pełny rok 40 s (przy dostatecznej płynności gry). Skoki do następnej pogody, doby lub sezonu zachowują czas akcji `s.time`, integrują retencję pól po drodze, zapisują nowy kalendarz i wracają do ×1. Prędkość nie jest zapisywana; po ponownym otwarciu obowiązuje ×1. Ruch, wzrost, głód, ubiór, działania NPC i produkcja nie są przyspieszane. Pauza zatrzymuje wyłącznie kalendarz i zmiany wody gleby, nie zatrzymuje całej gry. Panel nie działa w LAN; serwer nigdy nie przyjmuje polecenia zmiany czasu. Migawka klimatu oparta na #21 jest osobnym MOD offline, nie zintegrowanym wydaniem 0.10.0.
