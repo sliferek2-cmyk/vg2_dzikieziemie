@@ -23,6 +23,11 @@ app.on('browser-window-created',(_,win)=>{
     for(let i=0;i<60&&!await run('!!me() && joined && frameCount>0');i++)await new Promise(r=>setTimeout(r,150));
     assert.equal(await run('!!me() && joined && !!state.expedition && frameCount>0'),true);
     assert.equal(await run('online'),page===4);
+    if(page===4&&await run('typeof G.admin==="function"')){
+     assert.equal(await run('G.admin(state,me())'),false);
+     assert.equal(await run('document.getElementById("localModeChoice").hidden&&document.getElementById("localModeBtn").hidden&&document.getElementById("adminSupply").hidden'),true);
+     assert.equal(await run('switchLocalMode("admin")'),false);
+    }
     await run("document.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyI',key:'i'}));true");
     assert.equal(await run('tab'),'storage');
     if(await run("!!document.getElementById('gamePanel')")){

@@ -105,3 +105,26 @@ body.hud-panel-open #notice{z-index:8;left:18px;bottom:110px;transform:none;max-
  #notice{bottom:98px}
  #gamePanel{bottom:6px}
 }
+
+/* Local Admin/Test controls retain the stable full-screen HUD. */
+#localModeChoice{display:block;margin:10px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:#1a2a21}
+#localModeChoice[hidden],#localModeBtn[hidden],#adminSupply[hidden]{display:none}
+#localModeChoice label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:600}
+#localModeSelect{max-width:65%;background:#29392e;border:1px solid #756c4c;border-radius:4px;padding:7px}
+#localModeChoice small{display:block;line-height:1.45;margin-top:8px}
+#adminSupply{background:#a27c48;color:#171c18;font-weight:700}
+@media(max-width:1100px){#localModeBtn,#adminSupply{font-size:11px;padding:6px}}
+.placeGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:8px 0}
+.placeGrid .placeCell{min-width:0;padding:5px 0;font-size:13px;font-weight:700;line-height:1.2}
+.placeCell.free{background:#365c40;border-color:#789975;color:#d9f0c3}
+.placeCell.blocked{background:#493731;border-color:#866659;color:#f1c2a8}
+.placeCell.self{outline:2px solid #e4bf7d;outline-offset:-2px}
+.placeCell:hover,.placeCell:focus-visible{background:#806a40;color:#fff4d3;border-color:#f6dfa9}
+#adminPlacementGrid .muted{margin:0 0 8px}
+
+#localModeChoice[hidden],#localModeBtn[hidden],#adminSupply[hidden]{display:none!important}
+#worldinfo .mode-label{font-size:11px;font-weight:700;color:var(--hud-accent);margin-top:4px}
+.headerBtns #adminSupply{background:#a27c48;color:#171c18;border-color:#e0bb83;font-weight:700}
+#side .placeCell.free{background:#365c40;border-color:#789975;color:#d9f0c3}
+#side .placeCell.blocked{background:#493731;border-color:#866659;color:#f1c2a8}
+#side .placeCell:hover,#side .placeCell:focus-visible{background:#806a40;color:#fff4d3;border-color:#f6dfa9}

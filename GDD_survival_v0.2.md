@@ -219,3 +219,9 @@ Kolejka FIFO gracza, maksymalnie 20 zleceń, jedna aktywna partia, pauza poza st
 ## Rzemiosło i potrzeby postaci — wydanie 0.10.2
 
 Zatwierdzony zakres PR #29: 19 dodatkowych receptur, razem 42. Glina z wodą → przygotowana glina → mokre cegły lub naczynia → suszenie → wypalanie z opałem. Włókna → oczyszczenie → przędza → lina lub tkanina. Cztery potrawy i cztery receptury konserwowania, odrębne produkty i trzy jakości. Wykorzystano istniejące fizyczne stoły i piec; wszystkie nowe receptury przechodzą kolejkę czasową. Ręczna specjalizacja po 3 ukończonych partiach w dziedzinie; dobra jakość od 8, doskonała od 20 w aktywnej dziedzinie. Wyroby można sprzedawać w kramie, a ceny rosną ×1/2/3. Nawodnienie, trzy grupy odżywienia, czysta i surowa woda, psucie per stos z zachowaniem terminu podczas transferu. Zapis stabilny migruje bez utraty dotychczasowych zasobów. Odrębny testowy MOD nie jest automatycznie importowany. Parametry demonstracyjne: nie wprowadzono śmierci, nowych stanowisk, kosztów budowy ani automatyzacji NPC.
+
+## Admin/Test — wydanie 0.10.3
+
+Oddzielna lokalna piaskownica solo, niezależna od Survival i partycji MOD. Wybór w kreatorze, 1000 szt. każdego surowca, narzędzia i poziomy budowy, brak limitu plecaka, ręczne dopełnienie, rzeczywiste wydatki, czas i kolizje. Podgląd budowy korzysta z tej samej walidacji co silnik. W TPP celowanie kursorem, alternatywnie siatka 7×7 w panelu Budowa. Uprawnienie w pamięci lokalnego świata, niedostępne przez JSON i LAN. Brak automatycznego importu zapisów MOD; domyślny Survival nadal od zera. Integracja zachowuje pełnoekranowy HUD.
+
+Zachowuje rzemiosło 0.10.2 i jego potrzeby, jakość, świeżość, wszystkie receptury; pełny katalog materiałów w Admin, normalna progresja specjalizacji i psucie produktów.

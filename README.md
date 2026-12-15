@@ -1,6 +1,6 @@
 # Dzikie Ziemie • Głusza i zapomniane przejście
 
-## Aktualizacje z GitHuba • 0.10.2
+## Aktualizacje z GitHuba • 0.10.3
 
 **Jeżeli masz już 0.9**, zamknij grę i rozpakuj nowy ZIP do tego samego katalogu nadrzędnego. Połącz foldery Dzikie-Ziemie i zezwól na zastąpienie plików gry. Folder `resources` ma leżeć obok dotychczasowego `DzikieZiemie.exe`. Uruchom ten EXE. Nie musisz drugi raz pobierać Electron. W menu pojawi się panel GitHub z numerem wersji i identyfikatorem kompilacji.
 
@@ -176,3 +176,11 @@ Wersja stabilna integruje zatwierdzone źródła rzemiosła z PR #29, na HUD 0.1
 - Postać: nawodnienie maleje o 0,045 punktu/s, w upale 0,09; czysta woda +35, surowa lub wiadro +20 i 45 s dolegliwości (szybszy spadek sytości). Białko, węglowodany, rośliny maleją po 0,008/s. Głęboki niedobór spowalnia produkcję; nie powoduje śmierci. W zakładce Postać można pić, jeść, usuwać odpady, specjalizować się i sprzedawać wyroby.
 - Trzy specjalizacje: ceramika, włókiennictwo, kulinaria. Ukończenie 3 partii odblokowuje wybór, od 8 partii w aktywnej dziedzinie dobra jakość, od 20 doskonała. Jakość odrębna w magazynach, ceny ×1/2/3 w kramie, posiłki +0/15/30% efektu. Brak podnoszenia jakości przez ponowne przetwarzanie. Starsze receptury pozostają zgodne. Cegły, ceramika, liny i tkaniny są na tym etapie gotowymi towarami handlowymi, bez zmian budownictwa; NPC nie wykonują nowych receptur i nie mają jeszcze nowych potrzeb.
 - Wszystkie wartości są prototypowe, czas liczony w sekundach symulacji, nie w czasie rzeczywistym przy wyłączonej grze. Testowy snapshot craft-survival-test r1 pozostaje w katalogu z niezależnym zapisem solo; nie importujemy jego zapisu do stabilnej gry. Starsze stabilne zapisy są migrowane, istniejące zapasy pozostają. W panelu Postać (K) są picie, jedzenie, specjalizacja i sprzedaż; na HUD widać nawodnienie. Wyroby nadal są towarami, nie materiałami budowlanymi.
+
+## Admin / Survival — stabilne wydanie 0.10.3
+
+Funkcje zatwierdzonego snapshotu #30 r2 działają bez instalacji MOD-a w **Graj solo**. W kreatorze wybierz Survival (domyślny) lub Admin/Test. Przycisk Tryb pozwala zmienić świat po zapisaniu bieżącego. Admin otrzymuje 1000 sztuk każdego zasobu z katalogu, komplet narzędzi, poziom odblokowujący konstrukcje, udźwig bez limitu i przycisk ręcznego uzupełniania. Koszty, kolizje, drogi, limity magazynów, fizyka i czasy produkcji pozostają rzeczywiste. Po wyborze konstrukcji gra przechodzi do TPP; kliknij ziemię albo otwórz B, aby użyć siatki wolnych pól. Komunikaty pokazują powód odmowy budowy.
+
+Stabilny Survival zachowuje dotychczasowy klucz `dzikie-ziemie-expedition`; Admin ma osobny klucz `dzikie-ziemie-admin-test-v1`. Zapis z MOD-a nie jest importowany automatycznie. MOD-y i ich partycje pozostają niezależne, stare testowe snapshoty pozostają w katalogu. Zmiana trybu nie modyfikuje innych zapisów. Zwykłe LAN nie ma możliwości wybrania Admina, a serwer nie honoruje flags/komend nadających testowe zasoby. Ręczna, zatwierdzona integracja źródeł #30, nie automatyczna promocja eksperymentalnego snapshotu. HUD 0.10.1 pozostaje bez zmian poza kontrolkami i opisami Admin.
+
+Wydanie 0.10.3 zachowuje wszystkie funkcje rzemiosła 0.10.2: 19 nowych receptur, jakość, specjalizacje, nawodnienie, odżywianie i świeżość. Wszystkie ich surowce i wyroby są dostępne w Admin. Uzupełnianie nie wyłącza psucia ani nie przedłuża ważności istniejących partii. Specjalizacje i praktyka pozostają rzeczywistymi mechanikami do testowania.
