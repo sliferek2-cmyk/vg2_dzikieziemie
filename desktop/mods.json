@@ -16,6 +16,16 @@
       "sha256": "42ff9dead42fdad3a3e58c0efb2842dba35c133e1be2e3aa0630a5a397bcdaa7",
       "testOnly": true,
       "promotable": false
+    },
+    {
+      "id": "admin-survival",
+      "title": "Admin / Survival — budowanie i testy",
+      "description": "Dwa osobne światy. Admin: 1000 każdego surowca, wszystkie narzędzia, wszystkie konstrukcje, udźwig bez limitu i ręczne uzupełnianie. Koszty i czas produkcji działają normalnie. Tryb lokalny solo, bez uprawnień LAN. Tylko do testów.",
+      "commit": "b57e5141560cac33f80c939dfffdad8f676e0198",
+      "sha256": "9f44c88c2bb26909b9a2f5866f582376c669e25bef7de70eccfebc4c849003b5",
+      "testOnly": true,
+      "promotable": false,
+      "revision": 1
     }
   ]
 }
