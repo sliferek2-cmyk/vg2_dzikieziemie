@@ -137,6 +137,10 @@ function transferFresh(G,s,source,sourceOwner,dest,destOwner,kind,count,limit){
 }
 /** Track all saved food stocks, including warehouse food while nobody stands nearby. */
 function ageWorld(G,s){
+ for(const k in s.cells){
+  const c=s.cells[k];
+  if(c.products&&c.freshUntil)syncFreshness(s,c.products,c);
+ }
  if(!G.survival(s)){syncFreshness(s,s.stock,s);return;}
  for(const a of Object.values(s.players))syncFreshness(s,a.pack,a);
  let changed=false;
@@ -256,8 +260,43 @@ function access(G,s,a,x,y,station){
  if(s.expedition&&G.pathfind(s,a,x,y,true)===null)return 'Stanowisko jest niedostępne.';
  return '';
 }
+const SLOT_COUNT=10, STACK_SIZE=100, BACKGROUND=Symbol('queued');
+const FULL='Brak miejsca. Odbierz produkty ze stanowiska.';
+/** Stacks are derived from item counts so grades never mix. */
+function slots(items={}){
+ const result=[];
+ for(const [item,n] of Object.entries(items)){
+  for(let left=n;left>0&&result.length<=SLOT_COUNT;left-=STACK_SIZE)
+   result.push({item,count:Math.min(left,STACK_SIZE)});
+ }
+ return result;
+}
+/** Check every output together before charging any input. */
+function canDeposit(c,output){
+ const next={...c.products};
+ for(const [k,n] of Object.entries(output))next[k]=(next[k]||0)+n;
+ return slots(next).length<=SLOT_COUNT;
+}
+/** Claim one stack or all available products up to the actor’s carrying limit. */
+function take(G,s,a,x,y,item,amount=STACK_SIZE){
+ if(!Number.isSafeInteger(amount)||amount<1||amount>STACK_SIZE)return 'Niepoprawna liczba sztuk.';
+ const err=access(G,s,a,x,y,stationAt(G,s,x,y));if(err)return err;
+ const c=G.cell(s,x,y),ledger=G.carried(s,a),owner=freshnessOwner(G,s,a);
+ if(!c.products||!c.structure)return 'Brak produktów.';
+ syncFreshness(s,c.products,c);syncFreshness(s,ledger,owner);
+ const limit=G.survival(s)?G.packLimit(s,a):Infinity;
+ let moved=0;
+ for(const stack of slots(c.products)){
+  if(item!==undefined&&item!==stack.item)continue;
+  const weight=G.L.WEIGHTS[stack.item];
+  const count=Math.min(stack.count,amount,weight?Math.floor((limit-G.L.weight(ledger))/weight):stack.count);
+  if(count>0&&transferFresh(G,s,c.products,c,ledger,owner,stack.item,count,limit))moved+=count;
+  if(item!==undefined)break;
+ }
+ return moved?'':'Brak produktu lub miejsca w plecaku.';
+}
 /** Resolve the maximum safe number of batches from input, bucket and net weight. */
-function maxBatches(G,s,a,x,y,id){
+function maxBatches(G,s,a,x,y,id,queued=false){
  const station=stationAt(G,s,x,y),r=typeof id==='string'&&Object.hasOwn(RECIPES,id)?RECIPES[id]:null;
  if(!r||!station||!STATIONS[station].recipes.includes(id)||access(G,s,a,x,y,station))return 0;
  if(r.shore&&!G.water(x,y))return 0;
@@ -268,7 +307,7 @@ function maxBatches(G,s,a,x,y,id){
  let max=r.shore?1:LIMIT;
  for(const [k,v] of Object.entries(r.input))max=Math.min(max,Math.floor((ledger[k]||0)/v));
  if(r.bucketUse)max=Math.min(max,Math.floor(bucket/r.bucketUse));
- if(G.survival(s)){
+ if(G.survival(s)&&!(queued&&G.cell(s,x,y).structure)){
   const delta=G.L.weight(r.output)-G.L.weight(r.input),weight=G.L.weight(ledger),capacity=G.packLimit(s,a);
   if(delta>0)max=Math.min(max,Math.floor((capacity-weight)/delta));
   else if(weight+max*delta>capacity)return 0;
@@ -276,8 +315,10 @@ function maxBatches(G,s,a,x,y,id){
  return Math.max(0,max);
 }
 /** Validate the exact requested batch, independently of client button state. */
-function validate(G,s,a,x,y,id,count=1,expected=null){
- const station=stationAt(G,s,x,y),err=access(G,s,a,x,y,expected||station);if(err)return err;
+function validate(G,s,a,x,y,id,count=1,expected=null,mode=null){
+ const station=stationAt(G,s,x,y);
+ if(mode!==BACKGROUND){const err=access(G,s,a,x,y,expected||station);if(err)return err;}
+ else if(!station||station!==expected)return 'Brak stanowiska.';
  if(typeof id!=='string'||!Object.hasOwn(RECIPES,id)||!STATIONS[station].recipes.includes(id)||!Number.isSafeInteger(count)||count<1||count>LIMIT)return 'Nieprawidłowa receptura lub liczba partii.';
  const r=RECIPES[id],ledger=G.carried(s,a);
  if(r.shore&&(!G.water(x,y)||count!==1))return 'Połów pojedynczej ryby tylko przy brzegu.';
@@ -286,23 +327,29 @@ function validate(G,s,a,x,y,id,count=1,expected=null){
  if(r.bucketUse&&(!Number.isInteger(a.bucket)||a.bucket>3||a.bucket<r.bucketUse*count))return 'Brak wody w wiadrze.';
  const input=bundle(r.input,count),output=bundle(r.output,count);
  if(!ledger||!G.L.has(ledger,input))return 'Brak surowców w ekwipunku.';
+ if(mode&&G.cell(s,x,y).structure)return mode===BACKGROUND&&!canDeposit(G.cell(s,x,y),outputBundle(a,r,count))?FULL:'';
  if(G.survival(s)&&G.L.weight(ledger)-G.L.weight(input)+G.L.weight(output)>G.packLimit(s,a))return 'Za mało miejsca w plecaku.';
  return '';
 }
 /** Commit a validated exchange atomically; bucket charges and inventory cannot duplicate. */
-function process(G,s,a,x,y,id,count=1,expected=null){
- const denied=access(G,s,a,x,y,expected||stationAt(G,s,x,y));if(denied)return denied;
+function process(G,s,a,x,y,id,count=1,expected=null,mode=null){
+ if(mode!==BACKGROUND){const denied=access(G,s,a,x,y,expected||stationAt(G,s,x,y));if(denied)return denied;}
  const ledger=G.carried(s,a),owner=freshnessOwner(G,s,a);
  syncFreshness(s,ledger,owner);
- const error=validate(G,s,a,x,y,id,count,expected);if(error)return error;
+ const error=validate(G,s,a,x,y,id,count,expected,mode);if(error)return error;
  const r=RECIPES[id];
  if(r.bucketFill)return G.useTool(s,a,x,y,'bucket');
  const next={...ledger},output=outputBundle(a,r,count),ceilings={};
  if(id==='fillet')ceilings.fillet=owner.freshUntil.fish;
  if(id==='butcher')ceilings.cut_meat=owner.freshUntil.meat;
- if(!G.L.remove(next,bundle(r.input,count))||!G.L.add(next,output,G.survival(s)?G.packLimit(s,a):Infinity))return 'Nie można ukończyć obróbki.';
+ const c=G.cell(s,x,y),store=mode===BACKGROUND&&c.structure;
+ if(!G.L.remove(next,bundle(r.input,count)))return 'Brak składników.';
+ if(store){
+  if(!G.L.add(c.products??={},output,Infinity))return 'Nie można odłożyć produktów.';
+  syncFreshness(s,c.products,c,ceilings);
+ }else if(!G.L.add(next,output,G.survival(s)?G.packLimit(s,a):Infinity))return 'Nie można ukończyć obróbki.';
  Object.assign(ledger,next);
- syncFreshness(s,ledger,owner,ceilings);recordPractice(a,r,count);
+ syncFreshness(s,ledger,owner,store?{}:ceilings);recordPractice(a,r,count);
  if(r.bucketUse)a.bucket-=r.bucketUse*count;
  if(id!=='pour')G.gain(a,'craft',2*count);
  G.log(s,a.name+': '+r.name+' × '+count+'.');
@@ -333,7 +380,8 @@ function queueMax(G,s,a,x,y,id){
  const p=projected(G,s,a),shadow={...a,bucket:p.bucket},proxy={...G,carried:()=>p.ledger,packLimit:()=>G.packLimit(s,a)};
  if((r.bucketFill||r.shore)&&orders(a).some(j=>j.recipe===id))return 0;
  if(r.bucketUse&&orders(a).some(j=>RECIPES[j.recipe]?.bucketFill))return 0;
- let n=maxBatches(proxy,s,shadow,x,y,id);
+ let n=maxBatches(proxy,s,shadow,x,y,id,true);
+ if(n&&G.cell(s,x,y).structure)return n;
  // Respect current real carrying weight, including all pending output growth.
  if(G.survival(s)){const growth=G.L.weight(r.output)-G.L.weight(r.input);
  const pending=orders(a).reduce((sum,j)=>{const t=RECIPES[j.recipe];return sum+(t?Math.max(0,G.L.weight(t.output)-G.L.weight(t.input))*j.left:0)},0);
@@ -341,11 +389,11 @@ function queueMax(G,s,a,x,y,id){
  return n;
 }
 /** Count batches needed for the primary product, including pending production. */
-function targetBatches(G,s,a,id,target){
+function targetBatches(G,s,a,id,target,x,y){
  const r=Object.hasOwn(RECIPES,id)?RECIPES[id]:null,k=r&&Object.keys(r.output)[0];
  if(!k||!Number.isSafeInteger(target)||target<1||target>1000000)return 0;
  const pending=orders(a).reduce((n,j)=>n+((RECIPES[j.recipe]?.output[k]||0)-(RECIPES[j.recipe]?.input[k]||0))*j.left,0);
- const ledger=G.carried(s,a),stock=familyKeys(k).reduce((n,id)=>n+(ledger[id]||0),0);
+ const ledger=G.carried(s,a),ready=G.cell(s,x,y).products||{},stock=familyKeys(k).reduce((n,id)=>n+(ledger[id]||0)+(ready[id]||0),0);
  return Math.max(0,Math.ceil((target-stock-pending)/r.output[k]));
 }
 /** Queue a bounded authoritative order; no materials are consumed before completion. */
@@ -354,7 +402,7 @@ function enqueue(G,s,a,x,y,id,count,mode='exact',target=0){
  if(orders(a).length>=20)return 'Kolejka pełna.';
  const max=queueMax(G,s,a,x,y,id);
  if(mode==='max')count=max;
- if(mode==='target'){count=Math.min(max,targetBatches(G,s,a,id,target));}
+ if(mode==='target'){count=Math.min(max,targetBatches(G,s,a,id,target,x,y));}
  if(!Number.isSafeInteger(count)||count<1||count>max)return 'Brak dostępnych surowców lub miejsca.';
  a.production=orders(a);a.productionSeq=(a.productionSeq||0)+1;
  a.production.push({id:a.productionSeq,x,y,station:stationAt(G,s,x,y),recipe:id,left:count,total:count,elapsed:0,status:'waiting'});
@@ -362,20 +410,21 @@ function enqueue(G,s,a,x,y,id,count,mode='exact',target=0){
 }
 /** Cancel an outstanding order owned by the requesting actor. */
 function cancel(a,id){const i=orders(a).findIndex(j=>j.id===id);if(i<0)return 'Nie ma takiego zlecenia.';a.production.splice(i,1);return '';}
-/** Advance FIFO, pausing away from a station or when materials become unavailable. */
+/** Advance FIFO, while the world runs, even after leaving a built station. */
 function advanceQueue(G,s,a,dt){
  const j=orders(a)[0];if(!j)return;
  if(a.productionPaused){j.status='paused';return;}
  if(stationAt(G,s,j.x,j.y)!==j.station){cancel(a,j.id);return;}
- const error=validate(G,s,a,j.x,j.y,j.recipe,1,j.station);
+ const mode=G.cell(s,j.x,j.y).structure?BACKGROUND:null;
+ const error=validate(G,s,a,j.x,j.y,j.recipe,1,j.station,mode);
  if(error){j.status=error;return;}
  j.status='running';j.elapsed=Math.min(duration(j.recipe),j.elapsed+dt*workRate(a));
  if(j.elapsed+1e-8<duration(j.recipe))return;
- const result=process(G,s,a,j.x,j.y,j.recipe,1,j.station);
+ const result=process(G,s,a,j.x,j.y,j.recipe,1,j.station,mode);
  if(result){j.status=result;return;}
  j.left--;j.elapsed=0;if(!j.left)cancel(a,j.id);
 }
 
-const api={DISCIPLINES,GRADES,MEALS,CRAFT_PRICES,PERISHABLE,MOD_RECIPES,gradeKey,productInfo,familyKeys,itemCatalog,modRecipe,extendStation,initNeeds,specialize,qualityFor,outputBundle,recordPractice,freshnessOwner,syncFreshness,transferFresh,ageWorld,tickNeeds,workRate,drink,nourish,eatMeal,sellCraft,discardWaste,orders,duration,projected,queueMax,targetBatches,enqueue,cancel,advanceQueue,ITEMS,WEIGHTS,STATIONS,RECIPES,WOOD_RECIPES,LIMIT,stationAt,buildings,bundle,access,maxBatches,validate,process,woodError,woodProcess};
+const api={SLOT_COUNT,STACK_SIZE,slots,canDeposit,take,DISCIPLINES,GRADES,MEALS,CRAFT_PRICES,PERISHABLE,MOD_RECIPES,gradeKey,productInfo,familyKeys,itemCatalog,modRecipe,extendStation,initNeeds,specialize,qualityFor,outputBundle,recordPractice,freshnessOwner,syncFreshness,transferFresh,ageWorld,tickNeeds,workRate,drink,nourish,eatMeal,sellCraft,discardWaste,orders,duration,projected,queueMax,targetBatches,enqueue,cancel,advanceQueue,ITEMS,WEIGHTS,STATIONS,RECIPES,WOOD_RECIPES,LIMIT,stationAt,buildings,bundle,access,maxBatches,validate,process,woodError,woodProcess};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Processing=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

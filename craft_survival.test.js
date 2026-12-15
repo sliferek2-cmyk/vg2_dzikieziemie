@@ -16,6 +16,7 @@ function order(s,a,id,count=1,mode='exact',target=0){
 function finish(s,a){
  for(let i=0;i<500&&R.orders(a).length;i++)G.tick(s,.5);
  assert.equal(R.orders(a).length,0,'production did not finish');
+ assert.equal(G.command(s,a.id,{type:'production-take',...T}),'');
 }
 /** Complete a recipe at its permitted station. */
 function craft(s,a,station,id,count=1){
@@ -53,7 +54,7 @@ test('all 19 new recipes execute exactly one timed transaction through the engin
   for(let i=0;i<R.duration(id)*2-1;i++)G.tick(s,.5);
   for(const [k,n] of Object.entries(r.input))assert.equal(a.pack[k],n,id+' input before completion');
   for(const k of Object.keys(r.output))assert.equal(a.pack[k],0,id+' output before completion');
-  G.tick(s,.5);
+  G.tick(s,.5);finish(s,a);
   for(const k of Object.keys(r.input))assert.equal(a.pack[k],0,id+' input');
   for(const [k,n] of Object.entries(r.output))assert.equal(a.pack[k],n,id+' output');
   assert.equal(R.orders(a).length,0,id);assert.equal(a.practice[r.discipline],1,id);
@@ -97,7 +98,7 @@ test('queue reservation, pause, cancellation, range, wrong station and instant c
  assert.match(G.command(s,a.id,{type:'wood-process',...cmd}),/Nieprawidłowa/);
  assert.equal(order(s,a,'clean-fiber'),'');assert.notEqual(order(s,a,'clean-fiber'),'');
  assert.equal(G.command(s,a.id,{type:'production-pause',paused:true}),'');G.tick(s,.5);assert.equal(R.orders(a)[0].elapsed,0);
- assert.equal(G.command(s,a.id,{type:'production-pause',paused:false}),'');a.x=15;G.tick(s,.5);assert.equal(R.orders(a)[0].elapsed,0);a.x=17;
+ assert.equal(G.command(s,a.id,{type:'production-pause',paused:false}),'');a.x=15;G.tick(s,.5);assert.equal(R.orders(a)[0].elapsed,.5);a.x=17;
  assert.equal(G.command(s,a.id,{type:'production-cancel',id:R.orders(a)[0].id}),'');
  assert.equal(a.pack.fiber,4);assert.equal(a.pack.prepared_fiber,0);assert.notEqual(order(s,a,'fire-brick'),'');
 });
@@ -179,6 +180,12 @@ test('E2E HTTP LAN: client cannot forge quality, duplicate water, or bypass a ti
   assert.equal((await request(base,'/api/action',payload,x.token)).status,200);
   assert.equal((await request(base,'/api/action',payload,x.token)).status,400);
   finish(s,a);assert.equal(a.pack.rope,1);assert.equal(a.pack.rope_q2,0);assert.equal(b.pack.rope,0);
+  a.pack.thread=3;
+  assert.equal((await request(base,'/api/action',payload,x.token)).status,200);
+  for(let i=0;i<50&&R.orders(a).length;i++)G.tick(s,.5);
+  const claims=await Promise.all([x,y].map(player=>request(base,'/api/action',{type:'production-take',...T,item:'rope'},player.token)));
+  assert.deepEqual(claims.map(r=>r.status).sort(),[200,400]);
+  assert.equal(a.pack.rope+b.pack.rope,2);
   a.pack.clean_water=1;a.thirst=30;
   assert.equal((await request(base,'/api/action',{type:'drink',item:'clean_water'},y.token)).status,400);
   assert.equal((await request(base,'/api/action',{type:'drink',item:'clean_water'},x.token)).status,200);

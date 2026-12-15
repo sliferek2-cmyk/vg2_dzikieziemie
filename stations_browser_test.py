@@ -50,6 +50,10 @@ with sync_playwright() as pw:
             p.click('[data-p-action=pen-interact]')
             assert p.evaluate('G.cell(state,17,14).pen.feed')>0
         if output:
+            p.evaluate('refreshProcessing()')
+            assert p.locator('.proc-output>div>*').count()==10
+            assert p.evaluate('k=>me().pack[k]',output)==before
+            p.click('[data-p-action=take][data-item="'+output+'"]')
             assert p.evaluate('k=>me().pack[k]',output)>before
         p.keyboard.press('Escape')
         print('PASS',kind,flush=True)

@@ -254,7 +254,7 @@ function build(s,a,x,y,id,rot=0){
  const def=BUILD[id];if(!actorSpend(s,a,E.cost(s,id,def.cost)))return 'Brak surowców w ekwipunku.';
  const e=editCell(s,x,y);e[def.layer]=def.layer==='structure'?id:true;if(def.layer==='structure')e.rot=rot%2;if(id==='storage'&&survival(s)){e.inventory=L.empty();syncStock(s);}if(id==='pen')e.pen={feed:survival(s)?0:55,progress:0,eggs:0};gain(a,'build',5);log(s,`${a.name}: ${def.name} — zbudowano.`);return '';}
 /** Remove the topmost built layer and refund part of its material cost. */
-function demolish(s,a,x,y){const c=cell(s,x,y);const id=c.roof?'roof':c.structure|| (c.floor?'floor':null);if(!id)return 'Brak konstrukcji.';const d=BUILD[id];const refund=Object.fromEntries(Object.entries(E.cost(s,id,d.cost)).map(([k,v])=>[k,a.talents.build?Math.ceil(v/2):Math.floor(v/2)]));if(survival(s)){if(id==='storage'&&L.weight(c.inventory)>0)return 'Opróżnij magazyn przed rozbiórką.';if(id==='bed'&&(c.trainee||Object.values(s.npcs).some(n=>n.home?.x===x&&n.home?.y===y)))return 'To posłanie jest zajęte.';if(!canCarry(s,a,{items:refund}))return 'Za mało miejsca na odzyskane materiały.';}delete c[d.layer];if(d.layer==='structure'){delete c.crop;delete c.pen;delete c.rot;delete c.soilBonus;}if(survival(s)){if(id==='storage')delete c.inventory;receive(s,a,{items:refund});syncStock(s);}else for(const [k,v] of Object.entries(E.cost(s,id,d.cost)))s.stock[k]+=Math.floor(v/2);log(s,`${a.name}: rozebrano ${d.name.toLowerCase()}.`);return '';}
+function demolish(s,a,x,y){const c=cell(s,x,y);const id=c.roof?'roof':c.structure|| (c.floor?'floor':null);if(!id)return 'Brak konstrukcji.';if(id===c.structure&&R.slots(c.products).length)return 'Odbierz produkty przed rozbiórką.';const d=BUILD[id];const refund=Object.fromEntries(Object.entries(E.cost(s,id,d.cost)).map(([k,v])=>[k,a.talents.build?Math.ceil(v/2):Math.floor(v/2)]));if(survival(s)){if(id==='storage'&&L.weight(c.inventory)>0)return 'Opróżnij magazyn przed rozbiórką.';if(id==='bed'&&(c.trainee||Object.values(s.npcs).some(n=>n.home?.x===x&&n.home?.y===y)))return 'To posłanie jest zajęte.';if(!canCarry(s,a,{items:refund}))return 'Za mało miejsca na odzyskane materiały.';}delete c[d.layer];if(d.layer==='structure'){delete c.crop;delete c.pen;delete c.rot;delete c.soilBonus;}if(survival(s)){if(id==='storage')delete c.inventory;receive(s,a,{items:refund});syncStock(s);}else for(const [k,v] of Object.entries(E.cost(s,id,d.cost)))s.stock[k]+=Math.floor(v/2);log(s,`${a.name}: rozebrano ${d.name.toLowerCase()}.`);return '';}
 /** Plant a selected species in a prepared field. */
 function plant(s,a,c,x,y,type){if(c.structure!=='field'||c.crop)return 'Wybierz puste pole.';if(!Object.hasOwn(CROPS,type))return 'Nieznana roślina.';if(!actorSpend(s,a,{seed:1}))return 'Brak nasion.';c.crop=makeCrop(type,x,y);c.crop.soil=clamp(c.crop.soil+(c.soilBonus||0),0,100);gain(a,'farm',3);return '';}
 /** Irrigate using water drawn from a nearby constructed well. */
@@ -411,10 +411,13 @@ function perform(s,a,cmd){
  }
  const {x,y}=cmd,c=cell(s,x,y);switch(cmd.mode){case'tool':{const err=useTool(s,a,x,y,cmd.item);if(!err&&!['axe','pick'].includes(cmd.item))markSwing(s,a,x,y,cmd.item);return err;}case'build':return build(s,a,x,y,cmd.item,cmd.rot);case'demolish':return demolish(s,a,x,y);case'plant':return plant(s,a,c,x,y,cmd.item);case'water':return useTool(s,a,x,y,'bucket');case'interact':{let p;if(survival(s)){if(c.wanderer)return capture(s,a,c,x,y);if(c.structure==='bed'&&a.escort)return beginTraining(s,a,c,x,y);if(c.structure==='storage')return ''; }if(rockOccupied(c)){if(rockStage(c.node)==='rubble'&&!canCarry(s,a,{kind:'stone',amount:c.node.fragments.length+Number(!!a.talents.mine)}))return 'Ekwipunek pełny — odłamki pozostają na ziemi.';p=takeRockLoot(s,a,c);if(!p)return rockStage(c.node)==='breaking'?'Odłamki jeszcze spadają.':'Użyj kilofa, aby rozbić skałę.';receive(s,a,p);log(s,`${a.name}: zebrano ${p.amount} kamienia.`);return '';}if(treeOccupied(c)){if(!canCarry(s,a,{items:c.node.loot||{}}))return 'Ekwipunek pełny — materiały pozostają na ziemi.';p=takeTreeLoot(s,a,c);if(!p)return treeStage(c.node)==='falling'?'Drzewo jeszcze upada.':'Użyj siekiery, aby pozyskać surowce.';receive(s,a,p);log(s,`${a.name}: zebrano ${Object.entries(p.items).map(([k,v])=>v+' '+RES[k].toLowerCase()).join(', ')}.`);return '';}if(c.node?.amount>0){if(c.node.type==='tree'||c.node.type==='rock')return 'Użyj odpowiedniego narzędzia: siekiery lub kilofa.';if(survival(s)){const nextSkill=clamp(Math.floor(Math.sqrt((a.skills.gather||0)+4)*6),0,100),items={fiber:3+Number(!!a.talents.gather)+Math.floor(nextSkill/35),food:2,seed:1};if(!canCarry(s,a,{items}))return 'Ekwipunek pełny.';gather(s,a,c);receive(s,a,{items});return '';}p=gather(s,a,c);deposit(s,p);return '';}if(c.crop){p=reap(s,a,c);if(!p)return c.crop?.progress>=.99999?'Ekwipunek pełny.':'Roślina jeszcze rośnie.';receive(s,a,p);log(s,`${a.name}: zbiory ${p.amount} (${QUAL[p.grade].toLowerCase()}).`);return '';}if(c.pen){if(c.pen.eggs){if(!receive(s,a,{kind:'egg',amount:c.pen.eggs}))return 'Ekwipunek pełny.';c.pen.eggs=0;gain(a,'herd',4);return '';}if(actorSpend(s,a,{food:1})){c.pen.feed=clamp(c.pen.feed+(a.talents.herd?60:50),0,100);gain(a,'herd',3);return '';}return 'Brak karmy.';}if(c.wanderer)return enlist(s,c);if(c.structure==='workshop'){if(s.orders>=20)return 'Kolejka pełna.';s.orders++;return '';}return '';}default:return 'Nieznana czynność.';}}
 /** Validate commands at the authority boundary, including roles and resource amounts. */
-function craftNearby(s,a){
- if(!targets(s,c=>c.structure==='workshop').some(t=>dist(a,t)<=1.05))return 'Podejdź do warsztatu.';
+function craftNearby(s,a,cmd){
+ const t=cmd.x===undefined?targets(s,c=>c.structure==='workshop').find(t=>dist(a,t)<=1.01):cmd;
+ if(!t)return 'Podejdź do warsztatu.';
+ const c=cell(s,t.x,t.y);
+ if(!R.canDeposit(c,{tool:1}))return 'Odbierz produkty z warsztatu.';
  if(!actorSpend(s,a,{wood:a.talents.craft?2:3,stone:2}))return 'Brak drewna lub kamienia.';
- carried(s,a).tool++;gain(a,'craft',5);
+ L.add(c.products??={},{tool:1},Infinity);gain(a,'craft',5);
 
  log(s,a.name+' wykonuje narzędzie.');return '';
 }
@@ -427,7 +430,8 @@ function command(s,id,cmd){const a=s.players[id];if(!a||!cmd||typeof cmd!=='obje
   case 'eat-item':error=R.eatMeal(api,s,a,cmd.item);break;
   case 'sell-crafted':error=R.sellCraft(api,s,a,cmd.item);break;
   case 'discard-spoiled':error=R.discardWaste(api,s,a);break;
-  case 'production-add':error=R.enqueue(api,s,a,cmd.x,cmd.y,cmd.recipe,cmd.count,cmd.mode,cmd.target);break;
+  case 'production-take':error=R.take(api,s,a,cmd.x,cmd.y,cmd.item,cmd.count);break;
+ case 'production-add':error=R.enqueue(api,s,a,cmd.x,cmd.y,cmd.recipe,cmd.count,cmd.mode,cmd.target);break;
  case 'production-cancel':error=R.cancel(a,cmd.id);break;
  case 'production-pause':if(typeof cmd.paused!=='boolean')error='Nieprawidłowy stan.';else a.productionPaused=cmd.paused;break;
  case 'process-resource':if(cmd.recipe==='catch-fish'||Object.hasOwn(R.MOD_RECIPES,cmd.recipe)){error='Ta receptura wymaga kolejki produkcji.';break;}error=R.process(api,s,a,cmd.x,cmd.y,cmd.recipe,cmd.count);break;
@@ -438,7 +442,7 @@ function command(s,id,cmd){const a=s.players[id];if(!a||!cmd||typeof cmd!=='obje
    const denied=R.access(api,s,a,cmd.x,cmd.y,'workshop');
    if(denied)return denied;
   }
-  return craftNearby(s,a);
+  return craftNearby(s,a,cmd);
  case 'gear':{
   const next=(a.gear||0)+1;
   if(next>3||level(a.xp)<next*2)return 'Zbyt niski poziom lub osiągnięto najwyższą jakość.';

@@ -71,7 +71,7 @@ async function joinOnline(){try{const d=await api('/api/join',{name:$('name').va
 /** Poll server state; don't advance a duplicate client simulation. */
 async function poll(){if(!joined||!online||requestBusy||processingBusy)return;requestBusy=true;try{const snapshot=await api('/api/state');if(!processingBusy)state=snapshot;}catch(e){notice(e.message,true);}finally{requestBusy=false;}}
 /** Dispatch an action to the same authority in local and multiplayer modes. */
-async function send(cmd){if(!me())return;try{if(online){await api('/api/action',cmd);if(['act','move','make','craftNearby','transfer','process-resource','wood-process','production-add','production-cancel','production-pause','harvest-meat','specialize','drink','eat-item','sell-crafted','discard-spoiled'].includes(cmd.type))state=await api('/api/state');}else {const err=G.command(state,playerId,cmd);if(err)throw Error(err);if(cmd.type!=='move')view.dirty=true;}if(cmd.type==='act'&&cmd.mode==='build'){
+async function send(cmd){if(!me())return;try{if(online){await api('/api/action',cmd);if(['act','move','make','craftNearby','transfer','process-resource','wood-process','production-take','production-add','production-cancel','production-pause','harvest-meat','specialize','drink','eat-item','sell-crafted','discard-spoiled'].includes(cmd.type))state=await api('/api/state');}else {const err=G.command(state,playerId,cmd);if(err)throw Error(err);if(cmd.type!=='move')view.dirty=true;}if(cmd.type==='act'&&cmd.mode==='build'){
   const station=G.Processing.stationAt(G,state,cmd.x,cmd.y);
   if(station&&cmd.item===G.cell(state,cmd.x,cmd.y).structure){
    preferredStation={x:cmd.x,y:cmd.y};

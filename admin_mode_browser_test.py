@@ -102,10 +102,18 @@ def run():
         page.evaluate('G.tick(state,.5);refresh(true)')
         assert page.evaluate('[me().pack.wood,me().pack.plank]') == [997, 1000]
         page.evaluate('for(let i=0;i<3;i++)G.tick(state,.5);refresh(true)')
+        page.evaluate("refreshProcessing()")
+        take = modal.locator("button[data-p-action=take]:not([data-item])")
+        if take.count() and take.is_enabled():
+            take.click()
         assert page.evaluate('[me().pack.wood,me().pack.plank]') == [996, 1003]
         modal.locator('button[data-p-action=make][data-recipe=twist-rope][data-count="1"]').first.click()
         page.wait_for_function('!processingBusy&&G.Processing.orders(me()).length===1', polling=100, timeout=60000)
         page.evaluate('for(let i=0;i<100&&G.Processing.orders(me()).length;i++)G.tick(state,.5);refresh(true)')
+        page.evaluate("refreshProcessing()")
+        take = modal.locator("button[data-p-action=take]:not([data-item])")
+        if take.count() and take.is_enabled():
+            take.click()
         assert page.evaluate('me().pack.rope===1000+G.Processing.RECIPES["twist-rope"].output.rope&&me().pack.thread===1000-G.Processing.RECIPES["twist-rope"].input.thread&&me().practice.textiles===1')
         page.keyboard.press('Escape')
         build(page, 'stonewall', 18, 13, grid=True)

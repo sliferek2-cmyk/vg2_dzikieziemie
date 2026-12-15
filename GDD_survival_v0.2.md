@@ -209,7 +209,7 @@ Budowniczy opłaca etap z osobistego plecaka. Dolinę Echa oddziela urwisko. Por
 Wszystkie stanowiska są fizyczne, nie są dostępne zdalnie. Wyprawa zachowuje pusty start i rzeczywiste złoża. Nowe identyfikatory: woodtable, stonetable, furnace, waterfilter; przedmioty branch, plank, firewood, stoneblock, gravel, slab, copper_ingot, iron_ingot, raw_water, clean_water. Woda jest liczona w porcjach po 1 l (3 porcje wiadra); napełnianie i podlewanie korzystają z istniejącego stanu a.bucket. Komenda process-resource przyjmuje x,y,recipe,count (1–100), waliduje stanowisko, sąsiedztwo, region, przepis, narzędzie, surowce i masę po transakcji. Stara komenda wood-process pozostaje zgodna. Wynik trafia do osobistego plecaka; w demo do wspólnych zapasów. Receptury i koszty opisano w README. UI wzorowane na drewniano-pergaminowej wizualizacji właściciela, bez nowych zależności i bez wstawiania płaskiej makiety zamiast działającego interfejsu. Pakiet Electron musi zawierać processing.js. Parametry i natychmiastowość do balansu; bez nowych mechanik pragnienia, spalania w ognisku ani pracy NPC przy stanowiskach.
 
 ### Produkcja czasowa
-Kolejka FIFO gracza, maksymalnie 20 zleceń, jedna aktywna partia, pauza poza stanowiskiem, anulowanie bez zużycia nieukończonych partii. Produkty spożywcze: ryba, mięso, filety, porcje, suszone rośliny, mąka i żywność. Połów 8 s, odnowienie mięsa z zagrody 45 s. Parametry prototypowe.
+Kolejka FIFO gracza, maksymalnie 20 zleceń, jedna aktywna partia, praca po odejściu od stanowiska, anulowanie bez zużycia nieukończonych partii. Produkty spożywcze: ryba, mięso, filety, porcje, suszone rośliny, mąka i żywność. Połów 8 s, odnowienie mięsa z zagrody 45 s. Parametry prototypowe.
 
 ## HUD survivalowy — wydanie 0.10.1
 
@@ -262,9 +262,9 @@ Kliknij teren, aby przejąć mysz. W pierwszej osobie rozglądaj się swobodnie.
 
 Esc odwołuje budowę lub rozbiórkę, a kolejne naciśnięcie otwiera menu. Po postawieniu stanowiska w terenie gra kończy stawianie. Siatka admina pozostaje otwarta do wyjścia przez Esc lub użycia stanowiska.
 
-Stań na sąsiednim polu, bez skosu. E otwiera pobliskie stanowisko, F wskazane celownikiem. Jeśli w zasięgu jest kilka obiektów, przełączaj je w panelu. Stół drwala przetwarza drewno i włókna, stół kamieniarza kamień i glinę, piec wytapia metale i wypala ceramikę, filtr uzdatnia wodę, a stół żywności służy do przygotowania posiłków. Studnia napełnia wiadro, zagroda pozwala karmić zwierzęta i odbierać produkty. Warsztat wytwarza narzędzia dla osady i przyjmuje zlecenia dla mieszkańców.
+Podejdź do stanowiska. E otwiera pobliskie stanowisko, F wskazane celownikiem. Jeśli w zasięgu jest kilka obiektów, przełączaj je w panelu. Stół drwala przetwarza drewno i włókna, stół kamieniarza kamień i glinę, piec wytapia metale i wypala ceramikę, filtr uzdatnia wodę, a stół żywności służy do przygotowania posiłków. Studnia napełnia wiadro, zagroda pozwala karmić zwierzęta i odbierać produkty. Warsztat wytwarza narzędzia dla osady i przyjmuje zlecenia dla mieszkańców.
 
-Składniki trzymaj w plecaku. Produkcja w kolejce wymaga obecności przy właściwym stanowisku. Po oddaleniu wróć na miejsce wskazane przy pierwszym zleceniu. Gotowe produkty trafiają do ekwipunku. Proste narzędzia osobiste nadal można wykonać na początku wyprawy.
+Składniki trzymaj w plecaku. Po odejściu produkcja trwa, dopóki działa symulacja. Każde stanowisko ma 10 miejsc po 100 sztuk. Typy i klasy jakości zajmują osobne stosy. Brak miejsca wstrzymuje partię bez pobierania składników. Przy stanowisku naciśnij E i kliknij stos lub „Odbierz wszystko”. Nadwyżka zostaje na miejscu. W LAN odbierać może każdy gracz w zasięgu. Proste narzędzia osobiste nadal można wykonać na początku wyprawy.
 
 0.13.0 • Swobodne poruszanie się
 

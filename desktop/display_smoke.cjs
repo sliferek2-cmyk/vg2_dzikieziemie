@@ -75,6 +75,8 @@ app.on('browser-window-created',(_,win)=>{
    await run("document.querySelector('[data-p-action=target][data-recipe=boards]').click();true");
    await wait("!!$('stationAmount')?.open");
    await run("$('stationAmount').querySelector('input').value=me().pack.plank+3;$('stationAmount').querySelector('button').click();true");
+   await wait("G.cell(state,17,14).products?.plank===3 && me().pack.plank===1000");
+   await run("refreshProcessing();document.querySelector('[data-p-action=take][data-item=plank]').click();true");
    await wait("me().pack.plank===1003");
    key('Escape');await wait("!processingTarget&&!Field.active()");
    console.log('PASS Escape while captured, station shortcut, desktop target order and output');app.exit(0);

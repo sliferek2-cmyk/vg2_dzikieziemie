@@ -54,6 +54,10 @@ def run():
         def finish_queue():
             """Advance the real simulation in bounded half-second steps."""
             page.evaluate("""()=>{for(let i=0;i<200&&G.Processing.orders(me()).length;i++)G.tick(state,.5);refresh(true)}""")
+            page.evaluate("refreshProcessing()")
+            take = modal.locator("button[data-p-action=take]:not([data-item])")
+            if take.count() and take.is_enabled():
+                take.click()
             assert page.evaluate('G.Processing.orders(me()).length') == 0
 
         def craft(recipe, count=1):
