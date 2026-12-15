@@ -35,6 +35,26 @@ def run():
             frames.append(canvas.evaluate("(c)=>c.toDataURL()"))
             page.screenshot(path=str(OUTPUT/f"body-{name}.png"))
         assert len(set(frames))==4
+        # Measure actual landmarks from the same functions that render the player's limbs.
+        proportions = page.evaluate("""()=>{
+          const L=HUMAN_LIMBS,dist=(a,b)=>Math.hypot(...V.sub(a,b)),checks=[];
+          for(let body=0;body<4;body++)for(const side of [-1,1])for(const bend of [0,.5,1])for(const step of [-L.stride,0,L.stride]){
+            const b=humanBuild(body),leg=humanLegPose(side,b,bend,0,step);
+            checks.push(Math.abs(dist(leg.start,leg.joint)-L.thigh),Math.abs(dist(leg.joint,leg.end)-L.shin));
+            for(const phase of [undefined,.5]){
+              const arm=humanArmPose(side,b,step,'pick',phase);
+              checks.push(Math.abs(dist(arm.start,arm.joint)-L.upperArm),Math.abs(dist(arm.joint,arm.end)-L.forearm));
+            }
+          }
+          return {error:Math.max(...checks),count:checks.length,hip:L.hip,hem:humanTorsoRows(humanBuild(0))[0][0]};
+        }""")
+        assert proportions["error"]<1e-8 and proportions["count"]>=400,proportions
+        assert proportions["hip"]>.50 and proportions["hem"]>.45,proportions
+        page.locator('select[aria-label="Budowa ciała"]').select_option(index=0)
+        page.locator("#creatorProfile").click()
+        page.screenshot(path=str(OUTPUT/"body-profile.png"))
+        page.locator("#creatorFront").click()
+        print("PASS: fixed anatomical limb lengths during gait and crouch",proportions,flush=True)
         page.locator('select[aria-label="Budowa ciała"]').select_option(index=2)
         page.locator("#creatorFace").click()
         page.screenshot(path=str(OUTPUT/"face.png"))

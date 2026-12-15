@@ -43,3 +43,23 @@ test('static and idle geometry caches reuse local meshes; rendering never mutate
  const r=run('(()=>{const a={x:17,y:13,look:{body:2,style:1}},before=JSON.stringify(a),m=new NativeMesh();nativeHuman(m,a,0,0,null,true);const s=HUMAN_STATIC_CACHE.size,p=HUMAN_POSE_CACHE.size;nativeHuman(new NativeMesh(),a,1,0,null,true);return [JSON.stringify(a)===before,s===HUMAN_STATIC_CACHE.size,p===HUMAN_POSE_CACHE.size,s<=16,p<=16]})()');
  assert.deepEqual(r,[true,true,true,true,true]);
 });
+
+
+test('fixed-length two-bone solution handles reachable, overextended and coincident targets',()=>{
+ const r=run('(()=>{const l=(a,b)=>Math.hypot(...V.sub(a,b));return [[0,.5,.1],[0,2,0],[0,0,0],[.4,0,0]].map(t=>{const c=humanJoint([0,0,0],t,.31,.29,[0,0,1]);return {a:l(c.start,c.joint),b:l(c.joint,c.end),finite:[...c.joint,...c.end].every(Number.isFinite)}})})()');
+ assert(r.every(v=>v.finite&&Math.abs(v.a-.31)<1e-9&&Math.abs(v.b-.29)<1e-9));
+});
+test('limb basis and sampled chain retain orientation and exact landmark positions',()=>{
+ const r=run('(()=>{const a=humanLimbBasis([.2,.7,-.5]),dot=(v,w)=>v.reduce((s,n,i)=>s+n*w[i],0),c=humanJoint([0,.7,0],[.1,.4,.03],.164,.149,[1,0,-1]);return {unit:a.every(v=>Math.abs(Math.hypot(...v)-1)<1e-9),orthogonal:Math.abs(dot(a[0],a[1]))+Math.abs(dot(a[1],a[2]))+Math.abs(dot(a[2],a[0])),points:[humanChainPoint(c,0),humanChainPoint(c,.5),humanChainPoint(c,1)],expected:[c.end,c.joint,c.start]}})()');
+ assert(r.unit&&r.orthogonal<1e-9);
+ assert.deepEqual(r.points,r.expected);
+});
+test('hips and belt produce longer adult legs; arm/leg lengths stay fixed across all builds and motion',()=>{
+ const r=run('(()=>{const L=HUMAN_LIMBS,out=[],dist=(a,b)=>Math.hypot(...V.sub(a,b));for(let i=0;i<4;i++){const b=humanBuild(i);for(const side of [-1,1])for(const bend of [0,.5,1])for(const air of [0,1])for(const step of [-L.stride,0,L.stride]){const leg=humanLegPose(side,b,bend,air,step);const k=side*step*(1-bend*.65)-.055*air,expected=L.ankle+.225*bend+Math.max(0,k)*.19+.052*air*(1-bend);out.push(Math.abs(dist(leg.start,leg.joint)-L.thigh),Math.abs(dist(leg.joint,leg.end)-L.shin),Math.abs(leg.end[1]-expected));for(const phase of [undefined,0,.25,.5,.75,1]){const arm=humanArmPose(side,b,step,"pick",phase);out.push(Math.abs(dist(arm.start,arm.joint)-L.upperArm),Math.abs(dist(arm.joint,arm.end)-L.forearm));}}}const idle=humanLegPose(1,humanBuild(0),0,0,0);return {error:Math.max(...out),count:out.length,hip:L.hip,hem:humanTorsoRows(humanBuild(0))[0][0],knee:idle.joint,ankle:idle.end}})()');
+ assert(r.count>1000&&r.error<1e-8);
+ assert(r.hip>.50&&r.hem>.45&&r.knee[1]>.26&&r.knee[1]<.30&&r.knee[2]<.032);
+});
+test('swept limbs produce finite unit normals; palm grip follows the wrist in rest and swing',()=>{
+ const r=run('(()=>{const b=humanBuild(0),skin=rgb("d99b75"),out=[];for(const phase of [undefined,.5]){const chain=humanArmPose(1,b,0,"pick",phase),hand=new NativeMesh(),grip=humanHand(hand,chain,1,skin,1,false),arm=new NativeMesh(),actual=humanArm(arm,1,b,rgb("3b695b"),skin,rgb("453326"),0,"pick",phase,false),leg=new NativeMesh();humanLeg(leg,1,b,0,0,0,rgb("4e493d"),rgb("453326"),false);const mesh=new NativeMesh();humanLimb(mesh,chain,[[0,.02,.02],[.5,.025,.02],[1,.03,.03]],skin,12,8);out.push({grip:Math.hypot(...V.sub(grip,chain.end)),same:Math.hypot(...V.sub(grip,actual)),tri:mesh.tags.length,valid:[hand,arm,leg,mesh].every(m=>m.a.length===m.tags.length*27&&m.a.every(Number.isFinite)&&m.tags.length>0&&m.a.filter((_,k)=>k%9===3).every((_,j)=>Math.abs(Math.hypot(...m.a.slice(j*9+3,j*9+6))-1)<1e-8))});}return out})()');
+ assert(r.every(v=>v.valid&&v.tri===192&&v.grip>.030&&v.grip<.032&&v.same<1e-9));
+});

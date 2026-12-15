@@ -182,7 +182,7 @@ function humanHead(m,look,skin,hair,detail){
 /** Tailored torso profile, flared hem and adult shoulder/waist proportions. */
 function humanTorsoRows(body){
  const S=body.shoulder,W=body.waist,H=body.hip,D=body.depth;
- return [[.398,0,0,.124*H,.078*D],[.440,0,0,.119*H,.072*D],[.485,0,0,.094*W,.061*D],[.535,0,0,.084*W,.057*D],[.594,0,0,.100*S,.063*D],[.650,0,0,.120*S,.070*D],[.691,0,0,.129*S,.064*D],[.723,0,-.004,.105*S,.055*D],[.750,0,-.002,.057,.041],[.763,0,0,.037,.032]];
+ return [[.453,0,0,.124*H,.083*D],[.482,0,0,.121*H,.075*D],[.515,0,0,.111*H,.068*D],[.556,0,0,.090*W,.058*D],[.610,0,0,.100*S,.063*D],[.661,0,0,.120*S,.070*D],[.697,0,0,.128*S,.064*D],[.729,0,-.004,.105*S,.055*D],[.750,0,-.002,.057,.041],[.763,0,0,.037,.032]];
 }
 /** Get a point on the tunic surface for attached belts, trim and shoulder straps. */
 function humanTorsoPoint(rows,y,a,offset=0){const [x,z,rx,rz]=humanProfile(rows,y);return [x+Math.sin(a)*(rx+offset),y,z+Math.cos(a)*(rz+offset)];}
@@ -201,41 +201,102 @@ function humanTorso(m,body,coat,skin,leather,player,detail){
  m.material=6;
  const collar=[.742,.751,.763].map(y=>{const [x,z,rx,rz]=humanProfile(rows,y);return [y,x,z,rx+.0025,rz+.0025];});
  humanLoft(m,collar,shade(coat,.78),N,8);
- const belt=[.450,.454,.477,.482].map((y,i)=>{const [x,z,rx,rz]=humanProfile(rows,y),d=i===0||i===3?.002:.004;return [y,x,z,rx+d,rz+d];});
+ const belt=[.525,.529,.548,.552].map((y,i)=>{const [x,z,rx,rz]=humanProfile(rows,y),d=i===0||i===3?.002:.004;return [y,x,z,rx+d,rz+d];});
  humanLoft(m,belt,leather,N,6);
- const buckle=humanTorsoPoint(rows,.466,0,.008);
+ const buckle=humanTorsoPoint(rows,.539,0,.008);
  m.material=10;m.box(...buckle,.032,.024,.009,rgb('a49b7b'));m.material=6;m.box(buckle[0],buckle[1],buckle[2]+.005,.020,.014,.004,leather);
- humanTrim(m,rows,.486,.749,0,0,.0025,shade(coat,.78));
- for(let j=0;j<5;j++){const p=humanTorsoPoint(rows,.515+j*.040,0,.003);m.blob(...p,.004,.004,.0025,rgb('928365'),8,5);}
+ humanTrim(m,rows,.557,.749,0,0,.0025,shade(coat,.78));
+ for(let j=0;j<5;j++){const p=humanTorsoPoint(rows,.569+j*.032,0,.003);m.blob(...p,.004,.004,.0025,rgb('928365'),8,5);}
  if(player){
-  m.material=4;m.blob(0,.573,-.092*D,.086*S,.121,.054,leather,detail?24:14,detail?16:9);
+  m.material=4;m.blob(0,.604,-.092*D,.086*S,.108,.054,leather,detail?24:14,detail?16:9);
   m.material=6;
-  for(const i of [-1,1]){humanTrim(m,rows,.485,.718,i*.76,i*.85,.0055,leather);humanTrim(m,rows,.718,.752,i*.85,i*1.7,.0055,leather);}
+  for(const i of [-1,1]){humanTrim(m,rows,.555,.718,i*.76,i*.85,.0055,leather);humanTrim(m,rows,.718,.752,i*.85,i*1.7,.0055,leather);}
  }
 }
-/** Build articulated legs, trousers and boots with smooth knee-to-ankle transitions. */
-function humanLeg(m,i,body,bend,air,step,pants,leather,detail){
- const h=.225*bend+.055*air*(1-bend),k=i*step*(1-bend*.6)-.06*air,x=i*.064*body.hip,L=body.limb,N=detail?22:10;
- m.material=6;
- humanLoft(m,[[.085+h,x,k,.032*L,.033*L],[.145+h*.82,x,k,.037*L,.037*L],[.240+h*.50,x,k*.58+.13*bend+.09*air,.042*L,.043*L],[.322+h*.20,x,k*.20+.052*bend,.054*L,.051*L],[.407,x*.89,0,.051*L,.050*L],[.449,x*.85,0,.046*L,.044*L]],pants,N,detail?23:10);
- humanLoft(m,[[.007+h,x,k+.028,.035*L,.067],[.020+h,x,k+.028,.041*L,.074],[.051+h,x,k+.024,.043*L,.073],[.079+h,x,k+.010,.037*L,.056],[.120+h*.92,x,k,.035*L,.040],[.157+h*.77,x,k,.038*L,.039]],leather,N,detail?19:8);
- humanLoft(m,[[.010+h,x,k+.028,.041*L,.074],[.022+h,x,k+.028,.042*L,.075]],rgb('302923'),N,3);
- humanLoft(m,[[.137+h*.81,x,k,.039*L,.041],[.149+h*.79,x,k,.041*L,.042],[.157+h*.77,x,k,.038*L,.039]],shade(leather,.75),N,3);
+/** Anatomical landmarks in the unchanged .96-unit standing height. */
+const HUMAN_LIMBS=Object.freeze({hip:.507,ankle:.052,thigh:.231,shin:.226,shoulder:.704,upperArm:.164,forearm:.149,wrist:.400,hand:.078,stride:.076});
+/** Solve a two-bone chain with fixed lengths and a preferred bend direction. */
+function humanJoint(start,target,upper,lower,hint){
+ const delta=V.sub(target,start),distance=Math.hypot(...delta),axis=distance>1e-8?V.mul(delta,1/distance):[0,-1,0];
+ const d=Math.max(Math.abs(upper-lower)+.0001,Math.min(upper+lower-.0001,distance));
+ const end=V.add(start,V.mul(axis,d)),along=(upper*upper-lower*lower+d*d)/(2*d);
+ const radial=V.sub(hint,V.mul(axis,hint[0]*axis[0]+hint[1]*axis[1]+hint[2]*axis[2]));
+ const bend=Math.hypot(...radial)>1e-7?V.unit(radial):V.unit(V.cross(axis,Math.abs(axis[0])<.9?[1,0,0]:[0,0,1]));
+ const joint=V.add(V.add(start,V.mul(axis,along)),V.mul(bend,Math.sqrt(Math.max(0,upper*upper-along*along))));
+ return {start,joint,end};
 }
-/** Build an arm with a tapered sleeve, forearm and rounded hand; return the shared grip. */
-function humanArm(m,i,body,coat,skin,leather,step,tool,phase,detail){
- const active=i===1&&tool&&Number.isFinite(phase),raise=active?.135*Math.sin(Math.PI*phase):0,forward=active?.17*Math.sin(Math.PI*phase):0;
- const sx=i*.109*body.shoulder,ex=i*(.146*body.shoulder+.008),hx=i*(.153*body.shoulder+.010),L=body.limb,N=detail?22:10;
- const z=i===1&&tool?.014:i*step*.58,hand=[hx,.355+raise,z+.024+forward],ey=.516+raise*.55,ez=z+forward*.55;
- // A smooth forearm and sleeve join at the cuff, not at an exposed spherical joint.
- m.material=9;
- humanLoft(m,[[hand[1]+.014,hx,hand[2],.023*L,.023*L],[hand[1]+.049,hx,hand[2]-.005,.027*L,.027*L],[ey-.025,ex,ez,.033*L,.031*L],[ey+.025,ex,ez,.034*L,.033*L]],skin,N,detail?15:7);
+/** Compute an orthonormal cross section following the limb's local centerline. */
+function humanLimbBasis(up){
+ const axis=V.unit(up),reference=Math.abs(axis[0])<.95?[1,0,0]:[0,0,1];
+ const front=V.unit(V.cross(reference,axis));return [V.unit(V.cross(axis,front)),axis,front];
+}
+/** Interpolate a point along the two segments, distal to proximal. */
+function humanChainPoint(chain,t){
+ const lerp=(a,b,f)=>V.add(V.mul(a,1-f),V.mul(b,f));
+ return t<=.5?lerp(chain.end,chain.joint,t*2):lerp(chain.joint,chain.start,(t-.5)*2);
+}
+/** Sweep anatomical cross sections perpendicular to a smooth, articulated centerline. */
+function humanLimb(m,chain,profile,col,segments,rings){
+ const rows=profile.map(([t,rx,rz])=>[t,...humanChainPoint(chain,t),rx,rz]);
+ const lo=rows[0][0],hi=rows[rows.length-1][0];
+ humanSurface(m,(f,a)=>{
+  const t=lo+(hi-lo)*f,[x,y,z,rx,rz]=humanProfile(rows,t),e=.002;
+  const p=humanProfile(rows,Math.max(lo,t-e)),q=humanProfile(rows,Math.min(hi,t+e));
+  const [right,,front]=humanLimbBasis(V.sub(q.slice(0,3),p.slice(0,3)));
+  return V.add([x,y,z],V.add(V.mul(right,Math.sin(a)*rx),V.mul(front,Math.cos(a)*rz)));
+ },col,segments,rings);
+}
+/** Build a leg skeleton with a longer thigh, a defined knee and a stable ankle. */
+function humanLegPose(i,body,bend,air,step){
+ const L=HUMAN_LIMBS,k=Math.max(-L.stride,Math.min(L.stride,i*step))*(1-bend*.65)-.055*air;
+ const lift=Math.max(0,k)*.19+.052*air*(1-bend),x=i*.063*body.hip;
+ const hip=[x*.91,L.hip,0],y=L.ankle+.225*bend+lift;
+ // Keep the planted ankle at its target height even at the end of the stride.
+ const reach=Math.sqrt(Math.max(0,(L.thigh+L.shin-.0002)**2-(L.hip-y)**2-(x-hip[0])**2));
+ const ankle=[x,y,Math.max(-reach,Math.min(reach,k))];
+ return humanJoint(hip,ankle,L.thigh,L.shin,[0,0,1]);
+}
+/** Adult-proportioned trousers, tapered calves and shorter, narrower rounded boots. */
+function humanLeg(m,i,body,bend,air,step,pants,leather,detail){
+ const chain=humanLegPose(i,body,bend,air,step),[x,y,z]=chain.end,L=body.limb,N=detail?22:12;
  m.material=6;
- humanLoft(m,[[ey-.014,ex,ez,.035*L,.035*L],[ey+.020,ex,ez,.038*L,.038*L],[.619+raise*.15,i*.135*body.shoulder,z*.3,.046*L,.046*L],[.685,sx,0,.046*L,.045*L],[.709,sx-i*.011,0,.031*L,.032*L],[.725,i*.078*body.shoulder,0,.009,.009]],coat,N,detail?19:9);
- humanLoft(m,[[hand[1]+.012,hx,hand[2],.026*L,.027*L],[hand[1]+.020,hx,hand[2],.029*L,.029*L],[hand[1]+.040,hx,hand[2]-.003,.027*L,.028*L]],leather,N,5);
- m.material=9;m.blob(...hand,.025*L,.040,.023*L,skin,detail?22:14,detail?15:9);
- m.blob(hx-i*.020*L,hand[1]+.003,hand[2]+.012,.011,.022,.013,skin,12,8);
- return hand;
+ humanLimb(m,chain,[[0,.025*L,.027*L],[.12,.029*L,.032*L],[.28,.034*L,.040*L],[.47,.034*L,.035*L],[.56,.038*L,.040*L],[.76,.045*L,.049*L],[.91,.046*L,.046*L],[1,.041*L,.041*L]],pants,N,detail?26:14);
+ const boot=[[y-.046,x,z+.026,.030*L,.062],[y-.035,x,z+.027,.035*L,.069],[y-.010,x,z+.023,.037*L,.068],[y+.021,x,z+.009,.033*L,.048],[y+.040,x,z,.032*L,.034]];
+ humanLoft(m,boot,leather,N,detail?18:9);
+ humanLoft(m,[[y-.047,x,z+.026,.034*L,.067],[y-.036,x,z+.027,.036*L,.070]],rgb('302923'),N,3);
+ humanLimb(m,chain,[[.02,.031*L,.034*L],[.10,.033*L,.037*L],[.21,.037*L,.042*L]],leather,N,detail?10:5);
+ humanLimb(m,chain,[[.19,.037*L,.042*L],[.20,.039*L,.044*L],[.23,.039*L,.045*L],[.24,.037*L,.043*L]],shade(leather,.75),N,4);
+}
+/** Keep arm lengths constant while walking and swinging tools. */
+function humanArmPose(i,body,step,tool,phase){
+ const L=HUMAN_LIMBS,active=i===1&&tool&&Number.isFinite(phase),swing=active?Math.sin(Math.PI*phase):0;
+ const start=[i*.100*body.shoulder,L.shoulder,0];
+ const z=i===1&&tool?.016:i*step*.67;
+ const wrist=[i*(.145*body.shoulder+.008),L.wrist+.115*swing,z+.015+.145*swing];
+ return humanJoint(start,wrist,L.upperArm,L.forearm,[i*.44,0,-1]);
+}
+/** A proportionate palm with small fingers and a thumb; the grip shares its transform. */
+function humanHand(m,chain,i,skin,L,detail){
+ const wrist=chain.end,[right,up,front]=humanLimbBasis(V.sub(chain.joint,wrist));
+ const local=new NativeMesh();local.material=9;
+ humanLoft(local,[[-.055,0,.001,.013*L,.010*L],[-.043,0,0,.019*L,.014*L],[-.020,0,0,.020*L,.015*L],[-.004,0,0,.017*L,.016*L],[.014,0,0,.019*L,.019*L]],skin,detail?22:12,detail?14:7);
+ for(let f=0;f<4;f++){
+  const xx=(f-1.5)*.009*L,yy=-.051-(f===1||f===2?.003:0);
+  local.blob(xx,yy,.002,.0051*L,.020,.008*L,skin,detail?12:8,detail?9:5);
+ }
+ local.blob(-i*.018*L,-.024,.008,.008*L,.018,.009*L,skin,detail?14:9,detail?9:6);
+ appendBasis(m,local,wrist,right,up,front);
+ return V.add(V.add(wrist,V.mul(up,-.030)),V.mul(front,.006));
+}
+/** Anatomical shoulders, shorter sleeves, defined elbows and a tapered forearm. */
+function humanArm(m,i,body,coat,skin,leather,step,tool,phase,detail){
+ const chain=humanArmPose(i,body,step,tool,phase),L=body.limb,N=detail?22:12;
+ m.material=9;
+ humanLimb(m,chain,[[0,.018*L,.018*L],[.13,.021*L,.021*L],[.29,.026*L,.024*L],[.47,.026*L,.026*L],[.56,.030*L,.030*L]],skin,N,detail?16:9);
+ m.material=6;
+ humanLimb(m,chain,[[.54,.030*L,.030*L],[.61,.033*L,.033*L],[.79,.038*L,.038*L],[.91,.039*L,.038*L],[.96,.030*L,.030*L],[1,.018*L,.019*L]],coat,N,detail?16:9);
+ humanLimb(m,chain,[[.025,.020*L,.021*L],[.035,.022*L,.023*L],[.12,.022*L,.023*L],[.14,.021*L,.022*L]],leather,N,4);
+ return humanHand(m,chain,i,skin,L,detail);
 }
 /** Rescale tool geometry and its normals, preserving the original grip at local origin. */
 function humanToolScale(m,id){const scale=id==='pick'?[.46,.65,.70]:id==='bucket'?[.68,.68,.68]:[.67,.66,.72];for(let i=0;i<m.a.length;i+=9){for(let j=0;j<3;j++)m.a[i+j]*=scale[j];const n=V.unit([m.a[i+3]/scale[0],m.a[i+4]/scale[1],m.a[i+5]/scale[2]]);for(let j=0;j<3;j++)m.a[i+3+j]=n[j];}return m;}
@@ -268,7 +329,7 @@ function humanPoseMesh(look,body,coat,skin,pants,leather,bend,air,step,tool,phas
 }
 /** Shared procedural character for the creator, NPCs and all three game renderers. */
 function nativeHuman(m,a,angle,time,tool,player=false){
- const look=G.appearance(a.look),body=humanBuild(look.body),bend=G.clamp(a.bend||0,0,1),air=G.clamp((a.lift||0)*4,0,1),x=a.x,z=a.y,y=height(x,z)+(a.lift||0)-.225*bend,step=a.path?.length?Math.sin(time*10)*.105:0;
+ const look=G.appearance(a.look),body=humanBuild(look.body),bend=G.clamp(a.bend||0,0,1),air=G.clamp((a.lift||0)*4,0,1),x=a.x,z=a.y,y=height(x,z)+(a.lift||0)-.225*bend,step=a.path?.length?Math.sin(time*10)*HUMAN_LIMBS.stride:0;
  const coat=a.look?rgb(G.LOOK.coat[look.coat]):player?rgb('746048'):a.name==='Mira'?rgb('93684a'):rgb('64774d'),skin=a.look?rgb(G.LOOK.skin[look.skin]):rgb('be9576'),pants=rgb('4e493d'),leather=rgb('453326'),hair=a.look?rgb(G.LOOK.hair[look.hair]):rgb('3e2d24'),detail=!!a.preview;
  if(!a.look){look.style=a.name==='Mira'?2:0;look.beard=a.name==='Mira'?0:2;}
  humanCopy(m,humanStatic(look,body,coat,skin,leather,hair,player,detail),x,y,z,angle);
