@@ -1,0 +1,2 @@
+PASS: full-screen canvas, keyboard menus, blocked movement while open, build selection and real gathering notification
+PASS: real warehouse transfer in both directions, menu close, desktop and narrow layout, empty tool slots and no external requests

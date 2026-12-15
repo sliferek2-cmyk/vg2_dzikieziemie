@@ -196,3 +196,11 @@ Kontrakt rozgrywki:
 - napotkany NPC poza obozem → schwytanie → eskorta → przygotowane posłanie + 4 żywności z pobliskiego magazynu → 30 s przyuczenia → aktywny mieszkaniec z zawodem/predyspozycją;
 - w wersji 0.8 pojmanie następuje przez F; docelowo wymagane walka, obezwładnianie, kontrola eskorty i ucieczki; stawki, masy i czas przyuczenia podlegają balansowi; oddzielne frakcje i rozbudowana symulacja mieszkańców pozostają przyszłymi zadaniami.
 - Serwer autorytatywny zabezpiecza transfery oraz unikalność NPC. Zasady obowiązują offline i LAN. Współpraca z Codex: issue #1, osobne gałęzie i PR, integracja źródeł przed odtworzeniem HTML.
+
+
+## Aneks v0.9 — interfejs gracza
+
+- Priorytet: pełnoekranowa eksploracja; HUD z kompasem, minimapą, czasem/pogodą, poziomem, sytością i udźwigiem. Nie pokazywać wskaźników niepodłączonych do reguł gry.
+- Menu ekwipunku i magazynów na żądanie, ikony i liczby faktycznych przedmiotów, osobne pojemności i transfery z walidacją silnika. Narzędzia na pasku wynikają z posiadanych przedmiotów, bez zakładania darmowych narzędzi w docelowym pustym starcie.
+- Budowanie: wybudowane zaplecze warunkuje funkcje osady. Interfejs informuje o posiadanych i wymaganych składnikach, poziomie oraz braku materiałów; nie omija reguł 0.8.
+- Kontrakt integracyjny: `hud.js` / `hud.css`, `#panel`, `#side`, `#tabs`, `#hotbar`, `setPanel(open, tab)`, `renderSide(html)`; zachować istniejące identyfikatory i polecenia. Po połączeniu z kreatorem, ekspedycją oraz klimatem odtworzyć HTML i ponowić testy. Osobna gałąź i PR.

@@ -2,405 +2,471 @@ TAP version 13
 # Subtest: clamp, key, hash, inside, biome, water, distance
 ok 1 - clamp, key, hash, inside, biome, water, distance
   ---
-  duration_ms: 1.405607
+  duration_ms: 3.231136
   type: 'test'
   ...
 # Subtest: cell reads do not mutate, editCell persists, actors gain independent skills
 ok 2 - cell reads do not mutate, editCell persists, actors gain independent skills
   ---
-  duration_ms: 3.436191
+  duration_ms: 5.530858
   type: 'test'
   ...
 # Subtest: world creation, join identity and ten-player cap
 ok 3 - world creation, join identity and ten-player cap
   ---
-  duration_ms: 2.475677
+  duration_ms: 2.657271
   type: 'test'
   ...
 # Subtest: afford and spend are atomic; deposit keeps quality lots separate
 ok 4 - afford and spend are atomic; deposit keeps quality lots separate
   ---
-  duration_ms: 3.379915
+  duration_ms: 5.198951
   type: 'test'
   ...
 # Subtest: walkable, pathfind, route and movement respect obstacles
 ok 5 - walkable, pathfind, route and movement respect obstacles
   ---
-  duration_ms: 9.927755
+  duration_ms: 7.136982
   type: 'test'
   ...
 # Subtest: modular construction, prerequisite, atomic material costs and demolition
 ok 6 - modular construction, prerequisite, atomic material costs and demolition
   ---
-  duration_ms: 2.18028
+  duration_ms: 6.268812
   type: 'test'
   ...
 # Subtest: crop planting, watering, growth history, environmental suitability and harvest
 ok 7 - crop planting, watering, growth history, environmental suitability and harvest
   ---
-  duration_ms: 1.837691
+  duration_ms: 2.95459
   type: 'test'
   ...
 # Subtest: finite rock resource, regeneration and reachable selection
 ok 8 - finite rock resource, regeneration and reachable selection
   ---
-  duration_ms: 210.226948
+  duration_ms: 337.894434
   type: 'test'
   ...
 # Subtest: NPC assignment and completion: actual cargo, then delivery
 ok 9 - NPC assignment and completion: actual cargo, then delivery
   ---
-  duration_ms: 4.680103
+  duration_ms: 10.357964
   type: 'test'
   ...
 # Subtest: perform and command: position validated; pending build executes only upon arrival
 ok 10 - perform and command: position validated; pending build executes only upon arrival
   ---
-  duration_ms: 14.779739
+  duration_ms: 37.784469
   type: 'test'
   ...
 # Subtest: market price depends only on quality; talent changes watering, not sale
 ok 11 - market price depends only on quality; talent changes watering, not sale
   ---
-  duration_ms: 0.983488
+  duration_ms: 0.724193
   type: 'test'
   ...
 # Subtest: E2E: autonomous settlement gathers wood, produces eggs and harvests crops
 ok 12 - E2E: autonomous settlement gathers wood, produces eggs and harvests crops
   ---
-  duration_ms: 349.181128
+  duration_ms: 689.407293
   type: 'test'
   ...
 # Subtest: E2E: recruit wanderer, prioritize jobs, and craft at workshop
 ok 13 - E2E: recruit wanderer, prioritize jobs, and craft at workshop
   ---
-  duration_ms: 163.923531
+  duration_ms: 269.399223
   type: 'test'
   ...
 # Subtest: tools: axe, pick, shovel, hoe, rake, bucket
 ok 14 - tools: axe, pick, shovel, hoe, rake, bucket
   ---
-  duration_ms: 1.303863
+  duration_ms: 3.424169
   type: 'test'
   ...
 # Subtest: legacy tree stages, occupancy and forestry target rules
 ok 15 - legacy tree stages, occupancy and forestry target rules
   ---
-  duration_ms: 3.715323
+  duration_ms: 2.80257
   type: 'test'
   ...
 # Subtest: swing, direction, length, physical pose and revision
 ok 16 - swing, direction, length, physical pose and revision
   ---
-  duration_ms: 27.373237
+  duration_ms: 27.70757
   type: 'test'
   ...
 # Subtest: axe checks, timed swings and falling transition without stock credit
 ok 17 - axe checks, timed swings and falling transition without stock credit
   ---
-  duration_ms: 20.475689
+  duration_ms: 18.561024
   type: 'test'
   ...
 # Subtest: E2E: player chops, sections, collects four resources, prevents duplicate pickup and regrows
 ok 18 - E2E: player chops, sections, collects four resources, prevents duplicate pickup and regrows
   ---
-  duration_ms: 308.153134
+  duration_ms: 517.80222
   type: 'test'
   ...
 # Subtest: partial pickup conserves resources while additional sections can be cut
 ok 19 - partial pickup conserves resources while additional sections can be cut
   ---
-  duration_ms: 18.127905
+  duration_ms: 34.136278
   type: 'test'
   ...
 # Subtest: migration preserves existing stock and is idempotent
 ok 20 - migration preserves existing stock and is idempotent
   ---
-  duration_ms: 1.646502
+  duration_ms: 16.605728
   type: 'test'
   ...
 # Subtest: E2E: forestry NPC physically brings all four materials back to storage
 ok 21 - E2E: forestry NPC physically brings all four materials back to storage
   ---
-  duration_ms: 65.485684
+  duration_ms: 195.60658
+  type: 'test'
+  ...
+# Subtest: safe text escapes markup and quotes
+ok 22 - safe text escapes markup and quotes
+  ---
+  duration_ms: 1.265059
+  type: 'test'
+  ...
+# Subtest: meter values clamp and reject invalid capacities
+ok 23 - meter values clamp and reject invalid capacities
+  ---
+  duration_ms: 0.229497
+  type: 'test'
+  ...
+# Subtest: fixed point mass is formatted in Polish
+ok 24 - fixed point mass is formatted in Polish
+  ---
+  duration_ms: 0.172761
+  type: 'test'
+  ...
+# Subtest: menu shortcuts remain separate from world actions
+ok 25 - menu shortcuts remain separate from world actions
+  ---
+  duration_ms: 0.319933
+  type: 'test'
+  ...
+# Subtest: compass heading and wrap-around ticks are camera-relative
+ok 26 - compass heading and wrap-around ticks are camera-relative
+  ---
+  duration_ms: 1.53696
+  type: 'test'
+  ...
+# Subtest: inventory change notifications start with no initial pickup and preserve signs
+ok 27 - inventory change notifications start with no initial pickup and preserve signs
+  ---
+  duration_ms: 1.091898
+  type: 'test'
+  ...
+# Subtest: quality-aware names and positive stack mass are correct
+ok 28 - quality-aware names and positive stack mass are correct
+  ---
+  duration_ms: 0.852847
+  type: 'test'
+  ...
+# Subtest: transfer suggestions respect both exact capacities and available quantities
+ok 29 - transfer suggestions respect both exact capacities and available quantities
+  ---
+  duration_ms: 0.349988
+  type: 'test'
+  ...
+# Subtest: inventory icons and stack cards are local and do not expose raw item names
+ok 30 - inventory icons and stack cards are local and do not expose raw item names
+  ---
+  duration_ms: 1.168704
+  type: 'test'
+  ...
+# Subtest: construction UI reads actual costs and distinguishes missing materials
+ok 31 - construction UI reads actual costs and distinguishes missing materials
+  ---
+  duration_ms: 0.720317
+  type: 'test'
+  ...
+# Subtest: quick slots reflect a completely empty or partly equipped tool belt
+ok 32 - quick slots reflect a completely empty or partly equipped tool belt
+  ---
+  duration_ms: 0.329568
   type: 'test'
   ...
 # Subtest: material IDs and procedural texture are deterministic and tiled
-ok 22 - material IDs and procedural texture are deterministic and tiled
+ok 33 - material IDs and procedural texture are deterministic and tiled
   ---
-  duration_ms: 1.570387
+  duration_ms: 1.767858
   type: 'test'
   ...
 # Subtest: near clipping retains visible polygons and interpolates attributes
-ok 23 - near clipping retains visible polygons and interpolates attributes
+ok 34 - near clipping retains visible polygons and interpolates attributes
   ---
-  duration_ms: 0.974825
+  duration_ms: 1.155514
   type: 'test'
   ...
 # Subtest: smooth ellipsoid has complete material and normal data
-ok 24 - smooth ellipsoid has complete material and normal data
+ok 35 - smooth ellipsoid has complete material and normal data
   ---
-  duration_ms: 1.624489
+  duration_ms: 2.681127
   type: 'test'
   ...
 # Subtest: shadow map distinguishes an occluded point from an illuminated one
-ok 25 - shadow map distinguishes an occluded point from an illuminated one
+ok 36 - shadow map distinguishes an occluded point from an illuminated one
   ---
-  duration_ms: 0.980784
+  duration_ms: 0.901371
   type: 'test'
   ...
 # Subtest: world lighting changes between day, night and rain
-ok 26 - world lighting changes between day, night and rain
+ok 37 - world lighting changes between day, night and rain
   ---
-  duration_ms: 0.407236
+  duration_ms: 0.415727
   type: 'test'
   ...
 # Subtest: chunk cache reuses unchanged geometry and rebuilds edited chunks only
-ok 27 - chunk cache reuses unchanged geometry and rebuilds edited chunks only
+ok 38 - chunk cache reuses unchanged geometry and rebuilds edited chunks only
   ---
-  duration_ms: 5.024935
+  duration_ms: 5.838972
   type: 'test'
   ...
 # Subtest: frustum rejects a chunk behind the camera and keeps a visible chunk
-ok 28 - frustum rejects a chunk behind the camera and keeps a visible chunk
+ok 39 - frustum rejects a chunk behind the camera and keeps a visible chunk
   ---
-  duration_ms: 0.292613
+  duration_ms: 0.366913
   type: 'test'
   ...
 # Subtest: WebGL interleaving duplicates each triangle material over its three vertices
-ok 29 - WebGL interleaving duplicates each triangle material over its three vertices
+ok 40 - WebGL interleaving duplicates each triangle material over its three vertices
   ---
-  duration_ms: 0.361067
+  duration_ms: 0.389658
   type: 'test'
   ...
 # Subtest: actual actor geometry includes materials and does not change the game state
-ok 30 - actual actor geometry includes materials and does not change the game state
+ok 41 - actual actor geometry includes materials and does not change the game state
   ---
-  duration_ms: 274.977775
+  duration_ms: 632.867636
   type: 'test'
   ...
 # Subtest: forestry geometry, fall transforms, material piles and chunk invalidation
-ok 31 - forestry geometry, fall transforms, material piles and chunk invalidation
+ok 42 - forestry geometry, fall transforms, material piles and chunk invalidation
   ---
-  duration_ms: 86.166358
+  duration_ms: 130.796441
   type: 'test'
   ...
 # Subtest: 48-minute clock matches lighting and preserves old save time
-ok 32 - 48-minute clock matches lighting and preserves old save time
+ok 43 - 48-minute clock matches lighting and preserves old save time
   ---
-  duration_ms: 7.153796
+  duration_ms: 5.298427
   type: 'test'
   ...
 # Subtest: rock fragment generation is deterministic, finite and has nine units
-ok 33 - rock fragment generation is deterministic, finite and has nine units
+ok 44 - rock fragment generation is deterministic, finite and has nine units
   ---
-  duration_ms: 2.783583
+  duration_ms: 1.667647
   type: 'test'
   ...
 # Subtest: fragments move, bounce, stop above terrain and remain still after rest
-ok 34 - fragments move, bounce, stop above terrain and remain still after rest
+ok 45 - fragments move, bounce, stop above terrain and remain still after rest
   ---
-  duration_ms: 4.616227
+  duration_ms: 1.485632
   type: 'test'
   ...
 # Subtest: physical mining lifecycle, cooldown, build blocking and atomic loot
-ok 35 - physical mining lifecycle, cooldown, build blocking and atomic loot
+ok 46 - physical mining lifecycle, cooldown, build blocking and atomic loot
   ---
-  duration_ms: 251.727932
+  duration_ms: 363.25726
   type: 'test'
   ...
 # Subtest: mining NPC completes the entire production chain without free inventory
-ok 36 - mining NPC completes the entire production chain without free inventory
+ok 47 - mining NPC completes the entire production chain without free inventory
   ---
-  duration_ms: 128.05218
+  duration_ms: 228.217476
   type: 'test'
   ...
 # Subtest: equip commands reject unavailable tools and preserve explicit empty hands
-ok 37 - equip commands reject unavailable tools and preserve explicit empty hands
+ok 48 - equip commands reject unavailable tools and preserve explicit empty hands
   ---
-  duration_ms: 1.246406
+  duration_ms: 2.03415
   type: 'test'
   ...
 # Subtest: three native cameras produce distinct, orthonormal perspectives at eye height
-ok 38 - three native cameras produce distinct, orthonormal perspectives at eye height
+ok 49 - three native cameras produce distinct, orthonormal perspectives at eye height
   ---
-  duration_ms: 0.825199
+  duration_ms: 0.891766
   type: 'test'
   ...
 # Subtest: all six viewmodels have distinct geometry, stay in front of camera and animate
-ok 39 - all six viewmodels have distinct geometry, stay in front of camera and animate
+ok 50 - all six viewmodels have distinct geometry, stay in front of camera and animate
   ---
-  duration_ms: 296.330951
+  duration_ms: 366.954196
   type: 'test'
   ...
 # Subtest: first-person world hides only local actor; front/third show detailed body and NPCs
-ok 40 - first-person world hides only local actor; front/third show detailed body and NPCs
+ok 51 - first-person world hides only local actor; front/third show detailed body and NPCs
   ---
-  duration_ms: 365.309827
+  duration_ms: 474.241999
   type: 'test'
   ...
 # Subtest: rock cache invalidates cracks and rubble; picking resolves displaced fragments
-ok 41 - rock cache invalidates cracks and rubble; picking resolves displaced fragments
+ok 52 - rock cache invalidates cracks and rubble; picking resolves displaced fragments
   ---
-  duration_ms: 2.817254
+  duration_ms: 2.867098
   type: 'test'
   ...
 # Subtest: E2E: ten players share one world, actions are synchronized and unauthorized requests rejected
-ok 42 - E2E: ten players share one world, actions are synchronized and unauthorized requests rejected
+ok 53 - E2E: ten players share one world, actions are synchronized and unauthorized requests rejected
   ---
-  duration_ms: 123.59178
+  duration_ms: 127.371645
   type: 'test'
   ...
 # Subtest: E2E LAN: tree physics is authoritative and final pose is identical for two clients
-ok 43 - E2E LAN: tree physics is authoritative and final pose is identical for two clients
+ok 54 - E2E LAN: tree physics is authoritative and final pose is identical for two clients
   ---
-  duration_ms: 52.241284
+  duration_ms: 59.081754
   type: 'test'
   ...
 # Subtest: E2E LAN: equipped tool, physical mining, synchronized fragments and atomic collection
-ok 44 - E2E LAN: equipped tool, physical mining, synchronized fragments and atomic collection
+ok 55 - E2E LAN: equipped tool, physical mining, synchronized fragments and atomic collection
   ---
-  duration_ms: 80.836773
+  duration_ms: 105.360875
   type: 'test'
   ...
 # Subtest: item ledger: catalog, exact weight, invalid values, typed cargo and aggregate
-ok 45 - item ledger: catalog, exact weight, invalid values, typed cargo and aggregate
+ok 56 - item ledger: catalog, exact weight, invalid values, typed cargo and aggregate
   ---
-  duration_ms: 2.179849
+  duration_ms: 2.370027
   type: 'test'
   ...
 # Subtest: atomic transfers never lose items, accept fractional kg and reject overflowing or negative bundles
-ok 46 - atomic transfers never lose items, accept fractional kg and reject overflowing or negative bundles
+ok 57 - atomic transfers never lose items, accept fractional kg and reject overflowing or negative bundles
   ---
-  duration_ms: 0.449981
+  duration_ms: 0.485443
   type: 'test'
   ...
 # Subtest: default world contains no constructions, shared supplies, workers or free work orders; all wild NPCs reachable
-ok 47 - default world contains no constructions, shared supplies, workers or free work orders; all wild NPCs reachable
+ok 58 - default world contains no constructions, shared supplies, workers or free work orders; all wild NPCs reachable
   ---
-  duration_ms: 10.0564
+  duration_ms: 14.954537
   type: 'test'
   ...
 # Subtest: physical storage: per-building ledgers, transfer distance and capacity, no demolition loss
-ok 48 - physical storage: per-building ledgers, transfer distance and capacity, no demolition loss
+ok 59 - physical storage: per-building ledgers, transfer distance and capacity, no demolition loss
   ---
-  duration_ms: 2.757533
+  duration_ms: 4.938674
   type: 'test'
   ...
 # Subtest: two warehouses are independent: no teleportation or withdrawal from another container
-ok 49 - two warehouses are independent: no teleportation or withdrawal from another container
+ok 60 - two warehouses are independent: no teleportation or withdrawal from another container
   ---
-  duration_ms: 1.345857
+  duration_ms: 1.367945
   type: 'test'
   ...
 # Subtest: overflow leaves physical wood, rock, bush, clay and harvest unchanged
-ok 50 - overflow leaves physical wood, rock, bush, clay and harvest unchanged
+ok 61 - overflow leaves physical wood, rock, bush, clay and harvest unchanged
   ---
-  duration_ms: 2.187231
+  duration_ms: 3.134402
   type: 'test'
   ...
 # Subtest: capture requires physical remote encounter and cannot duplicate or grant an instant worker
-ok 51 - capture requires physical remote encounter and cannot duplicate or grant an instant worker
+ok 62 - capture requires physical remote encounter and cannot duplicate or grant an instant worker
   ---
-  duration_ms: 1.217292
+  duration_ms: 3.2686
   type: 'test'
   ...
 # Subtest: training requires a built free bed, nearby real food, takes time and preserves roster after save
-ok 52 - training requires a built free bed, nearby real food, takes time and preserves roster after save
+ok 63 - training requires a built free bed, nearby real food, takes time and preserves roster after save
   ---
-  duration_ms: 108.96264
+  duration_ms: 192.960766
   type: 'test'
   ...
 # Subtest: NPC cargo remains with worker if a real destination is full, then arrives when emptied
-ok 53 - NPC cargo remains with worker if a real destination is full, then arrives when emptied
+ok 64 - NPC cargo remains with worker if a real destination is full, then arrives when emptied
   ---
-  duration_ms: 7.015768
+  duration_ms: 2.162234
   type: 'test'
   ...
 # Subtest: E2E: gather raw materials, construct base from backpack, capture remotely, escort and train worker
-ok 54 - E2E: gather raw materials, construct base from backpack, capture remotely, escort and train worker
+ok 65 - E2E: gather raw materials, construct base from backpack, capture remotely, escort and train worker
   ---
-  duration_ms: 413.964655
+  duration_ms: 521.455319
   type: 'test'
   ...
 # Subtest: E2E LAN: personal packs, physical transfer authority and exclusive remote capture
-ok 55 - E2E LAN: personal packs, physical transfer authority and exclusive remote capture
+ok 66 - E2E LAN: personal packs, physical transfer authority and exclusive remote capture
   ---
-  duration_ms: 83.299519
+  duration_ms: 142.136305
   type: 'test'
   ...
 # Subtest: terrain height and ground sampling share world coordinates
-ok 56 - terrain height and ground sampling share world coordinates
+ok 67 - terrain height and ground sampling share world coordinates
   ---
-  duration_ms: 2.643701
+  duration_ms: 3.541595
   type: 'test'
   ...
 # Subtest: initial hinge, pose and normalized fall direction preserve the cut point
-ok 57 - initial hinge, pose and normalized fall direction preserve the cut point
+ok 68 - initial hinge, pose and normalized fall direction preserve the cut point
   ---
-  duration_ms: 0.740731
+  duration_ms: 1.156475
   type: 'test'
   ...
 # Subtest: capsule contact geometry includes trunk and crown and uses terrain normal
-ok 58 - capsule contact geometry includes trunk and crown and uses terrain normal
+ok 69 - capsule contact geometry includes trunk and crown and uses terrain normal
   ---
-  duration_ms: 0.43601
+  duration_ms: 0.619845
   type: 'test'
   ...
 # Subtest: gravity accelerates the hinged rotation; releasing conserves velocity
-ok 59 - gravity accelerates the hinged rotation; releasing conserves velocity
+ok 70 - gravity accelerates the hinged rotation; releasing conserves velocity
   ---
-  duration_ms: 1.873365
+  duration_ms: 2.104217
   type: 'test'
   ...
 # Subtest: normal impact, restitution and friction reduce kinetic energy
-ok 60 - normal impact, restitution and friction reduce kinetic energy
+ok 71 - normal impact, restitution and friction reduce kinetic energy
   ---
-  duration_ms: 0.422349
+  duration_ms: 0.369728
   type: 'test'
   ...
 # Subtest: position correction separates overlapping surfaces without adding velocity
-ok 61 - position correction separates overlapping surfaces without adding velocity
+ok 72 - position correction separates overlapping surfaces without adding velocity
   ---
-  duration_ms: 0.146893
+  duration_ms: 0.202055
   type: 'test'
   ...
 # Subtest: fixed-step integration is identical across frame rates and ignores invalid dt
-ok 62 - fixed-step integration is identical across frame rates and ignores invalid dt
+ok 73 - fixed-step integration is identical across frame rates and ignores invalid dt
   ---
-  duration_ms: 6.84553
+  duration_ms: 6.673422
   type: 'test'
   ...
 # Subtest: terrain-dependent resting angles, translation, impact and sleep
-ok 63 - terrain-dependent resting angles, translation, impact and sleep
+ok 74 - terrain-dependent resting angles, translation, impact and sleep
   ---
-  duration_ms: 11.090645
+  duration_ms: 12.765177
   type: 'test'
   ...
 # Subtest: all generated trees settle on map terrain in all four directions
-ok 64 - all generated trees settle on map terrain in all four directions
+ok 75 - all generated trees settle on map terrain in all four directions
   ---
-  duration_ms: 734.123634
+  duration_ms: 961.12735
   type: 'test'
   ...
 # Subtest: serialized physics resumes identically and legacy saves preserve materials
-ok 65 - serialized physics resumes identically and legacy saves preserve materials
+ok 76 - serialized physics resumes identically and legacy saves preserve materials
   ---
-  duration_ms: 23.794356
+  duration_ms: 27.066021
   type: 'test'
   ...
 # Subtest: E2E: player commands fell a rigid body, prevent premature cutting, and preserve loot
-ok 66 - E2E: player commands fell a rigid body, prevent premature cutting, and preserve loot
+ok 77 - E2E: player commands fell a rigid body, prevent premature cutting, and preserve loot
   ---
-  duration_ms: 7.583227
+  duration_ms: 9.232034
   type: 'test'
   ...
-1..66
-# tests 66
+1..77
+# tests 77
 # suites 0
-# pass 66
+# pass 77
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 1747.78252
+# duration_ms 2629.218222

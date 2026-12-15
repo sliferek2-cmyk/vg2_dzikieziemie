@@ -69,6 +69,7 @@ def run():
         page.locator('[data-tab="settle"]').click()
         assert 'Mira' in page.locator('#side').inner_text()
         page.screenshot(path=str(ROOT/'v08-escort.png'))
+        page.keyboard.press('Escape')
         page.evaluate("me().x=17;me().y=13;me().path=[];me().pending=null;setCamera('first')")
         aim(16,13)
         page.keyboard.press('f')
