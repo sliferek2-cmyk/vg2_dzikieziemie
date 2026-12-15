@@ -9,7 +9,7 @@ const meta=JSON.parse(fs.readFileSync(path.join(source,'desktop/update.json')));
 const catalog=JSON.parse(fs.readFileSync(path.join(source,'desktop/mods.json')));
 const mod=catalog.mods.find(m=>m.id==='weather-time-pr22'),key=mod.id+'--'+mod.commit;
 const bytes=fs.readFileSync(snapshot),{digest}=require(path.join(source,'desktop/mods.cjs'));
-assert.equal(digest(bytes),mod.sha256);assert.equal(meta.version,'0.10.0');
+assert.equal(digest(bytes),mod.sha256);
 assert.equal(mod.testOnly,true);assert.equal(mod.promotable,false);
 let connected=true,tamper=false,downloads=0,stable,child,pages=0,confirmCount=0;
 const guard=setTimeout(()=>{console.error('Weather MOD smoke timeout',pages);app.exit(1);},150000);
@@ -74,7 +74,7 @@ async function enterStable(){await run("document.querySelector('#quality').value
 async function stablePage(){
  try{
   pages++;
-  if(pages===1){assert.equal((await run('desktopGame.updates("status")')).version,'0.10.0');await enterStable();}
+  if(pages===1){assert.equal((await run('desktopGame.updates("status")')).version,meta.version);await enterStable();}
   else if(pages===2||pages===4){
    await run("if(!document.getElementById('joinModal').hidden)document.getElementById('joinBtn').click();true");
    await until(()=>run('!!me()&&joined&&frameCount>0'),'stable world');

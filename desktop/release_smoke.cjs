@@ -1,4 +1,4 @@
-/* Test the actual unmodified 0.9.1 bootstrap against the integrated release in three processes. */
+/* Test an actual previous bootstrap against the integrated release in three processes. */
 'use strict';
 const {app,dialog}=require('electron'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
@@ -12,7 +12,11 @@ const oldMeta=JSON.parse(fs.readFileSync(path.join(base,'desktop/update.json')))
 const meta=JSON.parse(fs.readFileSync(path.join(source,'desktop/update.json')));
 const catalog=JSON.parse(fs.readFileSync(path.join(source,'desktop/mods.json')));
 const mod=catalog.mods.find(m=>m.id==='production-pr16');
-assert.equal(oldMeta.version,'0.9.1');assert.equal(meta.version,'0.10.0');assert.ok(mod);
+assert.ok(mod);assert.ok(require(path.join(base,'desktop/updates.cjs')).older(oldMeta.version,meta.version)||oldMeta.version===meta.version);
+const snapshot=require('node:child_process').execFileSync('git',['show',mod.commit+':Dzikie_Ziemie_Native.html'],{cwd:source,maxBuffer:33554432});
+assert.equal(require('node:crypto').createHash('sha256').update(snapshot).digest('hex'),mod.sha256);
+const oldHasHUD=fs.readFileSync(path.join(base,'Dzikie_Ziemie_Native.html'),'utf8').includes('id="gamePanel"');
+const newHasHUD=fs.readFileSync(path.join(source,'Dzikie_Ziemie_Native.html'),'utf8').includes('id="gamePanel"');
 const key=mod.id+'--'+mod.commit;
 const received=[];
 /** Supply the exact release and pinned snapshot bytes, without touching live main during tests. */
@@ -22,7 +26,7 @@ global.fetch=async url=>{
  const name=url.slice(prefix.length);received.push(name);
  if(name==='main/desktop/update.json')return new Response(JSON.stringify(meta));
  if(name==='main/desktop/mods.json')return new Response(JSON.stringify(catalog));
- if(name===mod.commit+'/Dzikie_Ziemie_Native.html')return new Response(fs.readFileSync(path.join(source,'Dzikie_Ziemie_Native.html')));
+ if(name===mod.commit+'/Dzikie_Ziemie_Native.html')return new Response(snapshot);
  const relative=name.replace(/^main\//,'');
  if(name.startsWith('main/')&&Object.hasOwn(meta.files,relative))return new Response(fs.readFileSync(path.join(source,relative)));
  throw Error('Unexpected request: '+url);
@@ -105,8 +109,9 @@ async function stablePage(){
    assert.equal(status.version,phase==='updated'?meta.version:oldMeta.version);
    if(phase==='install'){
     await until(()=>run('desktopGame.updates("status").then(s=>s.pending)'),'download verified');
-    for(const name of ['Dzikie_Ziemie_Native.html','engine.js','processing.js','desktop/mods.cjs'])assert.ok(received.includes('main/'+name),name);
-    assert.ok(!received.includes('main/vendor/maps.js'));
+    const changed=Object.keys(meta.files).filter(name=>oldMeta.files[name]!==meta.files[name]).sort();
+    assert.deepEqual([...new Set(received.filter(n=>n.startsWith('main/')&&n!=='main/desktop/update.json').map(n=>n.slice(5)))].sort(),changed);
+    assert.ok(changed.includes('Dzikie_Ziemie_Native.html'));
     assert.ok(!received.includes('main/desktop/main.cjs'));
    }
    if(phase==='restored')assert.equal(status.auto,false);
@@ -118,6 +123,15 @@ async function stablePage(){
    if(phase==='install')await run('me().pack.wood=9;save(true);true');
    assert.equal(await run('me().pack.wood'),9);
    if(phase==='updated')assert.equal(await run("typeof G.Processing.enqueue"),'function');
+   const hasHUD=phase==='updated'?newHasHUD:oldHasHUD;
+   assert.equal(await run("!!document.getElementById('gamePanel')"),hasHUD);
+   if(hasHUD){
+    assert.equal(await run("document.getElementById('gamePanel').hidden"),true);
+    await run("document.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyI',key:'i'}));true");
+    assert.equal(await run("tab==='storage'&&!document.getElementById('gamePanel').hidden"),true);
+    await run("document.dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',key:'Escape'}));true");
+    assert.equal(await run("document.getElementById('gamePanel').hidden"),true);
+   }
    stable.webContents.session.flushStorageData();
    await run("document.dispatchEvent(new KeyboardEvent('keydown',{code:'F10',key:'F10'}));true");
   }else{

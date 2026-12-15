@@ -17,7 +17,7 @@ function fixture(t){
  }
  fs.writeFileSync(path.join(base,'desktop/update.json'),JSON.stringify(source));
  const changed=Buffer.from('// Nowy projekt\n');
- const next={...source,version:'0.10.0',files:{...source.files,'update-fixture.js':digest(changed)}};
+ const next={...source,version:source.version.split('.').map((n,i)=>i===2?Number(n)+1:n).join('.'),files:{...source.files,'update-fixture.js':digest(changed)}};
  const calls=[];
  const get=async name=>{
   calls.push(name);
@@ -59,7 +59,7 @@ test('new project downloads only changed files, switches after restart and rolls
  assert.ok(!fs.existsSync(path.join(a.dir,'update-fixture.js')));
  const b=f.open();b.ready();
  assert.notEqual(b.dir,f.base);assert.ok(b.status().back);
- assert.equal(b.status().version,'0.10.0');
+ assert.equal(b.status().version,f.next.version);
  assert.equal(readRelease(b.dir).meta.game,f.source.game);
  assert.ok(fs.existsSync(path.join(b.dir,'update-fixture.js')));
  assert.equal((await b.check()).pending,false);

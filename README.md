@@ -1,10 +1,10 @@
 # Dzikie Ziemie • Głusza i zapomniane przejście
 
-## Aktualizacje z GitHuba • 0.10.0
+## Aktualizacje z GitHuba • 0.10.1
 
 **Jeżeli masz już 0.9**, zamknij grę i rozpakuj nowy ZIP do tego samego katalogu nadrzędnego. Połącz foldery Dzikie-Ziemie i zezwól na zastąpienie plików gry. Folder `resources` ma leżeć obok dotychczasowego `DzikieZiemie.exe`. Uruchom ten EXE. Nie musisz drugi raz pobierać Electron. W menu pojawi się panel GitHub z numerem wersji i identyfikatorem kompilacji.
 
-Przy starcie gra w tle sprawdza `desktop/update.json` w gałęzi **main** repozytorium sliferek2-cmyk/vg2_dzikieziemie. Pobiera tylko potrzebne zmiany. Nowy projekt trafi do gry po opublikowaniu kompletnej, przetestowanej wersji na main. Otwarte PR i prace z innych gałęzi nie instalują się graczom. Wersja 0.10.0 integruje aktualizator z PR #13 i produkcję czasową z PR #16.
+Przy starcie gra w tle sprawdza `desktop/update.json` w gałęzi **main** repozytorium sliferek2-cmyk/vg2_dzikieziemie. Pobiera tylko potrzebne zmiany. Nowy projekt trafi do gry po opublikowaniu kompletnej, przetestowanej wersji na main. Otwarte PR i prace z innych gałęzi nie instalują się graczom. Wersja 0.10.0 integruje aktualizator z PR #13 i produkcję czasową z PR #16. Wersja 0.10.1 włącza zatwierdzony HUD z PR #28 do głównej gry; nie zmienia mechanik, zapisów ani trybu LAN. Testowy snapshot pozostaje niezależny, a jego zapis nie jest automatycznie importowany.
 
 - **Sprawdź i pobierz** pozwala ręcznie sprawdzić dostępność zmian. Automatyczne pobieranie możesz wyłączyć w menu. Gra działa również offline.
 - **Uruchom ponownie** włącza gotową wersję. Możesz też zaczekać do następnego uruchomienia gry. Aktualizacja nie przerywa rozgrywki ani nie restartuje hosta LAN. Wszyscy gracze LAN powinni mieć zgodne identyfikatory kompilacji.
@@ -123,7 +123,10 @@ Przed wejściem do świata ustaw imię, twarz, odcień skóry, fryzurę, kolor w
 - Buforowanie fragmentów świata i odrzucanie niewidocznych fragmentów. CPU i WebGL 2 używają tych samych modeli.
 
 ## Sterowanie
-C — zmiana kamery; WASD / strzałki — ruch; PPM + przeciągnięcie — obrót kamery; rolka — zoom w widoku z przodu lub zza pleców; LPM — akcja lub cel. F — interakcja. R — obrót elementu budowlanego. 1–6 — siekiera, kilof, łopata, motyka, grabie, wiadro. 0 lub Esc — wolne ręce.
+
+**HUD survivalowy (0.10.1):** świat zajmuje całe okno; panel jest zamknięty domyślnie. Tab lub I — plecak, J — wyprawa, B — budowa, O — osada, U — uprawy, K — postać, L — las. Ponowne naciśnięcie skrótu lub Esc zamyka panel; wybór narzędzia lub elementu budowlanego wraca do gry. Podczas otwartego panelu nie są wysyłane nowe klawiaturowe komendy ruchu, lecz świat i kolejki produkcji działają dalej. W FPP pozostaje mały celownik; zniknęła przestrzenna ramka terenu. Kontekstowe opisy pojawiają się przy istotnych celach i w trybach pracy. Nieposiadane narzędzia to puste miejsca hotbara. Pełne instrukcje i wybór kamery są w menu Pomoc / Panel, C nadal przełącza kamery.
+
+C — zmiana kamery; WASD / strzałki — ruch; PPM + przeciągnięcie — obrót kamery; rolka — zoom w widoku z przodu lub zza pleców; LPM — akcja lub cel. F — interakcja. R — obrót elementu budowlanego. 1–6 — siekiera, kilof, łopata, motyka, grabie, wiadro. 0 — wolne ręce; Esc zamyka panel, a w świecie wybiera wolne ręce.
 
 Motyką przygotuj grunt, grabiami popraw glebę, posadź nasiona z zakładki Uprawy, napełnij wiadro przy studni i podlewaj. W zakładkach Osada i Budowa zmienisz priorytety NPC i postawisz elementy budowlane. Zapis offline jest przechowywany w localStorage, jeżeli przeglądarka go zezwala. Wersja 0.6 zachowuje klucz zapisu 0.4 i migruje strukturę stanu drzewa oraz dodatkowe typy zapasów. Zapisy starsze niż 0.4 nie są importowane automatycznie.
 
