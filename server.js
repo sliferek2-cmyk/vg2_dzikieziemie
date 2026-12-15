@@ -2,7 +2,7 @@
 'use strict';
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),G=require('./engine.js');
 /** Create an isolated game server. Never expose this demonstration server to the public internet. */
-function createServer({demo=false}={}){const world=G.createWorld({demo}),sessions=new Map();let seq=0;const page=fs.readFileSync(path.join(__dirname,'Dzikie_Ziemie_Native.html'));
+function createServer({demo=false,climateMode='calendar'}={}){const world=G.createWorld({demo,climateMode}),sessions=new Map();let seq=0;const page=fs.readFileSync(path.join(__dirname,'Dzikie_Ziemie_Native.html'));
  /** Send a JSON response with caching disabled. */
  function json(res,status,body){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(body));}
  /** Parse at most 4 KB of JSON request body. */

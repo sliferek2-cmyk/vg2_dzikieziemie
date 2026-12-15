@@ -24,7 +24,15 @@ def run(gpu=False):
         page.set_content(html.replace('<head>', '<head>' + shim, 1), wait_until='domcontentloaded')
         page.wait_for_function('typeof view!=="undefined" && me()')
         assert page.evaluate('view.backend.includes("WebGL 2")' if gpu else 'view.backend.includes("CPU")')
-        page.evaluate("state=G.createWorld({demo:true});G.join(state,playerId,'Tester');state.npcs={};setCamera('third');view.yaw=0;me().x=17;me().y=13")
+        assert page.evaluate('state.climateMode===\"calendar\" && G.Climate.DAY_SECONDS===3600')
+        page.evaluate("state.time=3600;G.syncClimate(state,false);refresh(true)")
+        assert 'Dzień 2/40' in page.locator('#worldinfo').inner_text()
+        assert page.evaluate('G.clock(state)===\"06:00\"')
+        page.evaluate("state.time=36000;G.syncClimate(state,false);refresh(true)")
+        assert 'Jesień' in page.locator('#worldinfo').inner_text()
+        assert 'Dzień 11/40' in page.locator('#worldinfo').inner_text()
+        assert page.evaluate('G.clock(state)===\"06:00\"')
+        page.evaluate("state=G.createWorld({demo:true,climateMode:'trial'});G.join(state,playerId,'Tester');state.npcs={};setCamera('third');view.yaw=0;me().x=17;me().y=13")
         phases = [(150, 'sun', 'Lato', 'Dzień'), (450, 'rain', 'Jesień', 'Noc'),
                   (750, 'snow', 'Zima', 'Dzień'), (925, 'wind', 'Wiosna', 'Noc'),
                   (1000, 'wind', 'Wiosna', 'Noc'), (1350, 'sun', 'Lato', 'Dzień')]

@@ -1,7 +1,10 @@
-/* Deterministic trial climate: simulation time is authoritative offline and in LAN. */
+/* Deterministic calendar and weather: simulation time is authoritative offline and in LAN. */
 (function(root){
 'use strict';
-const PHASE_SECONDS=300,DAY_SECONDS=2*PHASE_SECONDS,SNOW_SECONDS=75;
+const DAY_SECONDS=3600,WEATHER_SECONDS=DAY_SECONDS/4,PHASE_SECONDS=300,TRIAL_DAY_SECONDS=600,SNOW_SECONDS=75;
+const SEASON_DAYS=10,YEAR_DAYS=4*SEASON_DAYS,START_HOUR=6;
+const SEASON_SECONDS=SEASON_DAYS*DAY_SECONDS;
+const YEAR_SLOTS=YEAR_DAYS*4,yearPlans=new Map();
 const SEASONS=[
  {id:'summer',name:'Lato',weather:'sun',offset:{forest:4,desert:5,jungle:3}},
  {id:'autumn',name:'Jesień',weather:'rain',offset:{forest:-8,desert:-5,jungle:-3}},
@@ -18,14 +21,105 @@ const WEATHER={
 };
 /** Bound a fraction to [0,1]. */
 function unit(v){return Math.max(0,Math.min(1,v));}
-/** Derive calendar, clock and snow cover without accumulated rounding or random state. */
-function at(time){
+/** Preserve the original five-minute demo as an explicitly selected regression/test clock. */
+function trialAt(time){
  const elapsed=Number.isFinite(time)?Math.max(0,time):0;
  const index=Math.floor((elapsed+1e-8)/PHASE_SECONDS);
  const within=Math.max(0,elapsed-index*PHASE_SECONDS),season=SEASONS[index%SEASONS.length],night=index%2===1;
  const snow=season.id==='winter'?unit(within/SNOW_SECONDS):season.id==='spring'?unit(1-within/SNOW_SECONDS):0;
- return {elapsed,index,season:season.id,seasonName:season.name,weather:season.weather,night,
+ return {elapsed,index,mode:'trial',calendarOffset:0,weatherIndex:index,weatherRemainingSeconds:Math.max(0,PHASE_SECONDS-within),season:season.id,seasonName:season.name,weather:season.weather,night,
   hour:((night?18:6)+within*12/PHASE_SECONDS)%24,snow,...seasonalSurface(season.id,within,index,snow),remainingSeconds:Math.max(0,PHASE_SECONDS-within)};
+}
+/** Resolve an absolute day, counted from dawn on the first day of summer. */
+function calendarDate(day){
+ day=Number.isFinite(day)?Math.max(0,Math.floor(day)):0;
+ const cycle=Math.floor(day/YEAR_DAYS),dayInYear=day%YEAR_DAYS,seasonPart=Math.floor(dayInYear/SEASON_DAYS);
+ return {cycle,dayNumber:day+1,dayInYear,year:cycle+1,index:cycle*4+seasonPart,
+  seasonPart,seasonDay:dayInYear%SEASON_DAYS+1,seasonDays:SEASON_DAYS};
+}
+/** Produce a reproducible pseudo-random fraction; never use Math.random or a wall clock. */
+function weatherHash(n,salt=0){
+ let h=(n^Math.imul(salt+1,0x9e3779b1))>>>0;
+ h=Math.imul(h^(h>>>16),0x7feb352d);h=Math.imul(h^(h>>>15),0x846ca68b);
+ return ((h^(h>>>16))>>>0)/4294967296;
+}
+/** Select a six-game-hour weather episode independently of daylight.
+ * A daily dry interval prevents permanent precipitation; winter has at least one snow episode per day.
+ * A dry last day makes the bounded year-plan cache continuous at the year boundary.
+ */
+function weatherForSlot(slot){
+ slot=Number.isFinite(slot)?Math.max(0,Math.floor(slot)):0;const day=Math.floor(slot/4),part=slot%4,d=calendarDate(day);
+ if(d.dayInYear===0||d.dayInYear===YEAR_DAYS-1)return 'sun';
+ const drySlot=Math.floor(weatherHash(day,11)*4),pick=weatherHash(slot,23);
+ if(d.seasonPart===0&&d.dayInYear%4===0)return pick<.22?'heat':'sun';
+ if(d.seasonPart===2&&part===(drySlot+2)%4)return 'snow';
+ if(part===drySlot)return pick<.55?'sun':pick<.85?'cloud':'wind';
+ const choices=[
+  [[.54,'sun'],[.72,'cloud'],[.89,'rain'],[.96,'heat'],[1,'wind']],
+  [[.20,'sun'],[.43,'cloud'],[.83,'rain'],[1,'wind']],
+  [[.17,'sun'],[.37,'cloud'],[.89,'snow'],[1,'wind']],
+  [[.33,'sun'],[.54,'cloud'],[.84,'rain'],[1,'wind']]
+ ][d.seasonPart];
+ return choices.find(([limit])=>pick<limit)[1];
+}
+/** Evolve snow, biome water and eroded terrain for one complete weather episode.
+ * Water drains before the basin is filled back in; all values are normalized to [0,1].
+ */
+function advanceSurface(previous,weather,season){
+ const winter=season==='winter',summer=season==='summer';
+ const snow=unit(previous.snow+(winter&&weather==='snow'?.25:!winter?-.125:0));
+ const melt=Math.max(0,previous.snow-snow);
+ const puddle=unit(previous.puddle+(weather==='rain'?.85:winter?-.60:melt>0?melt*3-.16:summer?-.72:-.40));
+ const junglePool=unit(previous.junglePool+(['rain','snow'].includes(weather)?1:summer?-.65:-.48));
+ const desertPool=unit(previous.desertPool+(weather==='rain'?.45:-.85));
+ const wetBefore=Math.max(previous.puddle,previous.junglePool,previous.desertPool),wetAfter=Math.max(puddle,junglePool,desertPool);
+ const wetting=weather==='rain'||weather==='snow'||melt>0;
+ const basinShape=unit(previous.basinShape+(wetAfter>0?(wetting?.5:0):wetBefore>0||winter?0:summer?-.5:-.35));
+ return {snow,puddle,junglePool,desertPool,basinShape};
+}
+/** Build one deterministic seasonal weather plan; retain at most three years for bounded memory. */
+function yearPlan(cycle){
+ if(yearPlans.has(cycle))return yearPlans.get(cycle);
+ const plan=[];let surface={snow:0,puddle:0,junglePool:0,desertPool:0,basinShape:0};
+ for(let i=0;i<YEAR_SLOTS;i++){
+  const slot=cycle*YEAR_SLOTS+i,weather=weatherForSlot(slot),season=SEASONS[calendarDate(Math.floor(slot/4)).seasonPart].id;
+  const next=advanceSurface(surface,weather,season);plan.push({weather,before:surface,after:next});surface=next;
+ }
+ yearPlans.set(cycle,plan);if(yearPlans.size>3)yearPlans.delete(yearPlans.keys().next().value);return plan;
+}
+/** Interpolate the deterministic plan within the episode; no abrupt changes to water or snow at slot edges. */
+function calendarSurface(slot,fraction){
+ slot=Number.isFinite(slot)?Math.max(0,Math.floor(slot)):0;
+ const cycle=Math.floor(slot/YEAR_SLOTS),entry=yearPlan(cycle)[slot%YEAR_SLOTS],f=Number.isFinite(fraction)?unit(fraction):0,surface={};
+ for(const k of Object.keys(entry.before))surface[k]=entry.before[k]+(entry.after[k]-entry.before[k])*f;
+ surface.basinShape=Math.round(surface.basinShape*20)/20;return {...surface,weather:entry.weather};
+}
+/** Resolve the 40-day calendar: every day and season starts at 06:00. */
+function calendarAt(time,offset=0){
+ const elapsed=Number.isFinite(time)?Math.max(0,time):0,calendarOffset=Number.isFinite(offset)?offset:0;
+ const absolute=Math.max(0,elapsed+calendarOffset),day=Math.floor(absolute/DAY_SECONDS),within=absolute-day*DAY_SECONDS;
+ const slot=Math.floor(absolute/WEATHER_SECONDS),slotTime=absolute-slot*WEATHER_SECONDS,d=calendarDate(day),season=SEASONS[d.seasonPart],hour=(START_HOUR+within*24/DAY_SECONDS)%24;
+ const surface=calendarSurface(slot,slotTime/WEATHER_SECONDS),seasonElapsed=(d.seasonDay-1)*DAY_SECONDS+within;
+ const bloom=season.id==='spring'?unit(seasonElapsed/(3*DAY_SECONDS)):season.id==='summer'&&d.cycle>0?unit(1-seasonElapsed/(2*DAY_SECONDS)):0;
+ return {...d,...surface,elapsed,mode:'calendar',calendarOffset,weatherIndex:slot,
+  season:season.id,seasonName:season.name,hour,night:hour<6||hour>=18,bloom,
+  remainingSeconds:d.seasonDays*DAY_SECONDS-seasonElapsed,weatherRemainingSeconds:WEATHER_SECONDS-slotTime};
+}
+/** Public clock: production calendar by default, trial mode only when explicitly selected. */
+function at(time,mode='calendar',offset=0){return mode==='trial'?trialAt(time):calendarAt(time,offset);}
+/** Preserve an old trial save's season, approximate season progress and time of day without changing its timers. */
+function legacyCalendarOffset(time){
+ const old=trialAt(time),within=old.elapsed-old.index*PHASE_SECONDS;
+ const day=old.index*SEASON_DAYS+Math.min(SEASON_DAYS-1,Math.floor(within/PHASE_SECONDS*SEASON_DAYS));
+ return day*DAY_SECONDS+((old.hour-START_HOUR+24)%24)*DAY_SECONDS/24-old.elapsed;
+}
+/** Format a calendar date for the HUD; the trial clock remains visibly marked. */
+function dateLabel(profile){return profile.mode==='trial'?'Tryb próbny':'Dzień '+(profile.dayInYear+1)+'/'+YEAR_DAYS+' · rok '+profile.year+' · sezon '+profile.seasonDay+'/'+SEASON_DAYS;}
+/** Format time until the next season in game days/hours, or trial minutes/seconds. */
+function seasonCountdown(profile){
+ if(profile.mode==='trial')return countdown(profile.remainingSeconds);
+ const hours=Math.ceil(profile.remainingSeconds*24/DAY_SECONDS-1e-8);
+ return Math.floor(hours/24)+' d '+hours%24+' h świata';
 }
 /** Terrain recovery uses 5% steps so physics and cached renderer vertices agree exactly.
  * First summer starts flat; rain forms shallow basins, snow retains them, summer infiltration precedes leveling.
@@ -72,7 +166,7 @@ function local(profile,biome,baseTemperature,cell={},location={},water=false){
  const w=WEATHER[weather],sheltered=Boolean(cell.roof),snow=biome==='forest'&&!sheltered?profile.snow:0;
  const heat=(season.offset[biome]??0)+w.heat-(profile.night?3:0);
  const temperature=baseTemperature+heat,frozen=temperature<=0;
- const melt=profile.season==='spring'&&snow>0?.6*snow:0;
+ const melt=profile.season==='spring'&&snow>0?(profile.mode==='calendar'?Math.max(0,temperature)*.025+w.evaporation+.5*snow:.6*snow):0;
  const rain=sheltered||frozen?0:w.rain+melt;
  const naturalIrrigation=!sheltered&&(weather==='rain'||weather==='snow'||snow>0);
  const growth=frozen?0:(profile.night?.55:1)*(weather==='rain'?.8:1);
@@ -106,8 +200,8 @@ function wetClothing(value,e,depth,dt){
 /** A stable player-facing clothing status derived from the authoritative percentage. */
 function wetStatus(value){const n=clampWetness(value);return n>=70?'Przemoczone':n>=25?'Mokre':n>0?'Wilgotne':'Suche';}
 /** Quantize visual surface fractions only; gameplay uses continuous values. */
-function visualProfile(time){
- const p=at(time),q=v=>Math.round(v*10)/10,snow=q(p.snow),puddle=q(p.puddle),junglePool=q(p.junglePool),desertPool=q(p.desertPool),bloom=q(p.bloom);
+function visualProfile(time,mode='calendar',offset=0){
+ const p=typeof time==='object'&&time?time:at(time,mode,offset),q=v=>Math.round(v*10)/10,snow=q(p.snow),puddle=q(p.puddle),junglePool=q(p.junglePool),desertPool=q(p.desertPool),bloom=q(p.bloom);
  return {...p,snow,puddle,junglePool,desertPool,bloom,key:[p.season,snow,puddle,junglePool,desertPool,bloom,p.basinShape].join(':')};
 }
 /** Interpolate RGB channels without mutating their original material. */
@@ -124,6 +218,6 @@ function tint(color,p,biome,tag){
 }
 /** Format a nonnegative remaining duration for the HUD. */
 function countdown(seconds){const n=Math.max(0,Math.ceil(seconds-1e-8));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');}
-const api={PHASE_SECONDS,DAY_SECONDS,SNOW_SECONDS,SEASONS,WEATHER,at,basinShape,seasonalSurface,site,surface,local,clampWetness,snowWetRate,wetClothing,wetStatus,visualProfile,tint,countdown};
+const api={PHASE_SECONDS,DAY_SECONDS,TRIAL_DAY_SECONDS,WEATHER_SECONDS,SNOW_SECONDS,SEASON_DAYS,SEASON_SECONDS,YEAR_DAYS,SEASONS,WEATHER,at,trialAt,calendarAt,calendarDate,weatherHash,weatherForSlot,advanceSurface,calendarSurface,legacyCalendarOffset,dateLabel,seasonCountdown,basinShape,seasonalSurface,site,surface,local,clampWetness,snowWetRate,wetClothing,wetStatus,visualProfile,tint,countdown};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Climate=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
