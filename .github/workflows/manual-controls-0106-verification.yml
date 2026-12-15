@@ -46,6 +46,10 @@ jobs:
           fi
           command -v xvfb-run || sudo apt-get install -y xvfb
           npm install --prefix "$RUNNER_TEMP/electron" electron@45.7.0 --no-audit --no-fund
+      - name: Real mouse and WASD regression on all renderers
+        run: python manual_control_browser_test.py
+      - name: Verify the imported CC0 models and physical tree transforms
+        run: python tree_models_browser_test.py
       - name: Stage actual earlier releases including Admin 0.10.3 and candidate
         run: |
           mkdir -p "$RUNNER_TEMP/old-source"
@@ -63,6 +67,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/admin-source"
           git archive 860048a0a99b822583002f76d79b1ae5354a36e4 | tar -x -C "$RUNNER_TEMP/admin-source"
           python "$RUNNER_TEMP/admin-source/desktop/pack.py" --stage "$RUNNER_TEMP/admin-app"
+          mkdir -p "$RUNNER_TEMP/admin-fixed-source"
+          git archive 821e48a14e881d1f1a7896f4144712a124fe225f | tar -x -C "$RUNNER_TEMP/admin-fixed-source"
+          python "$RUNNER_TEMP/admin-fixed-source/desktop/pack.py" --stage "$RUNNER_TEMP/admin-fixed-app"
           python desktop/pack.py --stage "$RUNNER_TEMP/new-app"
       - name: Verify Electron solo and LAN host
         run: |
@@ -92,6 +99,11 @@ jobs:
           for phase in install updated restored; do
             xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/release_smoke.cjs "$RUNNER_TEMP/admin-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-admin-release" "$phase"
           done
+      - name: Verify update from current 0.10.4 and rollback
+        run: |
+          for phase in install updated restored; do
+            xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/release_smoke.cjs "$RUNNER_TEMP/admin-fixed-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-admin-fixed-release" "$phase"
+          done
       - name: Verify pinned crafting MOD and stable crafting retain independent saves
         run: |
           git show 4c7bbfa5cfcec7ae0663f70a3ecb2cfc9709f2a4:Dzikie_Ziemie_Native.html > "$RUNNER_TEMP/craft-snapshot.html"
@@ -100,10 +112,6 @@ jobs:
         run: |
           git show 334eb8bae466f919c2525b2d3f24d1373e5c7d2e:Dzikie_Ziemie_Native.html > "$RUNNER_TEMP/hud-snapshot.html"
           xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/hud_mod_smoke.cjs "$RUNNER_TEMP/new-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-hud-promoted" "$RUNNER_TEMP/hud-snapshot.html"
-      - name: Real mouse and WASD regression on all renderers
-        run: python manual_control_browser_test.py
-      - name: Verify the imported CC0 models and physical tree transforms
-        run: python tree_models_browser_test.py
       - name: Run all ten browser regression scenarios
         run: |
           status=0

@@ -10,7 +10,7 @@ URL = (ROOT / 'Dzikie_Ziemie_Native.html').as_uri() + '?' + QUALITY + '=1'
 
 def ready(page):
     """Wait for the actual game engine and initialized renderer."""
-    page.wait_for_function('typeof view!=="undefined" && !!me()')
+    page.wait_for_function('typeof view!=="undefined" && !!me() && document.getElementById("loading").hidden && !document.getElementById("joinModal").hidden', polling=100, timeout=60000)
 
 
 def choose(page, kind):
@@ -98,13 +98,13 @@ def run():
         assert modal.is_visible()
         assert 'bez limitu (Admin)' in modal.inner_text()
         modal.locator('button[data-p-action=make][data-recipe=boards][data-count="1"]').first.click()
-        page.wait_for_function('!processingBusy&&G.Processing.orders(me()).length===1')
+        page.wait_for_function('!processingBusy&&G.Processing.orders(me()).length===1', polling=100, timeout=60000)
         page.evaluate('G.tick(state,.5);refresh(true)')
         assert page.evaluate('[me().pack.wood,me().pack.plank]') == [997, 1000]
         page.evaluate('for(let i=0;i<3;i++)G.tick(state,.5);refresh(true)')
         assert page.evaluate('[me().pack.wood,me().pack.plank]') == [996, 1003]
         modal.locator('button[data-p-action=make][data-recipe=twist-rope][data-count="1"]').first.click()
-        page.wait_for_function('!processingBusy&&G.Processing.orders(me()).length===1')
+        page.wait_for_function('!processingBusy&&G.Processing.orders(me()).length===1', polling=100, timeout=60000)
         page.evaluate('for(let i=0;i<100&&G.Processing.orders(me()).length;i++)G.tick(state,.5);refresh(true)')
         assert page.evaluate('me().pack.rope===1000+G.Processing.RECIPES["twist-rope"].output.rope&&me().pack.thread===1000-G.Processing.RECIPES["twist-rope"].input.thread&&me().practice.textiles===1')
         page.keyboard.press('Escape')
@@ -119,7 +119,7 @@ def run():
         assert 'podparcia' in page.locator('#notice').inner_text()
         assert page.evaluate('!me().pending')
         page.locator('#adminSupply').click()
-        page.wait_for_function('me().pack.wood===1000')
+        page.wait_for_function('me().pack.wood===1000', polling=100, timeout=60000)
         assert page.evaluate('me().pack.plank') == 1003
         switch(page, 'survival')
         assert page.locator('#adminSupply').is_hidden()
@@ -138,7 +138,7 @@ def run():
         assert page.evaluate('JSON.parse(localStorage.getItem(ADMIN_SAVE)).adminSandbox===true')
         # Online URL must hide the selector before joining any server.
         page.goto(URL + '&online=1', wait_until='domcontentloaded')
-        page.wait_for_function('typeof view!=="undefined"&&!!view')
+        page.wait_for_function('typeof view!=="undefined"&&!!view&&document.getElementById("loading").hidden&&document.getElementById("localModeChoice").hidden', polling=100, timeout=60000)
         assert page.locator('#localModeChoice').is_hidden()
         assert page.locator('#localModeBtn').is_hidden()
         assert page.locator('#adminSupply').is_hidden()

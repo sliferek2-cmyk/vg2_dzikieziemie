@@ -81,10 +81,10 @@ def run():
         getItem(k){if(!this.store[k]){const old=Game.createWorld({demo:true});Game.join(old,'local');this.store[k]=JSON.stringify(old)}return this.store[k]},
         setItem(k,v){this.store[k]=String(v)}}});</script>"""
         page.set_content(html.replace('<head>', '<head>'+shim, 1), wait_until='domcontentloaded')
-        page.wait_for_function('typeof view!=="undefined" && me()')
+        page.wait_for_function('typeof view!=="undefined" && me()', polling=100, timeout=60000)
         page.locator('#joinBtn').click()
         assert page.evaluate("view.backend.includes('Three.js')&&!!view.grove"), page.evaluate("view.backend")
-        page.wait_for_function('view.grove.ready()')
+        page.wait_for_function('view.grove.ready()', polling=100, timeout=60000)
         specimens = page.evaluate("""()=>{
           state.npcs={};state.time=600;state.weatherIndex=Math.floor(state.time/38);state.weather='sun';
           const found={};

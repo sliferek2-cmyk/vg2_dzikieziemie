@@ -58,3 +58,19 @@ test('LAN rejects remote actions and long movement, accepts one step then nearby
  assert.equal((await post('action',{type:'act',mode:'interact',x:18,y:12},player.token)).status,200);
  assert.deepEqual([a.x,a.y],[18,13]);assert.deepEqual(a.path,[]);assert.ok(a.pack.stone>0);
 });
+
+/** Verify the unmodified map used by the browser's real WASD construction scenario. */
+test('real Admin map: east resource sites are blocked, west approach changes only reach',()=>{
+ const {s,a}=fixture(),before=a.pack.wood;
+ for(const [x,y] of [[19,13],[18,14]])assert.match(G.buildError(s,a,x,y,'woodtable'),/przeszkod/);
+ assert.equal(G.buildError(s,a,15,13,'woodtable'),'');
+ assert.equal(G.walkable(s,16,13),true);
+ assert.match(G.manualAction(s,a,{mode:'build',item:'woodtable',x:15,y:13}),/WASD/);
+ assert.equal(a.pack.wood,before);assert.deepEqual(a.path,[]);assert.equal(a.pending,null);
+ assert.equal(G.manualStep(s,a,16,13),'');tick(s);
+ assert.deepEqual([a.x,a.y],[16,13]);
+ assert.equal(G.actionRangeError(s,a,15,13),'');
+ assert.equal(G.manualAction(s,a,{mode:'build',item:'woodtable',x:15,y:13}),'');
+ assert.equal(a.pack.wood,before-3);assert.equal(G.cell(s,15,13).structure,'woodtable');
+ assert.deepEqual([a.x,a.y],[16,13]);assert.deepEqual(a.path,[]);
+});

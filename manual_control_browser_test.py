@@ -36,7 +36,7 @@ def exercise(browser, quality):
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.add_init_script('window.requestAnimationFrame=()=>0')
     page.goto((ROOT/'Dzikie_Ziemie_Native.html').as_uri()+'?'+quality+'=1',wait_until='domcontentloaded')
-    page.wait_for_function('typeof view!=="undefined"&&!!me()')
+    page.wait_for_function('typeof view!=="undefined"&&!!me()&&document.getElementById("loading").hidden&&!document.getElementById("joinModal").hidden', polling=100, timeout=60000)
     page.locator('#localModeSelect').select_option('admin')
     page.locator('#joinBtn').click()
     page.evaluate("pressed.clear();setCamera('third');view.yaw=0;view.pitch=.65;view.distance=5.2;selectMode('interact');view.camera(me())")
@@ -58,10 +58,13 @@ def exercise(browser, quality):
     advance(page)
     assert page.evaluate('[me().x,me().y]') == pos
     assert page.evaluate('me().pack.stone') == stone
-    # Select a buildable tile that becomes reachable after one rightward step.
+    # The east-side tiles are resource sites. Use the clear west-side tile in the
+    # actual Admin map, without deleting resources, changing state or teleporting.
     page.evaluate("selectMode('build','woodtable')")
-    target = page.evaluate("([{x:19,y:13},{x:18,y:14}]).find(t=>!G.buildError(state,me(),t.x,t.y,'woodtable'))")
-    assert target, 'Expected a clear construction tile'
+    target = {'x': 15, 'y': 13}
+    assert page.evaluate('G.walkable(state,16,13)')
+    assert page.evaluate('!G.buildError(state,me(),15,13,"woodtable")')
+    assert page.evaluate('G.actionRangeError(state,me(),15,13).includes("WASD")')
     x,y=target['x'],target['y']
     before = page.evaluate('me().pack.wood')
     click_tile(page,x,y)
@@ -69,19 +72,21 @@ def exercise(browser, quality):
     assert page.evaluate('([x,y])=>!G.cell(state,x,y).structure&&!me().pending&&!me().path.length',[x,y])
     assert page.evaluate('me().pack.wood') == before
     assert page.evaluate('[me().x,me().y]') == pos
-    key_step(page,'d')
-    assert page.evaluate('[me().x,me().y]') == [18,13]
+    assert 'WASD' in page.locator('#notice').inner_text()
+    key_step(page,'a')
+    assert page.evaluate('[me().x,me().y]') == [16,13]
+    assert page.evaluate('!G.actionRangeError(state,me(),15,13)')
     click_tile(page,x,y)
     advance(page)
     assert page.evaluate('([x,y])=>G.cell(state,x,y).structure==="woodtable"&&!me().path.length&&!me().pending',[x,y])
     assert page.evaluate('me().pack.wood') == before-3
-    assert page.evaluate('[me().x,me().y]') == [18,13]
+    assert page.evaluate('[me().x,me().y]') == [16,13]
     page.keyboard.press('0')
     page.evaluate('t=>hover=t',target)
     page.keyboard.press('f')
     assert page.locator('#processingModal').is_visible()
     page.keyboard.press('Escape')
-    key_step(page,'a')
+    key_step(page,'d')
     assert page.evaluate('[me().x,me().y]') == pos
     page.evaluate('t=>hover=t',target)
     page.keyboard.press('f')
