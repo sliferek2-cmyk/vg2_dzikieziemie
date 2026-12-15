@@ -16,6 +16,16 @@
       "sha256": "42ff9dead42fdad3a3e58c0efb2842dba35c133e1be2e3aa0630a5a397bcdaa7",
       "testOnly": true,
       "promotable": false
+    },
+    {
+      "id": "craft-survival-test",
+      "title": "Rzemiosło i potrzeby postaci — MOD testowy",
+      "description": "Rewizja 1. 19 nowych receptur: glina, ceramika, włókna, tkactwo, jakość, specjalizacje, nawodnienie, dieta i konserwacja. Solo offline, osobny zapis. Aktualizacje tylko do zgodnych rewizji po potwierdzeniu. Bez promocji do stabilnej gry.",
+      "commit": "4c7bbfa5cfcec7ae0663f70a3ecb2cfc9709f2a4",
+      "sha256": "4a1f52da2f90c17c3422418681a10b501d3454c9f6fa1b1be97d90d938a45e36",
+      "revision": 1,
+      "testOnly": true,
+      "promotable": false
     }
   ]
 }
