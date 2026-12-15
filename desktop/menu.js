@@ -76,7 +76,7 @@ function renderMods(s){
 }
 /** Request a catalog or action only through the menu's narrow IPC bridge. */
 async function refreshMods(action='status',key){
- try{renderMods(await desktopGame.mods(action,key,get('quality').value));}
+ try{const state=await desktopGame.mods(action,key,get('quality').value);renderMods(state);return state;}
  catch{get('modsStatus').textContent='MOD-y niedostępne. Stabilna gra pozostaje bez zmian.';}
 }
 get('openMods').onclick=()=>{get('modsDialog').showModal();refreshMods('refresh');};

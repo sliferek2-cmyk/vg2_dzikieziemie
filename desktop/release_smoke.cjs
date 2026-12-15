@@ -49,8 +49,14 @@ function modRun(code){return child.webContents.executeJavaScript(code,true);}
 /** Wait for the mod's actual world and profile, then complete the character creator. */
 async function launchMod(){
  child=null;
- await run("document.querySelector('[data-mod-action=launch]').click();true");
- await until(()=>child&&!child.isDestroyed()&&!child.webContents.isLoading()&&modRun('typeof me==="function"&&!!me()'),'MOD world');
+ await until(()=>run("!!document.querySelector('[data-mod-action=launch]')&&!document.querySelector('[data-mod-action=launch]').disabled"),'MOD launch button');
+ const outcome=await run(`(()=>{const button=document.querySelector('[data-mod-action=launch]'),original=button.onclick;let result;button.onclick=e=>(result=original(e));button.click();return result;})()`);
+ assert.equal(outcome?.running,key,JSON.stringify(outcome));
+ try{await until(()=>child&&!child.isDestroyed()&&!child.webContents.isLoading()&&modRun('typeof me==="function"&&!!me()'),'MOD world');}
+ catch(error){
+  console.error('MOD diagnostic',await run('desktopGame.mods("status")'),child&&!child.isDestroyed()?await modRun('({url:location.href,ready:document.readyState,loading:document.getElementById("loading")?.textContent,me:typeof me})'):null);
+  throw error;
+ }
  assert.notEqual(child.webContents.session,stable.webContents.session);
  assert.equal(await modRun('typeof desktopGame'),'undefined');
  assert.equal(await modRun('typeof require'),'undefined');
@@ -125,6 +131,6 @@ async function stablePage(){
 }
 app.on('browser-window-created',(_,win)=>{
  if(!stable){stable=win;win.webContents.on('did-finish-load',stablePage);}
- else child=win;
+ else{child=win;win.webContents.on('did-fail-load',(_,code,description,url)=>console.error('MOD load failed',code,description,url));win.webContents.on('console-message',details=>{if(details.level==='error'||details.level===3)console.error('MOD renderer',details.message);});win.webContents.on('render-process-gone',(_,details)=>console.error('MOD renderer exited',details));}
 });
 require(path.join(base,'desktop/main.cjs'));

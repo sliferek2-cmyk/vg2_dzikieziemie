@@ -5,7 +5,7 @@ const {request,localIP,addresses}=require('./lan.cjs');
 const {createServer}=require('../server.js');
 const {createMods,partition,allowedModRequest}=require('./mods.cjs');
 let win,server,host,busy=false;
-let updates,mods,modWindow=null,activeMod=null;
+let updates,mods,modWindow=null,activeMod=null,modError='';
 /** Close the in-memory simulation on host exit. */
 function stopHost(){
  if(server){server.close();server.closeAllConnections();server=null;}
@@ -61,7 +61,7 @@ async function openMod(key,quality){
  ses.setPermissionCheckHandler(()=>false);
  ses.webRequest.onBeforeRequest((details,callback)=>callback({cancel:!allowedModRequest(details.url,file)}));
  const child=new BrowserWindow({parent:win,title:'MOD TESTOWY · '+meta.title,width:1360,height:860,minWidth:900,minHeight:620,
-  backgroundColor:'#101916',webPreferences:{session:ses,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,allowRunningInsecureContent:false}});
+  backgroundColor:'#101916',webPreferences:{session:ses,sandbox:true,contextIsolation:true,nodeIntegration:false,webSecurity:true,allowRunningInsecureContent:false,backgroundThrottling:false}});
  modWindow=child;activeMod=key;
  child.webContents.setWindowOpenHandler(()=>({action:'deny'}));
  child.webContents.on('will-navigate',e=>e.preventDefault());
@@ -73,12 +73,13 @@ async function openMod(key,quality){
 }
 /** Return the isolated mod manager state to the stable menu. */
 function modStatus(error=''){
- return {...mods.status(),running:activeMod,...(error?{message:error}:{})};
+ return {...mods.status(),running:activeMod,...(error||modError?{message:error||modError}:{})};
 }
 /** Expose opt-in mod actions only while the stable launcher is on its own menu. */
 async function modAction(action,key,quality){
  if(server||busy||!win.webContents.getURL().split('?')[0].endsWith('/desktop/menu.html'))return modStatus('Wróć do menu głównego.');
  try{
+  if(['refresh','install','launch','remove'].includes(action))modError='';
   if(action==='refresh')await mods.refresh();
   if(action==='install'&&!modWindow)await mods.install(key);
   if(action==='launch')await openMod(key,quality);
@@ -87,7 +88,7 @@ async function modAction(action,key,quality){
    if(response===1&&!modWindow&&!server&&!busy)await mods.remove(key,async name=>{const ses=session.fromPartition(name);await ses.clearStorageData();await ses.clearCache();});
   }
   return modStatus();
- }catch(e){return modStatus(e.message);}
+ }catch(e){console.error('MOD operation failed:',action,e);modError=e.message;return modStatus();}
 }
 /** Create the application window and prevent web navigation. */
 async function openGame(){

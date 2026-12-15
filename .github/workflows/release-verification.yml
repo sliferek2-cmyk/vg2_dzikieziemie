@@ -46,15 +46,6 @@ jobs:
           fi
           command -v xvfb-run || sudo apt-get install -y xvfb
           npm install --prefix "$RUNNER_TEMP/electron" electron@45.7.0 --no-audit --no-fund
-      - name: Run all six browser regression scenarios
-        run: |
-          status=0
-          for script in processing_browser_test.py expedition_browser_test.py browser_test.py forestry_browser_test.py camera_mining_browser_test.py survival_browser_test.py; do
-            echo "::group::$script"
-            python "$script" || status=1
-            echo "::endgroup::"
-          done
-          exit "$status"
       - name: Stage actual old 0.9.1 bootstrap and integrated release
         run: |
           mkdir -p "$RUNNER_TEMP/old-source"
@@ -69,6 +60,15 @@ jobs:
           for phase in install updated restored; do
             xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/release_smoke.cjs "$RUNNER_TEMP/old-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-release" "$phase"
           done
+      - name: Run all six browser regression scenarios
+        run: |
+          status=0
+          for script in processing_browser_test.py expedition_browser_test.py browser_test.py forestry_browser_test.py camera_mining_browser_test.py survival_browser_test.py; do
+            echo "::group::$script"
+            python "$script" || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
       - name: Save tested release files
         uses: actions/upload-artifact@v4
         with:
