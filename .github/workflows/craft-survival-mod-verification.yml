@@ -1,0 +1,102 @@
+# Build and verify an opt-in MOD only; never publish a stable release.
+name: Craft survival MOD verification
+on:
+  push:
+    branches:
+      - chatgpt/rzemioslo-survival-mod
+permissions:
+  contents: read
+concurrency:
+  group: craft-survival-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build identical standalone games and manifest
+        run: |
+          node build.js
+          cmp Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
+          sha256sum Dzikie_Ziemie_Native.html
+      - name: Real Node unit, integration and HTTP LAN tests
+        run: node --test *.test.js
+      - name: Install Chromium and Electron
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          if [ ! -x /usr/bin/chromium ]; then
+            sudo ln -s "$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" /usr/bin/chromium
+          fi
+          command -v xvfb-run || sudo apt-get install -y xvfb
+          npm install --prefix "$RUNNER_TEMP/electron" electron@45.7.0 --no-audit --no-fund
+      - name: New crafting E2E and six existing browser regressions
+        run: |
+          status=0
+          for script in craft_survival_browser_test.py processing_browser_test.py expedition_browser_test.py browser_test.py forestry_browser_test.py camera_mining_browser_test.py survival_browser_test.py; do
+            echo "::group::$script"
+            python "$script" || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
+      - name: Stage unchanged current stable manager
+        run: |
+          mkdir -p "$RUNNER_TEMP/stable-source"
+          git archive ab24681ca53d6dcbd90b574b602f006729bbed35 | tar -x -C "$RUNNER_TEMP/stable-source"
+          python "$RUNNER_TEMP/stable-source/desktop/pack.py" --stage "$RUNNER_TEMP/stable-app"
+      - name: Real Electron MOD lifecycle using the actual candidate bytes
+        run: |
+          xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/craft_mod_smoke.cjs "$RUNNER_TEMP/stable-app" "$RUNNER_TEMP/stable-source" "$RUNNER_TEMP/test-sync-craft-mod" "$GITHUB_WORKSPACE/Dzikie_Ziemie_Native.html"
+      - name: Upload verified snapshot and matching candidate manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-craft-survival-mod
+          path: |
+            Dzikie_Ziemie.html
+            Dzikie_Ziemie_Native.html
+            desktop/update.json
+          if-no-files-found: error
+  publish-snapshot:
+    needs: verify
+    if: github.ref == 'refs/heads/chatgpt/rzemioslo-survival-mod'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-craft-survival-mod
+      - name: Commit only verified generated assets to the MOD branch
+        run: |
+          cmp Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
+          git add Dzikie_Ziemie.html Dzikie_Ziemie_Native.html desktop/update.json
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "build: pin verified crafting survival MOD snapshot"
+            git push origin HEAD:refs/heads/chatgpt/rzemioslo-survival-mod
+          fi
+          export SNAPSHOT_COMMIT="$(git rev-parse HEAD)"
+          node -e "const fs=require('node:fs'),crypto=require('node:crypto'); const entry={id:'craft-survival-test',title:'Rzemiosło i potrzeby postaci — MOD testowy',description:'19 nowych receptur: ceramika, włókna, jakość, odżywianie i konserwacja. Solo, osobny zapis. Bez promocji do stabilnej gry.',commit:process.env.SNAPSHOT_COMMIT,sha256:crypto.createHash('sha256').update(fs.readFileSync('Dzikie_Ziemie_Native.html')).digest('hex'),testOnly:true,promotable:false}; fs.writeFileSync('mod-catalog-candidate.json',JSON.stringify(entry,null,2)+'\n');"
+          cat mod-catalog-candidate.json
+          echo 'Verified MOD catalogue candidate (not yet published to main):' >> "$GITHUB_STEP_SUMMARY"
+          cat mod-catalog-candidate.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Provide exact pinned catalog entry for owner review
+        uses: actions/upload-artifact@v4
+        with:
+          name: craft-survival-catalog-candidate
+          path: mod-catalog-candidate.json
+          if-no-files-found: error
