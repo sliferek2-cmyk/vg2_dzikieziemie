@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "version": "0.10.0",
-  "game": "7f1a87d6c1b73cebde9cee7e9868d0199d4e5f1526fc4cf83defaf3cbea5e9cd",
+  "game": "b6118b159449d4e61a78b455c9d8e42a3983c043aede9458682adb2f68cb812c",
   "files": {
-    "Dzikie_Ziemie_Native.html": "9f44c88c2bb26909b9a2f5866f582376c669e25bef7de70eccfebc4c849003b5",
+    "Dzikie_Ziemie_Native.html": "3f22488bf7ad9b85425af5d0d5434ca712393f635a60c143ce7a9c26b92b929a",
     "character.js": "55d9f9fe1cf2d48a49fa948c1fe7a680c10718f62ac6b07061789d913c88cc05",
-    "client.js": "47937bba66e72e8f26eb232f0d6f1081d5a873048509d031b1f579c655761fef",
+    "client.js": "bc9d522cb0754fd9397cc64f86bd6bd44c79d4ba36417e8805d04863d39ae0e1",
     "desktop/controls.js": "4aba56fd05636ee3642a44cfad7c6fb49a948ef48f95ab3aff6f89de151819e4",
     "desktop/lan.cjs": "34afb763f95800a0e54d51c86331bbca5db26f5530acab6ec97c86d29484e768",
     "desktop/menu.html": "cd510723c03dfa87834e4b5e92c6697dea4cbbbfe5913b892182822fe18b3353",
@@ -14,7 +14,7 @@
     "desktop/mods.cjs": "46b89b538dc25e4d92508466afb96a443b7d8d35001f964acaf8523f4b91cd7d",
     "desktop/preload.cjs": "56448051f6bd76deef2a71c00f3fa5d9752e133f260d724afabcfd982ee56187",
     "desktop/window.cjs": "4acd87a636664b19cf5a7a664994368e521d065277fc74b05f8d18ef79851d4f",
-    "engine.js": "a6f43cf9dbaee0243048d2ed6c5b9a34c2ec73988e36c9884bd61083a307e3b8",
+    "engine.js": "22f0dea044f49d4f0d3acbb1b8083da80938198a3039e74061bf93de9113b8a8",
     "expedition.js": "5a3f62f4321d3177ffebcf7129f6b7bf071bd13fbd1ad2a5a738b93d4a12b36a",
     "glusza.js": "d08fe069e3b7392bce0dcd4ac86dfb85c32e475ab2358b766ced611b7cdf543f",
     "logistics.js": "2f77d73cb019524e4e85b8abe51b3031f1ac1a414b37dcc4bf060820606b2e35",
