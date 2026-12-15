@@ -65,11 +65,11 @@ def run():
         page.screenshot(path=str(ROOT/'physics-materials.png'),timeout=8000)
         page.keyboard.press('0');click_tree();advance(.7)
         assert page.evaluate("G.treeStage(G.cell(state,18,9).node)")=='stump'
-        for k,v in {'wood':3,'bark':3,'stick':6,'leaf':9}.items():
+        for k,v in {'wood':3,'bark':3,'branch':3}.items():
             assert page.evaluate('(k)=>state.stock[k]',k)==baseline[k]+v,k
         assert not errors,errors
         assert not [r for r in requests if r.startswith(('http://','https://'))],requests
-        print('PASS: real browser clicks, physical hinge/free/rest poses, terrain contact, tree picking, sectioning, four resources, pickup, zero external requests.',flush=True)
+        print('PASS: real browser clicks, physical hinge/free/rest poses, terrain contact, tree picking, sectioning, raw resources, pickup, zero external requests.',flush=True)
         browser.close()
 
 

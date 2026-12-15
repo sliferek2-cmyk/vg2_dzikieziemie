@@ -196,3 +196,11 @@ Kontrakt rozgrywki:
 - napotkany NPC poza obozem → schwytanie → eskorta → przygotowane posłanie + 4 żywności z pobliskiego magazynu → 30 s przyuczenia → aktywny mieszkaniec z zawodem/predyspozycją;
 - w wersji 0.8 pojmanie następuje przez F; docelowo wymagane walka, obezwładnianie, kontrola eskorty i ucieczki; stawki, masy i czas przyuczenia podlegają balansowi; oddzielne frakcje i rozbudowana symulacja mieszkańców pozostają przyszłymi zadaniami.
 - Serwer autorytatywny zabezpiecza transfery oraz unikalność NPC. Zasady obowiązują offline i LAN. Współpraca z Codex: issue #1, osobne gałęzie i PR, integracja źródeł przed odtworzeniem HTML.
+
+## Aneks — stół drwala
+
+- Rozrąbanie drzewa daje na cięcie 1 kłodę, 1 korę i 1 gałąź z liśćmi. Po zebraniu surowiec trafia do istniejącej logistyki.
+- Stół drwala (woodtable) jest solidną konstrukcją poziomu 1 o koszcie 3 kłód i 2 kamieni. Przepisy: 1 kłoda → 3 deski (plank) albo 4 opału (firewood); 1 gałąź (branch) → 2 patyki i 3 liście. Kora pozostaje osobnym surowcem.
+- Masa: gałąź 0,7 kg, deska 0,7 kg, opał 0,6 kg. Obróbka nie zwiększa masy i nie omija limitu plecaka. Wartości prototypowe, do balansu.
+- Akcja wood-process realizowana w silniku offline i w LAN. Wymaga rzeczywistego stołu, odległości Manhattan ≤ 1,01, znanej receptury oraz całkowitej liczby partii 1–100. Zużycie i wynik są zatwierdzane razem. W survivalu wyłącznie osobisty plecak, bez pobierania zasobów z magazynów. Starsze zapisane patyki i liście pozostają użyteczne; migracja uzupełnia nowe pola.
+- Obróbka jest natychmiastowa i ręczna; nie zmienia jeszcze kosztów innych budowli, ogrzewania ani systemu pracy NPC.

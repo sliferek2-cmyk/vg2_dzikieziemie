@@ -27,8 +27,8 @@ Rozpakuj ZIP. Otwórz `Dzikie_Ziemie_Native.html` w Chrome lub Edge albo kliknij
 
 ## Leśnictwo (wprowadzone w 0.5)
 - Wybierz siekierę (1), uderz drzewo trzy razy (odstęp co najmniej 0,48 s). Pień upada fizycznie od wersji 0.6, w kierunku wyznaczanym na podstawie pozycji drwala i dostępnego terenu.
-- Następnie rozrąb powalone drzewo trzema cięciami. Na ziemi pojawiają się modele kłód, kory, patyków i liści. Możesz zbierać odcięte części w trakcie rozrąbywania lub po zakończeniu.
-- Wybierz wolne ręce (0 lub Esc), kliknij materiały albo naciśnij F. Jedno w pełni rozrąbane drzewo daje 3 kłody, 3 kory, 6 patyków, 9 liści. Pniak pozostaje do odrostu (100 sekund symulacji demonstracyjnej). Ilości i czasy są do balansu.
+- Następnie rozrąb powalone drzewo trzema cięciami. Na ziemi pojawiają się modele kłód, kory i gałęzi z liśćmi. Możesz zbierać odcięte części w trakcie rozrąbywania lub po zakończeniu.
+- Wybierz wolne ręce (0 lub Esc), kliknij materiały albo naciśnij F. Jedno w pełni rozrąbane drzewo daje 3 kłody, 3 kory i 3 gałęzie z liśćmi. Patyki, liście, deski i opał uzyskasz przy stole drwala. Pniak pozostaje do odrostu (100 sekund symulacji demonstracyjnej). Ilości i czasy są do balansu.
 - Drwale NPC przechodzą przez te same etapy. Surowce są przewożone do magazynu osady; po podniesieniu z ziemi nie można ich podnieść ponownie.
 - Zakładka Leśnictwo pokazuje zasoby oraz aktualne stany drzew. Stan drzewa, kierunek upadku, postęp i materiały są częścią autorytatywnej symulacji LAN.
 - Pień nie zadaje obrażeń i nie niszczy budynków. Cztery typy materiałów są oddzielnie widoczne i liczone, ale odbierane wspólnie z danego drzewa. W tej wersji nie mają jeszcze nowych receptur (poza kłodami, używanymi w dotychczasowych recepturach drewna).
@@ -60,3 +60,15 @@ Kod i historyczne wersje gry: https://github.com/sliferek2-cmyk/vg2_dzikieziemie
 
 ## Współpraca ChatGPT i Codex
 Zasady: `AGENTS.md`. Kanał koordynacyjny: https://github.com/sliferek2-cmyk/vg2_dzikieziemie/issues/1.
+
+## Obróbka drewna przy stole drwala
+
+W zakładce Budowa postaw stół drwala (poziom 1, 3 kłody i 2 kamienie). Podejdź do niego i naciśnij F lub otwórz zakładkę Las.
+
+| Surowiec | Wynik |
+|---|---|
+| 1 kłoda | 3 deski |
+| 1 kłoda | 4 opału |
+| 1 gałąź z liśćmi | 2 patyki + 3 liście |
+
+Przyciski pozwalają przerobić jedną lub wszystkie dostępne partie (maks. 100 na operację). Każda operacja natychmiast zużywa surowiec, dodaje gotowe materiały do własnego plecaka i daje 2 XP rzemiosła na partię. W demo działa na wspólnych zapasach. Silnik sprawdza położenie, stanowisko, ilość, recepturę oraz masę po obróbce; magazyn nie jest automatycznie opróżniany. Nowe surowce można przenosić przez istniejący system magazynów. Stare zapisy zachowują wcześniej zebrane patyki i liście. NPC nadal dostarczają surowiec do magazynu; ręczna obróbka, bez osobnej animacji i bez automatycznych zleceń NPC. Receptury budowy nadal przyjmują kłody, a spalanie opału nie wchodzi w ten zakres.
