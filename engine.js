@@ -567,7 +567,7 @@ function updateFire(s,c,x,y,dt,weatherDt=dt){
 }
 
 /** Advance the world on the authority. */
-function tick(s,dt){dt=clamp(dt,0,.5);s.time+=dt;
+function tick(s,dt){if(!Number.isFinite(dt)||dt<=0)return;dt=clamp(dt,0,.5);s.time+=dt;
  const test=climates.get(s);
  if(test)s.dayOffset+=(test.speed-1)*dt*24/DAY_SECONDS;
  syncWeather(s);

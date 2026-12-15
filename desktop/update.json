@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "version": "0.14.0",
-  "game": "ca6dd53eeb932eb49096366d0359bbe15f3dae4091436e93e32453f4bdaeeac3",
+  "game": "625ddbcb9d699ed8837c0084e212ecff7b702c599b7f74895a98a15f889ca9e3",
   "files": {
-    "Dzikie_Ziemie_Native.html": "5eadbd0f6edda99e34c55308828f36d09f06e657efd7d18cd7cae372f256115f",
+    "Dzikie_Ziemie_Native.html": "d4ea7a2ba5f09ffde6f326a66d40a63c3a3ee20e58b63421095a981392495f20",
     "character.js": "55d9f9fe1cf2d48a49fa948c1fe7a680c10718f62ac6b07061789d913c88cc05",
     "client.js": "2b62936f55ac0d1327f67ca2675cb5ba5d7bb39687d9b1fe332afae2927368ac",
     "climate.js": "762e2d6801fcd94f6830e3aeb25f0757220a5282434c545f39979dd938449c8a",
@@ -18,7 +18,7 @@
     "desktop/preload.cjs": "b6475a6735491e210d96d5cc1542b002567b3d116314167ee6ffad1e27b2fd62",
     "desktop/reports.cjs": "4af4fd2b28004c6bd3edaae123b30d23a37b3d65112af1c0ff927a850f6c26a4",
     "desktop/window.cjs": "f01d1a7394f59b241f922e7f278e30edc725913edb78397385fcdfb44692da22",
-    "engine.js": "7ac6098875b47944f1f5f2ea99db23382ade205c756d712985ecb15fe5583901",
+    "engine.js": "0679cc8fc987548d866b49be455576fb3cc54f789b9fe6cbbd1170b3ae8f3b5b",
     "expedition.js": "22b4c531207576cc107a251025c1e607d260cd4abafdf8505cddd70cd99d26c3",
     "fire.js": "7d93e29590f9e073ceb95c90e0dd6563ea685fbcd764bc5d2fb32163b59e5865",
     "glusza.js": "4d783c8579784cb1842a4e65d644617da5d82b50241fdc6c9438414e6e0339e3",

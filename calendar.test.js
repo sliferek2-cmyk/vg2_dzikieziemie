@@ -84,3 +84,8 @@ test('weather extinguishes open fires while sheltered fuel and thermal orders su
   }
  }
 });
+test('a paused building preview cannot mutate weather or clothing',()=>{
+ const s=G.newAdminWorld(),before=JSON.stringify(s);
+ for(const dt of [0,-1,NaN])G.tick(s,dt);
+ assert.equal(JSON.stringify(s),before);
+});
