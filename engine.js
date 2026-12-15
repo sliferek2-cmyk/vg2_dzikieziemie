@@ -179,7 +179,7 @@ function integrateCalendarWater(s,seconds){
   const span=Math.min(seconds-cursor,150,Math.max(1e-7,untilWeather));
   const p=Climate.at(s.time,'calendar',offset+cursor+span/2);
   for(const f of fields)hydrateSoil(f.soil,f.b,environment(s,f.x,f.y,p),span);
-  for(const t of fires)Fire.weatherStep(t.c.structure,t.c.fire,environment(s,t.x,t.y,p),span);
+  for(const t of fires){const lit=t.c.fire.lit;Fire.weatherStep(t.c.structure,t.c.fire,environment(s,t.x,t.y,p),span);if(lit&&!t.c.fire.lit)log(s,BUILD[t.c.structure].name+' — ogień zgasł podczas zmiany pogody.');}
   cursor+=span;
  }
  return true;

@@ -44,7 +44,7 @@ test('fuel burn is exact, weak heat pauses production, dry next log only when ne
 });
 test('actual engine: exposed campfire extinguishes, covered oven continues, save migration resumes paid job',()=>{
  const f=fixture(),{s,a,c}=f;assert.equal(cmd(f,'fuel'),'');assert.equal(a.pack.wood,7);assert.equal(cmd(f,'ignite'),'');assert.equal(cmd(f,'produce','roast'),'');assert.equal(a.pack.egg,2);
- step(s,5);const progress=c.fire.job.progress;assert.equal(progress,5);
+ step(s,1);const progress=c.fire.job.progress;assert.equal(progress,1);
  s.time=330;G.syncClimate(s,false);step(s,26);assert.equal(c.fire.lit,false);assert.ok(c.fire.job.progress>=progress&&c.fire.job.progress<20);const stopped=c.fire.job.progress;step(s,5);close(c.fire.job.progress,stopped);
  const loaded=G.upgradeWorld(JSON.parse(JSON.stringify(s)));assert.equal(G.cell(loaded,18,13).fire.job.progress,stopped);
  c.roof=true;assert.equal(cmd(f,'fuel'),'');assert.equal(cmd(f,'ignite'),'');step(s,20);assert.deepEqual(F.output(c.fire),{food:2});const food=a.pack.food;assert.equal(cmd(f,'collect'),'');assert.equal(a.pack.food,food+2);assert.notEqual(cmd(f,'collect'),'');

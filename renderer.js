@@ -63,6 +63,7 @@ function fireStructure(m,x,z,c){
  }
  if(f?.fuel){const damp=f.moisture>G.Fire.DRY_LIMIT?rgb('454a47'):wood;for(let i=0;i<Math.min(3,f.fuel);i++)box(.36,.09+i*.07,-.32,.27,.065,.09,damp);}
  if(!f?.lit)return;
+ const prior=m.material;if(prior!==undefined)m.material=11;
  const flameY=id==='torch'?1.12:id==='oven'?.23:id==='hearth'?.19:.16,flameZ=id==='oven'?.40:0;
  const scale=Math.max(.15,Math.ceil(f.heat/20)/5)*(id==='torch'?.55:id==='oven'?.48:1);
  for(let i=0;i<3;i++){const a=i*Math.PI*2/3,dx=Math.cos(a)*.09*scale,dz=Math.sin(a)*.09*scale;
@@ -71,6 +72,7 @@ function fireStructure(m,x,z,c){
   m.tri([b[0],b[1],b[2]-.10*scale],[b[0],b[1],b[2]+.10*scale],tip,rgb('ffcc55'));
   m.tri([b[0]-.045*scale,b[1]+.025,b[2]],[b[0]+.045*scale,b[1]+.025,b[2]],[b[0],b[1]+.23*scale,b[2]],rgb('ffec91'));
  }
+ if(prior!==undefined)m.material=prior;
 }
 function structure(m,x,z,c){const y=height(x,z),rot=(c.rot||0)*Math.PI/2;const box=(xx,yy,zz,w,h,d,col,rr=0)=>m.box(x+xx,y+yy,z+zz,w,h,d,col,rr);if(c.dug&&!c.structure)box(0,.01,0,.75,.035,.75,rgb('735239'));if(c.floor){for(let i=0;i<7;i++)box(0,.055,(i-3)*.14,.99,.10,.135,shade(BOARD,.84+i%3*.08));}switch(c.structure){case'wall':case'door':case'stonewall':case'fence':{const st=c.structure,base=st==='stonewall'?STONE:WOOD,h=st==='fence'?.46:1.04;const local=(a,b)=>[a*Math.cos(rot)+b*Math.sin(rot),-a*Math.sin(rot)+b*Math.cos(rot)];for(const off of [-.44,.44]){const [xx,zz]=local(off,0);box(xx,h/2,zz,.095,h,.095,shade(base,.72));}if(st==='stonewall'){for(let j=0;j<4;j++)for(let i=0;i<3;i++){const [xx,zz]=local((i-1)*.30,0);box(xx,.13+j*.25,zz,.29,.238,.17,shade(STONE,.83+(i+j)%3*.1),rot);}}else if(st==='door'){box(0,.98,0,.95,.12,.12,WOOD,rot);const [xx,zz]=local(-.38,0);box(xx,.48,zz,.14,.95,.13,BOARD,rot);}else if(st==='fence'){for(const yy of [.17,.39])box(0,yy,0,.99,.09,.07,BOARD,rot);}else {for(let j=0;j<7;j++)box(0,.095+j*.136,0,.87,.13,.09,shade(BOARD,.86+(j%3)*.08),rot);}break;}
  case'field':{box(0,.024,0,.92,.035,.90,rgb(c.raked?'52371e':'65452c'));for(let i=0;i<4;i++)box((i-1.5)*.22,.052,0,.15,.06,.84,shade(rgb('805739'),.9+i%2*.12));break;}

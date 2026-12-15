@@ -386,7 +386,7 @@ function type(id){return Object.hasOwn(TYPES,id)?TYPES[id]:null;}
 function limit(n,max){return Number.isFinite(n)?Math.min(max,Math.max(0,n)):0;}
 /** Initialise or migrate a fire station without granting fuel or completed production. */
 function normalize(id,raw){
- const t=type(id);if(!t)return null;const f=raw||{},fuel=Math.floor(limit(f.fuel,MAX_FUEL)),burnLeft=limit(f.burnLeft,t.seconds),lit=f.lit===true&&burnLeft>0;
+ const t=type(id);if(!t)return null;const f=raw||{},fuel=Math.floor(limit(f.fuel,MAX_FUEL)),burnLeft=limit(f.burnLeft,t.seconds),lit=f.lit===true&&burnLeft>0&&limit(f.heat,100)>0;
  const job=f.job&&t.recipes.includes(f.job.recipe)?{recipe:f.job.recipe,progress:limit(f.job.progress,RECIPES[f.job.recipe].seconds)}:null;
  return {fuel,moisture:fuel?limit(f.moisture,100):0,lit,burnLeft:lit?burnLeft:0,heat:lit?limit(f.heat,100):0,job};
 }
@@ -630,7 +630,7 @@ function integrateCalendarWater(s,seconds){
   const span=Math.min(seconds-cursor,150,Math.max(1e-7,untilWeather));
   const p=Climate.at(s.time,'calendar',offset+cursor+span/2);
   for(const f of fields)hydrateSoil(f.soil,f.b,environment(s,f.x,f.y,p),span);
-  for(const t of fires)Fire.weatherStep(t.c.structure,t.c.fire,environment(s,t.x,t.y,p),span);
+  for(const t of fires){const lit=t.c.fire.lit;Fire.weatherStep(t.c.structure,t.c.fire,environment(s,t.x,t.y,p),span);if(lit&&!t.c.fire.lit)log(s,BUILD[t.c.structure].name+' — ogień zgasł podczas zmiany pogody.');}
   cursor+=span;
  }
  return true;
@@ -940,6 +940,7 @@ function fireStructure(m,x,z,c){
  }
  if(f?.fuel){const damp=f.moisture>G.Fire.DRY_LIMIT?rgb('454a47'):wood;for(let i=0;i<Math.min(3,f.fuel);i++)box(.36,.09+i*.07,-.32,.27,.065,.09,damp);}
  if(!f?.lit)return;
+ const prior=m.material;if(prior!==undefined)m.material=11;
  const flameY=id==='torch'?1.12:id==='oven'?.23:id==='hearth'?.19:.16,flameZ=id==='oven'?.40:0;
  const scale=Math.max(.15,Math.ceil(f.heat/20)/5)*(id==='torch'?.55:id==='oven'?.48:1);
  for(let i=0;i<3;i++){const a=i*Math.PI*2/3,dx=Math.cos(a)*.09*scale,dz=Math.sin(a)*.09*scale;
@@ -948,6 +949,7 @@ function fireStructure(m,x,z,c){
   m.tri([b[0],b[1],b[2]-.10*scale],[b[0],b[1],b[2]+.10*scale],tip,rgb('ffcc55'));
   m.tri([b[0]-.045*scale,b[1]+.025,b[2]],[b[0]+.045*scale,b[1]+.025,b[2]],[b[0],b[1]+.23*scale,b[2]],rgb('ffec91'));
  }
+ if(prior!==undefined)m.material=prior;
 }
 function structure(m,x,z,c){const y=height(x,z),rot=(c.rot||0)*Math.PI/2;const box=(xx,yy,zz,w,h,d,col,rr=0)=>m.box(x+xx,y+yy,z+zz,w,h,d,col,rr);if(c.dug&&!c.structure)box(0,.01,0,.75,.035,.75,rgb('735239'));if(c.floor){for(let i=0;i<7;i++)box(0,.055,(i-3)*.14,.99,.10,.135,shade(BOARD,.84+i%3*.08));}switch(c.structure){case'wall':case'door':case'stonewall':case'fence':{const st=c.structure,base=st==='stonewall'?STONE:WOOD,h=st==='fence'?.46:1.04;const local=(a,b)=>[a*Math.cos(rot)+b*Math.sin(rot),-a*Math.sin(rot)+b*Math.cos(rot)];for(const off of [-.44,.44]){const [xx,zz]=local(off,0);box(xx,h/2,zz,.095,h,.095,shade(base,.72));}if(st==='stonewall'){for(let j=0;j<4;j++)for(let i=0;i<3;i++){const [xx,zz]=local((i-1)*.30,0);box(xx,.13+j*.25,zz,.29,.238,.17,shade(STONE,.83+(i+j)%3*.1),rot);}}else if(st==='door'){box(0,.98,0,.95,.12,.12,WOOD,rot);const [xx,zz]=local(-.38,0);box(xx,.48,zz,.14,.95,.13,BOARD,rot);}else if(st==='fence'){for(const yy of [.17,.39])box(0,yy,0,.99,.09,.07,BOARD,rot);}else {for(let j=0;j<7;j++)box(0,.095+j*.136,0,.87,.13,.09,shade(BOARD,.86+(j%3)*.08),rot);}break;}
  case'field':{box(0,.024,0,.92,.035,.90,rgb(c.raked?'52371e':'65452c'));for(let i=0;i<4;i++)box((i-1.5)*.22,.052,0,.15,.06,.84,shade(rgb('805739'),.9+i%2*.12));break;}
@@ -1031,7 +1033,7 @@ structure=function(m,x,z,c){originalStructure(m,x,z,c);const y=height(x,z);if(c.
 </script><script>/* Native 3D renderer, without external libraries. Both backends share mesh geometry,
  * lighting, depth testing, procedural materials, and a projected shadow map. */
 'use strict';
-const MATERIAL={terrain:1,water:2,leaf:3,wood:4,stone:5,cloth:6,mountain:7,grass:8,skin:9,metal:10};
+const MATERIAL={terrain:1,water:2,leaf:3,wood:4,stone:5,cloth:6,mountain:7,grass:8,skin:9,metal:10,fire:11};
 /** Choose a surface material for an untagged triangle from its original art palette. */
 function surfaceMaterial(c){return c[1]>c[0]*1.05&&c[1]>c[2]*1.12?3:c[0]>c[1]*1.13&&c[1]>c[2]*1.13?4:Math.max(...c)-Math.min(...c)<.15?5:6;}
 /** A mesh with material IDs and smooth ellipsoids. Contact shadows come from the shadow map. */
@@ -1227,7 +1229,7 @@ class NativeCPU{
   /** Perspective divide while storing reciprocal depth and attributes divided by depth. */
   const screen=p=>{const iz=1/p[2];return[w*.5+p[0]*lx*iz,h*.5-p[1]*ly*iz,iz,p[3]*iz,p[4]*iz,p[5]*iz,p[6]*iz];};
   /** Rasterize one triangle; only the nearest sample writes a pixel. */
-  const raster=(p,q,r,tag,cr,cg,cb)=>{const x0=p[0],y0=p[1],dx1=q[0]-x0,dy1=q[1]-y0,dx2=r[0]-x0,dy2=r[1]-y0,det=dx1*dy2-dy1*dx2;if(Math.abs(det)<.12)return;const xmin=Math.max(0,Math.floor(Math.min(x0,q[0],r[0]))),xmax=Math.min(w-1,Math.ceil(Math.max(x0,q[0],r[0]))),ymin=Math.max(0,Math.floor(Math.min(y0,q[1],r[1]))),ymax=Math.min(h-1,Math.ceil(Math.max(y0,q[1],r[1])));if(xmin>xmax||ymin>ymax)return;this.visibleTriangles++;const du=dy2/det,dv=-dy1/det;for(let y=ymin;y<=ymax;y++){const yy=y+.5-y0,xx=xmin+.5-x0;let u=(xx*dy2-yy*dx2)/det,v=(dx1*yy-dy1*xx)/det;let idx=y*w+xmin;for(let x=xmin;x<=xmax;x++,idx++,u+=du,v+=dv){if(u<0||v<0||u+v>1)continue;const k=1-u-v,iz=k*p[2]+u*q[2]+v*r[2];if(iz<=zbuf[idx])continue;zbuf[idx]=iz;const dep=1/iz,wx=(k*p[3]+u*q[3]+v*r[3])*dep,wy=(k*p[4]+u*q[4]+v*r[4])*dep,wz=(k*p[5]+u*q[5]+v*r[5])*dep,lam=(k*p[6]+u*q[6]+v*r[6])*dep,vis=tag===7?1:shadow.sample(wx,wy,wz),mat=surfaceValue(tag,wx,wy,wz,t);let power=(light.ambient+light.sun*lam*(.27+.73*vis))*mat;let rr=cr*power,gg=cg*power,bb=cb*power;if(tag===10){const glint=.14*light.day*Math.pow(lam,12);rr+=glint;gg+=glint;bb+=glint;}if(tag===2){const glint=Math.max(0,Math.sin(wx*8+wz*15+t*2))*light.day*.13;rr+=glint;gg+=glint;bb+=glint;}const fog=Math.min(.94,1-Math.exp(-Math.max(0,dep-4.8)*.026));const j=idx*4;pixels[j]=(rr*(1-fog)+light.sky[0]*fog)*255;pixels[j+1]=(gg*(1-fog)+light.sky[1]*fog)*255;pixels[j+2]=(bb*(1-fog)+light.sky[2]*fog)*255;pixels[j+3]=255;}}};
+  const raster=(p,q,r,tag,cr,cg,cb)=>{const x0=p[0],y0=p[1],dx1=q[0]-x0,dy1=q[1]-y0,dx2=r[0]-x0,dy2=r[1]-y0,det=dx1*dy2-dy1*dx2;if(Math.abs(det)<.12)return;const xmin=Math.max(0,Math.floor(Math.min(x0,q[0],r[0]))),xmax=Math.min(w-1,Math.ceil(Math.max(x0,q[0],r[0]))),ymin=Math.max(0,Math.floor(Math.min(y0,q[1],r[1]))),ymax=Math.min(h-1,Math.ceil(Math.max(y0,q[1],r[1])));if(xmin>xmax||ymin>ymax)return;this.visibleTriangles++;const du=dy2/det,dv=-dy1/det;for(let y=ymin;y<=ymax;y++){const yy=y+.5-y0,xx=xmin+.5-x0;let u=(xx*dy2-yy*dx2)/det,v=(dx1*yy-dy1*xx)/det;let idx=y*w+xmin;for(let x=xmin;x<=xmax;x++,idx++,u+=du,v+=dv){if(u<0||v<0||u+v>1)continue;const k=1-u-v,iz=k*p[2]+u*q[2]+v*r[2];if(iz<=zbuf[idx])continue;zbuf[idx]=iz;const dep=1/iz,wx=(k*p[3]+u*q[3]+v*r[3])*dep,wy=(k*p[4]+u*q[4]+v*r[4])*dep,wz=(k*p[5]+u*q[5]+v*r[5])*dep,lam=(k*p[6]+u*q[6]+v*r[6])*dep,vis=tag===7?1:shadow.sample(wx,wy,wz),mat=surfaceValue(tag,wx,wy,wz,t);let power=tag===11?.92+.16*Math.sin(t*9+wx*13+wz*7):(light.ambient+light.sun*lam*(.27+.73*vis))*mat;let rr=cr*power,gg=cg*power,bb=cb*power;if(tag===10){const glint=.14*light.day*Math.pow(lam,12);rr+=glint;gg+=glint;bb+=glint;}if(tag===2){const glint=Math.max(0,Math.sin(wx*8+wz*15+t*2))*light.day*.13;rr+=glint;gg+=glint;bb+=glint;}const fog=Math.min(.94,1-Math.exp(-Math.max(0,dep-4.8)*.026));const j=idx*4;pixels[j]=(rr*(1-fog)+light.sky[0]*fog)*255;pixels[j+1]=(gg*(1-fog)+light.sky[1]*fog)*255;pixels[j+2]=(bb*(1-fog)+light.sky[2]*fog)*255;pixels[j+3]=255;}}};
   /** Transform and clip all geometry. The z-buffer makes draw order irrelevant. */
   const collect=mesh=>{const ar=mesh.a;for(let i=0,j=0;i<ar.length;i+=27,j++){const p=eye(ar,i),q=eye(ar,i+9),r=eye(ar,i+18);if((p[2]<.07&&q[2]<.07&&r[2]<.07)||(p[2]>85&&q[2]>85&&r[2]>85))continue;if((p[0]*cam.lens[0]<-p[2]&&q[0]*cam.lens[0]<-q[2]&&r[0]*cam.lens[0]<-r[2])||(p[0]*cam.lens[0]>p[2]&&q[0]*cam.lens[0]>q[2]&&r[0]*cam.lens[0]>r[2]))continue;const pts=(p[2]<.07||q[2]<.07||r[2]<.07?nearClip([p,q,r]):[p,q,r]).map(screen);for(let k=1;k+1<pts.length;k++)raster(pts[0],pts[k],pts[k+1],mesh.tags[j],ar[i+6],ar[i+7],ar[i+8]);}};
   collect(this.terrain);for(const chunk of this.model)if(nativeVisible(chunk,cam))collect(chunk);collect(this.actors);if(this.cameraMode==="first"){zbuf.fill(0);collect(compileNative(nativeViewModel(cam,a,tool,t,s)));}this.ctx.putImageData(img,0,0);this.lastRenderMs=performance.now()-start;
@@ -1249,7 +1251,7 @@ float noiseAt(float x,float y){return texelFetch(noiseMap,ivec2(int(x)&255,int(y
 float surfaceValue(){float x=world.x,y=world.y,z=world.z;if(mat==1)return .69+.55*noiseAt(x*58.,z*58.)+.16*noiseAt(x*13.,z*13.);if(mat==2)return .78+.25*sin(x*11.+z*13.+time*2.2)*sin(z*16.-x*6.-time*1.7)+.22*noiseAt(x*31.,z*31.);if(mat==3)return .68+.56*noiseAt((x+y*.6)*85.,(z+y*.7)*85.);if(mat==4)return .69+.33*noiseAt((x+z)*110.,y*13.)+.18*noiseAt((x+z)*35.,y*5.);if(mat==5)return .67+.55*noiseAt((x+y*.5)*78.,(z+y*.7)*78.)+.13*noiseAt(x*11.,z*11.);if(mat==6)return .85+.22*noiseAt((x+y)*95.,(z+y)*95.);if(mat==7)return .90+.18*noiseAt((x+y)*8.,(z+y)*8.);if(mat==9)return .965+.065*noiseAt((x+y)*105.,(z+y)*105.);if(mat==10)return .88+.10*noiseAt((x+z)*120.,y*33.)+.035*sin((x+y)*210.);return .92+.14*noiseAt(x*40.,z*40.);}
 float litAt(ivec2 p,float y){return texelFetch(shadowMap,p,0).r>y+.075?0.:1.;}
 float visibility(){if(mat==7)return 1.;vec2 p=(world.xz-shadowDir.xz/shadowDir.y*world.y-vec2(shadowOrigin))*shadowScale-.5;ivec2 i=ivec2(floor(p));ivec2 sz=textureSize(shadowMap,0);if(any(lessThan(i,ivec2(0)))||any(greaterThanEqual(i,sz-1)))return 1.;vec2 f=fract(p);return mix(mix(litAt(i,world.y),litAt(i+ivec2(1,0),world.y),f.x),mix(litAt(i+ivec2(0,1),world.y),litAt(i+ivec2(1,1),world.y),f.x),f.y);}
-void main(){vec3 col=base*(ambient+sun*lam*(.27+.73*visibility()))*surfaceValue();if(mat==10)col+=vec3(.14*day*pow(lam,12.));if(mat==2)col+=vec3(max(0.,sin(world.x*8.+world.z*15.+time*2.))*day*.13);float haze=min(.94,1.-exp(-max(0.,depth-4.8)*.026));outColor=vec4(mix(col,fog,haze),1.);}`;
+void main(){vec3 col=base*(ambient+sun*lam*(.27+.73*visibility()))*surfaceValue();if(mat==11)col=base*(.92+.16*sin(time*9.+world.x*13.+world.z*7.));if(mat==10)col+=vec3(.14*day*pow(lam,12.));if(mat==2)col+=vec3(max(0.,sin(world.x*8.+world.z*15.+time*2.))*day*.13);float haze=min(.94,1.-exp(-max(0.,depth-4.8)*.026));outColor=vec4(mix(col,fog,haze),1.);}`;
 const SKY_VERTEX=`#version 300 es
 out vec2 uv;void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));uv=p;gl_Position=vec4(p*2.-1.,0.,1.);}`;
 const SKY_FRAGMENT=`#version 300 es

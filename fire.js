@@ -18,7 +18,7 @@ function type(id){return Object.hasOwn(TYPES,id)?TYPES[id]:null;}
 function limit(n,max){return Number.isFinite(n)?Math.min(max,Math.max(0,n)):0;}
 /** Initialise or migrate a fire station without granting fuel or completed production. */
 function normalize(id,raw){
- const t=type(id);if(!t)return null;const f=raw||{},fuel=Math.floor(limit(f.fuel,MAX_FUEL)),burnLeft=limit(f.burnLeft,t.seconds),lit=f.lit===true&&burnLeft>0;
+ const t=type(id);if(!t)return null;const f=raw||{},fuel=Math.floor(limit(f.fuel,MAX_FUEL)),burnLeft=limit(f.burnLeft,t.seconds),lit=f.lit===true&&burnLeft>0&&limit(f.heat,100)>0;
  const job=f.job&&t.recipes.includes(f.job.recipe)?{recipe:f.job.recipe,progress:limit(f.job.progress,RECIPES[f.job.recipe].seconds)}:null;
  return {fuel,moisture:fuel?limit(f.moisture,100):0,lit,burnLeft:lit?burnLeft:0,heat:lit?limit(f.heat,100):0,job};
 }
