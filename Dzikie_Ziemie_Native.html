@@ -73,6 +73,8 @@
 .proc-status{flex:1;color:#f5e1bb}
 @media(max-width:850px){.proc-grid{grid-template-columns:minmax(155px,.7fr) minmax(0,1.8fr)}.proc-recipe{grid-template-columns:50px 1fr}.proc-recipe-art .proc-icon{width:50px;height:50px}.proc-controls{grid-column:1/-1;border-left:0;border-top:1px solid #aa8555;padding:7px 0 0}.proc-footer{flex-wrap:wrap}}
 @media(max-width:570px){#processingContent{padding:7px;border-width:4px;max-height:calc(100dvh - 16px)}.proc-grid{grid-template-columns:1fr}.proc-inventory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.proc-inventory>h3,.proc-weight{grid-column:1/-1}.proc-item{margin:0}.proc-intro .proc-icon{width:44px;height:44px}.proc-location{display:none}.proc-footer{gap:7px}.proc-recipe{min-height:0}}
+
+.proc-queue{margin-top:12px;padding:12px;border:1px solid #98703e;background:#2e1e17;border-radius:6px}.proc-job{display:flex;justify-content:space-between;align-items:center;margin:5px 0}.proc-work{display:flex;align-items:center;gap:12px}.proc-work svg{width:48px;height:48px}.proc-work span{font-size:30px}.proc-work.working span{animation:proc-hit .24s infinite alternate}@keyframes proc-hit{from{transform:rotate(-25deg)}to{transform:rotate(25deg) translateY(5px)}}.proc-queue progress{width:75%;accent-color:#b3b76d}@media(prefers-reduced-motion:reduce){.proc-work.working span{animation:none}}
 </style></head><body><div id="app"><header><div id="brand"><strong>DZIKIE ZIEMIE</strong><small>GŁUSZA · WYPRAWA</small></div><div id="resources"></div><div class="headerBtns"><button id="panelBtn" title="Panel osady">Osada</button><button id="saveBtn">Zapisz</button><button id="helpBtn">Pomoc</button></div></header><main id="play"><section id="view"><canvas id="game" tabindex="0" aria-label="Trójwymiarowy świat gry"></canvas><div id="loading">Generowanie świata 3D…<br>Ładowanie lokalnych zasobów.</div><div id="backendNote" hidden></div><div id="shade"></div><div id="rain"></div><div id="labels"></div><div class="cross"></div><div id="worldinfo"><span id="poseInfo"></span></div><div id="compass">N</div><div id="cameraModes" aria-label="Widok kamery"><button data-camera="first" class="active" aria-pressed="true" title="Pierwsza osoba (C)">1. FPP</button><button data-camera="front" aria-pressed="false" title="Widok z przodu (C)">2. Przód</button><button data-camera="third" aria-pressed="false" title="Widok zza pleców (C)">3. TPP</button></div><div id="miniWrap"><canvas id="mini" width="144" height="104"></canvas><small>MAPA ŚWIATA</small></div><div id="hint"></div><div id="status"></div><div id="notice">Witaj w osadzie. Wybierz narzędzie i kliknij obiekt.</div></section><aside><nav id="tabs"><button id="questTab" data-tab="quest" hidden>Wyprawa</button><button data-tab="storage">Plecak</button><button data-tab="settle" class="active">Osada</button><button data-tab="build">Budowa</button><button data-tab="farm">Uprawy</button><button data-tab="player">Postać</button><button data-tab="forestry">Las</button></nav><div id="side"></div></aside></main><footer><div id="toolinfo"></div><div id="hotbar"></div><div id="controls"><div><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> Poruszanie</div><div><kbd>PPM</kbd> Obrót kamery</div><div><kbd>LPM</kbd> Użyj / wybierz cel</div><div><kbd>F</kbd> Interakcja · <kbd>R</kbd> Obrót</div></div></footer></div><div id="help" class="modal" hidden><div class="dialog"><h2>Jak grać</h2><p>C — przełącz trzy widoki: FPP, z przodu, zza pleców. W FPP celuj środkiem ekranu. WASD lub strzałki — ruch. Przytrzymaj prawy przycisk myszy i przeciągnij, aby obracać kamerę; kółko przybliża. LPM wybiera cel i wykonuje akcję, gracz podchodzi sam. F — zbierz plony, przyjmij wędrowca lub użyj stanowiska. 1–6 — narzędzia; 0/Esc — ręce. R — obrót elementu budowlanego. Spacja — skok. Q — kucanie i wstawanie. F przy wędrowcu rozpoczyna eskortę. Przy posłaniu użyj F, mając w pobliskim magazynie 4 żywności.</p><p>Motyką przygotuj wolną ziemię, grabiami popraw glebę, posadź nasiona w zakładce Uprawy. Wiadro napełnij przy studni i podlewaj rośliny. Siekierą ścinaj drzewa, kilofem rozbijaj skały (3 uderzenia, potem poczekaj i zbierz odłamki F), łopatą kop glinę. Mieszkańcy pracują autonomicznie. Pełna doba trwa 48 minut rzeczywistej gry.</p><p class="muted">Prototyp proceduralny. Tryb Głusza korzysta z lokalnej biblioteki Three.js i WebGL 2. Tryb CPU jest dostępny bez WebGL. Tryb LAN wymaga uruchomienia dołączonego serwera.</p><button id="closeHelp">Wróć do gry</button><button id="resetBtn">Nowy świat</button></div></div><section class="modal" id="processingModal" role="dialog" aria-modal="true" aria-labelledby="processingTitle" hidden><div id="processingContent"></div></section><section class="modal" id="joinModal" hidden>
  <div class="studio">
   <div class="portrait">
@@ -126,19 +128,31 @@ const api={STEP,GRAVITY,RELEASE,CUT,terrainHeight,ground,create,hingePose,pose,s
 (function(root){
 'use strict';
 const ITEMS=Object.freeze({
+ fish:'Surowa ryba',meat:'Surowe mięso',fillet:'Filet rybny',cut_meat:'Porcja mięsa',dried_plant:'Suszone rośliny',flour:'Mąka',
  branch:'Gałęzie z liśćmi',plank:'Deski',firewood:'Opał',stoneblock:'Bloki kamienne',gravel:'Żwir',slab:'Płyty kamienne',
  copper_ingot:'Sztabki miedzi',iron_ingot:'Sztabki żelaza',raw_water:'Woda surowa',clean_water:'Woda oczyszczona'
 });
-const WEIGHTS=Object.freeze({branch:7,plank:7,firewood:6,stoneblock:27,gravel:5,slab:14,copper_ingot:17,iron_ingot:20,raw_water:10,clean_water:10});
+const WEIGHTS=Object.freeze({fish:12,meat:12,fillet:5,cut_meat:5,dried_plant:1,flour:3,branch:7,plank:7,firewood:6,stoneblock:27,gravel:5,slab:14,copper_ingot:17,iron_ingot:20,raw_water:10,clean_water:10});
 const LIMIT=100;
 const STATIONS=Object.freeze({
  woodtable:{name:'Stół drwala',subtitle:'Obróbka drewna',description:'Przetwarzaj kłody i gałęzie na gotowe materiały.',icon:'wood',items:['wood','bark','branch','stick','leaf','plank','firewood'],cost:{wood:3,stone:2},level:1,recipes:['boards','fuel','sort']},
  stonetable:{name:'Stół kamieniarza',subtitle:'Obróbka kamienia',description:'Rozbijaj i obrabiaj kamień na materiały budowlane.',icon:'stone',items:['stone','stoneblock','gravel','slab'],cost:{plank:3,stone:4},level:1,recipes:['blocks','gravel','slabs']},
  furnace:{name:'Piec hutniczy',subtitle:'Obróbka metali',description:'Przetapiaj rudę ze złóż, zużywając opał.',icon:'firewood',items:['copper','iron','firewood','copper_ingot','iron_ingot'],cost:{stoneblock:2,clay:3,plank:2},level:2,recipes:['copper-ingot','iron-ingot']},
  waterfilter:{name:'Stanowisko oczyszczania wody',subtitle:'Obróbka wody',description:'Przelewaj wodę z wiadra i oczyszczaj ją przy użyciu piasku oraz opału.',icon:'clean_water',items:['raw_water','clean_water','sand','firewood'],cost:{plank:3,stoneblock:1,sand:2},level:1,recipes:['pour','purify']},
- source:{name:'Ujęcie wody',subtitle:'Pobieranie wody',description:'Napełnij wiadro przy studni lub brzegu i przelej wodę do zapasów.',icon:'raw_water',items:['raw_water','clean_water'],recipes:['fill','pour']}
+ foodtable:{name:'Stół obróbki żywności',subtitle:'Ryby, mięso i rośliny',description:'Przygotuj żywność z połowu, hodowli i upraw.',icon:'food',items:['fish','meat','fillet','cut_meat','leaf','dried_plant','grain0','grain1','grain2','grain3','flour','firewood','food'],cost:{wood:3,stone:2},level:1,recipes:['fillet','butcher','dry-leaves','mill0','mill1','mill2','mill3','cook-fish','cook-meat','cook-plants','bake']},
+ pen:{name:'Zagroda',subtitle:'Hodowla',description:'Zbierz jaja, nakarm zagrodę lub pozyskaj mięso.',icon:'meat',items:['egg','food','meat'],recipes:[]},
+ source:{name:'Ujęcie wody',subtitle:'Pobieranie wody',description:'Napełnij wiadro przy studni lub brzegu i przelej wodę do zapasów.',icon:'raw_water',items:['raw_water','clean_water','fish'],recipes:['fill','pour','catch-fish']}
 });
 const RECIPES=Object.freeze({
+ 'catch-fish':{name:'Połów ryb',input:{},output:{fish:1},icon:'fish',shore:true},
+ fillet:{name:'Filetowanie',input:{fish:1},output:{fillet:2},icon:'fish'},
+ butcher:{name:'Rozbiór mięsa',input:{meat:1},output:{cut_meat:2},icon:'meat'},
+ 'dry-leaves':{name:'Suszenie roślin',input:{leaf:2},output:{dried_plant:2},icon:'leaf'},
+ ...Object.fromEntries([0,1,2,3].map(i=>['mill'+i,{name:'Mielenie zboża ('+(i+1)+')',input:{['grain'+i]:1},output:{flour:1},icon:'flour'}])),
+ 'cook-fish':{name:'Pieczenie ryby',input:{fillet:1,firewood:1},output:{food:1},icon:'fish'},
+ 'cook-meat':{name:'Pieczenie mięsa',input:{cut_meat:1,firewood:1},output:{food:1},icon:'meat'},
+ 'cook-plants':{name:'Gotowanie roślin',input:{dried_plant:4,firewood:1},output:{food:1},icon:'leaf'},
+ bake:{name:'Pieczenie placka',input:{flour:2,firewood:1},output:{food:1},icon:'flour'},
  boards:{name:'Deski',input:{wood:1},output:{plank:3},icon:'plank'},
  fuel:{name:'Opał',input:{wood:1},output:{firewood:4},icon:'firewood'},
  sort:{name:'Patyki i liście',input:{branch:1},output:{stick:2,leaf:3},icon:'branch'},
@@ -176,11 +190,12 @@ function access(G,s,a,x,y,station){
 function maxBatches(G,s,a,x,y,id){
  const station=stationAt(G,s,x,y),r=typeof id==='string'&&Object.hasOwn(RECIPES,id)?RECIPES[id]:null;
  if(!r||!station||!STATIONS[station].recipes.includes(id)||access(G,s,a,x,y,station))return 0;
+ if(r.shore&&!G.water(x,y))return 0;
  if(r.tool&&!a.tools?.includes(r.tool))return 0;
  const ledger=G.carried(s,a);if(!ledger)return 0;
  const bucket=Number.isInteger(a.bucket)&&a.bucket>=0&&a.bucket<=3?a.bucket:0;
  if(r.bucketFill)return bucket<3?1:0;
- let max=LIMIT;
+ let max=r.shore?1:LIMIT;
  for(const [k,v] of Object.entries(r.input))max=Math.min(max,Math.floor((ledger[k]||0)/v));
  if(r.bucketUse)max=Math.min(max,Math.floor(bucket/r.bucketUse));
  if(G.survival(s)){
@@ -195,6 +210,7 @@ function validate(G,s,a,x,y,id,count=1,expected=null){
  const station=stationAt(G,s,x,y),err=access(G,s,a,x,y,expected||station);if(err)return err;
  if(typeof id!=='string'||!Object.hasOwn(RECIPES,id)||!STATIONS[station].recipes.includes(id)||!Number.isSafeInteger(count)||count<1||count>LIMIT)return 'Nieprawidłowa receptura lub liczba partii.';
  const r=RECIPES[id],ledger=G.carried(s,a);
+ if(r.shore&&(!G.water(x,y)||count!==1))return 'Połów pojedynczej ryby tylko przy brzegu.';
  if(r.tool&&!a.tools?.includes(r.tool))return 'Wykonaj wiadro w zakładce Wyprawa.';
  if(r.bucketFill){if(count!==1)return 'Napełniaj jedno wiadro naraz.';if(a.bucket>=3)return 'Wiadro jest już pełne.';return '';}
  if(r.bucketUse&&(!Number.isInteger(a.bucket)||a.bucket>3||a.bucket<r.bucketUse*count))return 'Brak wody w wiadrze.';
@@ -220,7 +236,70 @@ function process(G,s,a,x,y,id,count=1,expected=null){
 function woodError(G,s,a,x,y,id,count=1){return validate(G,s,a,x,y,id,count,'woodtable');}
 /** Backward-compatible wood exchange. */
 function woodProcess(G,s,a,x,y,id,count=1){return process(G,s,a,x,y,id,count,'woodtable');}
-const api={ITEMS,WEIGHTS,STATIONS,RECIPES,WOOD_RECIPES,LIMIT,stationAt,buildings,bundle,access,maxBatches,validate,process,woodError,woodProcess};
+
+/** Return saved orders without mutating old saves. */
+function orders(a){return Array.isArray(a.production)?a.production:[];}
+/** Duration in simulation seconds for one batch. */
+function duration(id){return ({'catch-fish':8,fill:1,pour:1,purify:5,'iron-ingot':6,'copper-ingot':5,'dry-leaves':4})[id]||2;}
+/** Simulate pending transactions against a private copy of the current ledger. */
+function projected(G,s,a){
+ const ledger={...G.carried(s,a)};let bucket=a.bucket||0;
+ for(const j of orders(a)){const r=RECIPES[j.recipe];if(!r)continue;
+  // Do not count future output as available input; reserve each outstanding input.
+  for(const [k,v] of Object.entries(r.input))ledger[k]=Math.max(0,(ledger[k]||0)-v*j.left);
+  if(r.bucketUse)bucket=Math.max(0,bucket-r.bucketUse*j.left);
+ }
+ return {ledger,bucket};
+}
+/** Determine available batches after reservations, preserving authority range checks. */
+function queueMax(G,s,a,x,y,id){
+ const r=RECIPES[id];if(!r||!Object.hasOwn(RECIPES,id))return 0;
+ const p=projected(G,s,a),shadow={...a,bucket:p.bucket},proxy={...G,carried:()=>p.ledger};
+ if((r.bucketFill||r.shore)&&orders(a).some(j=>j.recipe===id))return 0;
+ if(r.bucketUse&&orders(a).some(j=>RECIPES[j.recipe]?.bucketFill))return 0;
+ let n=maxBatches(proxy,s,shadow,x,y,id);
+ // Respect current real carrying weight, including all pending output growth.
+ if(G.survival(s)){const growth=G.L.weight(r.output)-G.L.weight(r.input);
+ const pending=orders(a).reduce((sum,j)=>{const t=RECIPES[j.recipe];return sum+(t?Math.max(0,G.L.weight(t.output)-G.L.weight(t.input))*j.left:0)},0);
+ if(growth>0)n=Math.min(n,Math.max(0,Math.floor((G.L.PACK_LIMIT-G.L.weight(G.carried(s,a))-pending)/growth)));}
+ return n;
+}
+/** Count batches needed for the primary product, including pending production. */
+function targetBatches(G,s,a,id,target){
+ const r=Object.hasOwn(RECIPES,id)?RECIPES[id]:null,k=r&&Object.keys(r.output)[0];
+ if(!k||!Number.isSafeInteger(target)||target<1||target>1000000)return 0;
+ const pending=orders(a).reduce((n,j)=>n+((RECIPES[j.recipe]?.output[k]||0)-(RECIPES[j.recipe]?.input[k]||0))*j.left,0);
+ return Math.max(0,Math.ceil((target-(G.carried(s,a)[k]||0)-pending)/r.output[k]));
+}
+/** Queue a bounded authoritative order; no materials are consumed before completion. */
+function enqueue(G,s,a,x,y,id,count,mode='exact',target=0){
+ if(!Object.hasOwn(RECIPES,id)||!['exact','max','target'].includes(mode))return 'Nieprawidłowe zlecenie.';
+ if(orders(a).length>=20)return 'Kolejka pełna.';
+ const max=queueMax(G,s,a,x,y,id);
+ if(mode==='max')count=max;
+ if(mode==='target'){count=Math.min(max,targetBatches(G,s,a,id,target));}
+ if(!Number.isSafeInteger(count)||count<1||count>max)return 'Brak dostępnych surowców lub miejsca.';
+ a.production=orders(a);a.productionSeq=(a.productionSeq||0)+1;
+ a.production.push({id:a.productionSeq,x,y,station:stationAt(G,s,x,y),recipe:id,left:count,total:count,elapsed:0,status:'waiting'});
+ return '';
+}
+/** Cancel an outstanding order owned by the requesting actor. */
+function cancel(a,id){const i=orders(a).findIndex(j=>j.id===id);if(i<0)return 'Nie ma takiego zlecenia.';a.production.splice(i,1);return '';}
+/** Advance FIFO, pausing away from a station or when materials become unavailable. */
+function advanceQueue(G,s,a,dt){
+ const j=orders(a)[0];if(!j)return;
+ if(a.productionPaused){j.status='paused';return;}
+ if(stationAt(G,s,j.x,j.y)!==j.station){cancel(a,j.id);return;}
+ const error=validate(G,s,a,j.x,j.y,j.recipe,1,j.station);
+ if(error){j.status=error;return;}
+ j.status='running';j.elapsed=Math.min(duration(j.recipe),j.elapsed+dt);
+ if(j.elapsed+1e-8<duration(j.recipe))return;
+ const result=process(G,s,a,j.x,j.y,j.recipe,1,j.station);
+ if(result){j.status=result;return;}
+ j.left--;j.elapsed=0;if(!j.left)cancel(a,j.id);
+}
+
+const api={orders,duration,projected,queueMax,targetBatches,enqueue,cancel,advanceQueue,ITEMS,WEIGHTS,STATIONS,RECIPES,WOOD_RECIPES,LIMIT,stationAt,buildings,bundle,access,maxBatches,validate,process,woodError,woodProcess};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Processing=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
 </script><script>/* Dependency-free inventory and container rules shared by browser and LAN authority. */
@@ -645,7 +724,11 @@ function craftNearby(s,a){
 }
 /** Validate costs and actions on the authority. */
 function command(s,id,cmd){const a=s.players[id];if(!a||!cmd||typeof cmd!=='object')return 'Brak gracza.';let error='';switch(cmd.type){
- case 'process-resource':error=R.process(api,s,a,cmd.x,cmd.y,cmd.recipe,cmd.count);break;
+ case 'harvest-meat':{const c=inside(cmd.x,cmd.y)?cell(s,cmd.x,cmd.y):null;if(!c?.pen||c.structure!=='pen'||R.access(api,s,a,cmd.x,cmd.y,'pen')||Math.abs(a.x-cmd.x)+Math.abs(a.y-cmd.y)>1.01||c.pen.feed<30||(c.pen.meatReady||0)>s.time){error='Potrzebna nakarmiona zagroda w zasięgu; odczekaj odnowienie.';break;}if(!receive(s,a,{kind:'meat',amount:1})){error='Ekwipunek pełny.';break;}c.pen.feed-=30;c.pen.meatReady=s.time+45;break;}
+ case 'production-add':error=R.enqueue(api,s,a,cmd.x,cmd.y,cmd.recipe,cmd.count,cmd.mode,cmd.target);break;
+ case 'production-cancel':error=R.cancel(a,cmd.id);break;
+ case 'production-pause':if(typeof cmd.paused!=='boolean')error='Nieprawidłowy stan.';else a.productionPaused=cmd.paused;break;
+ case 'process-resource':if(cmd.recipe==='catch-fish'){error='Połów wymaga kolejki produkcji.';break;}error=R.process(api,s,a,cmd.x,cmd.y,cmd.recipe,cmd.count);break;
   case 'wood-process':error=R.woodProcess(api,s,a,cmd.x,cmd.y,cmd.recipe,cmd.count);break;
   case 'make':return E.command(api,s,a,cmd);
  case 'craftNearby':return craftNearby(s,a);
@@ -667,7 +750,7 @@ function command(s,id,cmd){const a=s.players[id];if(!a||!cmd||typeof cmd!=='obje
  if(!Object.hasOwn(PERKS,cmd.skill)||skill(a,cmd.skill)<15||a.talents[cmd.skill])return 'Wymagana biegłość 15 i nieaktywny talent.';
  a.talents[cmd.skill]=true;break;case'transfer':error=transferStock(s,a,cmd.x,cmd.y,cmd.direction,cmd.kind,cmd.amount);break;case'sell':if(survival(s)){if(!nearMarket(s,a)){error='Wybuduj kram handlowy i podejdź do niego.';break;}if(!Number.isInteger(cmd.grade)||cmd.grade<0||cmd.grade>3)error='Niepoprawna jakość.';else{const k='grain'+cmd.grade,coins={coin:PRICES[cmd.grade]};if(!L.has(a.pack,{[k]:1})||L.weight(a.pack)-L.WEIGHTS[k]+L.weight(coins)>L.PACK_LIMIT)error='Brak plonu lub miejsca.';else{L.remove(a.pack,{[k]:1});L.add(a.pack,coins,L.PACK_LIMIT);}}}else error=market(s,'sell',cmd.grade);break;case'buy':if(survival(s)){if(!nearMarket(s,a)){error='Wybuduj kram handlowy i podejdź do niego.';break;}const deal=cmd.item==='seed'?{coin:3,item:{seed:3}}:cmd.item==='food'?{coin:4,item:{food:4}}:null;if(!deal)error='Nieznany towar.';else if(!L.has(a.pack,{coin:deal.coin})||L.weight(a.pack)-deal.coin*L.WEIGHTS.coin+L.weight(deal.item)>L.PACK_LIMIT)error='Brak monet lub miejsca.';else{L.remove(a.pack,{coin:deal.coin});L.add(a.pack,deal.item,L.PACK_LIMIT);}break;}if(cmd.item==='seed'){if(spend(s,{coin:3}))s.stock.seed+=3;else error='Brak monet.';}else if(cmd.item==='food'){if(spend(s,{coin:4}))s.stock.food+=4;else error='Brak monet.';}else error='Nieznany towar.';break;case'eat':if(actorSpend(s,a,{food:1}))a.hunger=100;else error='Brak żywności.';break;case'order':if(survival(s)&&!targets(s,c=>c.structure==='workshop').length)error='Najpierw wybuduj warsztat.';else if(s.orders<20)s.orders++;else error='Kolejka pełna.';break;default:error='Nieznane polecenie.';}a.lastError=error;return error;}
 /** Advance the authoritative simulation by a bounded delta in seconds. */
-function tick(s,dt){dt=clamp(dt,0,.5);s.time+=dt;const wi=Math.floor(s.time/38);if(wi!==s.weatherIndex){s.weatherIndex=wi;s.weather=['sun','rain','cloud','heat'][wi%4];log(s,`Pogoda: ${WEATHER[s.weather].name.toLowerCase()}.`);}for(const [k,c] of Object.entries(s.cells)){const [x,y]=k.split(',').map(Number);if(c.node?.type==='tree')updateTree(s,c,x,y,dt);else if(c.node?.type==='rock')updateRock(s,c,x,y,dt);else if(c.node&&!c.node.amount&&c.node.regen<=s.time&&!c.structure&&!c.floor){c.node.amount=c.node.type==='bush'?2:3;}if(c.wanderer&&c.trustUntil<=s.time)settle(s,c,x,y);if(c.crop)grow(c.crop,BIOMES[biome(x,y)],WEATHER[s.weather],dt);if(c.trainee)updateTraining(s,c,x,y,dt);if(c.pen){c.pen.feed=clamp(c.pen.feed-dt*.42,0,100);if(c.pen.feed>0&&c.pen.eggs<5){c.pen.progress+=dt/18;if(c.pen.progress>=1){c.pen.progress-=1;c.pen.eggs++;}}}}
+function tick(s,dt){dt=clamp(dt,0,.5);s.time+=dt;for(const a of Object.values(s.players))R.advanceQueue(api,s,a,dt);const wi=Math.floor(s.time/38);if(wi!==s.weatherIndex){s.weatherIndex=wi;s.weather=['sun','rain','cloud','heat'][wi%4];log(s,`Pogoda: ${WEATHER[s.weather].name.toLowerCase()}.`);}for(const [k,c] of Object.entries(s.cells)){const [x,y]=k.split(',').map(Number);if(c.node?.type==='tree')updateTree(s,c,x,y,dt);else if(c.node?.type==='rock')updateRock(s,c,x,y,dt);else if(c.node&&!c.node.amount&&c.node.regen<=s.time&&!c.structure&&!c.floor){c.node.amount=c.node.type==='bush'?2:3;}if(c.wanderer&&c.trustUntil<=s.time)settle(s,c,x,y);if(c.crop)grow(c.crop,BIOMES[biome(x,y)],WEATHER[s.weather],dt);if(c.trainee)updateTraining(s,c,x,y,dt);if(c.pen){c.pen.feed=clamp(c.pen.feed-dt*.42,0,100);if(c.pen.feed>0&&c.pen.eggs<5){c.pen.progress+=dt/18;if(c.pen.progress>=1){c.pen.progress-=1;c.pen.eggs++;}}}}
  for(const a of Object.values(s.players)){updatePose(a,dt);a.hunger=clamp(a.hunger-dt*.035,0,100);advance(s,a,dt);E.explore(api,s,a);if(!a.path.length&&a.pending){const p=a.pending;a.pending=null;if(Math.abs(a.x-p.x)+Math.abs(a.y-p.y)<=1.01)a.lastError=perform(s,a,p);}}
  for(const a of Object.values(s.npcs)){updatePose(a,dt);a.hunger=clamp(a.hunger-dt*.16,0,100);a.energy=clamp(a.energy-dt*(a.task?.type==='rest'?0:.22),0,100);advance(s,a,dt);if(a.path.length)continue;if(a.task){if(Math.abs(a.x-a.task.x)+Math.abs(a.y-a.task.y)>1.01){a.task=null;continue;}a.task.remaining-=dt;if(a.task.remaining<=0)finishTask(s,a);}else chooseTask(s,a);}}
 /** A compact time-of-day display; game starts at 07:00. */
@@ -789,7 +872,7 @@ function structure(m,x,z,c){const y=height(x,z),rot=(c.rot||0)*Math.PI/2;const b
  case'well':{m.shadow(x,z,.52,.52);for(let j=0;j<3;j++)for(let i=0;i<10;i++){const a=(i+j*.5)*TAU/10;box(Math.sin(a)*.31,.08+j*.14,Math.cos(a)*.31,.20,.13,.14,shade(STONE,.83+(i%3)*.09),a);}m.rod([x,y+.035,z],[x,y+.05,z],.27,.27,rgb('416b70'),12);for(const off of [-.35,.35])box(off,.62,0,.08,1.14,.08,WOOD);box(0,1.17,0,.86,.10,.13,BOARD);m.rod([x,y+.97,z-.015],[x,y+.46,z-.015],.012,.012,rgb('c4ac75'),5);break;}
  case'market':{m.shadow(x,z,.56,.52);for(const xx of [-.38,.38])for(const zz of [-.29,.29])box(xx,.47,zz,.07,.94,.07,WOOD);box(0,.43,0,.84,.09,.63,BOARD);box(0,.94,0,.89,.06,.75,rgb('b78d59'));for(let i=0;i<3;i++)box((i-1)*.23,.54,0,.19,.15,.25,shade(BOARD,.75+i*.1));break;}
  // Processing stations use the same static mesh pipeline in CPU, native WebGL and Głusza.
- case'woodtable':{m.shadow(x,z,.56,.52);for(const xx of [-.34,.34])for(const zz of [-.26,.26])box(xx,.24,zz,.10,.48,.10,WOOD);for(let i=0;i<5;i++)box(0,.52,(i-2)*.14,.91,.10,.135,shade(BOARD,.85+i*.045));m.rod([x-.35,y+.66,z-.14],[x+.28,y+.66,z-.14],.09,.09,WOOD,8);for(let i=0;i<3;i++)box(-.12,.60+i*.035,.19,.51,.028,.13,shade(BOARD,1+i*.08));box(.25,.62,.18,.24,.035,.07,IRON);break;}
+ case'foodtable':case'woodtable':{m.shadow(x,z,.56,.52);for(const xx of [-.34,.34])for(const zz of [-.26,.26])box(xx,.24,zz,.10,.48,.10,WOOD);for(let i=0;i<5;i++)box(0,.52,(i-2)*.14,.91,.10,.135,shade(BOARD,.85+i*.045));m.rod([x-.35,y+.66,z-.14],[x+.28,y+.66,z-.14],.09,.09,WOOD,8);for(let i=0;i<3;i++)box(-.12,.60+i*.035,.19,.51,.028,.13,shade(BOARD,1+i*.08));box(.25,.62,.18,.24,.035,.07,IRON);break;}
  case'stonetable':{m.shadow(x,z,.55,.55);for(const xx of [-.32,.32])box(xx,.23,0,.24,.46,.58,shade(STONE,.82));box(0,.49,0,.91,.16,.68,STONE);box(-.19,.64,.04,.32,.16,.30,rgb('b1ada1'));box(.28,.61,-.12,.14,.12,.19,IRON);box(.19,.62,.10,.07,.07,.34,WOOD);break;}
  case'furnace':{m.shadow(x,z,.56,.55);for(let i=0;i<4;i++)for(let j=0;j<10;j++){const a=(j+i*.5)*TAU/10;if(i<2&&Math.cos(a)>.55)continue;box(Math.sin(a)*.33,.115+i*.18,Math.cos(a)*.33,.22,.17,.18,shade(STONE,.68+(j%3)*.10),a);}box(0,.11,0,.44,.12,.48,rgb('503526'));box(0,.20,.16,.28,.10,.20,rgb('df732d'));box(0,.80,0,.49,.13,.49,STONE);box(0,1.01,-.13,.23,.33,.23,rgb('5b5248'));break;}
  case'waterfilter':{m.shadow(x,z,.56,.52);for(const xx of [-.32,.32])for(const zz of [-.24,.24])box(xx,.24,zz,.09,.48,.09,WOOD);box(0,.49,0,.86,.10,.64,BOARD);m.rod([x-.22,y+.54,z],[x-.22,y+.88,z],.20,.20,WOOD,10);m.rod([x-.22,y+.88,z],[x-.22,y+.90,z],.18,.18,rgb('638d99'),10);m.rod([x+.23,y+.55,z],[x+.23,y+.72,z],.19,.17,rgb('a89a7b'),10);box(-.02,.68,.01,.31,.05,.06,IRON);break;}
@@ -5822,24 +5905,26 @@ function processingIcon(kind){
  const leaf='<path d="M13 54Q3 14 53 7q9 48-40 47Z" fill="#709e41" stroke="#365b24" stroke-width="2"/><path d="M10 59 50 12M25 42 20 24M34 31 52 32" fill="none" stroke="#c4d28d" stroke-width="2"/>';
  const water='<path d="M32 5C24 18 12 30 12 44a20 20 0 0 0 40 0C52 30 40 18 32 5Z" fill="#6da4c8" stroke="#345d82" stroke-width="2"/><path d="M23 33q-8 15 2 20" fill="none" stroke="#d7efff" stroke-width="4" stroke-linecap="round"/>';
  const ingot='<path d="m8 43 12-25 34 1 6 24-12 12-36-2Z" fill="currentColor" stroke="#55504a" stroke-width="2"/><path d="m20 18 34 1 6 24-39-2Z" fill="#fff" opacity=".28"/><path d="m8 43 13-2 39 2-12 12-36-2Z" fill="#000" opacity=".23"/>';
- const shape=({wood:log,bark:'<path d="m8 45 40-30 12 14-38 30Z" fill="#795034" stroke="#432e21" stroke-width="2"/><path d="m16 44 32-24M22 51 35 33M30 50 26 40" stroke="#c08d54" stroke-width="3"/>',branch,stick:'<path d="m12 53 39-38M8 40 44-28M20 58 38-25" stroke="#9e683d" stroke-width="6" stroke-linecap="round"/>',leaf,plank:boards,firewood:'<g transform="translate(-4 5) scale(.8)">'+log+'</g><g transform="translate(24 9) rotate(17 20 30) scale(.68)">'+log+'</g>',stone:rock,stoneblock:'<path d="m6 22 17-11 38 12-18 12Z" fill="#c7c1af"/><path d="M6 22v23l37 12V35Z" fill="#918d83"/><path d="m43 35 18-12v23L43 57Z" fill="#64635d"/>',slab:'<path d="m5 38 23-19 34 7-23 19Z" fill="#c2beb0"/><path d="M5 38v10l34 8V45Z" fill="#8e8d85"/><path d="m39 45 23-19v11L39 56Z" fill="#66645e"/>',gravel:'<g transform="translate(0 10) scale(.55)">'+rock+'</g><g transform="translate(27 14) scale(.52)">'+rock+'</g><g transform="translate(15 32) scale(.55)">'+rock+'</g>',copper:rock+'<path d="m20 26 11 5-4 9-12-5m25-10 10 7-7 7-10-4" fill="#c57f4e"/>',iron:rock+'<path d="m20 26 11 5-4 9-12-5m25-10 10 7-7 7-10-4" fill="#474c50"/>',copper_ingot:ingot,iron_ingot:ingot,raw_water:water,clean_water:water,sand:'<path d="M5 52Q13 38 22 31q9-22 19 0l19 21Z" fill="#d4b578" stroke="#947a4c" stroke-width="2"/><path d="m13 47 6-2m10-9 5-1m9 11 7 3" stroke="#8e6e45" stroke-width="2"/>'})[kind]||rock;
+ const shape=({fish:'<path d="M8 34Q30 8 51 34L64 17V51L51 34Q30 60 8 34Z" fill="#719bb3"/><circle cx="19" cy="30" r="3"/>',meat:'<path d="M10 40Q3 10 38 12Q67 14 60 43Q47 64 10 40Z" fill="#ad5650" stroke="#e8b6a1" stroke-width="5"/>',wood:log,bark:'<path d="m8 45 40-30 12 14-38 30Z" fill="#795034" stroke="#432e21" stroke-width="2"/><path d="m16 44 32-24M22 51 35 33M30 50 26 40" stroke="#c08d54" stroke-width="3"/>',branch,stick:'<path d="m12 53 39-38M8 40 44-28M20 58 38-25" stroke="#9e683d" stroke-width="6" stroke-linecap="round"/>',leaf,plank:boards,firewood:'<g transform="translate(-4 5) scale(.8)">'+log+'</g><g transform="translate(24 9) rotate(17 20 30) scale(.68)">'+log+'</g>',stone:rock,stoneblock:'<path d="m6 22 17-11 38 12-18 12Z" fill="#c7c1af"/><path d="M6 22v23l37 12V35Z" fill="#918d83"/><path d="m43 35 18-12v23L43 57Z" fill="#64635d"/>',slab:'<path d="m5 38 23-19 34 7-23 19Z" fill="#c2beb0"/><path d="M5 38v10l34 8V45Z" fill="#8e8d85"/><path d="m39 45 23-19v11L39 56Z" fill="#66645e"/>',gravel:'<g transform="translate(0 10) scale(.55)">'+rock+'</g><g transform="translate(27 14) scale(.52)">'+rock+'</g><g transform="translate(15 32) scale(.55)">'+rock+'</g>',copper:rock+'<path d="m20 26 11 5-4 9-12-5m25-10 10 7-7 7-10-4" fill="#c57f4e"/>',iron:rock+'<path d="m20 26 11 5-4 9-12-5m25-10 10 7-7 7-10-4" fill="#474c50"/>',copper_ingot:ingot,iron_ingot:ingot,raw_water:water,clean_water:water,sand:'<path d="M5 52Q13 38 22 31q9-22 19 0l19 21Z" fill="#d4b578" stroke="#947a4c" stroke-width="2"/><path d="m13 47 6-2m10-9 5-1m9 11 7 3" stroke="#8e6e45" stroke-width="2"/>'})[kind]||rock;
  return '<svg class="proc-icon" viewBox="0 0 68 68" aria-hidden="true" style="color:'+(kind==='copper_ingot'?'#bc794d':'#a3adb3')+'">'+shape+'</svg>';
 }
 /** Format a recipe quantity without relying on HTML from server data. */
-function processingBundleLabel(items){return Object.entries(items).map(([k,v])=>v+' × '+esc(G.RES[k]||k)).join(' + ');}
+function processingBundleLabel(items){return Object.entries(items).map(([k,v])=>v+' × '+esc(G.RES[k]||({'grain0':'Zboże · niska','grain1':'Zboże · zwykła','grain2':'Zboże · dobra','grain3':'Zboże · doskonała'})[k]||k)).join(' + ');}
 /** Build a recipe card and clamp the requested batch count against the real maximum. */
 function processingCard(s,a,t,id){
- const R=G.Processing,r=R.RECIPES[id],max=R.stationAt(G,s,t.x,t.y)===t.station?R.maxBatches(G,s,a,t.x,t.y,id):0,n=Math.max(1,Math.min(processingAmounts[id]||1,max||1));
+ const R=G.Processing,r=R.RECIPES[id],max=R.stationAt(G,s,t.x,t.y)===t.station?R.queueMax(G,s,a,t.x,t.y,id):0,n=Math.max(1,Math.min(processingAmounts[id]||1,max||1));
  const formula=r.bucketFill?'Źródło → pełne wiadro (3/3)':r.bucketUse?'1 porcja z wiadra → 1 l wody surowej':processingBundleLabel(r.input)+' → '+processingBundleLabel(r.output);
  const why=R.validate(G,s,a,t.x,t.y,id,n,t.station),disabled=max===0||processingBusy||!!why;
- return '<article class="proc-recipe"><div class="proc-recipe-art">'+processingIcon(r.icon)+'</div><div class="proc-recipe-text"><h3>'+esc(r.name)+'</h3><p>'+formula+'</p><small>'+(max?'Dostępne partie: '+max:esc(why))+'</small></div><div class="proc-controls"><div class="proc-stepper"><span>Liczba partii:</span><button aria-label="Zmniejsz '+esc(r.name)+'" data-p-action="minus" data-recipe="'+id+'" '+(n<=1||processingBusy?'disabled':'')+'>−</button><output aria-label="Liczba partii">'+n+'</output><button aria-label="Zwiększ '+esc(r.name)+'" data-p-action="plus" data-recipe="'+id+'" '+(n>=max||processingBusy?'disabled':'')+'>+</button></div><div class="proc-buttons"><button data-p-action="make" data-recipe="'+id+'" data-count="'+n+'" '+(disabled?'disabled':'')+'>'+(r.bucketFill?'Napełnij':r.bucketUse?'Przelej '+n:'Obrób '+n)+'</button><button data-p-action="make" data-recipe="'+id+'" data-count="'+max+'" '+(max===0||processingBusy||r.bucketFill?'disabled':'')+'>» Wszystko'+(max?' ('+max+')':'')+'</button></div></div></article>';
+ return '<article class="proc-recipe"><div class="proc-recipe-art">'+processingIcon(r.icon)+'</div><div class="proc-recipe-text"><h3>'+esc(r.name)+'</h3><p>'+formula+'</p><small>'+(max?'Dostępne partie: '+max:esc(why))+'</small></div><div class="proc-controls"><div class="proc-stepper"><span>Liczba partii:</span><button data-p-action="min" data-recipe="'+id+'">Min</button><button aria-label="Zmniejsz '+esc(r.name)+'" data-p-action="minus" data-recipe="'+id+'" '+(n<=1||processingBusy?'disabled':'')+'>−</button><output aria-label="Liczba partii">'+n+'</output><button data-p-action="max" data-recipe="'+id+'">Max</button><button aria-label="Zwiększ '+esc(r.name)+'" data-p-action="plus" data-recipe="'+id+'" '+(n>=max||processingBusy?'disabled':'')+'>+</button></div><div class="proc-buttons"><button data-p-action="make" data-recipe="'+id+'" data-count="'+n+'" '+(disabled?'disabled':'')+'>'+(r.bucketFill?'Napełnij':r.bucketUse?'Przelej '+n:'Dodaj do kolejki × '+n)+'</button><button data-p-action="make-max" data-recipe="'+id+'" data-count="'+max+'" '+(max===0||processingBusy||r.bucketFill?'disabled':'')+'>Wyprodukuj max'+(max?' ('+max+')':'')+'</button>'+(Object.keys(r.output).length?'<button data-p-action="target" data-recipe="'+id+'" '+(max===0||processingBusy?'disabled':'')+'>Uzupełnij do…</button>':'')+'</div></div></article>';
 }
 /** Render current quantities, exact target, batch controls and status from authoritative state. */
 function processingHTML(s,a,t){
  const R=G.Processing,station=R.STATIONS[t.station],ledger=G.carried(s,a),valid=R.stationAt(G,s,t.x,t.y)===t.station,near=!R.access(G,s,a,t.x,t.y,t.station);
  const water=t.station==='source'||t.station==='waterfilter';
- return '<div class="proc-title"><span class="proc-kicker">DZIKIE ZIEMIE · RZEMIOSŁO</span><h2 id="processingTitle">'+esc(station.name)+'</h2><p>'+esc(station.subtitle)+'</p><button class="proc-close" data-p-action="close" aria-label="Zamknij okno">×</button></div><div class="proc-intro">'+processingIcon(station.icon)+'<div><h3>'+esc(station.name)+(station.level?' · poziom '+station.level:'')+'</h3><p>'+esc(station.description)+'</p></div><span class="proc-location">'+t.x+', '+t.y+'</span></div><div class="proc-grid"><section class="proc-inventory"><h3>Materiały w ekwipunku</h3>'+station.items.map(k=>'<div class="proc-item">'+processingIcon(k)+'<span>'+esc(G.RES[k])+'</span><b>'+Number(ledger[k]||0)+'</b></div>').join('')+(water?'<div class="proc-item">'+processingIcon('raw_water')+'<span>Woda w wiadrze</span><b>'+Number(a.bucket||0)+'/3</b></div>':'')+(G.survival(s)?'<p class="proc-weight">Udźwig '+(G.L.weight(ledger)/10).toFixed(1)+' / 60 kg</p>':'')+'</section><section class="proc-recipes"><h3>Przepisy</h3>'+station.recipes.map(id=>processingCard(s,a,t,id)).join('')+'</section></div><div class="proc-footer"><span>'+(t.station==='source'?'Pobranie wody nie daje XP':'+2 XP rzemiosła za partię obróbki')+'</span><span class="proc-status" role="status">'+esc(processingMessage||(!valid?'Stanowisko już nie istnieje.':near?'Stanowisko w zasięgu.':'Podejdź do stanowiska.'))+'</span>'+(!near&&valid?'<button data-p-action="approach">Podejdź</button>':'')+'<button data-p-action="close">Zamknij</button></div>';
+ return '<div class="proc-title"><span class="proc-kicker">DZIKIE ZIEMIE · RZEMIOSŁO</span><h2 id="processingTitle">'+esc(station.name)+'</h2><p>'+esc(station.subtitle)+'</p><button class="proc-close" data-p-action="close" aria-label="Zamknij okno">×</button></div><div class="proc-intro">'+processingIcon(station.icon)+'<div><h3>'+esc(station.name)+(station.level?' · poziom '+station.level:'')+'</h3><p>'+esc(station.description)+'</p></div><span class="proc-location">'+t.x+', '+t.y+'</span></div><div class="proc-grid"><section class="proc-inventory"><h3>Materiały w ekwipunku</h3>'+station.items.map(k=>'<div class="proc-item">'+processingIcon(k)+'<span>'+esc(G.RES[k]||({'grain0':'Zboże · niska','grain1':'Zboże · zwykła','grain2':'Zboże · dobra','grain3':'Zboże · doskonała'})[k]||k)+'</span><b>'+Number(ledger[k]||0)+'</b></div>').join('')+(water?'<div class="proc-item">'+processingIcon('raw_water')+'<span>Woda w wiadrze</span><b>'+Number(a.bucket||0)+'/3</b></div>':'')+(G.survival(s)?'<p class="proc-weight">Udźwig '+(G.L.weight(ledger)/10).toFixed(1)+' / 60 kg</p>':'')+'</section><section class="proc-recipes"><h3>Przepisy</h3>'+(t.station==='pen'?'<div class="proc-buttons"><button data-p-action="pen-interact">Zbierz jaja / nakarm</button><button data-p-action="meat">Pozyskaj mięso</button></div>':station.recipes.map(id=>processingCard(s,a,t,id)).join(''))+'</section></div>'+processingQueue(s,a)+'<div class="proc-footer"><span>'+(t.station==='source'?'Pobranie wody nie daje XP':'+2 XP rzemiosła za partię obróbki')+'</span><span class="proc-status" role="status">'+esc(processingMessage||(!valid?'Stanowisko już nie istnieje.':near?'Stanowisko w zasięgu.':'Podejdź do stanowiska.'))+'</span>'+(!near&&valid?'<button data-p-action="approach">Podejdź</button>':'')+'<button data-p-action="close">Zamknij</button></div>';
 }
+/** Render saved jobs and real simulation progress. */
+function processingQueue(s,a){const R=G.Processing,j=R.orders(a)[0],p=j?Math.min(100,Math.floor(100*j.elapsed/R.duration(j.recipe))):0;return '<section class="proc-queue"><h3>Kolejka produkcji</h3>'+(j?'<div class="proc-work '+(j.status==='running'&&!a.productionPaused?'working':'')+'">'+processingIcon(R.RECIPES[j.recipe].icon)+'<span>⚒</span></div><progress max="100" value="'+p+'"></progress> '+p+'% · '+esc(j.status==='running'?'W toku':j.status):'Brak zleceń')+R.orders(a).map(q=>'<div class="proc-job">'+esc(R.RECIPES[q.recipe].name)+' · '+(q.total-q.left)+'/'+q.total+' <button data-p-action="cancel" data-count="'+q.id+'">Anuluj</button></div>').join('')+'<button data-p-action="pause">'+(a.productionPaused?'Wznów':'Wstrzymaj')+'</button></section>';}
 /** Keep the modal live while avoiding needless replacement of focused controls. */
 function refreshProcessing(){
  if(!processingTarget||!me())return;
@@ -5867,12 +5952,15 @@ async function processingAction(b){
  if(act==='close'){closeProcessing();return;}
  if(processingBusy)return;
  if(act==='approach'){const error=await send({type:'act',mode:'interact',x:t.x,y:t.y});if(processingTarget===t){processingMessage=error||'';refreshProcessing();}return;}
- if(act==='minus'||act==='plus'){const max=G.Processing.maxBatches(G,state,me(),t.x,t.y,id);processingAmounts[id]=Math.max(1,Math.min(max||1,(processingAmounts[id]||1)+(act==='plus'?1:-1)));processingMessage='';refreshProcessing();return;}
- if(act!=='make')return;
+ if(act==='minus'||act==='plus'||act==='min'||act==='max'){const max=G.Processing.queueMax(G,state,me(),t.x,t.y,id);processingAmounts[id]=act==='min'?1:act==='max'?Math.max(1,max):Math.max(1,Math.min(max||1,(processingAmounts[id]||1)+(act==='plus'?1:-1)));processingMessage='';refreshProcessing();return;}
+ if(act==='meat'||act==='pen-interact'){processingMessage=await send(act==='meat'?{type:'harvest-meat',x:t.x,y:t.y}:{type:'act',mode:'interact',x:t.x,y:t.y})||'';refreshProcessing();return;}
+ if(act==='cancel'||act==='pause'){processingMessage=await send(act==='cancel'?{type:'production-cancel',id:Number(b.dataset.count)}:{type:'production-pause',paused:!me().productionPaused})||'';refreshProcessing();return;}
+ if(act==='target'){const value=prompt('Docelowy zapas produktu:','10');if(value===null)return;processingMessage=await send({type:'production-add',x:t.x,y:t.y,recipe:id,mode:'target',target:Number(value)})||'Dodano zlecenie.';refreshProcessing();return;}
+ if(act!=='make'&&act!=='make-max')return;
  const count=Number(b.dataset.count),err=G.Processing.validate(G,state,me(),t.x,t.y,id,count,t.station);
  if(err){processingMessage=err;refreshProcessing();return;}
  processingBusy=true;processingMessage='Obróbka…';refreshProcessing();
- try{const error=await send({type:'process-resource',x:t.x,y:t.y,recipe:id,count});if(processingTarget===t)processingMessage=error||'Wykonano: '+G.Processing.RECIPES[id].name+' × '+count+'.';}
+ try{const error=await send({type:'production-add',x:t.x,y:t.y,recipe:id,count,mode:act==='make-max'?'max':'exact'});if(processingTarget===t)processingMessage=error||'Dodano do kolejki: '+G.Processing.RECIPES[id].name+' × '+count+'.';}
  finally{processingBusy=false;if(processingTarget)refreshProcessing();}
 }
 /** Wire modal controls and prevent gameplay hotkeys from leaking through the dialog. */
@@ -5909,7 +5997,7 @@ async function joinOnline(){try{const d=await api('/api/join',{name:$('name').va
 /** Poll server state; don't advance a duplicate client simulation. */
 async function poll(){if(!joined||!online||requestBusy||processingBusy)return;requestBusy=true;try{const snapshot=await api('/api/state');if(!processingBusy)state=snapshot;}catch(e){notice(e.message,true);}finally{requestBusy=false;}}
 /** Dispatch an action to the same authority in local and multiplayer modes. */
-async function send(cmd){if(!me())return;try{if(online){await api('/api/action',cmd);if(['make','transfer','process-resource','wood-process'].includes(cmd.type))state=await api('/api/state');}else {const err=G.command(state,playerId,cmd);if(err)throw Error(err);view.dirty=true;}if(cmd.type==='act')notice('Cel wybrany — podejdź i wykonaj czynność.');else if(cmd.type!=='move')refresh(true);return '';}catch(e){notice(e.message,true);return e.message;}}
+async function send(cmd){if(!me())return;try{if(online){await api('/api/action',cmd);if(['make','transfer','process-resource','wood-process','production-add','production-cancel','production-pause','harvest-meat'].includes(cmd.type))state=await api('/api/state');}else {const err=G.command(state,playerId,cmd);if(err)throw Error(err);view.dirty=true;}if(cmd.type==='act')notice('Cel wybrany — podejdź i wykonaj czynność.');else if(cmd.type!=='move')refresh(true);return '';}catch(e){notice(e.message,true);return e.message;}}
 /** Select a tool or building mode and update the hotbar. */
 function selectMode(m,id=''){if(m==='tool'&&me()&&!me().tools.includes(id)){notice('Wykonaj narzędzie w zakładce Wyprawa.',true);return;}mode=m;item=id;if(me()){const tool=m==='tool'?id:null;if(online)send({type:'equip',tool});else G.command(state,playerId,{type:'equip',tool});}refresh(true);const desc=TOOLS.find(t=>t[0]===id);if(m==='tool'&&desc)notice(desc[2]);if(m==='build')notice('Budowanie: '+G.BUILD[id].name+' · kliknij ziemię.');if(m==='plant')notice('Sadzenie: '+G.CROPS[id].name+' · kliknij pole.');}
 /** Describe the selected action without guessing the hovered object. */
