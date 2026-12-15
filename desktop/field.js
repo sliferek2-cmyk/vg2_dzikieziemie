@@ -5,7 +5,7 @@ const Field=(()=>{
  const profile='dz-field-v1',pending='dz-open-save';
  const defaults={windowMode:'window',resolution:'auto',interval:12,camera:'first',map:true,tips:true,blur:false,quality:'auto',light:100,fps:0,contrast:100,
   volume:60,effects:70,wind:25,mute:false,sensitivity:100,invert:false};
- const names={w:'Naprzód',s:'Wstecz',a:'W lewo',d:'W prawo',q:'Kucanie',c:'Kamera',r:'Obrót',f:'Interakcja',i:'Plecak',b:'Budowa',j:'Wyprawa',o:'Osada',u:'Uprawa',k:'Postać',l:'Leśnictwo'};
+ const names={w:'Naprzód',s:'Wstecz',a:'W lewo',d:'W prawo',q:'Kucanie',c:'Kamera',r:'Obrót',f:'Interakcja',e:'Użyj stanowiska',i:'Plecak',b:'Budowa',j:'Wyprawa',o:'Osada',u:'Uprawa',k:'Postać',l:'Leśnictwo'};
  const tabs={save:'Zapisy gry',general:'Ogólne',video:'Grafika',audio:'Dźwięk',keys:'Sterowanie',bug:'Zgłoś błąd'};
  const byMode={survival:'dzikie-ziemie-expedition',admin:'dzikie-ziemie-admin-test-v1'};
  let cfg={...defaults},keys={},dialog,pane,msg,page,waiting,ctx,master,wind,kind='survival',lastDraw=-Infinity;
@@ -296,6 +296,10 @@ const Field=(()=>{
  }
  /** Scope keyboard capture to the dialog and preserve existing panel dismissal. */
  function shortcut(e){
+  if(game&&!dialog.open&&e.key==='Escape'&&!processingTarget&&id('joinModal').hidden&&id('help').hidden&&
+     (mode==='build'||mode==='demolish')){
+   e.preventDefault();e.stopImmediatePropagation();cancelBuilding();return;
+  }
   if(dialog.open){
    e.stopImmediatePropagation();
    if(waiting){
@@ -379,6 +383,6 @@ const Field=(()=>{
   if(cfg.fps&&now-lastDraw<1000/cfg.fps-.7)return false;
   lastDraw=now;return true;
  }
- return {init,open,scale,newGame,home,key,draw,cue,active:()=>!!dialog?.open,interval:()=>cfg.interval*1000||Infinity,
+ return {init,open,scale,binding:key=>(keys[key]||key).toUpperCase(),newGame,home,key,draw,cue,active:()=>!!dialog?.open,interval:()=>cfg.interval*1000||Infinity,
   x:()=>cfg.sensitivity/100,y:()=>cfg.sensitivity/100*(cfg.invert?-1:1)};
 })();

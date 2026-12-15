@@ -44,3 +44,10 @@
 @media(max-width:570px){#processingContent{padding:7px;border-width:4px;max-height:calc(100dvh - 16px)}.proc-grid{grid-template-columns:1fr}.proc-inventory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.proc-inventory>h3,.proc-weight{grid-column:1/-1}.proc-item{margin:0}.proc-intro .proc-icon{width:44px;height:44px}.proc-location{display:none}.proc-footer{gap:7px}.proc-recipe{min-height:0}}
 
 .proc-queue{margin-top:12px;padding:12px;border:1px solid #98703e;background:#2e1e17;border-radius:6px}.proc-job{display:flex;justify-content:space-between;align-items:center;margin:5px 0}.proc-work{display:flex;align-items:center;gap:12px}.proc-work svg{width:48px;height:48px}.proc-work span{font-size:30px}.proc-work.working span{animation:proc-hit .24s infinite alternate}@keyframes proc-hit{from{transform:rotate(-25deg)}to{transform:rotate(25deg) translateY(5px)}}.proc-queue progress{width:75%;accent-color:#b3b76d}@media(prefers-reduced-motion:reduce){.proc-work.working span{animation:none}}
+
+#stationAction{position:absolute;bottom:81px;left:50%;transform:translateX(-50%);z-index:4;max-width:90%;padding:7px 16px;color:#ffe4ad;background:#11201bef;border:1px solid #bca273;border-radius:5px;font:600 13px system-ui}
+#stationAction[hidden],.hud-panel-open #stationAction{display:none}
+#stationAmount{color:#ffe7c0;background:#292016;border:1px solid #bb9457;border-radius:8px;padding:24px}
+#stationAmount::backdrop{background:#0009}
+#stationAmount input{width:8em}
+@media(max-width:850px){#stationAction{bottom:119px;font-size:12px;padding:6px 10px}}

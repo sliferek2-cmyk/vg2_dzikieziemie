@@ -13,10 +13,10 @@ function desktopControls(){
  cursor.id='gameCursor';cursor.hidden=true;cursor.setAttribute('aria-hidden','true');
  $('view').append(cursor);
  document.body.classList.add('desktopInput');
- let pending=false,retryAt=0;
+ let pending=false,retryAt=0,releasing=false;
  const playing=()=>!!view&&!!me()&&!Field.active()&&$('gamePanel').hidden&&$('joinModal').hidden&&$('help').hidden&&!processingTarget;
  function release(){
-  if(document.pointerLockElement)document.exitPointerLock();
+  if(document.pointerLockElement){releasing=true;document.exitPointerLock();}
   cursor.hidden=true;drag=mouse=hover=null;pressed.clear();
  }
  function position(x,y){
@@ -70,7 +70,14 @@ function desktopControls(){
   pending=false;drag=null;
   const locked=document.pointerLockElement===canvas;
   document.body.classList.toggle('captured',locked);
-  if(!locked){release();return;}
+  if(!locked){
+   // Chromium consumes Escape before keydown when it releases a captured pointer.
+   const escaped=!releasing&&document.hasFocus()&&playing();
+   releasing=false;release();
+   if(escaped&&(mode==='build'||mode==='demolish'))cancelBuilding();
+   return;
+  }
+  releasing=false;
   retryAt=0;
   if(!playing()||!document.hasFocus()){release();return;}
   position(mouse?.x??canvas.clientWidth/2,mouse?.y??canvas.clientHeight/2);
