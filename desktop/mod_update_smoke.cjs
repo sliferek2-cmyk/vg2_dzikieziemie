@@ -2,16 +2,22 @@
 'use strict';
 const {app,dialog}=require('electron'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
-const [stage,source,profile,snapshot]=process.argv.slice(-4).map(x=>path.resolve(x));
+const actual=process.argv.includes('--actual-successor');
+const [stage,source,profile,snapshot,nextSnapshot]=process.argv.slice(actual?-5:-4).map(x=>path.resolve(x));
 assert.ok(path.basename(profile).startsWith('test-sync-'));
 fs.mkdirSync(profile,{recursive:true});app.setPath('userData',profile);
 const meta=JSON.parse(fs.readFileSync(path.join(source,'desktop/update.json')));
-const catalog=JSON.parse(fs.readFileSync(path.join(source,'desktop/mods.json')));
-const mod=catalog.mods.find(m=>m.id==='weather-time-pr22'),key=mod.id+'--'+mod.commit;
+const fullCatalog=JSON.parse(fs.readFileSync(path.join(source,'desktop/mods.json')));
+const mod=fullCatalog.mods.find(m=>m.id==='weather-time-pr22'&&(m.revision||1)===1),key=mod.id+'--'+mod.commit;
+// Always isolate the fixture from newer public weather revisions.
+const catalog={...fullCatalog,mods:fullCatalog.mods.filter(m=>m.id!==mod.id||m.commit===mod.commit)};
 const bytes=fs.readFileSync(snapshot),{digest}=require(path.join(source,'desktop/mods.cjs'));
-const nextBytes=Buffer.concat([bytes,Buffer.from('<script>localStorage.setItem("test-executions",String(Number(localStorage.getItem("test-executions")||0)+1));</script>')]);
-// Synthetic successor exists only in this simulated catalogue, never the public index.
-const successor={...mod,commit:'f'.repeat(40),sha256:digest(nextBytes),revision:2,updatesFrom:[mod.commit]},nextKey=successor.id+'--'+successor.commit;
+const nextBytes=actual?fs.readFileSync(nextSnapshot):Buffer.concat([bytes,Buffer.from('<script>localStorage.setItem("test-executions",String(Number(localStorage.getItem("test-executions")||0)+1));</script>')]);
+// The synthetic successor is never published. In actual mode verify the exact catalogued bytes.
+const successor=actual?fullCatalog.mods.find(m=>m.id===mod.id&&m.revision===2&&m.updatesFrom.includes(mod.commit)):
+ {...mod,commit:'f'.repeat(40),sha256:digest(nextBytes),revision:2,updatesFrom:[mod.commit]};
+const nextKey=successor.id+'--'+successor.commit;
+assert.equal(digest(nextBytes),successor.sha256);assert.equal(successor.testOnly,true);assert.equal(successor.promotable,false);
 let offersUpdate=false,activeKey=key;
 assert.equal(digest(bytes),mod.sha256);
 assert.equal(mod.testOnly,true);assert.equal(mod.promotable,false);
@@ -73,14 +79,24 @@ async function exercise(){
  connected=false;activeKey=nextKey;await launch();
  assert.equal(await modRun('me().pack.wood'),42);assert.equal(await modRun('state.calendarOffset'),offset);
  assert.equal(await modRun("localStorage.getItem('unicode-test')"),'żółć 🌧');
- assert.equal(await modRun("localStorage.getItem('test-executions')"),'1'); // No code executed by the hidden copy window.
+ if(actual){
+  // Exercise the new engine on the migrated world, not a separately created save.
+  assert.equal(await modRun('typeof G.Fire.ignite'),'function');
+  assert.equal(await modRun(`(()=>{state.time=0;state.calendarOffset=0;G.syncClimate(state,false);me().x=17;me().y=13;me().path=[];state.npcs={};
+   Object.assign(me().pack,{wood:4,stone:3,stick:2,egg:1});const c=G.editCell(state,18,13);delete c.node;
+   const build=G.build(state,me(),18,13,'campfire');if(build)throw Error(build);
+   for(const action of ['fuel','ignite','produce']){const err=G.command(state,playerId,{type:'fire',action,x:18,y:13,recipe:'roast'});if(err)throw Error(err);}
+   G.tick(state,.5);let slot=40;while(G.Climate.weatherForSlot(slot)!=='rain')slot++;
+   const elapsed=slot*G.Climate.WEATHER_SECONDS+30-state.time;G.advanceCalendar(state,elapsed);
+   return !c.fire.lit&&c.fire.job.progress===.5&&c.fire.job.recipe==='roast';})()`),true);
+ }else assert.equal(await modRun("localStorage.getItem('test-executions')"),'1'); // No code executed by the hidden copy window.
  await modRun('me().pack.wood=77;save(true);true');child.webContents.session.flushStorageData();await close();
- activeKey=key;await launch();assert.equal(await modRun('me().pack.wood'),42);assert.equal(await modRun("localStorage.getItem('test-executions')"),null);await close();
- activeKey=nextKey;await launch();assert.equal(await modRun('me().pack.wood'),77);await close();
+ activeKey=key;await launch();assert.equal(await modRun('me().pack.wood'),42);assert.equal(await modRun("localStorage.getItem('test-executions')"),null);if(actual)assert.equal(await modRun('typeof G.Fire'), 'undefined');await close();
+ activeKey=nextKey;await launch();assert.equal(await modRun('me().pack.wood'),77);if(actual)assert.equal(await modRun("G.cell(state,18,13).fire.job.progress===.5&&!G.cell(state,18,13).fire.lit"),true);await close();
  await action('remove');assert.ok(!fs.existsSync(path.join(profile,'game-mods',nextKey)));
  assert.ok(fs.existsSync(path.join(profile,'game-mods',key)));activeKey=key;await launch();assert.equal(await modRun('me().pack.wood'),42);await close();
  await action('remove');assert.equal(confirmCount,4);await run("document.getElementById('closeMods').click();true");
- console.log('PASS MOD update: corrupt update rejected; Unicode save copied without running game scripts; separate versions, offline rollback, removal');
+ console.log(actual?'PASS real weather r1 to r2: migrated save, weather extinguishes fire, thermal order persists, offline rollback, isolated removal':'PASS MOD update: corrupt update rejected; Unicode save copied without running game scripts; separate versions, offline rollback, removal');
 }
 /** Enter the stable world and complete character setup if necessary. */
 async function enterStable(){await run("document.querySelector('#quality').value='cpu';document.getElementById('solo').click();true");}
