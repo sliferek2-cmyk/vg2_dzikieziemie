@@ -12,7 +12,9 @@ const oldMeta=JSON.parse(fs.readFileSync(path.join(base,'desktop/update.json')))
 const meta=JSON.parse(fs.readFileSync(path.join(source,'desktop/update.json')));
 const catalog=JSON.parse(fs.readFileSync(path.join(source,'desktop/mods.json')));
 const mod=catalog.mods.find(m=>m.id==='production-pr16');
-assert.equal(oldMeta.version,'0.9.1');assert.equal(meta.version,'0.10.0');assert.ok(mod);
+assert.ok(require(path.join(base,'desktop/updates.cjs')).older(oldMeta.version,meta.version));assert.ok(mod);
+const modBytes=require('node:child_process').execFileSync('git',['show',mod.commit+':Dzikie_Ziemie_Native.html'],{cwd:source,maxBuffer:32*1024*1024});
+assert.equal(require(path.join(base,'desktop/updates.cjs')).digest(modBytes),mod.sha256);
 const key=mod.id+'--'+mod.commit;
 const received=[];
 /** Supply the exact release and pinned snapshot bytes, without touching live main during tests. */
@@ -21,8 +23,8 @@ global.fetch=async url=>{
  assert.ok(url.startsWith(prefix),url);
  const name=url.slice(prefix.length);received.push(name);
  if(name==='main/desktop/update.json')return new Response(JSON.stringify(meta));
- if(name==='main/desktop/mods.json')return new Response(JSON.stringify(catalog));
- if(name===mod.commit+'/Dzikie_Ziemie_Native.html')return new Response(fs.readFileSync(path.join(source,'Dzikie_Ziemie_Native.html')));
+ if(name==='main/desktop/mods.json')return new Response(JSON.stringify({schema:1,mods:[mod]}));
+ if(name===mod.commit+'/Dzikie_Ziemie_Native.html')return new Response(modBytes);
  const relative=name.replace(/^main\//,'');
  if(name.startsWith('main/')&&Object.hasOwn(meta.files,relative))return new Response(fs.readFileSync(path.join(source,relative)));
  throw Error('Unexpected request: '+url);
@@ -105,9 +107,8 @@ async function stablePage(){
    assert.equal(status.version,phase==='updated'?meta.version:oldMeta.version);
    if(phase==='install'){
     await until(()=>run('desktopGame.updates("status").then(s=>s.pending)'),'download verified');
-    for(const name of ['Dzikie_Ziemie_Native.html','engine.js','processing.js','desktop/mods.cjs'])assert.ok(received.includes('main/'+name),name);
-    assert.ok(!received.includes('main/vendor/maps.js'));
-    assert.ok(!received.includes('main/desktop/main.cjs'));
+    const expected=['main/desktop/update.json',...Object.keys(meta.files).filter(n=>oldMeta.files[n]!==meta.files[n]).map(n=>'main/'+n)];
+    assert.deepEqual([...received].sort(),expected.sort());
    }
    if(phase==='restored')assert.equal(status.auto,false);
    if(phase==='updated'){assert.ok(status.back);await exerciseMods();}

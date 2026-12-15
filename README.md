@@ -36,6 +36,16 @@ W menu **MOD-y testowe** wybierz **Odśwież katalog**, **Pobierz MOD**, a nast�
 
 Pierwsza migawka udostępnia przetestowany PR #16 do niezależnego eksperymentowania, również gdy te mechaniki są już dostępne w stabilnej grze. Kolejne próbne aktualizacje publikuj zgodnie z AGENTS.md tylko w katalogu MOD; katalog nie jest częścią automatycznej aktualizacji stabilnej gry. Właściciel osobno zatwierdza promocję na main.
 
+### Zatwierdzanie MOD do stabilnej gry (właściciel)
+
+1. Otwórz [GitHub Actions — Promuj MOD do stabilnej gry](https://github.com/sliferek2-cmyk/vg2_dzikieziemie/actions/workflows/promote-mod.yml) i wybierz **Run workflow** z gałęzi main.
+2. Przepisz `mod_id` i pełny `mod_commit` z [desktop/mods.json](desktop/mods.json). Zaznacz `publish`, jeżeli zatwierdzasz wydanie; bez tego skrypt jedynie przygotowuje i sprawdza kandydata.
+3. Skrypt sprawdza SHA-256, integruje źródła z bieżącym main bez podmiany starym HTML, zwiększa numer patch i tworzy komplet wydania. Uruchamia wszystkie testy Node, testy Chromium, starter oraz Electron i aktualizację/cofanie wersji. Konflikty lub niezaliczony test blokują publikację. Już zintegrowany MOD nie tworzy zbędnego wydania.
+4. Po zaliczeniu workflow właściciela publikuje dokładnie przetestowany commit przez zwykły fast-forward. Jeśli main się zmieni lub ochrona gałęzi odrzuci push, należy ponownie sprawdzić integrację; ochrona nie jest omijana. Historia trafia do `desktop/mod-promotions.json`. MOD może nadal pozostać w katalogu i na dysku do niezależnych testów; stabilna gra i zapisy MOD nigdy nie są łączone.
+5. Gracze otrzymają wydanie przez dotychczasowe **Sprawdź i pobierz**. Lokalne zapisy graczy pozostają lokalne.
+
+Administrator może wyświetlić rewizje poleceniem `node scripts/promote-mod.cjs list` w aktualnym klonie main. `plan BASE ID SHA` jest tylko odczytem; `prepare` oraz `seal` służą do przygotowania w czystej, roboczej kopii i nie wysyłają zmian na GitHub. Nie uruchamiaj kodu niezweryfikowanego MOD z tokenem zapisu. Zmiany bootstrapu, menedżera aktualizacji, zabezpieczeń, narzędzi publikacji lub usuwanie plików źródłowych wymagają osobnego PR. Przy konflikcie przygotuj zintegrowaną, ponownie przetestowaną migawkę.
+
 ## Pełna paczka offline na Windows 10/11 x64
 
 Rozpakuj całą paczkę aplikacji i uruchom **DzikieZiemie.exe**. Pozostaw przy nim katalogi resources, locales i dołączone biblioteki DLL. Wersja przenośna działa bez instalowania przeglądarki, Pythona i Node.js. Jest to niepodpisana kompilacja demonstracyjna. Electron 45.7.0 zawiera Chromium i uruchamia lokalny kod Three.js we własnym oknie gry.
