@@ -9,9 +9,19 @@ ROOT = Path(__file__).parent
 def click_tile(page, x, z, y_offset=0.025):
     """Use actual camera projection and real mouse input, not a direct engine call."""
     walk_to(page, x, z)
-    coords = page.evaluate('([x,z,o])=>{const p=view.project([x,height(x,z)+o,z]);const r=canvas.getBoundingClientRect();return p&&[p.x+r.left,p.y+r.top]}', [x, z, y_offset])
-    assert coords, (x, z)
-    page.mouse.click(*coords)
+    point = page.evaluate("""([x,z,o])=>{
+      view.camera(me());const r=canvas.getBoundingClientRect();
+      const p=view.project([x,height(x,z)+o,z]);
+      if(!p)return {error:'behind camera'};
+      const ground=mode==='build'||mode==='demolish'||item==='hoe'||item==='shovel';
+      const pick=aimAt(p.x,p.y,ground);
+      const el=document.elementFromPoint(p.x+r.left,p.y+r.top);
+      return {coords:[p.x+r.left,p.y+r.top],pick,canvas:el===canvas,
+              element:el?.id||el?.tagName,actor:[me().x,me().y],mode,item};
+    }""", [x, z, y_offset])
+    # A geometric ray alone does not guarantee a real click reaches the game.
+    assert point.get('canvas') and point.get('pick') == {'x': x, 'y': z}, point
+    page.mouse.click(*point['coords'])
 
 
 def run():
@@ -27,7 +37,7 @@ def run():
         storage = "<script>window.requestAnimationFrame=()=>0;Object.defineProperty(window,'localStorage',{configurable:true,value:{store:{},getItem(k){if(!this.store[k]){const old=Game.createWorld({demo:true});Game.join(old,'local');this.store[k]=JSON.stringify(old)}return this.store[k]},setItem(k,v){this.store[k]=String(v)}}});</script>"
         html = html.replace("!new URLSearchParams(location.search).has('cpu')", 'false', 1)
         page.set_content(html.replace('<head>', '<head>' + storage, 1), wait_until='domcontentloaded')
-        page.wait_for_function('typeof view!=="undefined" && me()')
+        page.wait_for_function('typeof view!=="undefined" && me() && !document.getElementById("joinModal").hidden', polling=100, timeout=60000)
         page.locator('#name').fill('Jodła')
         page.locator('select[aria-label="Fryzura"]').select_option(label='Kok')
         page.locator('button[aria-label="Odcień skóry 4"]').click()
@@ -77,9 +87,19 @@ def run():
         print('PASS: hoe, rake, sowing, bucket fill and watering', flush=True)
         page.keyboard.press('b')
         page.locator('#side button[data-item="floor"]').click()
+        # Explicit movement ends north of the floor. Facing north would project
+        # the southern tile onto the bottom hotbar (y=856 at 1440x900).
+        # Turn the real TPP camera toward it, then use an actual mouse click.
+        walk_to(page, 18, 13)
+        page.evaluate('view.yaw=Math.PI;view.pitch=.28;view.camera(me())')
+        before = page.evaluate('({wood:state.stock.wood,pos:[me().x,me().y]})')
+        assert page.evaluate('!G.buildError(state,me(),18,13,"floor")')
         click_tile(page, 18, 13)
         advance(3)
-        assert page.evaluate('G.cell(state,18,13).floor===true')
+        assert page.evaluate('G.cell(state,18,13).floor===true'), page.locator('#notice').inner_text()
+        assert page.evaluate('state.stock.wood') == before['wood'] - 3
+        assert page.evaluate('[me().x,me().y]') == before['pos']
+        assert page.evaluate('!me().path.length&&!me().pending')
         page.locator('#saveBtn').click()
         assert page.evaluate('localStorage.getItem(SAVE)!==null')
         page.evaluate('startLocal(false)')

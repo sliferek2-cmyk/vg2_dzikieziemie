@@ -11,9 +11,9 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  verify:
+  build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,6 +37,85 @@ jobs:
         run: |
           python desktop/starter.py
           python desktop/starter_test.py
+      - name: Record exact candidate checksums
+        run: sha256sum Dzikie_Ziemie.html Dzikie_Ziemie_Native.html desktop/update.json desktop/Dzikie-Ziemie-Start.zip > release-checksums.sha256
+      - name: Save candidate bytes for every regression job
+        uses: actions/upload-artifact@v4
+        with:
+          name: tested-manual-controls-0106
+          path: |
+            Dzikie_Ziemie.html
+            Dzikie_Ziemie_Native.html
+            desktop/update.json
+            desktop/Dzikie-Ziemie-Start.zip
+            release-checksums.sha256
+          if-no-files-found: error
+  browser-regression:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-manual-controls-0106
+      - name: Verify the exact candidate bytes
+        run: sha256sum -c release-checksums.sha256
+      - name: Install Chromium
+        run: |
+          python -m pip install playwright pillow
+          python -m playwright install --with-deps chromium
+          if [ ! -x /usr/bin/chromium ]; then
+            sudo ln -s "$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" /usr/bin/chromium
+          fi
+      - name: Real mouse and WASD regression on all renderers
+        run: python manual_control_browser_test.py
+      - name: Verify the imported CC0 models and physical tree transforms
+        run: python tree_models_browser_test.py
+      - name: Run all ten browser regression scenarios
+        run: |
+          status=0
+          for script in admin_panel_browser_test.py admin_mode_browser_test.py craft_survival_browser_test.py survival_hud_browser_test.py processing_browser_test.py expedition_browser_test.py browser_test.py forestry_browser_test.py camera_mining_browser_test.py survival_browser_test.py; do
+            echo "::group::$script"
+            python "$script" || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
+      - name: Admin real mouse and grid placement on both WebGL renderers
+        run: |
+          python admin_mode_browser_test.py native
+          python admin_mode_browser_test.py lite
+      - name: Confirm the browser suite tested unchanged candidate files
+        run: sha256sum -c release-checksums.sha256
+  desktop-regression:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-manual-controls-0106
+      - name: Verify the exact candidate bytes
+        run: sha256sum -c release-checksums.sha256
       - name: Install Chromium and Electron
         run: |
           python -m pip install playwright pillow
@@ -46,10 +125,6 @@ jobs:
           fi
           command -v xvfb-run || sudo apt-get install -y xvfb
           npm install --prefix "$RUNNER_TEMP/electron" electron@45.7.0 --no-audit --no-fund
-      - name: Real mouse and WASD regression on all renderers
-        run: python manual_control_browser_test.py
-      - name: Verify the imported CC0 models and physical tree transforms
-        run: python tree_models_browser_test.py
       - name: Stage actual earlier releases including Admin 0.10.3 and candidate
         run: |
           mkdir -p "$RUNNER_TEMP/old-source"
@@ -112,32 +187,12 @@ jobs:
         run: |
           git show 334eb8bae466f919c2525b2d3f24d1373e5c7d2e:Dzikie_Ziemie_Native.html > "$RUNNER_TEMP/hud-snapshot.html"
           xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/hud_mod_smoke.cjs "$RUNNER_TEMP/new-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-hud-promoted" "$RUNNER_TEMP/hud-snapshot.html"
-      - name: Run all ten browser regression scenarios
-        run: |
-          status=0
-          for script in admin_panel_browser_test.py admin_mode_browser_test.py craft_survival_browser_test.py survival_hud_browser_test.py processing_browser_test.py expedition_browser_test.py browser_test.py forestry_browser_test.py camera_mining_browser_test.py survival_browser_test.py; do
-            echo "::group::$script"
-            python "$script" || status=1
-            echo "::endgroup::"
-          done
-          exit "$status"
-      - name: Admin real mouse and grid placement on both WebGL renderers
-        run: |
-          python admin_mode_browser_test.py native
-          python admin_mode_browser_test.py lite
-      - name: Save tested release files
-        uses: actions/upload-artifact@v4
-        with:
-          name: tested-manual-controls-0106
-          path: |
-            Dzikie_Ziemie.html
-            Dzikie_Ziemie_Native.html
-            desktop/update.json
-            desktop/Dzikie-Ziemie-Start.zip
-          if-no-files-found: error
+      - name: Confirm the desktop suite tested unchanged candidate files
+        run: sha256sum -c release-checksums.sha256
   publish-build:
-    needs: verify
-    if: github.ref == 'refs/heads/chatgpt/manualne-czynnosci-wsad'
+    needs: [build, browser-regression, desktop-regression]
+    # One-time owner authorization: this exact candidate, not any future branch changes.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/chatgpt/manualne-czynnosci-wsad'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -145,15 +200,49 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - uses: actions/download-artifact@v4
         with:
           name: tested-manual-controls-0106
-      - name: Commit only the verified generated assets to the integration branch
+      - name: Verify the exact candidate bytes
+        run: sha256sum -c release-checksums.sha256
+      - name: Verify approved scope and release identity before changing either branch
+        env:
+          EXPECTED_BASE: 821e48a14e881d1f1a7896f4144712a124fe225f
+          EXPECTED_PARENT: c19f80e607aaab2dc64b0880e82459e7e319beaf
+          TESTED_SOURCE: ${{ github.sha }}
         run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TESTED_SOURCE"
+          test "$(git rev-parse HEAD^)" = "$EXPECTED_PARENT"
+          git merge-base --is-ancestor "$EXPECTED_BASE" HEAD
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$EXPECTED_BASE"
+          test "$(git ls-remote origin refs/heads/chatgpt/manualne-czynnosci-wsad | cut -f1)" = "$TESTED_SOURCE"
+          git diff --exit-code "$EXPECTED_BASE" -- desktop/mods.json
           cmp Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
+          sha256sum -c release-checksums.sha256
+          node -e "const fs=require('node:fs'),crypto=require('node:crypto'),m=JSON.parse(fs.readFileSync('desktop/update.json')),p=JSON.parse(fs.readFileSync('desktop/package.json'));if(m.version!=='0.10.6'||p.version!==m.version)throw Error('wrong release version');for(const [f,h] of Object.entries(m.files)){if(crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex')!==h)throw Error('manifest mismatch '+f)};console.log('PASS manifest version and all file digests',m.version,Object.keys(m.files).length)"
           git add Dzikie_Ziemie.html Dzikie_Ziemie_Native.html desktop/update.json desktop/Dzikie-Ziemie-Start.zip
-          if git diff --cached --quiet; then exit 0; fi
+          git diff --cached --name-only
+          git diff --exit-code
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "build: publish verified 0.10.6 application assets [skip ci]"
-          git push origin HEAD:refs/heads/chatgpt/manualne-czynnosci-wsad
+          if ! git diff --cached --quiet; then
+            git commit -m "build: verified stable 0.10.6 application assets [skip ci]"
+          fi
+          release="$(git rev-parse HEAD)"
+          git diff --exit-code "$EXPECTED_BASE" -- desktop/mods.json
+          git diff --name-only "$TESTED_SOURCE" "$release" | while read -r f; do
+            case "$f" in Dzikie_Ziemie.html|Dzikie_Ziemie_Native.html|desktop/update.json|desktop/Dzikie-Ziemie-Start.zip) ;; *) echo "Unexpected release file: $f"; exit 1 ;; esac
+          done
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$EXPECTED_BASE"
+          test "$(git ls-remote origin refs/heads/chatgpt/manualne-czynnosci-wsad | cut -f1)" = "$TESTED_SOURCE"
+          git push origin "$release:refs/heads/chatgpt/manualne-czynnosci-wasd"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$EXPECTED_BASE"
+          test "$(git ls-remote origin refs/heads/chatgpt/manualne-czynnosci-wasd | cut -f1)" = "$release"
+          git push origin "$release:refs/heads/main"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$release"
+          echo "PUBLISHED STABLE 0.10.6 $release"
