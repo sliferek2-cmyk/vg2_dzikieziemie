@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "version": "0.12.0",
-  "game": "49c3e152c146d830aedf42e5d6f9a8f304c228f7751bce527f7056077fdf27c6",
+  "game": "270bf99756ee58391c3a022a22ad168c14e30c28d451b79d3b03321c0da87349",
   "files": {
-    "Dzikie_Ziemie_Native.html": "5164a0414fa63dd10e39db58a9420f76fa78d673a2be0fd94fe8adc2c5f2eeed",
+    "Dzikie_Ziemie_Native.html": "ec8e320c689a294e604848010ab81a2e2b87c70153982bc786bea4c396933246",
     "character.js": "55d9f9fe1cf2d48a49fa948c1fe7a680c10718f62ac6b07061789d913c88cc05",
     "client.js": "ba78381b76a1cc20e57ceb88d138dd3c1cffcb187bb40f173cf54b8103552923",
     "desktop/controls.js": "5f4d41d349393370876ebabcd644e47e0ad2b44bcc95c108827a3122038dd997",

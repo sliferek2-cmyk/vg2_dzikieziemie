@@ -207,6 +207,13 @@ body.hud-panel-open #notice{z-index:8;left:18px;bottom:110px;transform:none;max-
 #side .placeCell.blocked{background:#493731;border-color:#866659;color:#f1c2a8}
 #side .placeCell:hover,#side .placeCell:focus-visible{background:#806a40;color:#fff4d3;border-color:#f6dfa9}
 
+/* Keep the expanded solo toolbar clear of camera controls on narrow displays. */
+@media(max-width:720px){
+ .headerBtns{min-width:0;max-width:100%;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scrollbar-width:thin}
+ .headerBtns button{flex:none;white-space:nowrap}
+ #gamePanel{top:54px}
+}
+
 .noMap #miniWrap,.noTips #hint{display:none!important}
 #field{box-sizing:border-box;color-scheme:dark;position:fixed;inset:0;margin:auto;padding:0;width:min(900px,96vw);height:min(585px,92vh);max-height:none;overflow:hidden;font:15px/1.45 system-ui;color:#f1ebdc;background:radial-gradient(ellipse at top right,#284137,#14231f 68%);border:1px solid #b89a61;border-radius:7px;box-shadow:0 26px 90px #0008;text-align:left}
 #field[open]{display:grid;grid-template-columns:225px minmax(0,1fr)}
