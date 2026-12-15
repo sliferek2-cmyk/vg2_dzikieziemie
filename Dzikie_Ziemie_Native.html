@@ -176,16 +176,27 @@ function local(profile,biome,baseTemperature,cell={},location={},water=false){
  const groundPenalty=sheltered||cell.floor?0:Math.max(.35*snow,weather==='rain'?.15:0);
  const windPenalty=!sheltered&&weather==='wind'?.10:0,features=surface(profile,biome,cell,location,water);
  const localPenalty=Math.max(.12*features.puddleDepth/.12,.15*features.driftHeight/1.05);
- return {...profile,...w,...features,weather,heat,temperature,frozen,snow,sheltered,rain,
+ return {...profile,...w,...features,weather,heat,temperature,frozen,snow,groundSnow:cell.floor||water?0:snow,sheltered,rain,
   evaporation:sheltered?0:w.evaporation,growth,movement:(1-groundPenalty)*(1-windPenalty)*(1-localPenalty)};
 }
 /** Validate a saved clothing wetness percentage. */
 function clampWetness(value){return Number.isFinite(value)?100*unit(value/100):0;}
-/** Resolve one interval of wetting or drying. Actual liquid contact wets clothing immediately. */
+/** Net snow wetting in percentage points per simulated second, below liquid rain/water rates.
+ * Snowflakes affect exposed clothing; snow cover and deeper drifts affect footwear even after snowfall.
+ * Melting snow transfers more moisture than frozen snow. Floors remove ground contact, roofs both.
+ */
+function snowWetRate(e){
+ if(e.sheltered)return 0;
+ const snowfall=e.weather==='snow'?.20:0;
+ const cover=unit(e.groundSnow??e.snow??0),drift=unit((e.driftHeight??0)/1.05);
+ return snowfall+cover*(e.frozen?.10:.22)+drift*(e.frozen?.30:.55);
+}
+/** Resolve wetting or drying; liquid contact has priority and snow never causes an instant jump. */
 function wetClothing(value,e,depth,dt){
  value=clampWetness(value);if(!Number.isFinite(dt)||dt<=0)return value;
  if(depth>.004)return clampWetness(Math.max(value,25+25*unit(depth/.12))+(12+28*unit(depth/.12))*dt);
  if(!e.sheltered&&e.weather==='rain')return clampWetness(value+1.8*dt);
+ const snowRate=snowWetRate(e);if(snowRate>0)return clampWetness(value+snowRate*dt);
  const drying=e.frozen?.12:e.sheltered?2.2:e.weather==='wind'?2.4:e.night?.4:1.8;
  return clampWetness(value-drying*dt);
 }
@@ -210,7 +221,7 @@ function tint(color,p,biome,tag){
 }
 /** Format a nonnegative remaining duration for the HUD. */
 function countdown(seconds){const n=Math.max(0,Math.ceil(seconds-1e-8));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');}
-const api={PHASE_SECONDS,DAY_SECONDS,SNOW_SECONDS,SEASONS,WEATHER,at,seasonalSurface,site,surface,local,clampWetness,wetClothing,wetStatus,visualProfile,tint,countdown};
+const api={PHASE_SECONDS,DAY_SECONDS,SNOW_SECONDS,SEASONS,WEATHER,at,seasonalSurface,site,surface,local,clampWetness,snowWetRate,wetClothing,wetStatus,visualProfile,tint,countdown};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Climate=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
 </script><script>/* Wilds & Hearth: deterministic, server-authoritative gameplay rules. No browser dependencies. */
