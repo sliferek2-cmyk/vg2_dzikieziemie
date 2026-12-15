@@ -125,3 +125,18 @@ test('E2E real HTTP LAN refuses forged admin join, flags and restock commands',a
   assert.equal(state.adminSandbox,undefined);assert.equal(state.players[data.id].pack.wood,0);
  }finally{await new Promise(resolve=>server.close(resolve));}
 });
+
+test('placement preview and actual authority give identical errors without consuming materials or changing terrain',()=>{
+ const {s,a}=fixture(),before=JSON.stringify(s);
+ for(const [x,y,id] of [[17,12,'floor'],[17,13,'wall'],[17,14,'roof'],[-1,0,'wall'],[17,14,'unknown']]){
+  const error=G.buildError(s,a,x,y,id);assert.ok(error,[x,y,id].join(','));
+  assert.equal(G.build(s,a,x,y,id),error);
+ }
+ assert.equal(JSON.stringify(s),before);
+ assert.equal(G.buildError(s,a,17,14,'woodtable'),'');
+ a.pack.wood=0;assert.match(G.buildError(s,a,17,14,'woodtable'),/Brak surowców/);
+ assert.equal(G.restockAdmin(s,a),'');assert.equal(G.build(s,a,17,14,'woodtable'),'');
+ assert.match(G.buildError(s,a,17,14,'woodtable'),/zajęte/);
+ assert.equal(G.buildError(s,a,17,14,'roof'),'');
+ const n=G.newExpedition(),p=G.join(n,'local');assert.match(G.buildError(n,p,18,13,'stonewall'),/poziom/);
+});
