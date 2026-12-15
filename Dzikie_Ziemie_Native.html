@@ -951,7 +951,7 @@ structure=function(m,x,z,c){originalStructure(m,x,z,c);const y=height(x,z);if(c.
 </script><script>/* Native 3D renderer, without external libraries. Both backends share mesh geometry,
  * lighting, depth testing, procedural materials, and a projected shadow map. */
 'use strict';
-const MATERIAL={terrain:1,water:2,leaf:3,wood:4,stone:5,cloth:6,mountain:7,grass:8,skin:9,metal:10};
+const MATERIAL={terrain:1,water:2,leaf:3,wood:4,stone:5,cloth:6,mountain:7,grass:8,skin:9,metal:10,shrub:11};
 /** Choose a surface material for an untagged triangle from its original art palette. */
 function surfaceMaterial(c){return c[1]>c[0]*1.05&&c[1]>c[2]*1.12?3:c[0]>c[1]*1.13&&c[1]>c[2]*1.13?4:Math.max(...c)-Math.min(...c)<.15?5:6;}
 /** A mesh with material IDs and smooth ellipsoids. Contact shadows come from the shadow map. */
@@ -995,17 +995,82 @@ function trunkPoint(pose,d){return V.add(pose.base,V.mul(pose.axis,d));}
 /** Show each material as a distinct physical object or bundle beside the stump. */
 function nativeTreeLoot(m,x,z,n){const loot=n.loot||{},[dx,dz]=n.dir||[1,0],[bx,bz]=G.treeLootOrigin(x,z,n),side=[-dz,dx],base=(u,v)=>[bx+dx*u+side[0]*v,bz+dz*u+side[1]*v];const at=(u,v,h)=>{const [xx,zz]=base(u,v);return [xx,height(xx,zz)+h,zz];};for(let i=0;i<(loot.wood||0);i++){const u=.24+i*.61;cutLog(m,at(u,-.54,.12),at(u+.52,-.54,.12),.11);}for(let i=0;i<(loot.bark||0);i++){const p=at(.29+i*.11,.48,.055);m.material=4;m.box(...p,.19,.035,.075,rgb('50341e'),i*.6);m.box(p[0],p[1]+.022,p[2],.145,.014,.059,rgb('a87742'),i*.6);}for(let i=0;i<(loot.branch||0);i++){const u=.70+i*.22,v=.52;m.material=4;m.rod(at(u,v,.055),at(u+.29,v+.08,.075),.027,.013,rgb('87623b'),6);m.rod(at(u+.13,v+.035,.065),at(u+.21,v-.10,.075),.014,.009,rgb('9b7649'),5);m.material=3;for(const [du,dv] of [[.16,-.09],[.24,.08],[.29,.02]]){const p=at(u+du,v+dv,.075);m.blob(...p,.095,.045,.072,rgb('526b35'),6,3,i);}}for(let i=0;i<(loot.stick||0);i++){const u=.70+(i%3)*.10,v=.46+Math.floor(i/3)*.095;m.material=4;m.rod(at(u,v,.045),at(u+.28,v+.08*Math.sin(i),.065),.018,.012,rgb('a67c4e'),5);}for(let i=0;i<(loot.leaf||0);i++){const u=1.22+(i%3)*.10,v=.47+Math.floor(i/3)*.09,p=at(u,v,.035);m.material=3;m.blob(...p,.075,.035,.055,rgb(i%2?'758343':'526b35'),6,3,i);}m.material=0;}
 /** Render static stages; falling geometry is appended to the per-frame mesh. */
-function nativeForestryCell(m,x,z,c,externalRadius=null){const n=c.node,stage=G.treeStage(n);if(stage==='standing'){if(externalRadius!==null)nativeStump(m,x,z,externalRadius,false);else nativeTree(m,x,z,G.biome(x,z),x+z);if(n.amount<G.TREE.hits){const y=height(x,z);m.material=6;m.box(x,y+.22,z+(externalRadius??.102),.12,.038+(G.TREE.hits-n.amount)*.04,.027,rgb('d8ac71'));m.material=0;}return;}if(stage==='stump'&&(c.structure||c.floor||c.roof))return;nativeStump(m,x,z,externalRadius??.112);if(stage==='fallen'){if(n.amount===G.TREE.cuts){if(externalRadius===null)nativeFallingTree(m,x,z,n);}else{const pose=G.treePose(x,z,n),length=G.treeLength(x,z)*n.amount/G.TREE.cuts;cutLog(m,trunkPoint(pose,.2),trunkPoint(pose,Math.max(.35,length)),.105);}}if(stage==='fallen'||stage==='debris')nativeTreeLoot(m,x,z,n);}
+function nativeForestryCell(m,x,z,c,externalRadius=null){const n=c.node,stage=G.treeStage(n);if(stage==='standing'){if(externalRadius===null)nativeTree(m,x,z,G.biome(x,z),x+z);if(n.amount<G.TREE.hits){const y=height(x,z);m.material=6;m.box(x,y+.22,z+(externalRadius??.102),.12,.038+(G.TREE.hits-n.amount)*.04,.027,rgb('d8ac71'));m.material=0;}return;}if(stage==='stump'&&(c.structure||c.floor||c.roof))return;if(externalRadius===null)nativeStump(m,x,z);if(stage==='fallen'){if(n.amount===G.TREE.cuts){if(externalRadius===null)nativeFallingTree(m,x,z,n);}else{const pose=G.treePose(x,z,n),length=G.treeLength(x,z)*n.amount/G.TREE.cuts;cutLog(m,trunkPoint(pose,.2),trunkPoint(pose,Math.max(.35,length)),.105);}}if(stage==='fallen'||stage==='debris')nativeTreeLoot(m,x,z,n);}
 /** Add a cell's visible geometry; resource amounts and crop stages remain authoritative. */
-/** Angular stone shard, with broken facets and a deterministic shape. */
-function stoneShard(m,x,y,z,rx,ry,rz,seed,angle=0){const points=[],n=7;for(let i=0;i<n;i++){const a=i*TAU/n+angle,r=.75+.25*G.hash(i,seed,41);points.push([x+Math.cos(a)*rx*r,y+ry*(G.hash(i,seed,42)*.28-.14),z+Math.sin(a)*rz*r]);}const top=[x+rx*.15,y+ry,z-rz*.1],bottom=[x-rx*.1,y-ry*.68,z+rz*.12];m.material=5;for(let i=0;i<n;i++){const a=points[i],b=points[(i+1)%n],c=shade(rgb('8d8980'),.78+.38*G.hash(i,seed,43));m.tri(a,b,top,c);m.tri(b,a,bottom,shade(c,.86));}m.material=0;}
+/** Rounded asymmetric boulder with a broad foot, stepped shoulders and no pointed apex.
+ * The irregular radial profile is deterministic and normals are area-weighted at shared vertices. */
+function stoneShard(m,x,y,z,rx,ry,rz,seed,angle=0){
+ const small=Math.max(rx,ry,rz)<.25,n=small?8:14,rings=small?4:6,points=[],faces=[],normals=[],yaw=angle+G.hash(seed,42)*TAU;
+ const phase=G.hash(seed,91)*TAU,shape=t=>Math.sign(t)*Math.pow(Math.abs(t),.82);
+ for(let j=0;j<=rings;j++){
+  const t=j/rings,lat=Math.PI*t,vertical=Math.cos(lat),radius=Math.sin(lat);
+  const count=j===0||j===rings?1:n;
+  for(let i=0;i<count;i++){
+   const a=i*TAU/n,rough=1+.09*Math.sin(3*a+phase)*radius+.065*Math.cos(a*5-phase+lat*2)*radius;
+   const u=rx*shape(Math.cos(a))*Math.pow(radius,.84)*rough+rx*.15*vertical;
+   const v=rz*shape(Math.sin(a))*Math.pow(radius,.84)*rough+rz*.08*Math.sin(lat*2);
+   const h=ry*(vertical>0?Math.pow(vertical,.86)*.90:vertical*.64)+ry*.065*Math.sin(a*2+phase)*radius;
+   points.push([x+u*Math.cos(yaw)-v*Math.sin(yaw),y+h,z+u*Math.sin(yaw)+v*Math.cos(yaw)]);normals.push([0,0,0]);
+  }
+ }
+ const at=(j,i)=>j===0?0:j===rings?points.length-1:1+(j-1)*n+(i+n)%n;
+ const face=(a,b,c)=>{const normal=V.cross(V.sub(points[b],points[a]),V.sub(points[c],points[a]));if(Math.hypot(...normal)<1e-10)return;
+  const mid=V.mul(V.add(V.add(points[a],points[b]),points[c]),1/3);
+  if(V.dot(normal,V.sub(mid,[x,y,z]))<0){[b,c]=[c,b];}
+  const out=V.cross(V.sub(points[b],points[a]),V.sub(points[c],points[a]));faces.push([a,b,c]);for(const k of [a,b,c])normals[k]=V.add(normals[k],out);
+ };
+ for(let j=0;j<rings;j++)for(let i=0;i<n;i++){
+  const a=at(j,i),b=at(j+1,i),c=at(j+1,i+1),d=at(j,i+1);
+  if(j<rings-1)face(a,b,c);if(j>0)face(a,c,d);
+ }
+ m.material=MATERIAL.stone;
+ const ns=normals.map(V.unit),base=blend(rgb('777975'),rgb('a09a89'),G.hash(seed,81));
+ for(const [a,b,c] of faces){
+  const h=(points[a][1]+points[b][1]+points[c][1]-3*y)/(3*ry),co=shade(base,.92+.10*h+.035*Math.sin((a+b+c)*.37+phase));
+  m.smoothTri(points[a],points[b],points[c],co,ns[a],ns[b],ns[c]);
+ }
+ m.material=0;
+}
 /** Generate rock sections separated by visible dark fissures as durability drops. */
-function nativeRock(m,x,z,n){const y=height(x,z),stage=G.rockStage(n);if(stage==='solid'){const damage=G.ROCK.hits-n.amount;const split=damage*.035;stoneShard(m,x-split,y+.22,z,.42,.39,.39,x+z);stoneShard(m,x+.27+split,y+.12,z+.14,.22,.21,.23,x+z+21);if(damage){m.material=5;for(let i=0;i<damage+1;i++){const xx=x-.20+i*.20,zz=z+.22-Math.abs(i-1)*.025;m.rod([xx-.04,y+.17,zz],[xx+.01,y+.31,zz-.025],.013,.009,rgb('3a3934'),5);m.rod([xx+.01,y+.31,zz-.025],[xx-.02,y+.46,zz-.10],.009,.006,rgb('3a3934'),5);}m.material=0;}}else if(stage==='rubble')nativeRockDebris(m,n);}
+function nativeRock(m,x,z,n){const y=height(x,z),stage=G.rockStage(n);if(stage==='solid'){const damage=G.ROCK.hits-n.amount;const split=damage*.035;stoneShard(m,x-split,y+.17,z,.42,.39,.39,x+z);stoneShard(m,x+.27+split,y+.09,z+.14,.22,.21,.23,x+z+21);if(damage){m.material=5;for(let i=0;i<damage+1;i++){const xx=x-.20+i*.20,zz=z+.22-Math.abs(i-1)*.025;m.rod([xx-.04,y+.17,zz],[xx+.01,y+.31,zz-.025],.013,.009,rgb('3a3934'),5);m.rod([xx+.01,y+.31,zz-.025],[xx-.02,y+.46,zz-.10],.009,.006,rgb('3a3934'),5);}m.material=0;}}else if(stage==='rubble')nativeRockDebris(m,n);}
 /** Render the current server-side fragment positions, including physical rotation. */
 function nativeRockDebris(m,n){for(let i=0;i<(n.fragments||[]).length;i++){const f=n.fragments[i];stoneShard(m,f.x,f.z,f.y,f.size,f.size*.86,f.size*.8,i+19,f.angle);}}
-function nativeCell(m,x,z,c,externalTreeRadius=null){if(c.node){if(c.node.type==='tree')nativeForestryCell(m,x,z,c,externalTreeRadius);else if(c.node.type==='rock')nativeRock(m,x,z,c.node);else resource(m,x,z,c);}if(c.structure||c.floor||c.roof||c.dug)structure(m,x,z,c);if(c.crop)crops(m,x,z,c.crop);}
+/** One folded, pointed leaf with a central ridge, rather than a square billboard. */
+function shrubLeaf(m,base,tip,width,col){
+ const delta=V.sub(tip,base),side=V.mul(V.unit(V.cross(delta,[0,1,0])),width),mid=V.add(base,V.mul(delta,.47));
+ const l=V.add(mid,side),r=V.sub(mid,side),ridge=V.add(mid,[0,width*.24,0]);
+ m.tri(base,l,ridge,col);m.tri(l,tip,ridge,col);m.tri(base,ridge,r,shade(col,.90));m.tri(ridge,tip,r,shade(col,.96));
+}
+/** Dense multi-stem shrub with irregular branching, layered small leaves and sparse berries. */
+function nativeBush(m,x,z,n){
+ if(!n.amount)return;
+ const y=height(x,z),seed=Math.floor(G.hash(x,z,101)*100000),b=G.biome(x,z),scale=n.amount===1?.83:1;
+ const bark=rgb(b==='desert'?'8e7950':'6b5034'),green=rgb(b==='desert'?'7a8151':b==='jungle'?'3f7543':'52783d');
+ const rand=(i,j,k)=>G.hash(seed+i,j,k),base=[x,y-.025,z];
+ for(let i=0;i<9;i++){
+  const a=i*2.399963+rand(i,0,13)*.45,dx=Math.sin(a),dz=Math.cos(a),r=(.15+.18*rand(i,1,13))*scale,h=(.23+.23*rand(i,2,13))*scale;
+  const elbow=[x+dx*r*.42,y+h*.57,z+dz*r*.42],tip=[x+dx*r,y+h,z+dz*r];
+  m.material=MATERIAL.wood;m.rod(base,elbow,.012,.008,bark,5);m.rod(elbow,tip,.008,.003,bark,5);
+  for(let j=0;j<4;j++){
+   const f=.34+j*.19,side=j%2===0?1:-1,from=V.add(elbow,V.mul(V.sub(tip,elbow),f));
+   const reach=(.07+.065*rand(i,j,25))*scale,branch=[from[0]+dx*reach*.52+dz*reach*side,from[1]+.045*scale,from[2]+dz*reach*.52-dx*reach*side];
+   m.material=MATERIAL.wood;m.rod(from,branch,.004,.002,bark,4);
+   m.material=MATERIAL.shrub;
+   for(let k=0;k<5;k++){
+    const t=k/5,at=V.add(from,V.mul(V.sub(branch,from),.35+.65*t)),angle=a+(k%2?1:-1)*(1.05+rand(i,j,k+43)*.45)+side*.45;
+    const length=(.065+.055*rand(i,j,k+51))*scale,end=[at[0]+Math.sin(angle)*length,at[1]+(.012+.048*rand(i,j,k+59))*scale,at[2]+Math.cos(angle)*length];
+    shrubLeaf(m,at,end,length*.31,shade(green,.77+.38*rand(i,j,k+74)));
+   }
+   if(b!=='desert'&&rand(i,j,94)>.79){
+    m.material=0;m.blob(branch[0],branch[1]-.015,branch[2],.021,.023,.021,rgb('a9493b'),6,3,seed+i+j);
+   }
+  }
+ }
+ m.material=0;
+}
+function nativeCell(m,x,z,c,externalTreeRadius=null){if(c.node){if(c.node.type==='tree')nativeForestryCell(m,x,z,c,externalTreeRadius);else if(c.node.type==='rock')nativeRock(m,x,z,c.node);else if(c.node.type==='bush')nativeBush(m,x,z,c.node);else resource(m,x,z,c);}if(c.structure||c.floor||c.roof||c.dug)structure(m,x,z,c);if(c.crop)crops(m,x,z,c.crop);}
 /** Identify only visual changes, quantizing plant growth to avoid per-frame mesh rebuilds. */
-function cellVisualKey(c){return JSON.stringify([c.node?.type,!!c.node?.amount,G.treeStage(c.node),['tree','rock'].includes(c.node?.type)?c.node.amount:null,G.rockStage(c.node),G.rockStage(c.node)==='rubble'?c.node.fragments:null,c.node?.dir,G.treeStage(c.node)==='fallen'?c.node?.physics:null,c.node?.loot,c.structure,c.floor,c.roof,c.rot,c.dug,c.raked,c.crop?.type,Math.floor((c.crop?.progress||0)*12)]);}
+function cellVisualKey(c){return JSON.stringify([c.node?.type,!!c.node?.amount,G.treeStage(c.node),['tree','rock','bush'].includes(c.node?.type)?c.node.amount:null,G.rockStage(c.node),G.rockStage(c.node)==='rubble'?c.node.fragments:null,c.node?.dir,G.treeStage(c.node)==='fallen'?c.node?.physics:null,c.node?.loot,c.structure,c.floor,c.roof,c.rot,c.dug,c.raked,c.crop?.type,Math.floor((c.crop?.progress||0)*12)]);}
 /** Cache chunks and regenerate only those whose visual state changed. */
 class NativeChunks{
  constructor(size=5){this.size=size;this.chunks=new Map();}
@@ -1092,7 +1157,7 @@ const NATIVE_TEXTURE=makeTexture();
 /** Sample a tiled noise texture; different coordinate scaling produces different materials. */
 function textureAt(x,y){return NATIVE_TEXTURE[((y|0)&255)*256+((x|0)&255)];}
 /** Surface reflectance for dirt, foliage, wood, stone, water, fabric, and grass. */
-function surfaceValue(tag,x,y,z,time){switch(tag){case 1:return .69+.55*textureAt(x*58,z*58)+.16*textureAt(x*13,z*13);case 2:return .78+.25*Math.sin(x*11+z*13+time*2.2)*Math.sin(z*16-x*6-time*1.7)+.22*textureAt(x*31,z*31);case 3:return .68+.56*textureAt((x+y*.6)*85,(z+y*.7)*85);case 4:return .69+.33*textureAt((x+z)*110,y*13)+.18*textureAt((x+z)*35,y*5);case 5:return .67+.55*textureAt((x+y*.5)*78,(z+y*.7)*78)+.13*textureAt(x*11,z*11);case 6:return .85+.22*textureAt((x+y)*95,(z+y)*95);case 7:return .90+.18*textureAt((x+y)*8,(z+y)*8);case 8:return .92+.14*textureAt(x*40,z*40);case 9:return .965+.065*textureAt((x+y)*105,(z+y)*105);case 10:return .88+.10*textureAt((x+z)*120,y*33)+.035*Math.sin((x+y)*210);default:return 1;}}
+function surfaceValue(tag,x,y,z,time){switch(tag){case 1:return .69+.55*textureAt(x*58,z*58)+.16*textureAt(x*13,z*13);case 2:return .78+.25*Math.sin(x*11+z*13+time*2.2)*Math.sin(z*16-x*6-time*1.7)+.22*textureAt(x*31,z*31);case 11:case 3:return .68+.56*textureAt((x+y*.6)*85,(z+y*.7)*85);case 4:return .69+.33*textureAt((x+z)*110,y*13)+.18*textureAt((x+z)*35,y*5);case 5:return .67+.55*textureAt((x+y*.5)*78,(z+y*.7)*78)+.13*textureAt(x*11,z*11);case 6:return .85+.22*textureAt((x+y)*95,(z+y)*95);case 7:return .90+.18*textureAt((x+y)*8,(z+y)*8);case 8:return .92+.14*textureAt(x*40,z*40);case 9:return .965+.065*textureAt((x+y)*105,(z+y)*105);case 10:return .88+.10*textureAt((x+z)*120,y*33)+.035*Math.sin((x+y)*210);default:return 1;}}
 /** Project triangles along the sun direction into an orthographic shadow depth map. */
 class NativeShadow{
  constructor(size=256){this.size=size;this.extent=64;this.origin=-14;this.map=new Float32Array(size*size);}
@@ -1140,7 +1205,7 @@ precision highp float;precision highp int;
 in vec3 world,base;in float lam,depth;flat in int mat;out vec4 outColor;
 uniform sampler2D noiseMap,shadowMap;uniform vec3 sunDir,shadowDir,fog;uniform float ambient,sun,day,time;uniform float shadowScale,shadowOrigin;
 float noiseAt(float x,float y){return texelFetch(noiseMap,ivec2(int(x)&255,int(y)&255),0).r;}
-float surfaceValue(){float x=world.x,y=world.y,z=world.z;if(mat==1)return .69+.55*noiseAt(x*58.,z*58.)+.16*noiseAt(x*13.,z*13.);if(mat==2)return .78+.25*sin(x*11.+z*13.+time*2.2)*sin(z*16.-x*6.-time*1.7)+.22*noiseAt(x*31.,z*31.);if(mat==3)return .68+.56*noiseAt((x+y*.6)*85.,(z+y*.7)*85.);if(mat==4)return .69+.33*noiseAt((x+z)*110.,y*13.)+.18*noiseAt((x+z)*35.,y*5.);if(mat==5)return .67+.55*noiseAt((x+y*.5)*78.,(z+y*.7)*78.)+.13*noiseAt(x*11.,z*11.);if(mat==6)return .85+.22*noiseAt((x+y)*95.,(z+y)*95.);if(mat==7)return .90+.18*noiseAt((x+y)*8.,(z+y)*8.);if(mat==9)return .965+.065*noiseAt((x+y)*105.,(z+y)*105.);if(mat==10)return .88+.10*noiseAt((x+z)*120.,y*33.)+.035*sin((x+y)*210.);return .92+.14*noiseAt(x*40.,z*40.);}
+float surfaceValue(){float x=world.x,y=world.y,z=world.z;if(mat==1)return .69+.55*noiseAt(x*58.,z*58.)+.16*noiseAt(x*13.,z*13.);if(mat==2)return .78+.25*sin(x*11.+z*13.+time*2.2)*sin(z*16.-x*6.-time*1.7)+.22*noiseAt(x*31.,z*31.);if(mat==3||mat==11)return .68+.56*noiseAt((x+y*.6)*85.,(z+y*.7)*85.);if(mat==4)return .69+.33*noiseAt((x+z)*110.,y*13.)+.18*noiseAt((x+z)*35.,y*5.);if(mat==5)return .67+.55*noiseAt((x+y*.5)*78.,(z+y*.7)*78.)+.13*noiseAt(x*11.,z*11.);if(mat==6)return .85+.22*noiseAt((x+y)*95.,(z+y)*95.);if(mat==7)return .90+.18*noiseAt((x+y)*8.,(z+y)*8.);if(mat==9)return .965+.065*noiseAt((x+y)*105.,(z+y)*105.);if(mat==10)return .88+.10*noiseAt((x+z)*120.,y*33.)+.035*sin((x+y)*210.);return .92+.14*noiseAt(x*40.,z*40.);}
 float litAt(ivec2 p,float y){return texelFetch(shadowMap,p,0).r>y+.075?0.:1.;}
 float visibility(){if(mat==7)return 1.;vec2 p=(world.xz-shadowDir.xz/shadowDir.y*world.y-vec2(shadowOrigin))*shadowScale-.5;ivec2 i=ivec2(floor(p));ivec2 sz=textureSize(shadowMap,0);if(any(lessThan(i,ivec2(0)))||any(greaterThanEqual(i,sz-1)))return 1.;vec2 f=fract(p);return mix(mix(litAt(i,world.y),litAt(i+ivec2(1,0),world.y),f.x),mix(litAt(i+ivec2(0,1),world.y),litAt(i+ivec2(1,1),world.y),f.x),f.y);}
 void main(){vec3 col=base*(ambient+sun*lam*(.27+.73*visibility()))*surfaceValue();if(mat==10)col+=vec3(.14*day*pow(lam,12.));if(mat==2)col+=vec3(max(0.,sin(world.x*8.+world.z*15.+time*2.))*day*.13);float haze=min(.94,1.-exp(-max(0.,depth-4.8)*.026));outColor=vec4(mix(col,fog,haze),1.);}`;
@@ -5293,6 +5358,89 @@ const TreeModels=(()=>{
   if(indices.length!==part.triangles*3||!indices.every(i=>i<part.vertices))throw Error('Invalid tree indices');
   g.setIndex(Array.from(indices));g.computeBoundingSphere();return g;
  }
+ /** A plane below all branches/leaves intersects each authored trunk in one closed loop. */
+ const CUT_FRACTION=.06;
+ /** Interpolate the actual vertex attributes at an intersection with the cut plane. */
+ function intersection(a,b){
+  const t=(CUT_FRACTION-a[1])/(b[1]-a[1]),p=a.map((v,i)=>v+(b[i]-v)*t);p[1]=CUT_FRACTION;return p;
+ }
+ /** Clip a polygon to one side of the plane, retaining its original winding and UVs. */
+ function clipTriangle(vertices,upper){
+  const out=[],inside=v=>upper?v[1]>=CUT_FRACTION:v[1]<=CUT_FRACTION;
+  for(let i=0;i<vertices.length;i++){
+   const a=vertices[i],b=vertices[(i+1)%vertices.length],ia=inside(a),ib=inside(b);
+   if(ia)out.push(a);if(ia!==ib)out.push(intersection(a,b));
+  }
+  return out;
+ }
+ /** Read original indexed triangles, including authored normal and UV at each vertex. */
+ function triangles(part){
+  const pos=unpack(part.position,'float'),normal=unpack(part.normal,'float'),uv=unpack(part.uv,'float'),index=unpack(part.index,'index'),out=[];
+  for(let i=0;i<index.length;i+=3)out.push(Array.from(index.slice(i,i+3),j=>[...pos.slice(j*3,j*3+3),...normal.slice(j*3,j*3+3),...uv.slice(j*2,j*2+2)]));
+  return out;
+ }
+ /** Extract the shared, ordered cut contour from all intersected bark triangles. */
+ function cutContour(faces){
+  const points=new Map();
+  for(const tri of faces)for(let i=0;i<3;i++){
+   const a=tri[i],b=tri[(i+1)%3];
+   if((a[1]<CUT_FRACTION)===(b[1]<CUT_FRACTION))continue;
+   const p=intersection(a,b),key=[p[0],p[2]].map(v=>Math.round(v*1e6)).join(',');
+   points.set(key,[p[0],p[2]]);
+  }
+  const ring=[...points.values()];
+  if(ring.length<6)throw Error('Missing CC0 trunk cut contour');
+  const center=ring.reduce((c,p)=>[c[0]+p[0]/ring.length,c[1]+p[1]/ring.length],[0,0]);
+  ring.sort((a,b)=>Math.atan2(a[1]-center[1],a[0]-center[0])-Math.atan2(b[1]-center[1],b[0]-center[0]));
+  return {center,ring};
+ }
+ /** Build the two matching meshes. The trunk meets itself exactly at y=0.
+  * Transforming normal components by the inverse local rescale preserves lighting. */
+ function sectionGeometry(T,faces,center,upper){
+  const p=[],n=[],uv=[],scale=upper?1-CUT_FRACTION:CUT_FRACTION;
+  const emit=v=>{
+   p.push(v[0]-center[0],(v[1]-CUT_FRACTION)/scale,v[2]-center[1]);
+   const len=Math.hypot(v[3],v[4]*scale,v[5])||1;n.push(v[3]/len,v[4]*scale/len,v[5]/len);uv.push(v[6],v[7]);
+  };
+  for(const tri of faces){
+   const poly=clipTriangle(tri,upper);
+   for(let i=1;i+1<poly.length;i++)for(const v of [poly[0],poly[i],poly[i+1]])emit(v);
+  }
+  const g=new T.BufferGeometry();
+  for(const [key,data,width] of [['position',p,3],['normal',n,3],['uv',uv,2]])g.setAttribute(key,new T.Float32BufferAttribute(data,width));
+  g.computeBoundingSphere();return g;
+ }
+ /** End grain fills the exact cut contour with non-overlapping concentric bands.
+  * This geometry is never drawn for an intact standing tree. */
+ function capGeometry(T,{center,ring}){
+  const p=[],n=[],color=[],bands=[0,.28,.32,.56,.60,.83,.88,1],colors=[0xd4a46d,0xaa7948,0xe2b981,0xaf7b48,0xd1a16e,0x966137,0x63442d];
+  const emit=(v,f,col)=>{p.push((v[0]-center[0])*f,0,(v[1]-center[1])*f);n.push(0,1,0);color.push(col.r,col.g,col.b);};
+  for(let i=0;i<ring.length;i++){
+   const a=ring[i],b=ring[(i+1)%ring.length];
+   for(let j=0;j<colors.length;j++){
+    const lo=bands[j],hi=bands[j+1],c=new T.Color(colors[j]);
+    emit(a,lo,c);emit(b,hi,c);emit(a,hi,c);
+    if(lo>0){emit(a,lo,c);emit(b,lo,c);emit(b,hi,c);}
+   }
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setAttribute('color',new T.Float32BufferAttribute(color,3));g.computeBoundingSphere();return g;
+ }
+ /** Split the real authored bark, keeping its roots and UVs, not an artificial cylinder. */
+ function sections(T,asset){
+  const bark=triangles(asset.parts.find(p=>p.kind==='bark')),leaf=triangles(asset.parts.find(p=>p.kind==='leaf')),contour=cutContour(bark);
+  return {upper:sectionGeometry(T,bark,contour.center,true),leaf:sectionGeometry(T,leaf,contour.center,true),root:sectionGeometry(T,bark,contour.center,false),cap:capGeometry(T,contour),contour};
+ }
+ /** Roots remain at the original standing pivot; a little buried bark prevents gaps on slopes. */
+ function rootTransform(T,dummy,asset,x,z,game=G){
+  const p=game.treePose(x,z,{type:'tree',stage:'standing',amount:game.TREE.hits}).base,d=dimensions(asset,game.treeLength(x,z));
+  dummy.position.set(...p);dummy.rotation.set(0,game.hash(x,z,119)*Math.PI*2,0);
+  dummy.scale.set(d.horizontal,p[1]-game.terrainHeight(x,z)+.045,d.horizontal);dummy.updateMatrix();return dummy.matrix;
+ }
+ /** A building may replace a spent stump, but not a full tree or its physical roots. */
+ function hasRoot(c,game=G){
+  const stage=game.treeStage(c.node);
+  return !!stage&&!(stage==='stump'&&(c.structure||c.floor||c.roof));
+ }
  /** Apply the same authoritative hinge rotation used by the game physics, after local yaw. */
  function transform(T,dummy,hinge,asset,x,z,node,game=G){
   const pose=game.treePose(x,z,node),d=dimensions(asset,game.treeLength(x,z));
@@ -5310,19 +5458,20 @@ const TreeModels=(()=>{
   const opts={map,side:T.DoubleSide,alphaTest:leaf?.2:0,alphaToCoverage:leaf};
   return lite?new T.MeshLambertMaterial(opts):new T.MeshStandardMaterial({...opts,roughness:.88,metalness:0});
  }
- /** Six shared instanced batches, rather than one draw call per tree. */
+ /** Shared mesh batches for crowns, lower bark and cut surfaces of each species. */
  class Grove{
   constructor(T,scene,lite,game=G){
    this.T=T;this.game=game;this.dummy=new T.Object3D();this.hinge=new T.Object3D();this.capacity=game.W*game.H;
    const loader=new T.TextureLoader();this.batches=new Map();
    for(const asset of assets){
-    const meshes=asset.parts.map(part=>{
-     const mesh=new T.InstancedMesh(geometry(T,part),material(T,loader,asset,part.kind,lite),this.capacity);
-     mesh.name='CC0 tree '+asset.key+' '+part.kind;
-     mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.castShadow=true;mesh.receiveShadow=true;
-     scene.add(mesh);return mesh;
-    });
-    this.batches.set(asset.key,{asset,meshes,entries:[],count:0});
+    const s=sections(T,asset),bark=material(T,loader,asset,'bark',lite),leaves=material(T,loader,asset,'leaf',lite);
+    const capMaterial=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+    const make=(g,mat,name,capacity=this.capacity)=>{
+     const mesh=new T.InstancedMesh(g,mat,capacity);mesh.name='CC0 tree '+asset.key+' '+name;
+     mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);return mesh;
+    };
+    const meshes=[make(s.upper,bark,'upper bark'),make(s.leaf,leaves,'leaf')],root=make(s.root,bark,'living base'),cap=make(s.cap,capMaterial,'cut surface',this.capacity*2);
+    this.batches.set(asset.key,{asset,meshes,root,cap,entries:[],roots:[],count:0,rootCount:0,capCount:0});
    }
    this.signature=null;this.moving=false;
   }
@@ -5330,20 +5479,30 @@ const TreeModels=(()=>{
   ready(){return [...this.batches.values()].every(b=>b.meshes.every(m=>m.material.map.image?.complete&&m.material.map.image.naturalWidth>0));}
   /** Reuse unchanged matrices; only dynamic falling trees require a per-frame refresh. */
   update(state){
-   const game=this.game,entries=Object.entries(state.cells).filter(([,c])=>fullTree(c.node,game));
-   const signature=entries.map(([key,c])=>key+':'+game.treeStage(c.node)+(game.treeStage(c.node)==='fallen'?JSON.stringify(c.node.physics||c.node.dir):'')).join('|');
+   const game=this.game,entries=Object.entries(state.cells).filter(([,c])=>hasRoot(c,game));
+   const signature=entries.map(([key,c])=>key+':'+game.treeStage(c.node)+':'+c.node.amount+(game.treeStage(c.node)==='fallen'?JSON.stringify(c.node.physics||c.node.dir):'')).join('|');
    const moving=entries.some(([,c])=>game.treeStage(c.node)==='falling');
    if(signature===this.signature&&!moving&&!this.moving)return;
    this.signature=signature;this.moving=moving;
-   for(const b of this.batches.values()){b.count=0;b.entries=[];}
+   for(const b of this.batches.values()){b.count=0;b.rootCount=0;b.capCount=0;b.entries=[];b.roots=[];}
    for(const [key,c] of entries){
-    const [x,z]=key.split(',').map(Number),asset=assetFor(x,z,game),b=this.batches.get(asset.key),i=b.count++;
-    if(i>=this.capacity)throw Error('Tree instance capacity exceeded');
-    const matrix=transform(this.T,this.dummy,this.hinge,asset,x,z,c.node,game);
-    for(const mesh of b.meshes)mesh.setMatrixAt(i,matrix);
-    b.entries.push({key,stage:game.treeStage(c.node)});
+    const [x,z]=key.split(',').map(Number),asset=assetFor(x,z,game),b=this.batches.get(asset.key),stage=game.treeStage(c.node),cut=stage!=='standing';
+    if(b.rootCount>=this.capacity)throw Error('Tree instance capacity exceeded');
+    const base=rootTransform(this.T,this.dummy,asset,x,z,game);
+    b.root.setMatrixAt(b.rootCount++,base);b.roots.push({key,stage,cut});
+    if(cut)b.cap.setMatrixAt(b.capCount++,base);
+    if(fullTree(c.node,game)){
+     const matrix=transform(this.T,this.dummy,this.hinge,asset,x,z,c.node,game),i=b.count++;
+     for(const mesh of b.meshes)mesh.setMatrixAt(i,matrix);
+     if(cut)b.cap.setMatrixAt(b.capCount++,matrix);
+     b.entries.push({key,stage});
+    }
    }
-   for(const b of this.batches.values())for(const mesh of b.meshes){mesh.count=b.count;mesh.visible=b.count>0;mesh.instanceMatrix.needsUpdate=true;}
+   for(const b of this.batches.values()){
+    for(const [mesh,count] of [...b.meshes.map(m=>[m,b.count]),[b.root,b.rootCount],[b.cap,b.capCount]]){
+     mesh.count=count;mesh.visible=count>0;mesh.instanceMatrix.needsUpdate=true;
+    }
+   }
   }
   /** Inspect a model's actual matrix for deterministic regression and diagnostic screenshots. */
   instance(key){
@@ -5353,8 +5512,17 @@ const TreeModels=(()=>{
    }
    return null;
   }
+  /** Inspect whether a lower trunk has a visible cut surface and remains at its original pivot. */
+  rootInstance(key){
+   for(const b of this.batches.values()){
+    const index=b.roots.findIndex(e=>e.key===key);
+    if(index>=0)return {...b.roots[index],asset:b.asset.key,matrix:Array.from(b.root.instanceMatrix.array.slice(index*16,index*16+16))};
+   }
+   return null;
+  }
  }
- return {assets,assetFor,fullTree,dimensions,unpack,geometry,transform,material,Grove};
+
+ return {assets,assetFor,fullTree,dimensions,unpack,geometry,intersection,clipTriangle,triangles,cutContour,sectionGeometry,capGeometry,sections,rootTransform,hasRoot,transform,material,Grove};
 })();
 
 /* Głusza · CC0 instanced trees, shared textures and WebXR view models. */
@@ -5375,6 +5543,17 @@ function texture(key,repeat=1){
   map.repeat.setScalar(repeat);
   map.anisotropy=lowPower?1:4;
   cache.set(key+repeat,map);return map;
+}
+/** Small seamless leaf reflectance map for the shrub's modeled pointed leaves. */
+function shrubTexture(){
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+ const ctx=canvas.getContext('2d'),img=ctx.createImageData(128,128);
+ for(let y=0;y<128;y++)for(let x=0;x<128;x++){
+  const a=x*TAU/128,b=y*TAU/128,i=(y*128+x)*4;
+  const v=225+10*Math.sin(8*a+Math.sin(b*4))+9*Math.cos(11*b+Math.sin(a*6))+5*Math.sin(21*a+17*b);
+  img.data[i]=v;img.data[i+1]=Math.min(255,v+5);img.data[i+2]=v-9;img.data[i+3]=255;
+ }
+ ctx.putImageData(img,0,0);const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=lowPower?1:4;return map;
 }
 /** Draw instanced forest silhouettes with transparent needle clusters. */
 function forest(scene,trees){
@@ -5592,7 +5771,7 @@ function convert(source,materials){
     b.uv.push(x*.56,z*.56);
    }else{
     for(let n=6;n<9;n++)b.col.push(Math.pow(v[j+n],1.9)*(id===4?6:id===5?3:1));
-    b.uv.push(Math.abs(v[i+3])>.65?z:x,Math.abs(v[i+4])>.65?z:y);
+    if(id===5)b.uv.push(x*.9+z*.37,y*.95+z*.51);else if(id===11)b.uv.push((x+y*.52)*9,(z+y*.72)*9);else b.uv.push(Math.abs(v[i+3])>.65?z:x,Math.abs(v[i+4])>.65?z:y);
    }
   }
  }
@@ -5633,7 +5812,7 @@ class Wilderness{
   scene.add(this.sun,this.sun.target,this.ambient,this.gateLight);
   const Surface=this.lite?T.MeshLambertMaterial:T.MeshStandardMaterial;
   const opts={side:T.DoubleSide,vertexColors:true};
-  this.materials={0:new Surface(opts),1:new Surface({...opts,map:texture('ground'),normalMap:this.lite?null:texture('normal'),normalScale:new T.Vector2(.65,.65)}),4:new Surface({...opts,map:texture('bark')}),5:new Surface({...opts,map:texture('rock')}),8:new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})};
+  this.materials={0:new Surface(opts),1:new Surface({...opts,map:texture('ground'),normalMap:this.lite?null:texture('normal'),normalScale:new T.Vector2(.65,.65)}),4:new Surface({...opts,map:texture('bark')}),5:new Surface({...opts,map:texture('rock')}),8:new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}),11:new Surface({...opts,map:shrubTexture()})};
   const terrain=nativeLandscape();
   // Fine, curved grass in the foreground between the larger clumps.
   const rand=randomGenerator(81);

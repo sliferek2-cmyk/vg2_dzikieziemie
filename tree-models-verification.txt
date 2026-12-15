@@ -1,707 +1,741 @@
-c3c3678b1897da4d04cf3fd2c1cb1e9124737a11dcd319c759b34b1ae41fb56f  Dzikie_Ziemie_Native.html
+f452b18466025d2f8b44f417ff1d2e419c7a3b2d010f92c5eeda415942ae9602  Dzikie_Ziemie_Native.html
 TAP version 13
 # Subtest: appearance validation and legacy save defaults
 ok 1 - appearance validation and legacy save defaults
   ---
-  duration_ms: 3.544847
+  duration_ms: 7.742772
   type: 'test'
   ...
 # Subtest: one jump per landing, crouch slows walking and blocks takeoff
 ok 2 - one jump per landing, crouch slows walking and blocks takeoff
   ---
-  duration_ms: 6.273132
+  duration_ms: 10.801088
   type: 'test'
   ...
 # Subtest: one reservation per wanderer, save during taming, all jobs enabled
 ok 3 - one reservation per wanderer, save during taming, all jobs enabled
   ---
-  duration_ms: 7.424979
+  duration_ms: 12.325368
   type: 'test'
   ...
 # Subtest: workshop requires proximity, talent and gear do not alter crop prices
 ok 4 - workshop requires proximity, talent and gear do not alter crop prices
   ---
-  duration_ms: 1.757741
+  duration_ms: 3.10279
   type: 'test'
   ...
 # Subtest: LAN transmits the selected face and motion to a second player
 ok 5 - LAN transmits the selected face and motion to a second player
   ---
-  duration_ms: 92.810961
+  duration_ms: 155.896174
   type: 'test'
   ...
 # Subtest: desktop accepts private IPv4 addresses and only the three game actions
 ok 6 - desktop accepts private IPv4 addresses and only the three game actions
   ---
-  duration_ms: 1.633563
+  duration_ms: 2.850114
   type: 'test'
   ...
 # Subtest: desktop LAN transport joins two players and publishes shared state
 ok 7 - desktop LAN transport joins two players and publishes shared state
   ---
-  duration_ms: 135.728231
+  duration_ms: 220.504128
   type: 'test'
   ...
 # Subtest: desktop package includes required UI boot and local protocol
 ok 8 - desktop package includes required UI boot and local protocol
   ---
-  duration_ms: 27.511755
+  duration_ms: 145.965125
   type: 'test'
   ...
 # Subtest: clamp, key, hash, inside, biome, water, distance
 ok 9 - clamp, key, hash, inside, biome, water, distance
   ---
-  duration_ms: 0.907819
+  duration_ms: 1.836115
   type: 'test'
   ...
 # Subtest: cell reads do not mutate, editCell persists, actors gain independent skills
 ok 10 - cell reads do not mutate, editCell persists, actors gain independent skills
   ---
-  duration_ms: 3.047196
+  duration_ms: 5.503117
   type: 'test'
   ...
 # Subtest: world creation, join identity and ten-player cap
 ok 11 - world creation, join identity and ten-player cap
   ---
-  duration_ms: 2.256543
+  duration_ms: 4.30888
   type: 'test'
   ...
 # Subtest: afford and spend are atomic; deposit keeps quality lots separate
 ok 12 - afford and spend are atomic; deposit keeps quality lots separate
   ---
-  duration_ms: 1.121782
+  duration_ms: 1.818793
   type: 'test'
   ...
 # Subtest: walkable, pathfind, route and movement respect obstacles
 ok 13 - walkable, pathfind, route and movement respect obstacles
   ---
-  duration_ms: 3.220577
+  duration_ms: 7.405848
   type: 'test'
   ...
 # Subtest: modular construction, prerequisite, atomic material costs and demolition
 ok 14 - modular construction, prerequisite, atomic material costs and demolition
   ---
-  duration_ms: 0.887028
+  duration_ms: 1.555778
   type: 'test'
   ...
 # Subtest: crop planting, watering, growth history, environmental suitability and harvest
 ok 15 - crop planting, watering, growth history, environmental suitability and harvest
   ---
-  duration_ms: 1.182093
+  duration_ms: 2.218195
   type: 'test'
   ...
 # Subtest: finite rock resource, regeneration and reachable selection
 ok 16 - finite rock resource, regeneration and reachable selection
   ---
-  duration_ms: 191.294923
+  duration_ms: 403.558321
   type: 'test'
   ...
 # Subtest: NPC assignment and completion: actual cargo, then delivery
 ok 17 - NPC assignment and completion: actual cargo, then delivery
   ---
-  duration_ms: 3.554621
+  duration_ms: 5.878694
   type: 'test'
   ...
 # Subtest: perform and command: position validated; pending build executes only upon arrival
 ok 18 - perform and command: position validated; pending build executes only upon arrival
   ---
-  duration_ms: 22.281757
+  duration_ms: 33.089627
   type: 'test'
   ...
 # Subtest: market price depends only on quality; talent changes watering, not sale
 ok 19 - market price depends only on quality; talent changes watering, not sale
   ---
-  duration_ms: 3.975746
+  duration_ms: 4.198892
   type: 'test'
   ...
 # Subtest: E2E: autonomous settlement gathers wood, produces eggs and harvests crops
 ok 20 - E2E: autonomous settlement gathers wood, produces eggs and harvests crops
   ---
-  duration_ms: 402.173201
+  duration_ms: 706.13853
   type: 'test'
   ...
 # Subtest: E2E: recruit wanderer, prioritize jobs, and craft at workshop
 ok 21 - E2E: recruit wanderer, prioritize jobs, and craft at workshop
   ---
-  duration_ms: 110.049596
+  duration_ms: 200.111629
   type: 'test'
   ...
 # Subtest: tools: axe, pick, shovel, hoe, rake, bucket
 ok 22 - tools: axe, pick, shovel, hoe, rake, bucket
   ---
-  duration_ms: 1.103294
+  duration_ms: 1.574013
   type: 'test'
   ...
 # Subtest: from bare hands to the valley and back with real costs and no injected stock
 ok 23 - from bare hands to the valley and back with real costs and no injected stock
   ---
-  duration_ms: 222.929115
+  duration_ms: 435.345476
   type: 'test'
   ...
 # Subtest: expedition costs, original saves retain their tools
 ok 24 - expedition costs, original saves retain their tools
   ---
-  duration_ms: 5.654078
+  duration_ms: 9.828888
   type: 'test'
   ...
 # Subtest: LAN: two independent empty packs, one claimed resource
 ok 25 - LAN: two independent empty packs, one claimed resource
   ---
-  duration_ms: 62.449892
+  duration_ms: 127.435129
   type: 'test'
   ...
 # Subtest: legacy tree stages, occupancy and forestry target rules
 ok 26 - legacy tree stages, occupancy and forestry target rules
   ---
-  duration_ms: 0.791634
+  duration_ms: 1.458726
   type: 'test'
   ...
 # Subtest: swing, direction, length, physical pose and revision
 ok 27 - swing, direction, length, physical pose and revision
   ---
-  duration_ms: 23.236317
+  duration_ms: 20.31711
   type: 'test'
   ...
 # Subtest: axe checks, timed swings and falling transition without stock credit
 ok 28 - axe checks, timed swings and falling transition without stock credit
   ---
-  duration_ms: 19.453331
+  duration_ms: 32.766336
   type: 'test'
   ...
 # Subtest: E2E: player chops, sections, collects raw forestry resources, prevents duplicate pickup and regrows
 ok 29 - E2E: player chops, sections, collects raw forestry resources, prevents duplicate pickup and regrows
   ---
-  duration_ms: 264.535885
+  duration_ms: 438.496384
   type: 'test'
   ...
 # Subtest: partial pickup conserves resources while additional sections can be cut
 ok 30 - partial pickup conserves resources while additional sections can be cut
   ---
-  duration_ms: 29.912777
+  duration_ms: 38.481233
   type: 'test'
   ...
 # Subtest: migration preserves existing stock and is idempotent
 ok 31 - migration preserves existing stock and is idempotent
   ---
-  duration_ms: 2.45033
+  duration_ms: 2.257168
   type: 'test'
   ...
 # Subtest: E2E: forestry NPC physically brings all raw materials back to storage
 ok 32 - E2E: forestry NPC physically brings all raw materials back to storage
   ---
-  duration_ms: 46.646346
+  duration_ms: 112.61509
   type: 'test'
   ...
 # Subtest: validate pinned snapshot identity, paths, index, partition and exact SHA-256
 ok 33 - validate pinned snapshot identity, paths, index, partition and exact SHA-256
   ---
-  duration_ms: 6.115734
+  duration_ms: 4.409109
   type: 'test'
   ...
 # Subtest: catalog download uses the trusted repository and enforces byte limits and pinned paths
 ok 34 - catalog download uses the trusted repository and enforces byte limits and pinned paths
   ---
-  duration_ms: 42.937802
+  duration_ms: 36.226391
   type: 'test'
   ...
 # Subtest: mod session may load only its own local HTML and embedded resources
 ok 35 - mod session may load only its own local HTML and embedded resources
   ---
-  duration_ms: 0.575198
+  duration_ms: 0.767715
   type: 'test'
   ...
 # Subtest: real catalog is valid and does not enter the stable update manifest
 ok 36 - real catalog is valid and does not enter the stable update manifest
   ---
-  duration_ms: 0.883556
+  duration_ms: 1.172497
   type: 'test'
   ...
 # Subtest: E2E: explicit download, offline relaunch, local verification and isolated removal
 ok 37 - E2E: explicit download, offline relaunch, local verification and isolated removal
   ---
-  duration_ms: 4.186054
+  duration_ms: 11.070225
   type: 'test'
   ...
 # Subtest: bad download and tampering are rejected; unsuccessful deletion preserves the files
 ok 38 - bad download and tampering are rejected; unsuccessful deletion preserves the files
   ---
-  duration_ms: 2.729707
+  duration_ms: 3.845357
   type: 'test'
   ...
 # Subtest: busy operations cannot overlap; interrupted staging is cleaned without deleting other files
 ok 39 - busy operations cannot overlap; interrupted staging is cleaned without deleting other files
   ---
-  duration_ms: 1.400562
+  duration_ms: 2.175735
   type: 'test'
   ...
 # Subtest: material IDs and procedural texture are deterministic and tiled
 ok 40 - material IDs and procedural texture are deterministic and tiled
   ---
-  duration_ms: 1.092228
+  duration_ms: 2.1523
   type: 'test'
   ...
 # Subtest: near clipping retains visible polygons and interpolates attributes
 ok 41 - near clipping retains visible polygons and interpolates attributes
   ---
-  duration_ms: 2.862026
+  duration_ms: 1.412028
   type: 'test'
   ...
 # Subtest: smooth ellipsoid has complete material and normal data
 ok 42 - smooth ellipsoid has complete material and normal data
   ---
-  duration_ms: 1.522726
+  duration_ms: 2.792936
   type: 'test'
   ...
 # Subtest: shadow map distinguishes an occluded point from an illuminated one
 ok 43 - shadow map distinguishes an occluded point from an illuminated one
   ---
-  duration_ms: 0.92788
+  duration_ms: 1.196893
   type: 'test'
   ...
 # Subtest: world lighting changes between day, night and rain
 ok 44 - world lighting changes between day, night and rain
   ---
-  duration_ms: 0.3112
+  duration_ms: 0.492527
   type: 'test'
   ...
 # Subtest: chunk cache reuses unchanged geometry and rebuilds edited chunks only
 ok 45 - chunk cache reuses unchanged geometry and rebuilds edited chunks only
   ---
-  duration_ms: 5.39701
+  duration_ms: 5.552721
   type: 'test'
   ...
 # Subtest: frustum rejects a chunk behind the camera and keeps a visible chunk
 ok 46 - frustum rejects a chunk behind the camera and keeps a visible chunk
   ---
-  duration_ms: 0.267544
+  duration_ms: 0.4143
   type: 'test'
   ...
 # Subtest: WebGL interleaving duplicates each triangle material over its three vertices
 ok 47 - WebGL interleaving duplicates each triangle material over its three vertices
   ---
-  duration_ms: 0.286593
+  duration_ms: 0.448003
   type: 'test'
   ...
 # Subtest: actual actor geometry includes materials and does not change the game state
 ok 48 - actual actor geometry includes materials and does not change the game state
   ---
-  duration_ms: 223.886308
+  duration_ms: 408.087352
   type: 'test'
   ...
 # Subtest: forestry geometry, fall transforms, material piles and chunk invalidation
 ok 49 - forestry geometry, fall transforms, material piles and chunk invalidation
   ---
-  duration_ms: 55.759992
+  duration_ms: 106.087041
   type: 'test'
   ...
 # Subtest: processing station and branch meshes are finite
 ok 50 - processing station and branch meshes are finite
   ---
-  duration_ms: 17.127289
+  duration_ms: 40.099381
   type: 'test'
   ...
 # Subtest: catalog, station costs, recipe bundles and weight conservation
 ok 51 - catalog, station costs, recipe bundles and weight conservation
   ---
-  duration_ms: 1.814938
+  duration_ms: 2.958518
   type: 'test'
   ...
 # Subtest: station access and max batches reject remote, unknown, wrong station and forged counts
 ok 52 - station access and max batches reject remote, unknown, wrong station and forged counts
   ---
-  duration_ms: 3.028087
+  duration_ms: 5.315935
   type: 'test'
   ...
 # Subtest: wood recipes, exact input, XP, compatibility and private packs
 ok 53 - wood recipes, exact input, XP, compatibility and private packs
   ---
-  duration_ms: 1.143134
+  duration_ms: 2.206172
   type: 'test'
   ...
 # Subtest: stone blocks, gravel and slabs consume exact stone and cannot replay
 ok 54 - stone blocks, gravel and slabs consume exact stone and cannot replay
   ---
-  duration_ms: 1.204817
+  duration_ms: 2.16222
   type: 'test'
   ...
 # Subtest: furnace consumes actual ore and fuel; insufficient fuel makes no change
 ok 55 - furnace consumes actual ore and fuel; insufficient fuel makes no change
   ---
-  duration_ms: 0.998767
+  duration_ms: 2.10429
   type: 'test'
   ...
 # Subtest: water source and filter share real bucket charges, capacity, and physical range
 ok 56 - water source and filter share real bucket charges, capacity, and physical range
   ---
-  duration_ms: 1.200911
+  duration_ms: 2.033317
   type: 'test'
   ...
 # Subtest: legacy migration preserves old products and initializes all new inventory fields
 ok 57 - legacy migration preserves old products and initializes all new inventory fields
   ---
-  duration_ms: 2.442144
+  duration_ms: 4.686239
   type: 'test'
   ...
 # Subtest: E2E: empty expedition, actual metal deposit, real furnace and conversion
 ok 58 - E2E: empty expedition, actual metal deposit, real furnace and conversion
   ---
-  duration_ms: 15.095743
+  duration_ms: 27.037486
   type: 'test'
   ...
 # Subtest: E2E HTTP LAN: two sessions cannot share or duplicate inputs
 ok 59 - E2E HTTP LAN: two sessions cannot share or duplicate inputs
   ---
-  duration_ms: 90.80792
+  duration_ms: 166.227439
   type: 'test'
   ...
 # Subtest: E2E: actual forest and stone supply the lumberjack and mason stations without injected materials
 ok 60 - E2E: actual forest and stone supply the lumberjack and mason stations without injected materials
   ---
-  duration_ms: 124.165557
+  duration_ms: 194.769815
   type: 'test'
   ...
 # Subtest: icons and bundles use known resource names and valid vector markup
 ok 61 - icons and bundles use known resource names and valid vector markup
   ---
-  duration_ms: 1.342115
+  duration_ms: 2.526485
   type: 'test'
   ...
 # Subtest: all four station panels render their exact recipes, resource list and quantity controls
 ok 62 - all four station panels render their exact recipes, resource list and quantity controls
   ---
-  duration_ms: 7.429596
+  duration_ms: 13.684816
   type: 'test'
   ...
 # Subtest: recipe buttons reflect inventory, physical proximity and station removal
 ok 63 - recipe buttons reflect inventory, physical proximity and station removal
   ---
-  duration_ms: 0.778695
+  duration_ms: 1.374657
   type: 'test'
   ...
 # Subtest: FIFO reservation, cancellation and target stock
 ok 64 - FIFO reservation, cancellation and target stock
   ---
-  duration_ms: 8.163542
+  duration_ms: 7.06159
   type: 'test'
   ...
 # Subtest: E2E time, pause, persistence and completion
 ok 65 - E2E time, pause, persistence and completion
   ---
-  duration_ms: 8.119606
+  duration_ms: 12.466432
   type: 'test'
   ...
 # Subtest: food conversion uses actual ledger and station
 ok 66 - food conversion uses actual ledger and station
   ---
-  duration_ms: 3.299536
+  duration_ms: 6.650306
   type: 'test'
   ...
 # Subtest: 48-minute clock matches lighting and preserves old save time
 ok 67 - 48-minute clock matches lighting and preserves old save time
   ---
-  duration_ms: 2.843469
+  duration_ms: 5.681303
   type: 'test'
   ...
 # Subtest: rock fragment generation is deterministic, finite and has nine units
 ok 68 - rock fragment generation is deterministic, finite and has nine units
   ---
-  duration_ms: 1.529517
+  duration_ms: 1.94444
   type: 'test'
   ...
 # Subtest: fragments move, bounce, stop above terrain and remain still after rest
 ok 69 - fragments move, bounce, stop above terrain and remain still after rest
   ---
-  duration_ms: 1.594566
+  duration_ms: 2.062421
   type: 'test'
   ...
 # Subtest: physical mining lifecycle, cooldown, build blocking and atomic loot
 ok 70 - physical mining lifecycle, cooldown, build blocking and atomic loot
   ---
-  duration_ms: 276.865331
+  duration_ms: 462.671593
   type: 'test'
   ...
 # Subtest: mining NPC completes the entire production chain without free inventory
 ok 71 - mining NPC completes the entire production chain without free inventory
   ---
-  duration_ms: 159.697273
+  duration_ms: 244.675863
   type: 'test'
   ...
 # Subtest: equip commands reject unavailable tools and preserve explicit empty hands
 ok 72 - equip commands reject unavailable tools and preserve explicit empty hands
   ---
-  duration_ms: 1.066548
+  duration_ms: 1.623777
   type: 'test'
   ...
 # Subtest: three native cameras produce distinct, orthonormal perspectives at eye height
 ok 73 - three native cameras produce distinct, orthonormal perspectives at eye height
   ---
-  duration_ms: 0.637531
+  duration_ms: 1.080323
   type: 'test'
   ...
 # Subtest: all six viewmodels have distinct geometry, stay in front of camera and animate
 ok 74 - all six viewmodels have distinct geometry, stay in front of camera and animate
   ---
-  duration_ms: 235.24393
+  duration_ms: 466.910169
   type: 'test'
   ...
 # Subtest: first-person world hides only local actor; front/third show detailed body and NPCs
 ok 75 - first-person world hides only local actor; front/third show detailed body and NPCs
   ---
-  duration_ms: 378.624292
+  duration_ms: 714.605729
   type: 'test'
   ...
 # Subtest: rock cache invalidates cracks and rubble; picking resolves displaced fragments
 ok 76 - rock cache invalidates cracks and rubble; picking resolves displaced fragments
   ---
-  duration_ms: 2.211616
+  duration_ms: 9.986985
   type: 'test'
   ...
 # Subtest: E2E: ten players share one world, actions are synchronized and unauthorized requests rejected
 ok 77 - E2E: ten players share one world, actions are synchronized and unauthorized requests rejected
   ---
-  duration_ms: 137.691588
+  duration_ms: 265.931763
   type: 'test'
   ...
 # Subtest: E2E LAN: tree physics is authoritative and final pose is identical for two clients
 ok 78 - E2E LAN: tree physics is authoritative and final pose is identical for two clients
   ---
-  duration_ms: 49.566861
+  duration_ms: 107.407837
   type: 'test'
   ...
 # Subtest: E2E LAN: equipped tool, physical mining, synchronized fragments and atomic collection
 ok 79 - E2E LAN: equipped tool, physical mining, synchronized fragments and atomic collection
   ---
-  duration_ms: 62.344934
+  duration_ms: 89.473855
   type: 'test'
   ...
 # Subtest: item ledger: catalog, exact weight, invalid values, typed cargo and aggregate
 ok 80 - item ledger: catalog, exact weight, invalid values, typed cargo and aggregate
   ---
-  duration_ms: 1.706604
+  duration_ms: 3.036024
   type: 'test'
   ...
 # Subtest: atomic transfers never lose items, accept fractional kg and reject overflowing or negative bundles
 ok 81 - atomic transfers never lose items, accept fractional kg and reject overflowing or negative bundles
   ---
-  duration_ms: 0.477791
+  duration_ms: 0.784587
   type: 'test'
   ...
 # Subtest: default world contains no constructions, shared supplies, workers or free work orders; all wild NPCs reachable
 ok 82 - default world contains no constructions, shared supplies, workers or free work orders; all wild NPCs reachable
   ---
-  duration_ms: 10.183971
+  duration_ms: 21.797705
   type: 'test'
   ...
 # Subtest: physical storage: per-building ledgers, transfer distance and capacity, no demolition loss
 ok 83 - physical storage: per-building ledgers, transfer distance and capacity, no demolition loss
   ---
-  duration_ms: 1.925424
+  duration_ms: 3.309509
   type: 'test'
   ...
 # Subtest: two warehouses are independent: no teleportation or withdrawal from another container
 ok 84 - two warehouses are independent: no teleportation or withdrawal from another container
   ---
-  duration_ms: 1.338058
+  duration_ms: 2.325236
   type: 'test'
   ...
 # Subtest: overflow leaves physical wood, rock, bush, clay and harvest unchanged
 ok 85 - overflow leaves physical wood, rock, bush, clay and harvest unchanged
   ---
-  duration_ms: 2.26103
+  duration_ms: 4.207419
   type: 'test'
   ...
 # Subtest: capture requires physical remote encounter and cannot duplicate or grant an instant worker
 ok 86 - capture requires physical remote encounter and cannot duplicate or grant an instant worker
   ---
-  duration_ms: 1.076153
+  duration_ms: 1.873406
   type: 'test'
   ...
 # Subtest: training requires a built free bed, nearby real food, takes time and preserves roster after save
 ok 87 - training requires a built free bed, nearby real food, takes time and preserves roster after save
   ---
-  duration_ms: 115.574525
+  duration_ms: 206.544729
   type: 'test'
   ...
 # Subtest: NPC cargo remains with worker if a real destination is full, then arrives when emptied
 ok 88 - NPC cargo remains with worker if a real destination is full, then arrives when emptied
   ---
-  duration_ms: 2.192386
+  duration_ms: 4.039303
   type: 'test'
   ...
 # Subtest: E2E: gather raw materials, construct base from backpack, capture remotely, escort and train worker
 ok 89 - E2E: gather raw materials, construct base from backpack, capture remotely, escort and train worker
   ---
-  duration_ms: 391.43545
+  duration_ms: 692.018818
   type: 'test'
   ...
 # Subtest: E2E LAN: personal packs, physical transfer authority and exclusive remote capture
 ok 90 - E2E LAN: personal packs, physical transfer authority and exclusive remote capture
   ---
-  duration_ms: 81.933559
+  duration_ms: 135.070229
   type: 'test'
   ...
 # Subtest: three original assets contain complete indexed positions, normals, UVs and embedded maps
 ok 91 - three original assets contain complete indexed positions, normals, UVs and embedded maps
   ---
-  duration_ms: 37.1816
+  duration_ms: 68.529155
   type: 'test'
   ...
 # Subtest: all imported model heights start at the cut origin and end at one
 ok 92 - all imported model heights start at the cut origin and end at one
   ---
-  duration_ms: 4.733139
+  duration_ms: 9.061824
   type: 'test'
   ...
 # Subtest: biomes select deterministic distinct assets and preserve the original length
 ok 93 - biomes select deterministic distinct assets and preserve the original length
   ---
-  duration_ms: 1.931423
+  duration_ms: 3.309529
   type: 'test'
   ...
 # Subtest: full mesh is present only for standing falling or unsectioned fallen trees
 ok 94 - full mesh is present only for standing falling or unsectioned fallen trees
   ---
-  duration_ms: 0.265771
+  duration_ms: 0.491565
   type: 'test'
   ...
 # Subtest: real Three.js transform follows authoritative pivot and axis during fall
 ok 95 - real Three.js transform follows authoritative pivot and axis during fall
   ---
-  duration_ms: 27.168458
+  duration_ms: 59.015951
   type: 'test'
   ...
 # Subtest: native path keeps the complete tree; imported path suppresses only duplicate geometry
 ok 96 - native path keeps the complete tree; imported path suppresses only duplicate geometry
   ---
-  duration_ms: 330.30566
+  duration_ms: 568.456546
+  type: 'test'
+  ...
+# Subtest: each authored trunk is split into matching contours with no cap in the live bark mesh
+ok 97 - each authored trunk is split into matching contours with no cap in the live bark mesh
+  ---
+  duration_ms: 197.964538
+  type: 'test'
+  ...
+# Subtest: lower trunk follows the terrain at the identical standing cut pivot
+ok 98 - lower trunk follows the terrain at the identical standing cut pivot
+  ---
+  duration_ms: 4.733379
+  type: 'test'
+  ...
+# Subtest: the imported renderer does not emit a duplicate native stump for any standing or cut stage
+ok 99 - the imported renderer does not emit a duplicate native stump for any standing or cut stage
+  ---
+  duration_ms: 0.900605
+  type: 'test'
+  ...
+# Subtest: rounded stone surfaces have shared outward unit normals, broad shoulders and deterministic variation
+ok 100 - rounded stone surfaces have shared outward unit normals, broad shoulders and deterministic variation
+  ---
+  duration_ms: 11.796822
+  type: 'test'
+  ...
+# Subtest: shrub leaves are folded and pointed; harvesting shrinks and removes the shrub
+ok 101 - shrub leaves are folded and pointed; harvesting shrinks and removes the shrub
+  ---
+  duration_ms: 57.85272
   type: 'test'
   ...
 # Subtest: terrain height and ground sampling share world coordinates
-ok 97 - terrain height and ground sampling share world coordinates
+ok 102 - terrain height and ground sampling share world coordinates
   ---
-  duration_ms: 0.767698
+  duration_ms: 1.885378
   type: 'test'
   ...
 # Subtest: initial hinge, pose and normalized fall direction preserve the cut point
-ok 98 - initial hinge, pose and normalized fall direction preserve the cut point
+ok 103 - initial hinge, pose and normalized fall direction preserve the cut point
   ---
-  duration_ms: 0.529518
+  duration_ms: 1.231708
   type: 'test'
   ...
 # Subtest: capsule contact geometry includes trunk and crown and uses terrain normal
-ok 99 - capsule contact geometry includes trunk and crown and uses terrain normal
+ok 104 - capsule contact geometry includes trunk and crown and uses terrain normal
   ---
-  duration_ms: 0.259041
+  duration_ms: 0.694968
   type: 'test'
   ...
 # Subtest: gravity accelerates the hinged rotation; releasing conserves velocity
-ok 100 - gravity accelerates the hinged rotation; releasing conserves velocity
+ok 105 - gravity accelerates the hinged rotation; releasing conserves velocity
   ---
-  duration_ms: 1.050144
+  duration_ms: 2.584855
   type: 'test'
   ...
 # Subtest: normal impact, restitution and friction reduce kinetic energy
-ok 101 - normal impact, restitution and friction reduce kinetic energy
+ok 106 - normal impact, restitution and friction reduce kinetic energy
   ---
-  duration_ms: 0.179621
+  duration_ms: 0.384844
   type: 'test'
   ...
 # Subtest: position correction separates overlapping surfaces without adding velocity
-ok 102 - position correction separates overlapping surfaces without adding velocity
+ok 107 - position correction separates overlapping surfaces without adding velocity
   ---
-  duration_ms: 0.100542
+  duration_ms: 0.255201
   type: 'test'
   ...
 # Subtest: fixed-step integration is identical across frame rates and ignores invalid dt
-ok 103 - fixed-step integration is identical across frame rates and ignores invalid dt
+ok 108 - fixed-step integration is identical across frame rates and ignores invalid dt
   ---
-  duration_ms: 4.107135
+  duration_ms: 7.833713
   type: 'test'
   ...
 # Subtest: terrain-dependent resting angles, translation, impact and sleep
-ok 104 - terrain-dependent resting angles, translation, impact and sleep
+ok 109 - terrain-dependent resting angles, translation, impact and sleep
   ---
-  duration_ms: 9.194012
+  duration_ms: 16.654945
   type: 'test'
   ...
 # Subtest: all generated trees settle on map terrain in all four directions
-ok 105 - all generated trees settle on map terrain in all four directions
+ok 110 - all generated trees settle on map terrain in all four directions
   ---
-  duration_ms: 491.652507
+  duration_ms: 932.743893
   type: 'test'
   ...
 # Subtest: serialized physics resumes identically and legacy saves preserve materials
-ok 106 - serialized physics resumes identically and legacy saves preserve materials
+ok 111 - serialized physics resumes identically and legacy saves preserve materials
   ---
-  duration_ms: 21.173075
+  duration_ms: 35.559405
   type: 'test'
   ...
 # Subtest: E2E: player commands fell a rigid body, prevent premature cutting, and preserve loot
-ok 107 - E2E: player commands fell a rigid body, prevent premature cutting, and preserve loot
+ok 112 - E2E: player commands fell a rigid body, prevent premature cutting, and preserve loot
   ---
-  duration_ms: 8.117664
+  duration_ms: 14.65423
   type: 'test'
   ...
 # Subtest: manifest exactly matches the tested repository, including overlay
-ok 108 - manifest exactly matches the tested repository, including overlay
+ok 113 - manifest exactly matches the tested repository, including overlay
   ---
-  duration_ms: 66.921827
+  duration_ms: 69.755503
   type: 'test'
   ...
 # Subtest: rejects unsafe paths, launcher replacement and incomplete manifests
-ok 109 - rejects unsafe paths, launcher replacement and incomplete manifests
+ok 114 - rejects unsafe paths, launcher replacement and incomplete manifests
   ---
-  duration_ms: 60.471899
+  duration_ms: 62.48493
   type: 'test'
   ...
 # Subtest: pinned GitHub main endpoint, no redirects, bounded download and missing channel
-ok 110 - pinned GitHub main endpoint, no redirects, bounded download and missing channel
+ok 115 - pinned GitHub main endpoint, no redirects, bounded download and missing channel
   ---
-  duration_ms: 31.354211
+  duration_ms: 31.177898
   type: 'test'
   ...
 # Subtest: new project downloads only changed files, switches after restart and rolls back offline
-ok 111 - new project downloads only changed files, switches after restart and rolls back offline
+ok 116 - new project downloads only changed files, switches after restart and rolls back offline
   ---
-  duration_ms: 196.816094
+  duration_ms: 194.779295
   type: 'test'
   ...
 # Subtest: corrupt, incomplete, offline and stale releases keep the active game
-ok 112 - corrupt, incomplete, offline and stale releases keep the active game
+ok 117 - corrupt, incomplete, offline and stale releases keep the active game
   ---
-  duration_ms: 187.506969
+  duration_ms: 180.637037
   type: 'test'
   ...
 # Subtest: crash before ready and modified local files recover without deleting saves
-ok 113 - crash before ready and modified local files recover without deleting saves
+ok 118 - crash before ready and modified local files recover without deleting saves
   ---
-  duration_ms: 228.09338
+  duration_ms: 286.524246
   type: 'test'
   ...
-1..113
-# tests 113
+1..118
+# tests 118
 # suites 0
-# pass 113
+# pass 118
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 2728.919505
-pine {'backend': 'Głusza · Three.js r183', 'triangles': 463969, 'colors': 3542, 'error': 0, 'unchanged': True, 'instance': {'asset': 'pine', 'stage': 'standing', 'matrix': [2.0855164527893066, 0, -0.17189674079418182, 0, 0, 2.514165163040161, 0, 0, 0.17189674079418182, 0, 2.0855164527893066, 0, 11, 0.3707667589187622, 9, 1]}, 'width': 720, 'height': 498}
-broadleaf {'backend': 'Głusza · Three.js r183', 'triangles': 463969, 'colors': 4820, 'error': 0, 'unchanged': True, 'instance': {'asset': 'broadleaf', 'stage': 'standing', 'matrix': [-1.4701924324035645, 0, 1.6013551950454712, 0, 0, 2.7611591815948486, 0, 0, -1.6013551950454712, 0, -1.4701924324035645, 0, 18, 0.12201555073261261, 6, 1]}, 'width': 720, 'height': 498}
-palm {'backend': 'Głusza · Three.js r183', 'triangles': 463969, 'colors': 5821, 'error': 0, 'unchanged': True, 'instance': {'asset': 'palm', 'stage': 'standing', 'matrix': [0.42439380288124084, 0, 1.1484172344207764, 0, 0, 2.2291769981384277, 0, 0, -1.1484172344207764, 0, 0.42439380288124084, 0, 9, 0.27287882566452026, 6, 1]}, 'width': 720, 'height': 498}
-falling {'backend': 'Głusza · Three.js r183', 'triangles': 464039, 'colors': 4972, 'error': 0, 'unchanged': True, 'instance': {'asset': 'broadleaf', 'stage': 'falling', 'matrix': [-0.9013977646827698, -1.1614421606063843, 1.6013551950454712, 0, -2.1812970638275146, 1.6929094791412354, 0, 0, -0.9818156957626343, -1.2650598287582397, -1.4701924324035645, 0, 18.000505447387695, 0.07101820409297943, 6, 1]}, 'width': 720, 'height': 498}
-fallen {'backend': 'Głusza · Three.js r183', 'triangles': 464039, 'colors': 4966, 'error': 0, 'unchanged': True, 'instance': {'asset': 'broadleaf', 'stage': 'fallen', 'matrix': [-0.14201737940311432, -1.4633170366287231, 1.6013551950454712, 0, -2.748246431350708, 0.2667219340801239, -1.5327512490308774e-16, 0, -0.15468741953372955, -1.5938664674758911, -1.4701924324035645, 0, 17.978408813476562, 0.07128001749515533, 6, 1]}, 'width': 720, 'height': 498}
-PASS: actual Three.js, all three CC0 textures and meshes, six shared batches, standing/falling/fallen/sectioned, offline {'removed': True, 'batches': 3, 'draws': 6, 'counts': [['pine', 33], ['broadleaf', 88], ['palm', 11]], 'error': 0}
+# duration_ms 4360.675187
+pine {'backend': 'Głusza · Three.js r183', 'triangles': 579429, 'colors': 3793, 'error': 0, 'unchanged': True, 'instance': {'asset': 'pine', 'stage': 'standing', 'matrix': [2.0855164527893066, 0, -0.17189674079418182, 0, 0, 2.514165163040161, 0, 0, 0.17189674079418182, 0, 2.0855164527893066, 0, 11, 0.3707667589187622, 9, 1]}, 'root': {'key': '11,9', 'stage': 'standing', 'cut': False, 'asset': 'pine', 'matrix': [2.0855164527893066, 0, -0.17189674079418182, 0, 0, 0.2150000035762787, 0, 0, 0.17189674079418182, 0, 2.0855164527893066, 0, 11, 0.3707667589187622, 9, 1]}, 'width': 720, 'height': 498}
+broadleaf {'backend': 'Głusza · Three.js r183', 'triangles': 579813, 'colors': 5064, 'error': 0, 'unchanged': True, 'instance': {'asset': 'broadleaf', 'stage': 'standing', 'matrix': [-1.4701924324035645, 0, 1.6013551950454712, 0, 0, 2.7611591815948486, 0, 0, -1.6013551950454712, 0, -1.4701924324035645, 0, 18, 0.12201555073261261, 6, 1]}, 'root': {'key': '18,6', 'stage': 'standing', 'cut': False, 'asset': 'broadleaf', 'matrix': [-1.4701924324035645, 0, 1.6013551950454712, 0, 0, 0.2150000035762787, 0, 0, -1.6013551950454712, 0, -1.4701924324035645, 0, 18, 0.12201555073261261, 6, 1]}, 'width': 720, 'height': 498}
+palm {'backend': 'Głusza · Three.js r183', 'triangles': 579429, 'colors': 5806, 'error': 0, 'unchanged': True, 'instance': {'asset': 'palm', 'stage': 'standing', 'matrix': [0.42439380288124084, 0, 1.1484172344207764, 0, 0, 2.2291769981384277, 0, 0, -1.1484172344207764, 0, 0.42439380288124084, 0, 9, 0.27287882566452026, 6, 1]}, 'root': {'key': '9,6', 'stage': 'standing', 'cut': False, 'asset': 'palm', 'matrix': [0.42439380288124084, 0, 1.1484172344207764, 0, 0, 0.2150000035762787, 0, 0, -1.1484172344207764, 0, 0.42439380288124084, 0, 9, 0.27287882566452026, 6, 1]}, 'width': 720, 'height': 498}
+standing-base {'backend': 'Głusza · Three.js r183', 'triangles': 579813, 'colors': 4575, 'error': 0, 'unchanged': True, 'instance': {'asset': 'broadleaf', 'stage': 'standing', 'matrix': [-1.4701924324035645, 0, 1.6013551950454712, 0, 0, 2.7611591815948486, 0, 0, -1.6013551950454712, 0, -1.4701924324035645, 0, 18, 0.12201555073261261, 6, 1]}, 'root': {'key': '18,6', 'stage': 'standing', 'cut': False, 'asset': 'broadleaf', 'matrix': [-1.4701924324035645, 0, 1.6013551950454712, 0, 0, 0.2150000035762787, 0, 0, -1.6013551950454712, 0, -1.4701924324035645, 0, 18, 0.12201555073261261, 6, 1]}, 'width': 720, 'height': 498}
+falling {'backend': 'Głusza · Three.js r183', 'triangles': 580697, 'colors': 5188, 'error': 0, 'unchanged': True, 'instance': {'asset': 'broadleaf', 'stage': 'falling', 'matrix': [-0.9013977646827698, -1.1614421606063843, 1.6013551950454712, 0, -2.1812970638275146, 1.6929094791412354, 0, 0, -0.9818156957626343, -1.2650598287582397, -1.4701924324035645, 0, 18.000505447387695, 0.07101820409297943, 6, 1]}, 'root': {'key': '18,6', 'stage': 'falling', 'cut': True, 'asset': 'broadleaf', 'matrix': [-1.4701924324035645, 0, 1.6013551950454712, 0, 0, 0.2150000035762787, 0, 0, -1.6013551950454712, 0, -1.4701924324035645, 0, 18, 0.12201555073261261, 6, 1]}, 'width': 720, 'height': 498}
+fallen {'backend': 'Głusza · Three.js r183', 'triangles': 580697, 'colors': 5183, 'error': 0, 'unchanged': True, 'instance': {'asset': 'broadleaf', 'stage': 'fallen', 'matrix': [-0.14201737940311432, -1.4633170366287231, 1.6013551950454712, 0, -2.748246431350708, 0.2667219340801239, -1.5327512490308774e-16, 0, -0.15468741953372955, -1.5938664674758911, -1.4701924324035645, 0, 17.978408813476562, 0.07128001749515533, 6, 1]}, 'root': {'key': '18,6', 'stage': 'fallen', 'cut': True, 'asset': 'broadleaf', 'matrix': [-1.4701924324035645, 0, 1.6013551950454712, 0, 0, 0.2150000035762787, 0, 0, -1.6013551950454712, 0, -1.4701924324035645, 0, 18, 0.12201555073261261, 6, 1]}, 'width': 720, 'height': 498}
+fallen-base {'backend': 'Głusza · Three.js r183', 'triangles': 580697, 'colors': 4787, 'error': 0, 'unchanged': True, 'instance': {'asset': 'broadleaf', 'stage': 'fallen', 'matrix': [-0.14201737940311432, -1.4633170366287231, 1.6013551950454712, 0, -2.748246431350708, 0.2667219340801239, -1.5327512490308774e-16, 0, -0.15468741953372955, -1.5938664674758911, -1.4701924324035645, 0, 17.978408813476562, 0.07128001749515533, 6, 1]}, 'root': {'key': '18,6', 'stage': 'fallen', 'cut': True, 'asset': 'broadleaf', 'matrix': [-1.4701924324035645, 0, 1.6013551950454712, 0, 0, 0.2150000035762787, 0, 0, -1.6013551950454712, 0, -1.4701924324035645, 0, 18, 0.12201555073261261, 6, 1]}, 'width': 720, 'height': 498}
+rock {'backend': 'Głusza · Three.js r183', 'triangles': 576855, 'colors': 5639, 'error': 0, 'unchanged': True, 'instance': None, 'root': None, 'width': 720, 'height': 498}
+bush {'backend': 'Głusza · Three.js r183', 'triangles': 576855, 'colors': 5751, 'error': 0, 'unchanged': True, 'instance': None, 'root': None, 'width': 720, 'height': 498}
+PASS: actual Three.js, CC0 meshes and matching uncut/cut bases, rounded rocks, leafy shrubs, standing/falling/fallen/sectioned/regrown, offline {'removed': True, 'batches': 3, 'draws': 12, 'cut': True, 'counts': [['pine', 33], ['broadleaf', 88], ['palm', 11]], 'error': 0}
 PASS: real browser clicks, physical hinge/free/rest poses, terrain contact, tree picking, sectioning, raw resources, pickup, zero external requests.
 PASS: creator, profile, crouch, jump and landing
 PASS: native CPU rendering, injected offline HTML
 PASS: hoe, rake, sowing, bucket fill and watering
 PASS: construction, save/restore with storage shim, no external HTTP requests
 PASS: five station windows, FIFO, min/max, target, progress, pause/resume, cancel, actual inventory, food and Escape.
-first ['Głusza · Three.js r183', 454699, 0, 1238.6000000000058]
-third ['Głusza · Three.js r183', 461255, 0, 73.80000000000291]
-front ['Głusza · Three.js r183', 460175, 0, 185.89999999999418]
+first ['Głusza · Three.js r183', 559319, 0, 2145.7999999999884]
+third ['Głusza · Three.js r183', 565875, 0, 110.70000000001164]
+front ['Głusza · Three.js r183', 564795, 0, 188.19999999995343]
 PASS: actual camera controls, six equipped tools, FPP crosshair mining, moving fragments, settled debris and pickup; no external requests.
 PASS: new survival start, empty settlement, real renderer
 PASS: construction and physical storage transfer via UI
