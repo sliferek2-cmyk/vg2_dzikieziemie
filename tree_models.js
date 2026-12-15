@@ -154,20 +154,42 @@ const TreeModels=(()=>{
     const meshes=[make(s.upper,bark,'upper bark'),make(s.leaf,leaves,'leaf')],root=make(s.root,bark,'living base'),cap=make(s.cap,capMaterial,'cut surface',this.capacity*2);
     this.batches.set(asset.key,{asset,meshes,root,cap,entries:[],roots:[],count:0,rootCount:0,capCount:0});
    }
-   this.signature=null;this.moving=false;
+   this.signature=null;this.moving=false;this.range=lite?6:12;
+   // Distant standing trees share a small trunk and canopy batch per species.
+   for(const b of this.batches.values()){
+    const pine=b.asset.key==='pine',palm=b.asset.key==='palm';
+    const create=(geo,color)=>{
+     const mesh=new T.InstancedMesh(geo,new T.MeshLambertMaterial({color}),this.capacity);
+     mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;scene.add(mesh);return mesh;
+    };
+    const crown=pine?.82:palm?.25:.55,radius=b.asset.rootRadius;
+    const trunk=new T.CylinderGeometry(radius*.45,radius,.82,5,1,true).translate(0,.41,0);
+    const canopy=pine?new T.CylinderGeometry(.02,b.asset.radius,crown,6):new T.SphereGeometry(1,6,4).scale(b.asset.radius,crown/2,b.asset.radius);
+    canopy.translate(0,1-crown/2,0);
+    const base=new T.CylinderGeometry(radius,radius*1.1,1,5,1,true).translate(0,-.5,0);
+    b.far=[create(trunk,0x654935),create(canopy,pine?0x36592d:palm?0x738a39:0x527335),create(base,0x654935)];
+   }
   }
   /** Return true once all six embedded textures have finished loading. */
   ready(){return [...this.batches.values()].every(b=>b.meshes.every(m=>m.material.map.image?.complete&&m.material.map.image.naturalWidth>0));}
   /** Reuse unchanged matrices; only dynamic falling trees require a per-frame refresh. */
-  update(state){
+  update(state,observer=null){
+   const ox=Math.round(observer?.x||0),oz=Math.round(observer?.y||0);
    const game=this.game,entries=Object.entries(state.cells).filter(([,c])=>hasRoot(c,game));
-   const signature=entries.map(([key,c])=>key+':'+game.treeStage(c.node)+':'+c.node.amount+(game.treeStage(c.node)==='fallen'?JSON.stringify(c.node.physics||c.node.dir):'')).join('|');
+   const signature=(observer?ox+","+oz+";":"")+entries.map(([key,c])=>key+':'+game.treeStage(c.node)+':'+c.node.amount+(game.treeStage(c.node)==='fallen'?JSON.stringify(c.node.physics||c.node.dir):'')).join('|');
    const moving=entries.some(([,c])=>game.treeStage(c.node)==='falling');
    if(signature===this.signature&&!moving&&!this.moving)return;
    this.signature=signature;this.moving=moving;
-   for(const b of this.batches.values()){b.count=0;b.rootCount=0;b.capCount=0;b.entries=[];b.roots=[];}
+   for(const b of this.batches.values()){b.farEntries=[];b.farCount=0;b.count=0;b.rootCount=0;b.capCount=0;b.entries=[];b.roots=[];}
    for(const [key,c] of entries){
     const [x,z]=key.split(',').map(Number),asset=assetFor(x,z,game),b=this.batches.get(asset.key),stage=game.treeStage(c.node),cut=stage!=='standing';
+    if(observer&&!cut&&(x-ox)**2+(z-oz)**2>this.range**2){
+     const i=b.farCount++,matrix=transform(this.T,this.dummy,this.hinge,asset,x,z,c.node,game);
+     b.far[0].setMatrixAt(i,matrix);b.far[1].setMatrixAt(i,matrix);
+     b.far[2].setMatrixAt(i,rootTransform(this.T,this.dummy,asset,x,z,game));
+     b.farEntries.push({key,stage,cut});
+     continue;
+    }
     if(b.rootCount>=this.capacity)throw Error('Tree instance capacity exceeded');
     const base=rootTransform(this.T,this.dummy,asset,x,z,game);
     b.root.setMatrixAt(b.rootCount++,base);b.roots.push({key,stage,cut});
@@ -180,7 +202,7 @@ const TreeModels=(()=>{
     }
    }
    for(const b of this.batches.values()){
-    for(const [mesh,count] of [...b.meshes.map(m=>[m,b.count]),[b.root,b.rootCount],[b.cap,b.capCount]]){
+    for(const [mesh,count] of [...b.meshes.map(m=>[m,b.count]),[b.root,b.rootCount],[b.cap,b.capCount],...b.far.map(m=>[m,b.farCount])]){
      mesh.count=count;mesh.visible=count>0;mesh.instanceMatrix.needsUpdate=true;
     }
    }
@@ -190,6 +212,8 @@ const TreeModels=(()=>{
    for(const b of this.batches.values()){
     const index=b.entries.findIndex(e=>e.key===key);
     if(index>=0)return {asset:b.asset.key,stage:b.entries[index].stage,matrix:Array.from(b.meshes[0].instanceMatrix.array.slice(index*16,index*16+16))};
+    const far=b.farEntries?.findIndex(e=>e.key===key);
+    if(far>=0)return {...b.farEntries[far],asset:b.asset.key,matrix:Array.from(b.far[0].instanceMatrix.array.slice(far*16,far*16+16))};
    }
    return null;
   }
@@ -198,6 +222,8 @@ const TreeModels=(()=>{
    for(const b of this.batches.values()){
     const index=b.roots.findIndex(e=>e.key===key);
     if(index>=0)return {...b.roots[index],asset:b.asset.key,matrix:Array.from(b.root.instanceMatrix.array.slice(index*16,index*16+16))};
+    const far=b.farEntries?.findIndex(e=>e.key===key);
+    if(far>=0)return {...b.farEntries[far],asset:b.asset.key,matrix:Array.from(b.far[2].instanceMatrix.array.slice(far*16,far*16+16))};
    }
    return null;
   }

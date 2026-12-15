@@ -1304,9 +1304,17 @@ function landscape(){const m=new Mesh();for(let z=-.5;z<G.H-.5;z+=.5)for(let x=-
 function rockPickTargets(s){return Object.entries(s.cells).filter(([k,c])=>['breaking','rubble'].includes(G.rockStage(c.node))).map(([k,c])=>{const [x,y]=k.split(',').map(Number);return{x,y,fragments:c.node.fragments||[]};});}
 /** Test the fragment's rendered bounds rather than its original tile alone. */
 function rockPick(p,targets){for(const t of targets)for(const f of t.fragments)if(Math.hypot(p[0]-f.x,p[1]-f.z,p[2]-f.y)<f.size*1.35+.035)return{x:t.x,y:t.y};return null;}
-function forestryPickTargets(s){return Object.entries(s.cells).filter(([k,c])=>['fallen','debris','falling'].includes(G.treeStage(c.node))).map(([k,c])=>{const [x,y]=k.split(',').map(Number);return{x,y,n:c.node};});}
+function forestryPickTargets(s){return Object.entries(s.cells).filter(([k,c])=>['fallen','debris','falling'].includes(G.treeStage(c.node))).map(([k,c])=>{const [x,y]=k.split(',').map(Number);return{x,y,n:c.node,pose:G.treePose(x,y,c.node),length:G.treeLength(x,y),hasLoot:Object.values(c.node.loot||{}).some(v=>v>0)};});}
 /** Ray sample against the trunk axis or its detached material piles. */
-function forestryPick(p,targets,s){for(const t of targets){const pose=G.treePose(t.x,t.y,t.n),[dx,dz]=pose.dir,dy=p[1]-height(p[0],p[2]),stage=G.treeStage(t.n),length=G.treeLength(t.x,t.y),delta=V.sub(p,pose.base),along=V.dot(delta,pose.axis),off=V.sub(delta,V.mul(pose.axis,along));if(dy<-.035)continue;if(stage==='falling'||stage==='fallen'){const full=stage==='falling'||t.n.amount===G.TREE.cuts,end=full?length+.25:Math.max(.35,length*t.n.amount/G.TREE.cuts),start=full?-.16:.18;if(along>=start&&along<=end&&Math.hypot(...off)<(full&&along>length*.5?.62:.23))return{x:t.x,y:t.y};}const [bx,bz]=G.treeLootOrigin(t.x,t.y,t.n),u=(p[0]-bx)*dx+(p[2]-bz)*dz,v=-(p[0]-bx)*dz+(p[2]-bz)*dx;if(Object.values(t.n.loot||{}).some(v=>v>0)&&u>=.08&&u<=2.0&&Math.abs(v)<.88&&dy<.27)return{x:t.x,y:t.y};if(Math.hypot(p[0]-t.x,p[2]-t.y)<.22&&dy<.22)return{x:t.x,y:t.y};}return null;}
+function forestryPick(p,targets,s){if(!targets.length)return null;
+ const dy=p[1]-height(p[0],p[2]);
+ if(dy<-.035)return null;
+ for(const t of targets){
+ const pose=t.pose||G.treePose(t.x,t.y,t.n),[dx,dz]=pose.dir,length=t.length??G.treeLength(t.x,t.y);
+ const [bx,,bz]=pose.base,rx=p[0]-bx,rz=p[2]-bz,r=Math.max(length+1,2.4);
+ if((Math.abs(rx)>r||Math.abs(rz)>r)&&(Math.abs(p[0]-t.x)>.23||Math.abs(p[2]-t.y)>.23))continue;
+ const stage=G.treeStage(t.n),delta=V.sub(p,pose.base),along=V.dot(delta,pose.axis),off=V.sub(delta,V.mul(pose.axis,along));
+ if(stage==='falling'||stage==='fallen'){const full=stage==='falling'||t.n.amount===G.TREE.cuts,end=full?length+.25:Math.max(.35,length*t.n.amount/G.TREE.cuts),start=full?-.16:.18;if(along>=start&&along<=end&&Math.hypot(...off)<(full&&along>length*.5?.62:.23))return{x:t.x,y:t.y};}const u=rx*dx+rz*dz,v=-rx*dz+rz*dx;if((t.hasLoot??Object.values(t.n.loot||{}).some(v=>v>0))&&u>=.08&&u<=2.0&&Math.abs(v)<.88&&dy<.27)return{x:t.x,y:t.y};if(Math.hypot(p[0]-t.x,p[2]-t.y)<.22&&dy<.22)return{x:t.x,y:t.y};}return null;}
 /** Render one tree, including branching trunks and climate-specific foliage. */
 function tree(m,x,z,b,seed){const y=height(x,z),h=1.45+G.hash(x|0,z|0,77)*.95;m.shadow(x,z,.58,.55);const top=[x+.10,y+h*.78,z-.03];m.rod([x,y,z],top,.115,.045,WOOD,7);if(b==='desert'){for(let i=0;i<7;i++){const a=i*TAU/7,p=[x+Math.cos(a)*.62,y+h*.66,z+Math.sin(a)*.62],q=[x+Math.cos(a)*.24,y+h*.95,z+Math.sin(a)*.24],r=[p[0]+Math.sin(a)*.13,p[1],p[2]-Math.cos(a)*.13];m.tri(top,q,p,rgb('738342'));m.tri(q,r,p,rgb('52733b'));}return;}const col=b==='jungle'?rgb('356044'):LEAF;for(let i=0;i<4;i++){const a=i*TAU/4+seed*.1,xx=x+Math.sin(a)*.32,zz=z+Math.cos(a)*.32,yy=y+h*.66+(i%2)*.22;m.rod([x,y+h*.45,z],[xx,yy,zz],.05,.018,WOOD,6);m.blob(xx,yy+.23,zz,.49,.43,.48,shade(col,.87+i*.08),7,3,seed+i);}m.blob(x+.04,y+h*.94,z,.48,.46,.49,shade(col,1.1),8,4,seed);}
 /** Draw a finite resource node. */
@@ -1518,20 +1526,77 @@ function nativeBush(m,x,z,n){
 function nativeCell(m,x,z,c,externalTreeRadius=null){if(c.node){if(c.node.type==='tree')nativeForestryCell(m,x,z,c,externalTreeRadius);else if(c.node.type==='rock')nativeRock(m,x,z,c.node);else if(c.node.type==='bush')nativeBush(m,x,z,c.node);else resource(m,x,z,c);}if(c.structure||c.floor||c.roof||c.dug)structure(m,x,z,c);if(c.crop)crops(m,x,z,c.crop);}
 /** Identify only visual changes, quantizing plant growth to avoid per-frame mesh rebuilds. */
 function cellVisualKey(c){return JSON.stringify([c.node?.type,!!c.node?.amount,G.treeStage(c.node),['tree','rock','bush'].includes(c.node?.type)?c.node.amount:null,G.rockStage(c.node),G.rockStage(c.node)==='rubble'?c.node.fragments:null,c.node?.dir,G.treeStage(c.node)==='fallen'?c.node?.physics:null,c.node?.loot,c.structure,c.floor,c.roof,c.rot,c.dug,c.raked,c.crop?.type,Math.floor((c.crop?.progress||0)*12)]);}
-/** Cache chunks and regenerate only those whose visual state changed. */
+/** Cache sites until their type, availability or portal stage changes. */
+function siteKey(s,c){
+ if(!s.expedition||!c.site||c.site.ready>s.time)return '';
+ const type=c.site.type;
+ return type==='gate'||type==='return'?(s.expedition.stage===3?'':type+s.expedition.stage):type;
+}
+/** Reuse terrain sections independently in the software, WebGL and Three.js paths. */
 class NativeChunks{
- constructor(size=5){this.size=size;this.chunks=new Map();}
- /** Return active mesh chunks; unchanged buffers retain their identity. */
- refresh(s){const groups=new Map();for(const [k,c] of Object.entries(s.cells)){const [x,z]=k.split(',').map(Number),gx=Math.floor(x/this.size),gz=Math.floor(z/this.size),key=gx+','+gz;let g=groups.get(key);if(!g){g={x:gx*this.size+(this.size-1)/2,z:gz*this.size+(this.size-1)/2,items:[],sig:[]};groups.set(key,g);}g.items.push([x,z,c]);g.sig.push(k+cellVisualKey(c));}for(const key of this.chunks.keys())if(!groups.has(key))this.chunks.delete(key);for(const [key,g] of groups){const sig=g.sig.join('|'),old=this.chunks.get(key);if(old?.sig===sig)continue;const m=new NativeMesh();for(const [x,z,c] of g.items)nativeCell(m,x,z,c);this.chunks.set(key,{...compileNative(m),sig,center:[g.x,1.3,g.z],radius:this.size*.81+4.0});}return [...this.chunks.values()];}
+ constructor(size=5,external=false){this.size=size;this.external=external;this.chunks=new Map();}
+ /** Only allocate geometry for changed regions. Falling trees and active portals animate separately. */
+ refresh(s,observer=null){
+  const groups=new Map();
+  for(const [k,c] of Object.entries(s.cells)){
+   const [x,z]=k.split(',').map(Number),gx=Math.floor(x/this.size),gz=Math.floor(z/this.size),key=gx+','+gz;
+   let g=groups.get(key);
+   if(!g){
+    g={x:gx*this.size+(this.size-1)/2,z:gz*this.size+(this.size-1)/2,items:[],sig:[]};
+    groups.set(key,g);
+   }
+   const site=siteKey(s,c);
+   const detailed= !observer||((x-Math.round(observer.x))**2+(z-Math.round(observer.y))**2<=49);
+   const distant=!detailed&&((c.node?.type==='bush'&&c.node.amount)||(!this.external&&G.treeStage(c.node)==='standing'));
+   g.items.push([x,z,c,k,site,distant]);g.sig.push(k+cellVisualKey(c)+site+(distant?'far':''));
+
+  }
+  for(const key of this.chunks.keys())if(!groups.has(key))this.chunks.delete(key);
+  for(const [key,g] of groups){
+   const sig=g.sig.join('|'),old=this.chunks.get(key);
+   if(old?.sig===sig)continue;
+   const m=new NativeMesh();
+   for(const [x,z,c,k,site,distant] of g.items){
+    m.material=0;
+    const radius=this.external&&c.node?.type==='tree'?TreeModels.dimensions(TreeModels.assetFor(x,z),G.treeLength(x,z)).rootRadius:null;
+    if(distant){
+     const y=height(x,z),green=rgb(G.biome(x,z)==='desert'?'838047':'476b33');
+     if(c.node.type==='bush')m.blob(x,y+.21,z,.35,.25,.36,green,7,3);
+     else{
+      const h=G.treeLength(x,z);
+      m.rod([x,y,z],[x,y+h*.8,z],.085,.04,rgb('715134'),5);
+      m.blob(x,y+h*.7,z,.63,h*.3,.63,green,7,4);
+     }
+     if(c.structure||c.floor||c.roof||c.dug)structure(m,x,z,c);
+     if(c.crop)crops(m,x,z,c.crop);
+    }else nativeCell(m,x,z,c,radius);
+    if(site&&typeof renderSite==='function'){m.material=0;renderSite(m,s,k,c.site,0);}
+   }
+   this.chunks.set(key,{...compileNative(m),sig,center:[g.x,1.3,g.z],radius:this.size*.81+4.0});
+  }
+  return [...this.chunks.values()];
+ }
 }
 /** Conservative sphere/frustum test; keep partially visible chunks. */
 function nativeVisible(mesh,cam){if(!mesh.center)return true;const d=V.sub(mesh.center,cam.eye),f=V.dot(d,cam.forward),r=mesh.radius;if(f < -r||f>85+r)return false;const hor=Math.abs(V.dot(d,cam.right)),vert=Math.abs(V.dot(d,cam.up));return hor*cam.lens[0] <= f+r*Math.hypot(1,cam.lens[0])&&vert*cam.lens[1] <= f+r*Math.hypot(1,cam.lens[1]);}
 /** More rounded, articulated human proportions and separate leather and cloth surfaces. */
-function nativeHuman(m,a,angle,time,tool,player=false){
+function nativeHuman(m,a,angle,time,tool,player=false,cam=null){
  const look=G.appearance(a.look),bend=a.bend||0,air=Math.min(1,(a.lift||0)*4);
  const x=a.x,z=a.y,y=height(x,z)+(a.lift||0)-.225*bend,moving=a.path?.length>0,step=moving?Math.sin(time*10)*.13:0,coat=a.look?rgb(G.LOOK.coat[look.coat]):player?rgb('746048'):a.name==='Mira'?rgb('93684a'):rgb('64774d'),skin=a.look?rgb(G.LOOK.skin[look.skin]):rgb('be9576'),pants=rgb('4e493d'),leather=rgb('453326'),hair=a.look?rgb(G.LOOK.hair[look.hair]):rgb('3e2d24'),metal=rgb('a69d87');
  const p=(xx,yy,zz)=>[x+xx*Math.cos(angle)+zz*Math.sin(angle),y+yy,z-xx*Math.sin(angle)+zz*Math.cos(angle)];
- const rod=(a,b,r1,r2,c,n=10)=>m.rod(p(...a),p(...b),r1,r2,c,n),blob=(a,rx,ry,rz,c,n=14,r=8,seed=5)=>m.blob(...p(...a),rx,ry,rz,c,n,r,seed),box=(a,w,h,d,c)=>m.box(...p(...a),w,h,d,c,angle);
+ const distance=cam?Math.hypot(x-cam.eye[0],z-cam.eye[2]):0;
+ if(distance>5&&!player){
+  m.rod(p(0,.39,0),p(0,.71,0),.115,.15,coat,6);
+  m.blob(...p(0,.838,0),.084,.111,.084,skin,6,3);
+  m.blob(...p(0,.901,-.015),.095,.06,.09,hair,6,3);
+  for(const side of [-1,1]){
+   m.rod(p(side*.07,.43,0),p(side*.08,.03,step*side),.068,.046,pants,5);
+   m.rod(p(side*.14,.66,0),p(side*.17,.38,-step*side),.052,.035,coat,5);
+  }
+  return;
+ }
+ const medium=distance>1.8;
+ const rod=(a,b,r1,r2,c,n=10)=>m.rod(p(...a),p(...b),r1,r2,c,medium?6:n),blob=(a,rx,ry,rz,c,n=14,r=8,seed=5)=>m.blob(...p(...a),rx,ry,rz,c,medium?7:n,medium?4:r,seed),box=(a,w,h,d,c)=>m.box(...p(...a),w,h,d,c,angle);
  m.material=6;
  // Shins, articulated knees, broad thighs, boots with sole and wrap detail.
  for(const i of [-1,1]){
@@ -1591,7 +1656,10 @@ function nativeViewModel(cam,a,tool,time,s){const local=new NativeMesh(),world=n
  if(held){const temp=new NativeMesh();nativeTool(temp,0,0,0,held);const a0=(['shovel','hoe','rake'].includes(held)?Math.PI-.25:-.22)+phase*.85,c=Math.cos(a0),q=Math.sin(a0);appendBasis(local,temp,hand,[c,q,0],[-q,c,0],[0,0,1]);}else{local.material=6;local.rod([-.46,-.46,.25],[-.23,-.27+bob,.55],.066,.042,coat,12);local.material=9;local.blob(-.23,-.25+bob,.58,.047,.061,.041,skin,12,8,8);}
  appendBasis(world,local,cam.eye,cam.right,cam.up,cam.forward);return world;}
 /** Build mutable actors and animals; gameplay is not modified. */
-function nativeActors(s,id,tool,heading,time,target,cam=null,cameraMode="third",externalTrees=false){const oldHuman=human,oldMesh=Mesh;human=nativeHuman;Mesh=NativeMesh;try{const m=animated(s,id,tool,heading,time,target,cameraMode==="first");for(const [k,c] of Object.entries(s.cells)){if(c.site&&s.expedition)renderSite(m,s,k,c.site,time);if(!externalTrees&&G.treeStage(c.node)==='falling'){const [x,z]=k.split(',').map(Number);nativeFallingTree(m,x,z,c.node);}if(G.rockStage(c.node)==='breaking')nativeRockDebris(m,c.node);}if(typeof Nature!=='undefined')Nature.draw(m,s,s.players[id],target?.plan);return m;}finally{human=oldHuman;Mesh=oldMesh;}}
+function nativeActors(s,id,tool,heading,time,target,cam=null,cameraMode="third",externalTrees=false){const oldHuman=human,oldMesh=Mesh;human=(m,a,angle,t,held,player)=>{
+ if(cam&&!player&&!nativeVisible({center:[a.x,height(a.x,a.y)+.5,a.y],radius:1.25},cam))return;
+ nativeHuman(m,a,angle,t,held,player,cam);
+};Mesh=NativeMesh;try{const m=animated(s,id,tool,heading,time,target,cameraMode==="first");for(const [k,c] of Object.entries(s.cells)){if(c.site&&s.expedition?.stage===3&&(c.site.type==='gate'||c.site.type==='return'))renderSite(m,s,k,c.site,time);if(!externalTrees&&G.treeStage(c.node)==='falling'){const [x,z]=k.split(',').map(Number);nativeFallingTree(m,x,z,c.node);}if(G.rockStage(c.node)==='breaking')nativeRockDebris(m,c.node);}if(typeof Nature!=='undefined')Nature.draw(m,s,s.players[id],target?.plan,cam,externalTrees);return m;}finally{human=oldHuman;Mesh=oldMesh;}}
 /** Build an efficient immutable typed-array representation. */
 function compileNative(mesh){return{a:new Float32Array(mesh.a),tags:new Uint8Array(mesh.tags)};}
 /** Light changes continuously with the authoritative game clock. */
@@ -1627,7 +1695,7 @@ class NativeCPU{
  /** Reuse accurate ray-based grid picking. */
  pick(px,py,s,ground=false){return View3D.prototype.pick.call(this,px,py,s,ground);}
  /** Render a frame into a real depth buffer, with material and shadow sampling. */
- draw(s,id,tool,heading,t,target){const start=performance.now(),a=s.players[id];if(!a)return;const w=Math.max(1,Math.min(850,Math.round(this.canvas.clientWidth*this.scale))),h=Math.max(1,Math.round(w*this.canvas.clientHeight/this.canvas.clientWidth));if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;this.zbuffer=new Float32Array(w*h);this.lastDraw=-999;}if(t-this.lastDraw<.10&&!this.dirty&&this.treeRevision===s.treeRevision)return;this.lastDraw=t;this.camera(a);let rebuild=!this.model||t-this.lastScene>1.3||this.dirty||this.treeRevision!==s.treeRevision;if(rebuild){this.treeRevision=s.treeRevision;this.model=this.cache.refresh(s);this.lastScene=t;this.dirty=false;}this.actors=compileNative(nativeActors(s,id,tool,heading,t,target,this.cam,this.cameraMode));const light=nativeLight(s);if(rebuild||t-this.lastShadow>1.1){this.shadowMap.build([this.terrain,...this.model,this.actors],light.dir);this.lastShadow=t;}nativeSky(this.ctx,w,h,light);const img=this.ctx.getImageData(0,0,w,h),pixels=img.data,zbuf=this.zbuffer;zbuf.fill(0);this.visibleTriangles=0;const cam=this.cam,lx=w*.5*cam.lens[0],ly=h*.5*cam.lens[1];const shadow=this.shadowMap;
+ draw(s,id,tool,heading,t,target){const start=performance.now(),a=s.players[id];if(!a)return;const w=Math.max(1,Math.min(850,Math.round(this.canvas.clientWidth*this.scale))),h=Math.max(1,Math.round(w*this.canvas.clientHeight/this.canvas.clientWidth));if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;this.zbuffer=new Float32Array(w*h);this.lastDraw=-999;}if(t-this.lastDraw<.045&&!this.dirty&&this.treeRevision===s.treeRevision)return;this.lastDraw=t;this.camera(a);let rebuild=!this.model||t-this.lastScene>1.3||this.dirty||this.treeRevision!==s.treeRevision;if(rebuild){this.treeRevision=s.treeRevision;this.model=this.cache.refresh(s,a);this.lastScene=t;this.dirty=false;}this.actors=compileNative(nativeActors(s,id,tool,heading,t,target,this.cam,this.cameraMode));const light=nativeLight(s);if(this.lastShadow<0||t-this.lastShadow>1.1){this.shadowMap.build([this.terrain,...this.model,this.actors],light.dir);this.lastShadow=t;}nativeSky(this.ctx,w,h,light);const img=this.ctx.getImageData(0,0,w,h),pixels=img.data,zbuf=this.zbuffer;zbuf.fill(0);this.visibleTriangles=0;const cam=this.cam,lx=w*.5*cam.lens[0],ly=h*.5*cam.lens[1];const shadow=this.shadowMap;
   /** Transform a vertex and its Lambert term into camera coordinates. */
   const eye=(arr,i)=>{const x=arr[i],y=arr[i+1],z=arr[i+2],dx=x-cam.eye[0],dy=y-cam.eye[1],dz=z-cam.eye[2],f=arr[i+3]*light.dir[0]+arr[i+4]*light.dir[1]+arr[i+5]*light.dir[2];return[dx*cam.right[0]+dy*cam.right[1]+dz*cam.right[2],dx*cam.up[0]+dy*cam.up[1]+dz*cam.up[2],dx*cam.forward[0]+dy*cam.forward[1]+dz*cam.forward[2],x,y,z,Math.max(0,f)];};
   /** Perspective divide while storing reciprocal depth and attributes divided by depth. */
@@ -1637,6 +1705,8 @@ class NativeCPU{
   /** Transform and clip all geometry. The z-buffer makes draw order irrelevant. */
   const collect=mesh=>{const ar=mesh.a;for(let i=0,j=0;i<ar.length;i+=27,j++){const p=eye(ar,i),q=eye(ar,i+9),r=eye(ar,i+18);if((p[2]<.07&&q[2]<.07&&r[2]<.07)||(p[2]>85&&q[2]>85&&r[2]>85))continue;if((p[0]*cam.lens[0]<-p[2]&&q[0]*cam.lens[0]<-q[2]&&r[0]*cam.lens[0]<-r[2])||(p[0]*cam.lens[0]>p[2]&&q[0]*cam.lens[0]>q[2]&&r[0]*cam.lens[0]>r[2]))continue;const pts=(p[2]<.07||q[2]<.07||r[2]<.07?nearClip([p,q,r]):[p,q,r]).map(screen);for(let k=1;k+1<pts.length;k++)raster(pts[0],pts[k],pts[k+1],mesh.tags[j],ar[i+6],ar[i+7],ar[i+8]);}};
   collect(this.terrain);for(const chunk of this.model)if(nativeVisible(chunk,cam))collect(chunk);collect(this.actors);if(this.cameraMode==="first"){zbuf.fill(0);collect(compileNative(nativeViewModel(cam,a,tool,t,s)));}this.ctx.putImageData(img,0,0);this.lastRenderMs=performance.now()-start;
+  if(this.lastRenderMs>75&&w>480)this.scale=Math.max(480/this.canvas.clientWidth,this.scale-.06);
+  else if(this.lastRenderMs<32&&this.scale<.70)this.scale=Math.min(.70,this.scale+.02);
  }
 }
 
@@ -1681,10 +1751,10 @@ class NativeGPU{
  /** Bind position, normal, color and material, and issue one triangle draw. */
  drawMesh(mesh,buf){const gl=this.gl;gl.bindBuffer(gl.ARRAY_BUFFER,buf);for(let i=0;i<4;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===3?1:3,gl.FLOAT,false,40,i*12);}gl.drawArrays(gl.TRIANGLES,0,mesh.a.length/9);this.visibleTriangles+=mesh.a.length/27;}
  /** Update authoritative geometry and render an accelerated frame. */
- draw(s,id,tool,heading,t,target){const gl=this.gl,a=s.players[id];if(!a)return;const start=performance.now(),w=Math.max(1,Math.round(this.canvas.clientWidth*Math.min(devicePixelRatio||1,1.5))),h=Math.max(1,Math.round(this.canvas.clientHeight*Math.min(devicePixelRatio||1,1.5)));if(w!==this.canvas.width||h!==this.canvas.height){this.canvas.width=w;this.canvas.height=h;}this.camera(a);const rebuild=!this.model||t-this.lastScene>.7||this.dirty||this.treeRevision!==s.treeRevision;if(rebuild){this.treeRevision=s.treeRevision;this.model=this.cache.refresh(s);this.syncBuffers();this.lastScene=t;this.dirty=false;}this.actors=compileNative(nativeActors(s,id,tool,heading,t,target,this.cam,this.cameraMode));gl.bindBuffer(gl.ARRAY_BUFFER,this.actorBuffer);gl.bufferData(gl.ARRAY_BUFFER,gpuVertices(this.actors),gl.DYNAMIC_DRAW);const light=nativeLight(s);if(rebuild||t-this.lastShadow>.8){this.shadowMap.build([this.terrain,...this.model,this.actors],light.dir);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.shadows);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,256,gl.RED,gl.FLOAT,this.shadowMap.map);this.lastShadow=t;}gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);gl.useProgram(this.sky);gl.uniform1f(this.skyU.day,light.day);gl.uniform1f(this.skyU.wet,light.wet?1:0);gl.uniform1f(this.skyU.aspect,w/h);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);gl.useProgram(this.p);for(const k of ['eye','right','up','forward'])gl.uniform3fv(this.u[k],this.cam[k]);gl.uniform2fv(this.u.lens,this.cam.lens);gl.uniform3fv(this.u.sunDir,light.dir);gl.uniform3fv(this.u.shadowDir,this.shadowMap.dir);gl.uniform3fv(this.u.fog,light.sky);for(const k of ['ambient','sun','day'])gl.uniform1f(this.u[k],light[k]);gl.uniform1f(this.u.time,t);this.visibleTriangles=0;this.drawMesh(this.terrain,this.buffers.get(this.terrain));for(const chunk of this.model)if(nativeVisible(chunk,this.cam))this.drawMesh(chunk,this.buffers.get(chunk));this.drawMesh(this.actors,this.actorBuffer);if(this.cameraMode==="first"){gl.clear(gl.DEPTH_BUFFER_BIT);const vm=compileNative(nativeViewModel(this.cam,a,tool,t,s));gl.bindBuffer(gl.ARRAY_BUFFER,this.actorBuffer);gl.bufferData(gl.ARRAY_BUFFER,gpuVertices(vm),gl.DYNAMIC_DRAW);this.drawMesh(vm,this.actorBuffer);}this.lastRenderMs=performance.now()-start;}
+ draw(s,id,tool,heading,t,target){const gl=this.gl,a=s.players[id];if(!a)return;const start=performance.now(),w=Math.max(1,Math.round(this.canvas.clientWidth*Math.min(devicePixelRatio||1,1.5))),h=Math.max(1,Math.round(this.canvas.clientHeight*Math.min(devicePixelRatio||1,1.5)));if(w!==this.canvas.width||h!==this.canvas.height){this.canvas.width=w;this.canvas.height=h;}this.camera(a);const rebuild=!this.model||t-this.lastScene>.7||this.dirty||this.treeRevision!==s.treeRevision;if(rebuild){this.treeRevision=s.treeRevision;this.model=this.cache.refresh(s,a);this.syncBuffers();this.lastScene=t;this.dirty=false;}this.actors=compileNative(nativeActors(s,id,tool,heading,t,target,this.cam,this.cameraMode));gl.bindBuffer(gl.ARRAY_BUFFER,this.actorBuffer);gl.bufferData(gl.ARRAY_BUFFER,gpuVertices(this.actors),gl.DYNAMIC_DRAW);const light=nativeLight(s);if(this.lastShadow<0||t-this.lastShadow>.8){this.shadowMap.build([this.terrain,...this.model,this.actors],light.dir);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.shadows);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,256,gl.RED,gl.FLOAT,this.shadowMap.map);this.lastShadow=t;}gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);gl.useProgram(this.sky);gl.uniform1f(this.skyU.day,light.day);gl.uniform1f(this.skyU.wet,light.wet?1:0);gl.uniform1f(this.skyU.aspect,w/h);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);gl.useProgram(this.p);for(const k of ['eye','right','up','forward'])gl.uniform3fv(this.u[k],this.cam[k]);gl.uniform2fv(this.u.lens,this.cam.lens);gl.uniform3fv(this.u.sunDir,light.dir);gl.uniform3fv(this.u.shadowDir,this.shadowMap.dir);gl.uniform3fv(this.u.fog,light.sky);for(const k of ['ambient','sun','day'])gl.uniform1f(this.u[k],light[k]);gl.uniform1f(this.u.time,t);this.visibleTriangles=0;this.drawMesh(this.terrain,this.buffers.get(this.terrain));for(const chunk of this.model)if(nativeVisible(chunk,this.cam))this.drawMesh(chunk,this.buffers.get(chunk));this.drawMesh(this.actors,this.actorBuffer);if(this.cameraMode==="first"){gl.clear(gl.DEPTH_BUFFER_BIT);const vm=compileNative(nativeViewModel(this.cam,a,tool,t,s));gl.bindBuffer(gl.ARRAY_BUFFER,this.actorBuffer);gl.bufferData(gl.ARRAY_BUFFER,gpuVertices(vm),gl.DYNAMIC_DRAW);this.drawMesh(vm,this.actorBuffer);}this.lastRenderMs=performance.now()-start;}
 }
 /** Prefer direct WebGL 2; CPU mode is explicit and uses the same native art, not the old renderer. */
-async function initializeRenderer(canvas){if(!new URLSearchParams(location.search).has('cpu')){try{const gl=canvas.getContext('webgl2',{alpha:false,antialias:true});if(gl){
+async function initializeRenderer(canvas){if(!new URLSearchParams(location.search).has('cpu')){try{const gl=canvas.getContext('webgl2',{alpha:false,antialias:!new URLSearchParams(location.search).has('lite'),powerPreference:'high-performance'});if(gl){
  if(typeof Glusza!=='undefined'&&!new URLSearchParams(location.search).has('native'))return {canvas,view:new Glusza(canvas,gl)};
  return{canvas,view:new NativeGPU(canvas,gl)};
 }}catch(e){console.warn('Native WebGL 2 unavailable:',e);const replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);canvas=replacement;}}return{canvas,view:new NativeCPU(canvas)};}
@@ -5920,20 +5990,42 @@ const TreeModels=(()=>{
     const meshes=[make(s.upper,bark,'upper bark'),make(s.leaf,leaves,'leaf')],root=make(s.root,bark,'living base'),cap=make(s.cap,capMaterial,'cut surface',this.capacity*2);
     this.batches.set(asset.key,{asset,meshes,root,cap,entries:[],roots:[],count:0,rootCount:0,capCount:0});
    }
-   this.signature=null;this.moving=false;
+   this.signature=null;this.moving=false;this.range=lite?6:12;
+   // Distant standing trees share a small trunk and canopy batch per species.
+   for(const b of this.batches.values()){
+    const pine=b.asset.key==='pine',palm=b.asset.key==='palm';
+    const create=(geo,color)=>{
+     const mesh=new T.InstancedMesh(geo,new T.MeshLambertMaterial({color}),this.capacity);
+     mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;scene.add(mesh);return mesh;
+    };
+    const crown=pine?.82:palm?.25:.55,radius=b.asset.rootRadius;
+    const trunk=new T.CylinderGeometry(radius*.45,radius,.82,5,1,true).translate(0,.41,0);
+    const canopy=pine?new T.CylinderGeometry(.02,b.asset.radius,crown,6):new T.SphereGeometry(1,6,4).scale(b.asset.radius,crown/2,b.asset.radius);
+    canopy.translate(0,1-crown/2,0);
+    const base=new T.CylinderGeometry(radius,radius*1.1,1,5,1,true).translate(0,-.5,0);
+    b.far=[create(trunk,0x654935),create(canopy,pine?0x36592d:palm?0x738a39:0x527335),create(base,0x654935)];
+   }
   }
   /** Return true once all six embedded textures have finished loading. */
   ready(){return [...this.batches.values()].every(b=>b.meshes.every(m=>m.material.map.image?.complete&&m.material.map.image.naturalWidth>0));}
   /** Reuse unchanged matrices; only dynamic falling trees require a per-frame refresh. */
-  update(state){
+  update(state,observer=null){
+   const ox=Math.round(observer?.x||0),oz=Math.round(observer?.y||0);
    const game=this.game,entries=Object.entries(state.cells).filter(([,c])=>hasRoot(c,game));
-   const signature=entries.map(([key,c])=>key+':'+game.treeStage(c.node)+':'+c.node.amount+(game.treeStage(c.node)==='fallen'?JSON.stringify(c.node.physics||c.node.dir):'')).join('|');
+   const signature=(observer?ox+","+oz+";":"")+entries.map(([key,c])=>key+':'+game.treeStage(c.node)+':'+c.node.amount+(game.treeStage(c.node)==='fallen'?JSON.stringify(c.node.physics||c.node.dir):'')).join('|');
    const moving=entries.some(([,c])=>game.treeStage(c.node)==='falling');
    if(signature===this.signature&&!moving&&!this.moving)return;
    this.signature=signature;this.moving=moving;
-   for(const b of this.batches.values()){b.count=0;b.rootCount=0;b.capCount=0;b.entries=[];b.roots=[];}
+   for(const b of this.batches.values()){b.farEntries=[];b.farCount=0;b.count=0;b.rootCount=0;b.capCount=0;b.entries=[];b.roots=[];}
    for(const [key,c] of entries){
     const [x,z]=key.split(',').map(Number),asset=assetFor(x,z,game),b=this.batches.get(asset.key),stage=game.treeStage(c.node),cut=stage!=='standing';
+    if(observer&&!cut&&(x-ox)**2+(z-oz)**2>this.range**2){
+     const i=b.farCount++,matrix=transform(this.T,this.dummy,this.hinge,asset,x,z,c.node,game);
+     b.far[0].setMatrixAt(i,matrix);b.far[1].setMatrixAt(i,matrix);
+     b.far[2].setMatrixAt(i,rootTransform(this.T,this.dummy,asset,x,z,game));
+     b.farEntries.push({key,stage,cut});
+     continue;
+    }
     if(b.rootCount>=this.capacity)throw Error('Tree instance capacity exceeded');
     const base=rootTransform(this.T,this.dummy,asset,x,z,game);
     b.root.setMatrixAt(b.rootCount++,base);b.roots.push({key,stage,cut});
@@ -5946,7 +6038,7 @@ const TreeModels=(()=>{
     }
    }
    for(const b of this.batches.values()){
-    for(const [mesh,count] of [...b.meshes.map(m=>[m,b.count]),[b.root,b.rootCount],[b.cap,b.capCount]]){
+    for(const [mesh,count] of [...b.meshes.map(m=>[m,b.count]),[b.root,b.rootCount],[b.cap,b.capCount],...b.far.map(m=>[m,b.farCount])]){
      mesh.count=count;mesh.visible=count>0;mesh.instanceMatrix.needsUpdate=true;
     }
    }
@@ -5956,6 +6048,8 @@ const TreeModels=(()=>{
    for(const b of this.batches.values()){
     const index=b.entries.findIndex(e=>e.key===key);
     if(index>=0)return {asset:b.asset.key,stage:b.entries[index].stage,matrix:Array.from(b.meshes[0].instanceMatrix.array.slice(index*16,index*16+16))};
+    const far=b.farEntries?.findIndex(e=>e.key===key);
+    if(far>=0)return {...b.farEntries[far],asset:b.asset.key,matrix:Array.from(b.far[0].instanceMatrix.array.slice(far*16,far*16+16))};
    }
    return null;
   }
@@ -5964,6 +6058,8 @@ const TreeModels=(()=>{
    for(const b of this.batches.values()){
     const index=b.roots.findIndex(e=>e.key===key);
     if(index>=0)return {...b.roots[index],asset:b.asset.key,matrix:Array.from(b.root.instanceMatrix.array.slice(index*16,index*16+16))};
+    const far=b.farEntries?.findIndex(e=>e.key===key);
+    if(far>=0)return {...b.farEntries[far],asset:b.asset.key,matrix:Array.from(b.far[2].instanceMatrix.array.slice(far*16,far*16+16))};
    }
    return null;
   }
@@ -6091,18 +6187,28 @@ const Nature=(()=>{
   }
  }
  /** Generate visual detail in the shared dynamic pass for all three renderers. */
- function draw(m,s,a,p){
+ function draw(m,s,a,p,cam=null,cachedPlants=false){
   const old=m.material;
   m.material=8;
   for(const patch of patches(G,s,a)){
    const {x,z,biome,seed}=patch;
-   if(patch.flower)flora(m,x-.27,z+.27,biome,seed);
+   if(cam&&!nativeVisible({center:[x+.35,height(x,z)+.45,z],radius:1.35},cam))continue;
+   if(!cachedPlants&&patch.flower)flora(m,x-.27,z+.27,biome,seed);
    if(patch.animal)animal(m,x,z,biome,s.time+seed*10);
   }
   m.material=old;
   if(p)ghost(m,p);
  }
- return {plan,clear,patches,motion,draw};
+ /** Reuse one plant buffer until the nearby patch selection changes. */
+ function plants(s,a,previous){
+  const list=patches(G,s,{x:Math.round(a.x),y:Math.round(a.y)}).filter(p=>p.flower);
+  const key=list.map(p=>p.x+','+p.z).join('|');
+  if(previous?.key===key)return previous;
+  const m=new NativeMesh();m.material=8;
+  for(const p of list)flora(m,p.x-.27,p.z+.27,p.biome,p.seed);
+  return {...compileNative(m),key};
+ }
+ return {plan,clear,patches,motion,draw,plants};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Nature;
 
@@ -6146,7 +6252,7 @@ function forest(scene,trees){
 function line(x,y,u,v,width,color){
     ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke();
   }
-  for(let i=0;i<190;i++){
+  for(let i=0;i<(lowPower?80:150);i++){
     const y=32+random()*755, side=random()<.5?1:-1;
     const length=side*(8+Math.pow(y/820,.72)*215)*(.28+random()*.72);
     const drop=Math.abs(length)*(.15+random()*.5);
@@ -6158,7 +6264,7 @@ function line(x,y,u,v,width,color){
       const dx=side*(4+random()*29)*taper,dy=(random()*61-34)*taper;
       const color='rgb('+shade+','+(shade+22)+','+(shade*.73)+')';
       line(x,v,x+dx,v+dy,2,color);
-      for(let k=0;k<11;k++){
+      for(let k=0;k<(lowPower?4:8);k++){
         const f=random();
         line(x+dx*f,v+dy*f,x+dx*f+side*(4+random()*11),v+dy*f+random()*24-14,2.3,color);
       }
@@ -6363,6 +6469,50 @@ function convert(source,materials){
  }
  return group;
 }
+/** Keep GPU buffers for animated meshes. Only upload the vertices used by this frame. */
+function streamActors(view,source){
+ const streams=view.streams??=new Map(),counts=new Map();
+ for(const tag of source.tags){
+  const id=view.materials[tag]?tag:0;
+  counts.set(id,(counts.get(id)||0)+3);
+ }
+ for(const [id,mesh] of streams)mesh.visible=counts.has(id);
+ for(const [id,count] of counts){
+  let mesh=streams.get(id);
+  if(!mesh||mesh.geometry.attributes.position.count<count){
+   const capacity=2**Math.ceil(Math.log2(count)),geo=new T.BufferGeometry();
+   for(const name of ['position','normal','color','uv']){
+    const size=name==='uv'?2:3;
+    geo.setAttribute(name,new T.Float32BufferAttribute(capacity*size,size));
+   }
+   if(mesh){mesh.geometry.dispose();mesh.geometry=geo;}
+   else{
+    mesh=new T.Mesh(geo,view.materials[id]);mesh.frustumCulled=false;
+    mesh.castShadow=id!==8&&id!==12;mesh.receiveShadow=true;
+    streams.set(id,mesh);view.scene.add(mesh);
+   }
+  }
+  mesh.geometry.setDrawRange(0,count);mesh.written=0;
+ }
+ const v=source.a;
+ for(let i=0;i<source.tags.length;i++){
+  const tag=source.tags[i],id=view.materials[tag]?tag:0,mesh=streams.get(id);
+  const {position,normal,color,uv}=mesh.geometry.attributes,base=i*27;
+  for(let j=base;j<base+27;j+=9){
+   const k=mesh.written++,x=v[j],y=v[j+1],z=v[j+2];
+   position.setXYZ(k,x,y,z);normal.setXYZ(k,v[j+3],v[j+4],v[j+5]);
+   const factor=id===4?6:id===5?3:1;
+   color.setXYZ(k,v[j+6]**1.9*factor,v[j+7]**1.9*factor,v[j+8]**1.9*factor);
+   if(id===5)uv.setXY(k,x*.9+z*.37,y*.95+z*.51);
+   else uv.setXY(k,Math.abs(v[base+3])>.65?z:x,Math.abs(v[base+4])>.65?z:y);
+  }
+ }
+ for(const [id,count] of counts){
+  for(const attr of Object.values(streams.get(id).geometry.attributes)){
+   attr.clearUpdateRanges();attr.addUpdateRange(0,count*attr.itemSize);attr.needsUpdate=true;
+  }
+ }
+}
 /** Remove replaced geometry without destroying shared materials. */
 function removeGroup(scene,group){
  if(!group)return;
@@ -6421,6 +6571,10 @@ class Wilderness{
   }
   forest(scene,this.horizon);
   this.grove=new TreeModels.Grove(T,scene,this.lite);
+  this.cache=new NativeChunks(4,true);
+  this.regions=new Map();
+  this.lastShadow=-Infinity;
+  r.shadowMap.autoUpdate=false;
  }
  /** Shared camera basis. */
  camera(a){return nativeCamera.call(this,a);}
@@ -6429,19 +6583,32 @@ class Wilderness{
  /** Pick from the actual camera. */
  pick(...args){return View3D.prototype.pick.apply(this,args);}
  /** Rebuild only when visible resource stages or structures change. */
- sync(s){
-  const cells=Object.entries(s.cells),key=cells.map(([k,c])=>k+cellVisualKey(c)).join('|');
+ sync(s,a){
+  const chunks=this.cache.refresh(s,a),active=new Set(chunks);
+  for(const [chunk,group] of this.regions){
+   if(active.has(chunk))continue;
+   removeGroup(this.scene,group);this.regions.delete(chunk);
+  }
+  for(const chunk of chunks){
+   if(this.regions.has(chunk))continue;
+   const group=convert(chunk,this.materials);
+   this.regions.set(chunk,group);this.scene.add(group);
+  }
+  const plants=Nature.plants(s,a,this.plantBuffer);
+  if(this.plantBuffer!==plants){
+   removeGroup(this.scene,this.plantGroup);
+   this.plantBuffer=plants;this.scene.add(this.plantGroup=convert(plants,this.materials));
+  }
+  const shadows=[];
+  for(const [k,c] of Object.entries(s.cells)){
+   if(c.structure||c.node?.amount||c.site?.type==='cave'){
+    const [x,z]=k.split(',').map(Number);
+    shadows.push([x,z,c.structure ? .64 : c.node?.type==='tree' ? .72 : .48]);
+   }
+  }
+  const key=shadows.join('|');
   if(key===this.signature)return;
   this.signature=key;
-  const m=new NativeMesh(),shadows=[];
-  // Ground contact remains visible under overcast light and without shadow mapping.
-  for(const [k,c] of cells){
-   const [x,z]=k.split(',').map(Number);
-   m.material=0;
-   if(c.structure||c.node?.amount||c.site?.type==='cave')shadows.push([x,z,c.structure ? .64 : c.node?.type==='tree' ? .72 : .48]);
-   const radius=c.node?.type==='tree'?TreeModels.dimensions(TreeModels.assetFor(x,z),G.treeLength(x,z)).rootRadius:null;
-   nativeCell(m,x,z,c,radius);
-  }
   if(!this.shadeMat){
    const pad=document.createElement('canvas');pad.width=pad.height=96;
    const ctx=pad.getContext('2d'),fade=ctx.createRadialGradient(48,48,0,48,48,48);
@@ -6462,20 +6629,22 @@ class Wilderness{
   geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   this.scene.add(this.shades=new T.Mesh(geo,this.shadeMat));
-  removeGroup(this.scene,this.staticMesh);
-  this.scene.add(this.staticMesh=convert(m,this.materials));
+
  }
  /** Render weather, moving characters and the separate near-camera hand pass. */
  draw(s,id,tool,heading,t,target){
   const start=performance.now(),a=s.players[id],r=this.renderer,w=this.canvas.clientWidth,h=this.canvas.clientHeight;
   if(!a||!w||!h)return;
-  const scale=this.lite?Math.min(1,720/w):1;
+  const scale=this.lite?Math.min(1,720/w):Math.min(1,Math.sqrt(2560*1440/(w*h)));
   if(this.canvas.width!==Math.floor(w*scale)||this.canvas.height!==Math.floor(h*scale))r.setSize(w*scale,h*scale,false);
   const cam=this.camera(a),lens=this.lens;
   lens.aspect=w/h;lens.fov=360/Math.PI*Math.atan(1/cam.lens[1]);lens.updateProjectionMatrix();
   lens.position.set(...cam.eye);lens.lookAt(...V.add(cam.eye,cam.forward));
-  if(this.dirty||s.treeRevision!==this.rev||t-this.lastScene>.6){this.sync(s);this.dirty=false;this.rev=s.treeRevision;this.lastScene=t;}
-  this.grove.update(s);
+  if(this.dirty||s.treeRevision!==this.rev||t-this.lastScene>.6){this.sync(s,a);this.dirty=false;this.rev=s.treeRevision;this.lastScene=t;}
+  this.grove.update(s,a);
+  if(!this.lite&&(t-this.lastShadow>=.08||this.grove.moving)){
+   r.shadowMap.needsUpdate=true;this.lastShadow=t;
+  }
   const light=nativeLight(s),day=.42+.58*light.day;
   this.dome.position.copy(lens.position);this.dome.material.color.setScalar(day*(light.wet?.47:.95));
   this.scene.fog.color.setRGB(...light.sky.map(c=>c*.66));this.scene.fog.density=light.wet?.082:.052;
@@ -6487,8 +6656,7 @@ class Wilderness{
    const {x,y}=s.expedition.gate;this.gateLight.position.set(x,height(x,y)+.75,y+.22);
    this.gateLight.intensity=1.2+.22*Math.sin(t*3);
   }else this.gateLight.intensity=0;
-  removeGroup(this.scene,this.moving);
-  this.scene.add(this.moving=convert(nativeActors(s,id,tool,heading,t,target,cam,this.cameraMode,true),this.materials));
+  streamActors(this,nativeActors(s,id,tool,heading,t,target,cam,this.cameraMode,true));
   r.clear();r.render(this.scene,lens);
   this.visibleTriangles=r.info.render.triangles;
   if(this.cameraMode==='first'){
@@ -7314,7 +7482,7 @@ async function joinOnline(){try{const d=await api('/api/join',{name:$('name').va
 /** Poll server state; don't advance a duplicate client simulation. */
 async function poll(){if(!joined||!online||requestBusy||processingBusy)return;requestBusy=true;try{const snapshot=await api('/api/state');if(!processingBusy)state=snapshot;}catch(e){notice(e.message,true);}finally{requestBusy=false;}}
 /** Dispatch an action to the same authority in local and multiplayer modes. */
-async function send(cmd){if(!me())return;try{if(online){await api('/api/action',cmd);if(['act','move','make','transfer','process-resource','wood-process','production-add','production-cancel','production-pause','harvest-meat','specialize','drink','eat-item','sell-crafted','discard-spoiled'].includes(cmd.type))state=await api('/api/state');}else {const err=G.command(state,playerId,cmd);if(err)throw Error(err);view.dirty=true;}if(cmd.type==='act'&&cmd.mode==='build')notice('Zbudowano.');if(cmd.type!=='move')refresh(true);return '';}catch(e){notice(e.message,true);return e.message;}}
+async function send(cmd){if(!me())return;try{if(online){await api('/api/action',cmd);if(['act','move','make','transfer','process-resource','wood-process','production-add','production-cancel','production-pause','harvest-meat','specialize','drink','eat-item','sell-crafted','discard-spoiled'].includes(cmd.type))state=await api('/api/state');}else {const err=G.command(state,playerId,cmd);if(err)throw Error(err);if(cmd.type!=='move')view.dirty=true;}if(cmd.type==='act'&&cmd.mode==='build')notice('Zbudowano.');if(cmd.type!=='move')refresh(true);return '';}catch(e){notice(e.message,true);return e.message;}}
 /** The construction aid is available only in the explicitly selected local Admin world. */
 function adminPlacement(){return !online&&!!me()&&G.admin(state,me())&&mode==='build'&&Object.hasOwn(G.BUILD,item);}
 /** Return a read-only placement assessment shared by the map, hover and click. */
@@ -7456,7 +7624,7 @@ function renderTarget(){
  return plan?{x:plan.x,y:plan.y,plan}:null;
 }
 /** Keep inputs responsive while continuously updating the offline simulation. */
-function frame(now){requestAnimationFrame(frame);const dt=lastFrame?Math.min(.5,(now-lastFrame)/1000):0;lastFrame=now;if(Field.active()||!me()||!$('joinModal').hidden)return;if(!online)G.tick(state,dt);moveKeys(now);if(Field.draw(now)){view.draw(state,playerId,mode==='tool'?item:null,heading,now/1000,renderTarget());frameCount++;}if(mode!=='build'&&$('gamePanel').hidden&&(mouse||view.cameraMode==='first')&&!drag){hover=aimAt(mouse?.x||0,mouse?.y||0,mode==='build'||mode==='demolish'||item==='hoe'||item==='shovel');}if(frameCount%5===0)labels();if(now-lastHUD>500){const e=me().lastError;if(e&&e!==lastError)notice(e,true);lastError=e;refresh(false);const dirs=['N','NE','E','SE','S','SW','W','NW'];$('compass').textContent=dirs[((Math.round(view.yaw/(Math.PI/4))%8)+8)%8]+'  ·  '+Math.round(((view.yaw/TAU%1+1)%1)*360)+'°';lastHUD=now;}if(!online&&now-lastSave>Field.interval()){save(true);lastSave=now;}if(noticeUntil&&now>noticeUntil){$('notice').hidden=true;$('notice').textContent='';$('notice').classList.remove('error');noticeUntil=0;}}
+function frame(now){requestAnimationFrame(frame);const dt=lastFrame?Math.min(.5,(now-lastFrame)/1000):0;lastFrame=now;if(Field.active()||!me()||!$('joinModal').hidden)return;if(!online)G.tick(state,dt);moveKeys(now);if(Field.draw(now)){view.draw(state,playerId,mode==='tool'?item:null,heading,now/1000,renderTarget());frameCount++;if(mode!=='build'&&$('gamePanel').hidden&&(mouse||view.cameraMode==='first')&&!drag){hover=aimAt(mouse?.x||0,mouse?.y||0,mode==='build'||mode==='demolish'||item==='hoe'||item==='shovel');}if(frameCount%5===0)labels();}if(now-lastHUD>500){const e=me().lastError;if(e&&e!==lastError)notice(e,true);lastError=e;refresh(false);const dirs=['N','NE','E','SE','S','SW','W','NW'];$('compass').textContent=dirs[((Math.round(view.yaw/(Math.PI/4))%8)+8)%8]+'  ·  '+Math.round(((view.yaw/TAU%1+1)%1)*360)+'°';lastHUD=now;}if(!online&&now-lastSave>Field.interval()){save(true);lastSave=now;}if(noticeUntil&&now>noticeUntil){$('notice').hidden=true;$('notice').textContent='';$('notice').classList.remove('error');noticeUntil=0;}}
 /** Register input, UI commands and camera drag handling. */
 function wire(){
  /** Preview a tile when hovering or navigating the alternative Admin grid. */
@@ -7467,7 +7635,7 @@ function wire(){
  $('side').addEventListener('pointerover',pointGrid);
  $('side').addEventListener('focusin',pointGrid);
  $('side').addEventListener('pointerleave',()=>gridTarget=null);
- wireProcessing();canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('pointerdown',e=>{if(!$('gamePanel').hidden){setPanel(false);return;}canvas.focus();const r=canvas.getBoundingClientRect();mouse={x:e.clientX-r.left,y:e.clientY-r.top};if(e.button===2){drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);return;}if(e.button===0){Field.cue(135);if(mode==='build'&&me())view.camera(me());clickAt(aimAt(mouse.x,mouse.y,mode==='build'||mode==='demolish'||item==='hoe'||item==='shovel'));}});canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();mouse={x:e.clientX-r.left,y:e.clientY-r.top};if(drag){view.yaw+=(e.clientX-drag.x)*.006*Field.x();if(view.cameraMode==='first')view.firstPitch=G.clamp(view.firstPitch-(e.clientY-drag.y)*.004*Field.y(),-1.15,1.15);else view.pitch=G.clamp(view.pitch+(e.clientY-drag.y)*.002*Field.y(),-.10,.75);heading=Math.PI-view.yaw;view.dirty=true;drag={x:e.clientX,y:e.clientY};}});canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);canvas.addEventListener('pointerleave',()=>{if(!drag){mouse=null;hover=null;}});canvas.addEventListener('wheel',e=>{e.preventDefault();if($('gamePanel').hidden&&view.cameraMode!=='first'){view.distance=G.clamp(view.distance+e.deltaY*.002,1.8,6.4);view.dirty=true;}},{passive:false});document.addEventListener('keydown',e=>{if(processingTarget||!$('help').hidden||!$('joinModal').hidden)return;const k=Field.key(e);if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)&&k!=='escape')return;if(e.defaultPrevented&&k!=='tab')return;if(panelKey(e))return;if(!$('gamePanel').hidden||e.ctrlKey||e.altKey||e.metaKey)return;if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){e.preventDefault();pressed.add(k);}if(e.repeat)return;
+ wireProcessing();canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('pointerdown',e=>{if(!$('gamePanel').hidden){setPanel(false);return;}canvas.focus();const r=canvas.getBoundingClientRect();mouse={x:e.clientX-r.left,y:e.clientY-r.top};if(e.button===2){drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);return;}if(e.button===0){Field.cue(135);if(mode==='build'&&me())view.camera(me());clickAt(aimAt(mouse.x,mouse.y,mode==='build'||mode==='demolish'||item==='hoe'||item==='shovel'));}});canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();mouse={x:e.clientX-r.left,y:e.clientY-r.top};if(drag){view.yaw+=(e.clientX-drag.x)*.006*Field.x();if(view.cameraMode==='first')view.firstPitch=G.clamp(view.firstPitch-(e.clientY-drag.y)*.004*Field.y(),-1.15,1.15);else view.pitch=G.clamp(view.pitch+(e.clientY-drag.y)*.002*Field.y(),-.10,.75);heading=Math.PI-view.yaw;drag={x:e.clientX,y:e.clientY};}});canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);canvas.addEventListener('pointerleave',()=>{if(!drag){mouse=null;hover=null;}});canvas.addEventListener('wheel',e=>{e.preventDefault();if($('gamePanel').hidden&&view.cameraMode!=='first'){view.distance=G.clamp(view.distance+e.deltaY*.002,1.8,6.4);}},{passive:false});document.addEventListener('keydown',e=>{if(processingTarget||!$('help').hidden||!$('joinModal').hidden)return;const k=Field.key(e);if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)&&k!=='escape')return;if(e.defaultPrevented&&k!=='tab')return;if(panelKey(e))return;if(!$('gamePanel').hidden||e.ctrlKey||e.altKey||e.metaKey)return;if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){e.preventDefault();pressed.add(k);}if(e.repeat)return;
 if(e.code==='Space'){e.preventDefault();send({type:'jump'});return;}
 if(k==='q'&&me()){send({type:'crouch',active:!me().crouching});return;}
 if(/^[1-6]$/.test(k))selectMode('tool',TOOLS[Number(k)-1][0]);if(k==='0'||k==='escape')selectMode('interact');if(k==='c'){setCamera(CAMERA_MODES[(CAMERA_MODES.indexOf(view.cameraMode)+1)%CAMERA_MODES.length]);}if(k==='r'){rot=1-rot;notice('Obrót elementu: '+(rot*90)+'°');}if(k==='f'&&me()){const target=view.cameraMode==='first'?aimAt(0,0):hover||aimAt(canvas.clientWidth/2,canvas.clientHeight/2);clickAt(target,true);}});document.addEventListener('keyup',e=>pressed.delete(Field.key(e)));window.addEventListener('blur',()=>pressed.clear());$('cameraModes').addEventListener('click',e=>{const b=e.target.closest('button[data-camera]');if(b)setCamera(b.dataset.camera);});$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;setPanel(true,b.dataset.tab);});const handle=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.dataset.placeX!==undefined){if(adminPlacement())clickAt({x:Number(b.dataset.placeX),y:Number(b.dataset.placeY)});return;}if(b.dataset.quest)return handleQuest(b.dataset);if(b.dataset.mode)selectMode(b.dataset.mode,b.dataset.item||'');if(b.dataset.action){const act=b.dataset.action;if(act==='rotate'){rot=1-rot;notice('Obrót: '+rot*90+'°');}else if(act==='sell')send({type:'sell',grade:Number(b.dataset.grade)});else if(['buy','drink','eat-item','specialize','sell-crafted','discard-spoiled'].includes(act))send({type:act,item:b.dataset.item});else if(act==='transfer')send({type:'transfer',x:Number(b.dataset.x),y:Number(b.dataset.y),kind:b.dataset.kind,direction:b.dataset.direction,amount:Number(b.dataset.amount)});else if(act==='approach-storage'){setPanel(false);notice('Podejdź klawiszami WASD do magazynu '+b.dataset.x+', '+b.dataset.y+'.');}else if(act==='talent')send({type:'talent',skill:b.dataset.skill});else send({type:act});}};$('side').addEventListener('click',handle);$('hotbar').addEventListener('click',handle);$('side').addEventListener('change',e=>{const d=e.target.dataset;if(d.job)send({type:'priority',npc:d.npc,job:d.job,value:Number(e.target.value)});});$('panelBtn').onclick=()=>setPanel($('gamePanel').hidden);$('closePanel').onclick=()=>setPanel(false);$('localModeBtn').onclick=()=>{if(!online){setPanel(false);pressed.clear();if(document.pointerLockElement)document.exitPointerLock();openCreator();}};$('localModeSelect').onchange=()=>{if(!switchLocalMode($('localModeSelect').value))$('localModeSelect').value=localMode;};$('adminSupply').onclick=refillAdmin;$('saveBtn').onclick=()=>save();$('helpBtn').onclick=()=>{setPanel(false);$('help').hidden=false;pressed.clear();if(document.pointerLockElement===canvas)document.exitPointerLock();};$('closeHelp').onclick=()=>$('help').hidden=true;$('resetBtn').onclick=()=>{if(online){notice('Reset nie jest dostępny w LAN.',true);return;}if(confirm('Usunąć tylko bieżący świat ('+(localMode==='admin'?'Admin/Test':'Survival')+')?')){startLocal(true);$('help').hidden=true;openCreator();}};$('joinBtn').onclick=enterWorld;window.addEventListener('pagehide',()=>save(true));}
