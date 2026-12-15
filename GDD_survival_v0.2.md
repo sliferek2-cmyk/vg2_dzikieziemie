@@ -214,3 +214,8 @@ Kolejka FIFO gracza, maksymalnie 20 zleceń, jedna aktywna partia, pauza poza st
 ## HUD survivalowy — wydanie 0.10.1
 
 Świat 3D zajmuje całe okno. Zawsze dostępne są niewielkie wskaźniki miejsca, pogody, kompasu, sytości i udźwigu, minimapa, skrócony postęp wyprawy oraz hotbar z faktycznie posiadanymi narzędziami. Panel na żądanie zawiera istniejące mechaniki plecaka, wyprawy, budowy, osady, upraw, postaci i lasu; nie zmienia projekcji świata. W FPP mały punkt zastępuje przestrzenną ramkę wyboru pola; ray picking i autorytatywne akcje bez zmian. Otwarcie panelu zwalnia pointer lock i zatrzymuje nowe komendy ruchu, nie symulację. Zamknięcie lub wybór narzędzia/elementu wraca do gry. Brak zmian modelu zapisów, grafiki świata i zasad LAN. Zatwierdzony snapshot #28; inne eksperymenty pozostają MOD-ami.
+
+
+## Rzemiosło i potrzeby postaci — wydanie 0.10.2
+
+Zatwierdzony zakres PR #29: 19 dodatkowych receptur, razem 42. Glina z wodą → przygotowana glina → mokre cegły lub naczynia → suszenie → wypalanie z opałem. Włókna → oczyszczenie → przędza → lina lub tkanina. Cztery potrawy i cztery receptury konserwowania, odrębne produkty i trzy jakości. Wykorzystano istniejące fizyczne stoły i piec; wszystkie nowe receptury przechodzą kolejkę czasową. Ręczna specjalizacja po 3 ukończonych partiach w dziedzinie; dobra jakość od 8, doskonała od 20 w aktywnej dziedzinie. Wyroby można sprzedawać w kramie, a ceny rosną ×1/2/3. Nawodnienie, trzy grupy odżywienia, czysta i surowa woda, psucie per stos z zachowaniem terminu podczas transferu. Zapis stabilny migruje bez utraty dotychczasowych zasobów. Odrębny testowy MOD nie jest automatycznie importowany. Parametry demonstracyjne: nie wprowadzono śmierci, nowych stanowisk, kosztów budowy ani automatyzacji NPC.

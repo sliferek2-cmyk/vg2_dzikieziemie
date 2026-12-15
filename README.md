@@ -1,6 +1,6 @@
 # Dzikie Ziemie • Głusza i zapomniane przejście
 
-## Aktualizacje z GitHuba • 0.10.1
+## Aktualizacje z GitHuba • 0.10.2
 
 **Jeżeli masz już 0.9**, zamknij grę i rozpakuj nowy ZIP do tego samego katalogu nadrzędnego. Połącz foldery Dzikie-Ziemie i zezwól na zastąpienie plików gry. Folder `resources` ma leżeć obok dotychczasowego `DzikieZiemie.exe`. Uruchom ten EXE. Nie musisz drugi raz pobierać Electron. W menu pojawi się panel GitHub z numerem wersji i identyfikatorem kompilacji.
 
@@ -165,3 +165,14 @@ Wartości prototypowe, obróbka natychmiastowa; czysta woda jest przedmiotem gry
 
 ### Kolejka produkcji
 W oknie stanowiska wybierz partię (Min/Max), dodaj zlecenie, wyprodukuj maksimum lub uzupełnij do docelowego zapasu. FIFO gracza działa w czasie symulacji i wstrzymuje się poza zasięgiem. Surowce są rozliczane po każdej partii; anulowanie nie zużywa pozostałych. Stół żywności obrabia ryby, mięso, liście i zboże. Połów przy brzegu, mięso z nakarmionej zagrody (F, osobny przycisk, 45 s odnowienia). Gotowanie daje istniejącą żywność. Dotychczasowe komendy natychmiastowe pozostają kompatybilne.
+
+## Rzemiosło i potrzeby postaci — wydanie 0.10.2
+
+Wersja stabilna integruje zatwierdzone źródła rzemiosła z PR #29, na HUD 0.10.1. Wykorzystuje istniejące modele stanowisk. 19 nowych receptur (42 łącznie): wyrabianie gliny z wodą, formowanie/suszenie/wypalanie cegieł i naczyń; oczyszczanie włókien, przędzenie, skręcanie lin i tkanie; cztery potrawy i cztery receptury konserwowania żywności. Wszystkie nowe receptury wymagają kolejki; stare polecenia natychmiastowe zachowują zgodność.
+
+- Stół kamieniarza: 2 gliny + 1 surowa woda → 2 przygotowane gliny; 2 przygotowane gliny → 2 mokre cegły lub 1 mokre naczynie; suszenie przed wypaleniem. Piec: 2 suche cegły lub 1 suche naczynie + 1 opał → gotowy wyrób.
+- Stół drwala: 4 włókna → 3 oczyszczone; 3 oczyszczone → 2 przędze; 3 przędze → 1 lina, 4 → 1 tkanina.
+- Stół żywności: osobne posiłki z ryb, mięsa, roślin i mąki oraz suszona ryba/mięso, susz roślinny i suchary. Surowe ryby i mięso psują się w 90–120 s, filety/porcje w 75–90 s, potrawy w 180–240 s, konserwy w 1200–1800 s symulacji. Cały stos dziedziczy najstarszy termin; mieszanie i transfer nie odświeżają. Zepsute produkty są odpadami. Zwykła dotychczasowa żywność pozostaje trwałą racją zgodności.
+- Postać: nawodnienie maleje o 0,045 punktu/s, w upale 0,09; czysta woda +35, surowa lub wiadro +20 i 45 s dolegliwości (szybszy spadek sytości). Białko, węglowodany, rośliny maleją po 0,008/s. Głęboki niedobór spowalnia produkcję; nie powoduje śmierci. W zakładce Postać można pić, jeść, usuwać odpady, specjalizować się i sprzedawać wyroby.
+- Trzy specjalizacje: ceramika, włókiennictwo, kulinaria. Ukończenie 3 partii odblokowuje wybór, od 8 partii w aktywnej dziedzinie dobra jakość, od 20 doskonała. Jakość odrębna w magazynach, ceny ×1/2/3 w kramie, posiłki +0/15/30% efektu. Brak podnoszenia jakości przez ponowne przetwarzanie. Starsze receptury pozostają zgodne. Cegły, ceramika, liny i tkaniny są na tym etapie gotowymi towarami handlowymi, bez zmian budownictwa; NPC nie wykonują nowych receptur i nie mają jeszcze nowych potrzeb.
+- Wszystkie wartości są prototypowe, czas liczony w sekundach symulacji, nie w czasie rzeczywistym przy wyłączonej grze. Testowy snapshot craft-survival-test r1 pozostaje w katalogu z niezależnym zapisem solo; nie importujemy jego zapisu do stabilnej gry. Starsze stabilne zapisy są migrowane, istniejące zapasy pozostają. W panelu Postać (K) są picie, jedzenie, specjalizacja i sprzedaż; na HUD widać nawodnienie. Wyroby nadal są towarami, nie materiałami budowlanymi.

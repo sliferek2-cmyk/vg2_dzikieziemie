@@ -21,7 +21,11 @@ Zacznij od suchych gałęzi i otoczaków. W panelu Wyprawa wykonaj narzędzia.
 Grafika Three.js i dłonie WebXR są dołączone na licencjach MIT.
 Tekstury CC0 z Poly Haven. Licencje Electron i Chromium są w katalogu gry.
 
-Aktualizacje 0.10.1
+Rzemiosło i potrzeby postaci: K — panel Postać, picie, jedzenie, specjalizacje.
+F przy stole kamieniarza, stole drwala, piecu i stole żywności otwiera receptury.
+Żywność ma terminy przydatności w sekundach symulacji; konserwy wytrzymują dłużej.
+
+Aktualizacje 0.10.2
 Gra w tle sprawdza opublikowane zmiany na GitHubie (gałąź main).
 Nowa wersja włączy się po ponownym uruchomieniu. W menu możesz wyłączyć
 automatyczne pobieranie, sprawdzić zmiany lub wrócić do poprzedniej wersji.

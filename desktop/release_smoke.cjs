@@ -17,6 +17,8 @@ const snapshot=require('node:child_process').execFileSync('git',['show',mod.comm
 assert.equal(require('node:crypto').createHash('sha256').update(snapshot).digest('hex'),mod.sha256);
 const oldHasHUD=fs.readFileSync(path.join(base,'Dzikie_Ziemie_Native.html'),'utf8').includes('id="gamePanel"');
 const newHasHUD=fs.readFileSync(path.join(source,'Dzikie_Ziemie_Native.html'),'utf8').includes('id="gamePanel"');
+const oldHasCraft=fs.readFileSync(path.join(base,'Dzikie_Ziemie_Native.html'),'utf8').includes('const MOD_RECIPES=');
+const newHasCraft=fs.readFileSync(path.join(source,'Dzikie_Ziemie_Native.html'),'utf8').includes('const MOD_RECIPES=');
 const key=mod.id+'--'+mod.commit;
 const received=[];
 /** Supply the exact release and pinned snapshot bytes, without touching live main during tests. */
@@ -123,6 +125,20 @@ async function stablePage(){
    if(phase==='install')await run('me().pack.wood=9;save(true);true');
    assert.equal(await run('me().pack.wood'),9);
    if(phase==='updated')assert.equal(await run("typeof G.Processing.enqueue"),'function');
+   const hasCraft=phase==='updated'?newHasCraft:oldHasCraft;
+   if(phase==='updated'){
+    assert.equal(await run("!!G.Processing.MOD_RECIPES"),hasCraft);
+    if(newHasCraft){
+     assert.equal(await run('Object.keys(G.Processing.MOD_RECIPES).length'),19);
+     assert.ok(await run('me().thirst>90&&me().thirst<=100'));
+     assert.equal(await run('me().practice.ceramics'),0);
+     assert.equal(await run('me().pack.brick_q1'),0);
+     await run("me().practice.ceramics=8;me().specialty='ceramics';me().pack.brick_q1=2;me().thirst=60;save(true);true");
+    }
+   }
+   if(phase==='restored'&&newHasCraft&&!oldHasCraft){
+    assert.equal(await run('me().pack.brick_q1'),2);assert.equal(await run('me().specialty'),'ceramics');
+   }
    const hasHUD=phase==='updated'?newHasHUD:oldHasHUD;
    assert.equal(await run("!!document.getElementById('gamePanel')"),hasHUD);
    if(hasHUD){
