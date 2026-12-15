@@ -42,7 +42,7 @@ function gain(a,name,amount=3){a.skills[name]=(a.skills[name]||0)+amount;a.xp+=a
 /** Add a message to the bounded shared event history. */
 function log(s,text){s.events.unshift({time:s.time,text});s.events.length=Math.min(18,s.events.length);}
 /** Create a skill-capable actor. */
-function actor(id,name,x,y,npc=false){return {id,name,x,y,xp:0,skills:{gather:0,mine:0,farm:0,craft:0,build:0,herd:0},talents:{},tools:Object.keys(TOOLS),equipped:'axe',bucket:0,hunger:100,energy:100,path:[],task:null,carry:null,npc,priorities:{gather:2,mine:3,farm:1,herd:2,craft:3},status:'Odpoczywa',lastError:''};}
+function actor(id,name,x,y,npc=false){return {id,name,x,y,gear:0,lift:0,vy:0,bend:0,crouching:false,xp:0,skills:{gather:0,mine:0,farm:0,craft:0,build:0,herd:0},talents:{},tools:Object.keys(TOOLS),equipped:'axe',bucket:0,hunger:100,energy:100,path:[],task:null,carry:null,npc,priorities:{gather:2,mine:3,farm:1,herd:2,craft:3},status:'Odpoczywa',lastError:''};}
 /** Create the shared world with a clearing, starter supplies, and varied resources. */
 function createWorld(){const s={version:4,treeRevision:0,time:0,weather:'sun',weatherIndex:0,cells:{},stock:{wood:42,bark:0,stick:0,leaf:0,stone:24,fiber:14,seed:12,food:32,egg:0,coin:25,tool:0,clay:0},grain:[0,0,0,0],players:{},npcs:{},orders:0,events:[],nextNpc:3};
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(water(x,y)||Math.hypot(x-17,y-13)<4.4)continue;const b=biome(x,y),r=hash(x,y,1);const tree=b==='desert'?.055:b==='forest'?.18:.26;const rock=b==='desert'?.12:.07; if(r<tree)editCell(s,x,y).node={type:'tree',amount:3,regen:0};else if(r<tree+rock)editCell(s,x,y).node={type:'rock',amount:3,regen:0};else if(r<tree+rock+.08)editCell(s,x,y).node={type:'bush',amount:2,regen:0};}
@@ -51,12 +51,15 @@ function createWorld(){const s={version:4,treeRevision:0,time:0,weather:'sun',we
  editCell(s,20,11).structure='pen';editCell(s,20,11).pen={feed:65,progress:.25,eggs:0};editCell(s,18,11).structure='workshop';
  s.npcs.n1=actor('n1','Mira',16,13,true);s.npcs.n1.skills.farm=35;s.npcs.n1.priorities={gather:3,mine:4,farm:1,herd:2,craft:3};
  s.npcs.n2=actor('n2','Borin',18,14,true);s.npcs.n2.skills.gather=35;s.npcs.n2.priorities={gather:1,mine:2,farm:3,herd:3,craft:4};
- editCell(s,22,17).wanderer=true;
+ for(const [x,y] of [[22,17],[7,8],[28,14],[12,21]]){
+   const spot=editCell(s,x,y);
+   if(!spot.node&&!spot.structure)spot.wanderer=true;
+ }
  // A small demonstration shed and reachable resource nodes frame the clearing.
  for(const x of [14,15]){const e=editCell(s,x,10);e.floor=true;e.roof=true;e.structure=x===14?'wall':'door';e.rot=0;}
  editCell(s,18,9).node={type:'tree',amount:TREE.hits,regen:0};editCell(s,13,14).node={type:'tree',amount:3,regen:0};editCell(s,21,15).node={type:'rock',amount:3,regen:0};log(s,'Założono obóz. Mira i Borin są gotowi do pracy.');return s;}
 /** Join the shared world; a reconnect preserves the original actor. */
-function join(s,id,name='Wędrowiec'){if(!s.players[id]){if(Object.keys(s.players).length>=10)return null;const p=actor(id,String(name).slice(0,22),START.x,START.y);s.players[id]=p;log(s,`${p.name} dołącza do osady.`);}return s.players[id];}
+function join(s,id,name='Wędrowiec',look){if(!s.players[id]){if(Object.keys(s.players).length>=10)return null;const p=actor(id,String(name).slice(0,22),START.x,START.y);p.look=appearance(look);s.players[id]=p;log(s,`${p.name} dołącza do osady.`);}return s.players[id];}
 /** Check that all requested stock is available. */
 function afford(s,cost){return Object.entries(cost).every(([k,v])=>(s.stock[k]||0)>=v);}
 /** Apply an atomic resource transaction. */
@@ -66,7 +69,7 @@ function walkable(s,x,y){if(!inside(x,y)||water(x,y))return false;const c=cell(s
 /** Compute a shortest orthogonal path, optionally to an adjacent tile. */
 function pathfind(s,from,tx,ty,near=false){if(!inside(tx,ty))return null;const sx=clamp(Math.round(from.x),0,W-1),sy=clamp(Math.round(from.y),0,H-1);const done=(x,y)=>near?Math.abs(x-tx)+Math.abs(y-ty)<=1:x===tx&&y===ty;if(done(sx,sy))return [];const q=[[sx,sy]],seen=new Map([[key(sx,sy),null]]);let end=null;for(let i=0;i<q.length;i++){const [x,y]=q[i];for(const [dx,dy] of [[1,0],[0,1],[-1,0],[0,-1]]){const nx=x+dx,ny=y+dy,k=key(nx,ny);if(seen.has(k)||!walkable(s,nx,ny))continue;seen.set(k,[x,y]);if(done(nx,ny)){end=[nx,ny];break;}q.push([nx,ny]);}if(end)break;}if(!end)return null;const path=[];while(end&&!(end[0]===sx&&end[1]===sy)){path.unshift({x:end[0],y:end[1]});end=seen.get(key(...end));}return path;}
 /** Move an actor along its current path using continuous positions. */
-function advance(s,a,dt){if(!a.path.length)return;const t=a.path[0];if(!walkable(s,t.x,t.y)){a.path=[];if(a.npc)a.task=null;else a.pending=null;return;}const d=dist(a,t),step=dt*(a.npc?2.45:4.7);if(d<=step){a.x=t.x;a.y=t.y;a.path.shift();}else{a.x+=(t.x-a.x)/d*step;a.y+=(t.y-a.y)/d*step;}}
+function advance(s,a,dt){if(!a.path.length)return;const t=a.path[0];if(!walkable(s,t.x,t.y)){a.path=[];if(a.npc)a.task=null;else a.pending=null;return;}const d=dist(a,t),step=dt*(a.npc?2.45:a.crouching?1.95:4.7);if(d<=step){a.x=t.x;a.y=t.y;a.path.shift();}else{a.x+=(t.x-a.x)/d*step;a.y+=(t.y-a.y)/d*step;}}
 /** Schedule a move without performing its future work prematurely. */
 function route(s,a,x,y,near){const p=pathfind(s,a,x,y,near);if(p===null)return false;const anchor={x:Math.round(a.x),y:Math.round(a.y)};if(dist(a,anchor)>.001&&walkable(s,anchor.x,anchor.y))p.unshift(anchor);a.path=p;return true;}
 /** Create a crop with local soil and moisture. */
@@ -80,7 +83,7 @@ function harvestResult(c,a){const q=clamp((c.weight?c.sum/c.weight:0)*.82+skill(
 /** Deposit a physical cargo into the settlement's stock. */
 function deposit(s,p){if(!p)return;if(p.items){for(const [kind,amount] of Object.entries(p.items))s.stock[kind]=(s.stock[kind]||0)+amount;return;}if(p.kind==='grain')s.grain[p.grade]+=p.amount;else s.stock[p.kind]=(s.stock[p.kind]||0)+p.amount;}
 /** Gather finite resources and schedule their regrowth. */
-function gather(s,a,c){if(!c.node||c.node.type!=='bush'||c.node.amount<=0)return null;const n=c.node;n.amount--;if(!n.amount)n.regen=s.time+32;gain(a,'gather',4);return {kind:'fiber',amount:3+Math.floor(skill(a,'gather')/35)};}
+function gather(s,a,c){if(!c.node||c.node.type!=='bush'||c.node.amount<=0)return null;const n=c.node;n.amount--;if(!n.amount)n.regen=s.time+32;gain(a,'gather',4);return {kind:'fiber',amount:3+Number(!!a.talents.gather)+Math.floor(skill(a,'gather')/35)};}
 /** Derive a tree's lifecycle, including compatibility with older saves. */
 function treeStage(n){return n?.type==='tree'?(n.stage||(n.amount>0?'standing':'stump')):null;}
 /** True while a tree or its uncollected materials occupy the origin tile. */
@@ -123,17 +126,22 @@ function advanceRockFragment(f,dt){if(f.rest)return;let left=dt;while(left>1e-8&
 /** Hit rock without granting inventory; the last hit releases physical fragments. */
 function strikeRock(s,a,x,y){const n=cell(s,x,y).node;if(rockStage(n)!=='solid')return 'Kilof wymaga całej skały; odłamki zbierz rękami (F).';if(!a.tools?.includes('pick'))return 'Brak kilofa.';if(a.swing?.end>s.time)return 'Poczekaj na zakończenie uderzenia.';markSwing(s,a,x,y,'pick');gain(a,'mine',4);n.amount=Math.max(0,n.amount-1);if(n.amount===0){n.stage='breaking';n.fragments=makeRockFragments(x,y);log(s,`${a.name}: skała rozpada się na odłamki.`);}else log(s,`${a.name}: skała pęka (${ROCK.hits-n.amount}/${ROCK.hits}).`);touchTree(s);return '';}
 /** Atomically collect settled debris; a second player cannot collect it again. */
-function takeRockLoot(s,a,c){const n=c.node;if(rockStage(n)!=='rubble')return null;const amount=n.fragments.length;n.fragments=[];n.stage='depleted';n.regen=s.time+ROCK.regrowSeconds;gain(a,'mine',2);touchTree(s);return {kind:'stone',amount};}
+function takeRockLoot(s,a,c){const n=c.node;if(rockStage(n)!=='rubble')return null;const amount=n.fragments.length+Number(!!a.talents.mine);n.fragments=[];n.stage='depleted';n.regen=s.time+ROCK.regrowSeconds;gain(a,'mine',2);touchTree(s);return {kind:'stone',amount};}
 /** Keep fragment motion authoritative and regenerate the site only after collection. */
 function updateRock(s,c,x,y,dt){const n=c.node,stage=rockStage(n);if(stage==='breaking'){for(const f of n.fragments)advanceRockFragment(f,dt);if(n.fragments.every(f=>f.rest)){n.stage='rubble';touchTree(s);}}else if(stage==='depleted'&&n.regen<=s.time&&!c.structure&&!c.floor&&!c.roof){c.node={type:'rock',amount:ROCK.hits,regen:0};touchTree(s);}}
 /** The visual sun and HUD use exactly the same 48-minute day clock. */
 function dayHour(s){return ((7+(s.dayOffset||0)+s.time*24/DAY_SECONDS)%24+24)%24;}
 /** Preserve old inventories and initialise the new schema when loading a previous world. */
-function upgradeWorld(s){if((s.version||0)<4)s.dayOffset=((s.time/10-s.time*24/DAY_SECONDS)%24+24)%24;for(const a of Object.values(s.players||{}))if(!Object.hasOwn(a,'equipped'))a.equipped='axe';for(const k of ['bark','stick','leaf'])s.stock[k]=s.stock[k]||0;for(const [k,c] of Object.entries(s.cells)){if(c.node?.type==='tree'){const [x,y]=k.split(',').map(Number);migrateTree(s,x,y,c.node);}}s.version=4;s.treeRevision=s.treeRevision||0;return s;}
+function upgradeWorld(s){
+ for(const a of Object.values(s.players||{})){
+  a.look=appearance(a.look);
+  a.gear??=0;a.lift??=0;a.vy??=0;a.bend??=0;a.crouching??=false;
+ }
+ if((s.version||0)<4)s.dayOffset=((s.time/10-s.time*24/DAY_SECONDS)%24+24)%24;for(const a of Object.values(s.players||{}))if(!Object.hasOwn(a,'equipped'))a.equipped='axe';for(const k of ['bark','stick','leaf'])s.stock[k]=s.stock[k]||0;for(const [k,c] of Object.entries(s.cells)){if(c.node?.type==='tree'){const [x,y]=k.split(',').map(Number);migrateTree(s,x,y,c.node);}}s.version=4;s.treeRevision=s.treeRevision||0;return s;}
 /** Validate and place a single modular construction component. */
 function build(s,a,x,y,id,rot=0){const def=Object.hasOwn(BUILD,id)?BUILD[id]:null;if(!def||!inside(x,y)||water(x,y))return 'Nie można budować w tym miejscu.';const c=cell(s,x,y);if(level(a.xp)<def.level)return `Wymagany poziom ${def.level}.`;if(c.node?.amount||treeOccupied(c)||rockOccupied(c)||c.wanderer)return 'Najpierw usuń przeszkodę.';if(c[def.layer])return 'To miejsce jest już zajęte.';if(id==='roof'&&!c.floor&&!c.structure)return 'Dach wymaga elementu podparcia.';if(def.solid&&[...Object.values(s.players),...Object.values(s.npcs)].some(p=>dist(p,{x,y})<.65))return 'Ktoś stoi w miejscu budowy.';if(!spend(s,def.cost))return 'Brak surowców.';const e=editCell(s,x,y);e[def.layer]=def.layer==='structure'?id:true;if(def.layer==='structure')e.rot=rot%2;if(id==='pen')e.pen={feed:55,progress:0,eggs:0};gain(a,'build',5);log(s,`${a.name}: ${def.name} — zbudowano.`);return '';}
 /** Remove the topmost built layer and refund part of its material cost. */
-function demolish(s,a,x,y){const c=cell(s,x,y);const id=c.roof?'roof':c.structure|| (c.floor?'floor':null);if(!id)return 'Brak konstrukcji.';const d=BUILD[id];delete c[d.layer];if(d.layer==='structure'){delete c.crop;delete c.pen;delete c.rot;delete c.soilBonus;}for(const [k,v] of Object.entries(d.cost))s.stock[k]+=Math.floor(v/2);log(s,`${a.name}: rozebrano ${d.name.toLowerCase()}.`);return '';}
+function demolish(s,a,x,y){const c=cell(s,x,y);const id=c.roof?'roof':c.structure|| (c.floor?'floor':null);if(!id)return 'Brak konstrukcji.';const d=BUILD[id];delete c[d.layer];if(d.layer==='structure'){delete c.crop;delete c.pen;delete c.rot;delete c.soilBonus;}for(const [k,v] of Object.entries(d.cost))s.stock[k]+=(a.talents.build?Math.ceil(v/2):Math.floor(v/2));log(s,`${a.name}: rozebrano ${d.name.toLowerCase()}.`);return '';}
 /** Plant a selected species in a prepared field. */
 function plant(s,a,c,x,y,type){if(c.structure!=='field'||c.crop)return 'Wybierz puste pole.';if(!Object.hasOwn(CROPS,type))return 'Nieznana roślina.';if(!spend(s,{seed:1}))return 'Brak nasion.';c.crop=makeCrop(type,x,y);c.crop.soil=clamp(c.crop.soil+(c.soilBonus||0),0,100);gain(a,'farm',3);return '';}
 /** Irrigate using water drawn from a nearby constructed well. */
@@ -159,7 +167,7 @@ function chooseTask(s,a){const reserved=new Set(Object.values(s.npcs).filter(n=>
  if(j==='craft'&&s.orders>0&&afford(s,{wood:3,stone:2})&&assign(s,a,'craft',find(c=>c.structure==='workshop'),2))return;}
  a.status='Czas wolny';if(hash(Math.floor(s.time),Number(a.id.slice(1))||1,4)>.6){const tx=START.x+Math.floor(hash(Math.floor(s.time),a.x|0,8)*7)-3,ty=START.y+Math.floor(hash(Math.floor(s.time),a.y|0,9)*7)-3;route(s,a,tx,ty,false);}}
 /** Complete one reserved NPC task; real stock changes happen here, not on assignment. */
-function finishTask(s,a){const t=a.task,c=cell(s,t.x,t.y);let cargo=null;switch(t.type){case'gather':case'section':chopTree(s,a,t.x,t.y);break;case'collectTree':cargo=takeTreeLoot(s,a,c);break;case'mine':strikeRock(s,a,t.x,t.y);break;case'collectRock':cargo=takeRockLoot(s,a,c);break;case'harvest':cargo=reap(s,a,c);break;case'plant':plant(s,a,c,t.x,t.y,biome(t.x,t.y)==='desert'?'date':biome(t.x,t.y)==='jungle'?'taro':'wheat');break;case'water':irrigate(s,a,c,t.x,t.y);break;case'feed':if(c.pen&&spend(s,{food:1})){c.pen.feed=clamp(c.pen.feed+50,0,100);gain(a,'herd',3);}break;case'eggs':if(c.pen?.eggs){cargo={kind:'egg',amount:c.pen.eggs};c.pen.eggs=0;gain(a,'herd',4);}break;case'craft':if(c.structure==='workshop'&&s.orders>0&&spend(s,{wood:3,stone:2})){s.orders--;cargo={kind:'tool',amount:1};gain(a,'craft',5);}break;case'deliver':if(c.structure==='storage'&&a.carry){deposit(s,a.carry);a.carry=null;}break;case'eat':if(c.structure==='storage'&&spend(s,{food:1}))a.hunger=100;break;case'rest':if(c.structure==='bed')a.energy=100;break;}if(cargo)a.carry=cargo;a.task=null;a.status='Wybiera zadanie';}
+function finishTask(s,a){const t=a.task,c=cell(s,t.x,t.y);let cargo=null;switch(t.type){case'gather':case'section':chopTree(s,a,t.x,t.y);break;case'collectTree':cargo=takeTreeLoot(s,a,c);break;case'mine':strikeRock(s,a,t.x,t.y);break;case'collectRock':cargo=takeRockLoot(s,a,c);break;case'harvest':cargo=reap(s,a,c);break;case'plant':plant(s,a,c,t.x,t.y,biome(t.x,t.y)==='desert'?'date':biome(t.x,t.y)==='jungle'?'taro':'wheat');break;case'water':irrigate(s,a,c,t.x,t.y);break;case'feed':if(c.pen&&spend(s,{food:1})){c.pen.feed=clamp(c.pen.feed+(a.talents.herd?60:50),0,100);gain(a,'herd',3);}break;case'eggs':if(c.pen?.eggs){cargo={kind:'egg',amount:c.pen.eggs};c.pen.eggs=0;gain(a,'herd',4);}break;case'craft':if(c.structure==='workshop'&&s.orders>0&&spend(s,{wood:3,stone:2})){s.orders--;cargo={kind:'tool',amount:1};gain(a,'craft',5);}break;case'deliver':if(c.structure==='storage'&&a.carry){deposit(s,a.carry);a.carry=null;}break;case'eat':if(c.structure==='storage'&&spend(s,{food:1}))a.hunger=100;break;case'rest':if(c.structure==='bed')a.energy=100;break;}if(cargo)a.carry=cargo;a.task=null;a.status='Wybiera zadanie';}
 /** Buy or sell against a quality-only price schedule. */
 function market(s,mode,grade){if(!Number.isInteger(grade)||grade<0||grade>3)return 'Niepoprawna jakość.';if(mode==='sell'){if(s.grain[grade]<1)return 'Brak plonów tej jakości.';s.grain[grade]--;s.stock.coin+=PRICES[grade];return '';}return 'Nieznana transakcja.';}
 /** Perform a tool-specific action; each successful action changes authoritative world state. */
@@ -196,14 +204,100 @@ function useTool(s,a,x,y,id){
  }
 }
 /** Execute an interaction after the player reaches the target tile. */
-function perform(s,a,cmd){const {x,y}=cmd,c=cell(s,x,y);switch(cmd.mode){case'tool':{const err=useTool(s,a,x,y,cmd.item);if(!err&&!['axe','pick'].includes(cmd.item))markSwing(s,a,x,y,cmd.item);return err;}case'build':return build(s,a,x,y,cmd.item,cmd.rot);case'demolish':return demolish(s,a,x,y);case'plant':return plant(s,a,c,x,y,cmd.item);case'water':return useTool(s,a,x,y,'bucket');case'interact':{let p;if(rockOccupied(c)){p=takeRockLoot(s,a,c);if(!p)return rockStage(c.node)==='breaking'?'Odłamki jeszcze spadają.':'Użyj kilofa, aby rozbić skałę.';deposit(s,p);log(s,`${a.name}: zebrano ${p.amount} kamienia.`);return '';}if(treeOccupied(c)){p=takeTreeLoot(s,a,c);if(!p)return treeStage(c.node)==='falling'?'Drzewo jeszcze upada.':'Użyj siekiery, aby pozyskać surowce.';deposit(s,p);log(s,`${a.name}: zebrano ${Object.entries(p.items).map(([k,v])=>v+' '+RES[k].toLowerCase()).join(', ')}.`);return '';}if(c.node?.amount>0){if(c.node.type==='tree'||c.node.type==='rock')return 'Użyj odpowiedniego narzędzia: siekiery lub kilofa.';p=gather(s,a,c);deposit(s,p);return '';}if(c.crop){p=reap(s,a,c);if(!p)return 'Roślina jeszcze rośnie.';deposit(s,p);log(s,`${a.name}: zbiory ${p.amount} (${QUAL[p.grade].toLowerCase()}).`);return '';}if(c.pen){if(c.pen.eggs){deposit(s,{kind:'egg',amount:c.pen.eggs});c.pen.eggs=0;gain(a,'herd',4);return '';}if(spend(s,{food:1})){c.pen.feed=clamp(c.pen.feed+50,0,100);gain(a,'herd',3);return '';}return 'Brak karmy.';}if(c.wanderer){if(Object.keys(s.npcs).length>=12)return 'Limit 12 mieszkańców w demo.';if(!spend(s,{food:4}))return 'Potrzebujesz 4 żywności, by przyjąć wędrowca.';delete c.wanderer;const id='n'+s.nextNpc++;s.npcs[id]=actor(id,'Eira '+(s.nextNpc-3),x,y,true);log(s,'Nowy mieszkaniec dołącza do osady.');return '';}if(c.structure==='workshop'){if(s.orders>=20)return 'Kolejka pełna.';s.orders++;return '';}return '';}default:return 'Nieznana czynność.';}}
+function perform(s,a,cmd){const {x,y}=cmd,c=cell(s,x,y);switch(cmd.mode){case'tool':{const err=useTool(s,a,x,y,cmd.item);if(!err&&!['axe','pick'].includes(cmd.item))markSwing(s,a,x,y,cmd.item);return err;}case'build':return build(s,a,x,y,cmd.item,cmd.rot);case'demolish':return demolish(s,a,x,y);case'plant':return plant(s,a,c,x,y,cmd.item);case'water':return useTool(s,a,x,y,'bucket');case'interact':{let p;if(rockOccupied(c)){p=takeRockLoot(s,a,c);if(!p)return rockStage(c.node)==='breaking'?'Odłamki jeszcze spadają.':'Użyj kilofa, aby rozbić skałę.';deposit(s,p);log(s,`${a.name}: zebrano ${p.amount} kamienia.`);return '';}if(treeOccupied(c)){p=takeTreeLoot(s,a,c);if(!p)return treeStage(c.node)==='falling'?'Drzewo jeszcze upada.':'Użyj siekiery, aby pozyskać surowce.';deposit(s,p);log(s,`${a.name}: zebrano ${Object.entries(p.items).map(([k,v])=>v+' '+RES[k].toLowerCase()).join(', ')}.`);return '';}if(c.node?.amount>0){if(c.node.type==='tree'||c.node.type==='rock')return 'Użyj odpowiedniego narzędzia: siekiery lub kilofa.';p=gather(s,a,c);deposit(s,p);return '';}if(c.crop){p=reap(s,a,c);if(!p)return 'Roślina jeszcze rośnie.';deposit(s,p);log(s,`${a.name}: zbiory ${p.amount} (${QUAL[p.grade].toLowerCase()}).`);return '';}if(c.pen){if(c.pen.eggs){deposit(s,{kind:'egg',amount:c.pen.eggs});c.pen.eggs=0;gain(a,'herd',4);return '';}if(spend(s,{food:1})){c.pen.feed=clamp(c.pen.feed+(a.talents.herd?60:50),0,100);gain(a,'herd',3);return '';}return 'Brak karmy.';}if(c.wanderer)return enlist(s,c);if(c.structure==='workshop'){
+ if(s.orders>=20)return 'Kolejka pełna.';
+ s.orders++;return '';
+ }
+ return '';}default:return 'Nieznana czynność.';}}
+/** Make a personal workshop item only within reach of a station. */
+function craftNearby(s,a){
+ if(!targets(s,c=>c.structure==='workshop').some(t=>dist(a,t)<=1.05))return 'Podejdź do warsztatu.';
+ if(!spend(s,{wood:a.talents.craft?2:3,stone:2}))return 'Brak drewna lub kamienia.';
+ s.stock.tool++;gain(a,'craft',5);
+
+ log(s,a.name+' wykonuje narzędzie.');return '';
+}
 /** Validate commands at the authority boundary, including roles and resource amounts. */
-function command(s,id,cmd){const a=s.players[id];if(!a||!cmd||typeof cmd!=='object')return 'Brak gracza.';let error='';switch(cmd.type){case'move':case'act':{if(!inside(cmd.x,cmd.y))return 'Poza mapą.';const near=cmd.type==='act';if(near&&!['build','demolish','plant','water','interact','tool'].includes(cmd.mode))return 'Nieznana akcja.';if(!route(s,a,cmd.x,cmd.y,near))return 'Brak dostępnej drogi.';a.pending=near?{mode:cmd.mode,item:cmd.item,x:cmd.x,y:cmd.y,rot:cmd.rot===1?1:0}:null;break;}case'equip':if(cmd.tool!==null&&(!Object.hasOwn(TOOLS,cmd.tool)||!a.tools.includes(cmd.tool)))return 'Nieprawidłowe narzędzie.';a.equipped=cmd.tool;break;case'priority':{const n=s.npcs[cmd.npc];if(!n||!Object.hasOwn(JOBS,cmd.job)||!Number.isInteger(cmd.value)||cmd.value<0||cmd.value>4)return 'Nieprawidłowy priorytet.';n.priorities[cmd.job]=cmd.value;break;}case'talent':if(cmd.skill!=='farm'||skill(a,'farm')<15||a.talents.farm)return 'Talent dostępny od rolnictwa 15.';a.talents.farm=true;break;case'sell':error=market(s,'sell',cmd.grade);break;case'buy':if(cmd.item==='seed'){if(spend(s,{coin:3}))s.stock.seed+=3;else error='Brak monet.';}else if(cmd.item==='food'){if(spend(s,{coin:4}))s.stock.food+=4;else error='Brak monet.';}else error='Nieznany towar.';break;case'eat':if(spend(s,{food:1}))a.hunger=100;else error='Brak żywności.';break;case'order':if(s.orders<20)s.orders++;else error='Kolejka pełna.';break;default:error='Nieznane polecenie.';}a.lastError=error;return error;}
+function command(s,id,cmd){const a=s.players[id];if(!a||!cmd||typeof cmd!=='object')return 'Brak gracza.';let error='';switch(cmd.type){
+ case 'craftNearby':return craftNearby(s,a);
+ case 'gear':{
+  const next=(a.gear||0)+1;
+  if(next>3||level(a.xp)<next*2)return 'Zbyt niski poziom lub osiągnięto najwyższą jakość.';
+  if(!spend(s,{coin:next*8}))return 'Brak monet.';
+  a.gear=next;
+  return '';
+ }
+ case 'jump':
+  if(!a.crouching&&!a.lift&&!a.vy)a.vy=3.65;
+  break;
+ case 'crouch':
+  if(typeof cmd.active!=='boolean')return 'Nieprawidłowa pozycja.';
+  a.crouching=cmd.active;
+  break;
+ case 'move':case'act':{if(!inside(cmd.x,cmd.y))return 'Poza mapą.';const near=cmd.type==='act';if(near&&!['build','demolish','plant','water','interact','tool'].includes(cmd.mode))return 'Nieznana akcja.';if(!route(s,a,cmd.x,cmd.y,near))return 'Brak dostępnej drogi.';a.pending=near?{mode:cmd.mode,item:cmd.item,x:cmd.x,y:cmd.y,rot:cmd.rot===1?1:0}:null;break;}case'equip':if(cmd.tool!==null&&(!Object.hasOwn(TOOLS,cmd.tool)||!a.tools.includes(cmd.tool)))return 'Nieprawidłowe narzędzie.';a.equipped=cmd.tool;break;case'priority':{const n=s.npcs[cmd.npc];if(!n||!Object.hasOwn(JOBS,cmd.job)||!Number.isInteger(cmd.value)||cmd.value<0||cmd.value>4)return 'Nieprawidłowy priorytet.';n.priorities[cmd.job]=cmd.value;break;}case'talent':
+ if(!Object.hasOwn(PERKS,cmd.skill)||skill(a,cmd.skill)<15||a.talents[cmd.skill])return 'Wymagana biegłość 15 i nieaktywny talent.';
+ a.talents[cmd.skill]=true;break;case'sell':error=market(s,'sell',cmd.grade);break;case'buy':if(cmd.item==='seed'){if(spend(s,{coin:3}))s.stock.seed+=3;else error='Brak monet.';}else if(cmd.item==='food'){if(spend(s,{coin:4}))s.stock.food+=4;else error='Brak monet.';}else error='Nieznany towar.';break;case'eat':if(spend(s,{food:1}))a.hunger=100;else error='Brak żywności.';break;case'order':if(s.orders<20)s.orders++;else error='Kolejka pełna.';break;default:error='Nieznane polecenie.';}a.lastError=error;return error;}
 /** Advance the authoritative simulation by a bounded delta in seconds. */
-function tick(s,dt){dt=clamp(dt,0,.5);s.time+=dt;const wi=Math.floor(s.time/38);if(wi!==s.weatherIndex){s.weatherIndex=wi;s.weather=['sun','rain','cloud','heat'][wi%4];log(s,`Pogoda: ${WEATHER[s.weather].name.toLowerCase()}.`);}for(const [k,c] of Object.entries(s.cells)){const [x,y]=k.split(',').map(Number);if(c.node?.type==='tree')updateTree(s,c,x,y,dt);else if(c.node?.type==='rock')updateRock(s,c,x,y,dt);else if(c.node&&!c.node.amount&&c.node.regen<=s.time&&!c.structure&&!c.floor){c.node.amount=c.node.type==='bush'?2:3;}if(c.crop)grow(c.crop,BIOMES[biome(x,y)],WEATHER[s.weather],dt);if(c.pen){c.pen.feed=clamp(c.pen.feed-dt*.42,0,100);if(c.pen.feed>0&&c.pen.eggs<5){c.pen.progress+=dt/18;if(c.pen.progress>=1){c.pen.progress-=1;c.pen.eggs++;}}}}
- for(const a of Object.values(s.players)){a.hunger=clamp(a.hunger-dt*.035,0,100);advance(s,a,dt);if(!a.path.length&&a.pending){const p=a.pending;a.pending=null;if(Math.abs(a.x-p.x)+Math.abs(a.y-p.y)<=1.01)a.lastError=perform(s,a,p);}}
+function tick(s,dt){dt=clamp(dt,0,.5);s.time+=dt;const wi=Math.floor(s.time/38);if(wi!==s.weatherIndex){s.weatherIndex=wi;s.weather=['sun','rain','cloud','heat'][wi%4];log(s,`Pogoda: ${WEATHER[s.weather].name.toLowerCase()}.`);}for(const [k,c] of Object.entries(s.cells)){const [x,y]=k.split(',').map(Number);if(c.node?.type==='tree')updateTree(s,c,x,y,dt);else if(c.node?.type==='rock')updateRock(s,c,x,y,dt);else if(c.node&&!c.node.amount&&c.node.regen<=s.time&&!c.structure&&!c.floor){c.node.amount=c.node.type==='bush'?2:3;}if(c.wanderer&&c.trustUntil<=s.time)settle(s,c,x,y);if(c.crop)grow(c.crop,BIOMES[biome(x,y)],WEATHER[s.weather],dt);if(c.pen){c.pen.feed=clamp(c.pen.feed-dt*.42,0,100);if(c.pen.feed>0&&c.pen.eggs<5){c.pen.progress+=dt/18;if(c.pen.progress>=1){c.pen.progress-=1;c.pen.eggs++;}}}}
+ for(const a of Object.values(s.players)){updatePose(a,dt);a.hunger=clamp(a.hunger-dt*.035,0,100);advance(s,a,dt);if(!a.path.length&&a.pending){const p=a.pending;a.pending=null;if(Math.abs(a.x-p.x)+Math.abs(a.y-p.y)<=1.01)a.lastError=perform(s,a,p);}}
  for(const a of Object.values(s.npcs)){a.hunger=clamp(a.hunger-dt*.16,0,100);a.energy=clamp(a.energy-dt*(a.task?.type==='rest'?0:.22),0,100);advance(s,a,dt);if(a.path.length)continue;if(a.task){if(Math.abs(a.x-a.task.x)+Math.abs(a.y-a.task.y)>1.01){a.task=null;continue;}a.task.remaining-=dt;if(a.task.remaining<=0)finishTask(s,a);}else chooseTask(s,a);}}
 /** A compact time-of-day display; game starts at 07:00. */
 function clock(s){const m=Math.floor(dayHour(s)*60+1e-8)%1440;return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;}
-const api={W,H,START,RES,TREE,ROCK,DAY_SECONDS,dayHour,rockStage,rockOccupied,makeRockFragments,advanceRockFragment,strikeRock,takeRockLoot,updateRock,treeStage,treeOccupied,forestryTarget,touchTree,fallDirection,treeLength,treePose,treeLootOrigin,beginTreeFall,migrateTree,terrainHeight:P.terrainHeight,markSwing,chopTree,takeTreeLoot,updateTree,upgradeWorld,TOOLS,SKILLS,JOBS,BIOMES,WEATHER,CROPS,QUAL,PRICES,BUILD,clamp,key,hash,inside,biome,water,cell,editCell,dist,level,skill,gain,log,actor,createWorld,join,afford,spend,walkable,pathfind,advance,route,makeCrop,suitability,grow,harvestResult,deposit,gather,build,demolish,plant,irrigate,reap,targets,closest,assign,chooseTask,finishTask,market,useTool,perform,command,tick,clock};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Game=api;
+const LOOK={
+ skin:['f2c49c','d99b75','b87c57','92583b','693e2a','482d23'],
+ hair:['241b19','503427','8b4329','bd9459','ccbba3','545359'],
+ coat:['9b5137','3b695b','4b6582','947338','693f52','464c50'],
+ style:['Krótkie','Przedziałek','Kok','Wygolona głowa'],
+ face:['Owalna','Szeroka','Smukła'],
+ beard:['Bez zarostu','Wąsy','Broda']
+};
+const PERKS={
+ farm:'Nawadnianie · więcej wody z wiadra',
+ mine:'Kamieniarz · +1 kamień',
+ gather:'Zielarz · +1 włókno',
+ herd:'Gospodarz · +10 karmy',
+ build:'Odzysk · zwrot zaokrąglony w górę',
+ craft:'Precyzja · zużywasz o 1 drewno mniej'
+};
+/** Validate palette indices from the network and legacy saves. */
+function appearance(raw){
+ const look={};
+ for(const [key,options] of Object.entries(LOOK)){
+  const value=raw?.[key];
+  look[key]=Number.isInteger(value)&&value>=0&&value<options.length?value:0;
+ }
+ return look;
+}
+/** Integrate one airborne trajectory and ease the crouch over 200 ms. */
+function updatePose(a,dt){
+ const h=(a.lift||0)+(a.vy||0)*dt-4.9*dt*dt;
+ a.lift=Math.max(0,h);
+ a.vy=h>0?a.vy-9.8*dt:0;
+ const target=a.crouching&&!a.lift?1:0;
+ a.bend=(a.bend||0)+clamp(target-(a.bend||0),-dt*5,dt*5);
+}
+/** Reserve food once while several players can target the same wanderer. */
+function enlist(s,c){
+ if(Object.keys(s.npcs).length>=12)return 'Limit 12 mieszkańców.';
+ if(c.trustUntil)return 'Trwa oswajanie wędrowca.';
+ if(!spend(s,{food:4}))return 'Potrzeba 4 żywności.';
+ c.trustUntil=s.time+4;
+ log(s,'Schwytano wędrowca. Po posiłku dołączy do osady.');
+ return '';
+}
+/** Finalize the recruitment on the authoritative clock. */
+function settle(s,c,x,y){
+ delete c.trustUntil;
+ if(Object.keys(s.npcs).length>=12){s.stock.food+=4;return;}
+ delete c.wanderer;
+ const id='n'+s.nextNpc++;
+ const n=actor(id,'Eira '+(s.nextNpc-3),x,y,true);
+ const specialty=Object.keys(JOBS)[(s.nextNpc-4)%5];
+ n.skills[specialty]=16;
+ n.look=appearance({hair:s.nextNpc%6,skin:s.nextNpc%4,coat:s.nextNpc%6,style:2});
+ s.npcs[id]=n;
+ log(s,n.name+' dołącza do osady. Specjalność · '+JOBS[specialty]);
+}
+
+const api={LOOK,PERKS,appearance,W,H,START,RES,TREE,ROCK,DAY_SECONDS,dayHour,rockStage,rockOccupied,makeRockFragments,advanceRockFragment,strikeRock,takeRockLoot,updateRock,treeStage,treeOccupied,forestryTarget,touchTree,fallDirection,treeLength,treePose,treeLootOrigin,beginTreeFall,migrateTree,terrainHeight:P.terrainHeight,markSwing,chopTree,takeTreeLoot,updateTree,upgradeWorld,TOOLS,SKILLS,JOBS,BIOMES,WEATHER,CROPS,QUAL,PRICES,BUILD,clamp,key,hash,inside,biome,water,cell,editCell,dist,level,skill,gain,log,actor,createWorld,join,afford,spend,walkable,pathfind,advance,route,makeCrop,suitability,grow,harvestResult,deposit,gather,build,demolish,plant,irrigate,reap,targets,closest,assign,chooseTask,finishTask,market,useTool,perform,command,tick,clock};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Game=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

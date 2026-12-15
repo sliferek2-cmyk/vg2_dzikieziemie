@@ -3,6 +3,17 @@
 ## Uruchomienie
 Rozpakuj ZIP. Otwórz `Dzikie_Ziemie_Native.html` w Chrome lub Edge albo kliknij `Graj.bat` (Windows). Gra nie potrzebuje połączenia z internetem, npm ani gotowego silnika graficznego. Wybiera własny renderer WebGL 2, gdy przeglądarka go obsługuje, lub własny renderer CPU. Etykieta u góry ekranu pokazuje faktyczny tryb. Parametr `?cpu=1` wymusza CPU.
 
+## Kreator i ruch postaci
+
+Przed wejściem do świata ustaw imię, twarz, odcień skóry, fryzurę, kolor włosów, zarost i strój. Suwak obraca model. W trybie offline ponowne wejście wczytuje poprzedni wygląd i stan osady. W LAN serwer przesyła wybór wszystkim graczom.
+
+- Spacja uruchamia skok. Kolejny skok jest dostępny po lądowaniu. Kolizje i wyznaczanie trasy pozostają oparte na siatce terenu.
+- Q przełącza kucanie. Postać porusza się wolniej, ugina kolana i obniża kamerę. Wstań przed skokiem.
+- C zmienia kamerę. Widok z przodu pozwala obejrzeć postać w grze.
+- W zakładce Osada znajdziesz pozycje wędrowców. Wskaż jednego i naciśnij F. Schwytanie i oswojenie kosztuje 4 żywności i trwa 4 sekundy. Każdy przyjęty mieszkaniec może wykonywać wszystkie pięć zawodów. Liczba 1 oznacza najwyższy priorytet, a 0 wyłącza pracę.
+- W zakładce Postać rozwijaj sześć talentów od biegłości 15. Przy warsztacie możesz samodzielnie wytwarzać narzędzia. F przy warsztacie zleca produkcję mieszkańcom.
+- Poziomy 2, 4 i 6 odblokowują kolejne jakości uzbrojenia do kupienia za monety. Na tym etapie jest to parametr wyposażenia w karcie postaci. Demo nie zawiera walki.
+
 ## Nowości w wersji 0.7
 - Trzy kamery: pierwszoosobowa (FPP, domyślna), z przodu i zza pleców (TPP). Przełączanie klawiszem C lub przyciskami. W FPP celowanie centralnym celownikiem, obrót i pochylenie kamery PPM + przeciągnięcie; WASD względem kierunku widoku.
 - Rozbudowane proceduralne modele postaci, twarzy, odzieży, dłoni i sześciu narzędzi; narzędzie jest widoczne w rękach i animowane. W LAN wybór wyposażenia jest częścią stanu gracza.

@@ -66,19 +66,43 @@ class NativeChunks{
 function nativeVisible(mesh,cam){if(!mesh.center)return true;const d=V.sub(mesh.center,cam.eye),f=V.dot(d,cam.forward),r=mesh.radius;if(f < -r||f>85+r)return false;const hor=Math.abs(V.dot(d,cam.right)),vert=Math.abs(V.dot(d,cam.up));return hor*cam.lens[0] <= f+r*Math.hypot(1,cam.lens[0])&&vert*cam.lens[1] <= f+r*Math.hypot(1,cam.lens[1]);}
 /** More rounded, articulated human proportions and separate leather and cloth surfaces. */
 function nativeHuman(m,a,angle,time,tool,player=false){
- const x=a.x,z=a.y,y=height(x,z),moving=a.path?.length>0,step=moving?Math.sin(time*10)*.13:0,coat=player?rgb('746048'):a.name==='Mira'?rgb('93684a'):rgb('64774d'),skin=rgb('be9576'),pants=rgb('4e493d'),leather=rgb('453326'),hair=rgb('3e2d24'),metal=rgb('a69d87');
+ const look=G.appearance(a.look),bend=a.bend||0,air=Math.min(1,(a.lift||0)*4);
+ const x=a.x,z=a.y,y=height(x,z)+(a.lift||0)-.225*bend,moving=a.path?.length>0,step=moving?Math.sin(time*10)*.13:0,coat=a.look?rgb(G.LOOK.coat[look.coat]):player?rgb('746048'):a.name==='Mira'?rgb('93684a'):rgb('64774d'),skin=a.look?rgb(G.LOOK.skin[look.skin]):rgb('be9576'),pants=rgb('4e493d'),leather=rgb('453326'),hair=a.look?rgb(G.LOOK.hair[look.hair]):rgb('3e2d24'),metal=rgb('a69d87');
  const p=(xx,yy,zz)=>[x+xx*Math.cos(angle)+zz*Math.sin(angle),y+yy,z-xx*Math.sin(angle)+zz*Math.cos(angle)];
  const rod=(a,b,r1,r2,c,n=10)=>m.rod(p(...a),p(...b),r1,r2,c,n),blob=(a,rx,ry,rz,c,n=14,r=8,seed=5)=>m.blob(...p(...a),rx,ry,rz,c,n,r,seed),box=(a,w,h,d,c)=>m.box(...p(...a),w,h,d,c,angle);
  m.material=6;
  // Shins, articulated knees, broad thighs, boots with sole and wrap detail.
- for(const i of [-1,1]){const k=i*step;rod([i*.066,.43,0],[i*.075,.235,k*.65],.063,.045,pants);rod([i*.075,.235,k*.65],[i*.080,.095,k],.045,.037,pants);blob([i*.080,.064,k+.033],.049,.057,.079,leather,14,7,i+10);box([i*.080,.018,k+.033],.100,.021,.154,rgb('292720'));for(let j=0;j<3;j++)rod([i*.08,.105+j*.019,k],[i*.08,.112+j*.019,k],.046,.046,rgb('796348'),10);}
+ for(const i of [-1,1]){
+  const k=i*step*(1-bend*.6)-.08*air;
+  const foot=.225*bend+.06*air;
+  const knee=[i*.075,.235+foot*.5,k*.65+.16*bend+.14*air];
+  rod([i*.066,.43,0],knee,.063,.045,pants);
+  rod(knee,[i*.08,.095+foot,k],.045,.037,pants);
+  blob([i*.080,.064+foot,k+.033],.049,.057,.079,leather,14,7,i+10);
+  box([i*.080,.018+foot,k+.033],.100,.021,.154,rgb('292720'));
+  for(let j=0;j<3;j++)rod([i*.08,.105+foot+j*.019,k],[i*.08,.112+foot+j*.019,k],.046,.046,rgb('796348'),10);
+ }
  // Tunic silhouette, layered leather vest, seams, waist belt and buckle.
- blob([0,.558,0],.133,.203,.094,coat,16,10);blob([0,.623,.014],.141,.128,.088,shade(coat,.93),16,7);rod([-.116,.675,.063],[-.045,.445,.087],.019,.015,leather);rod([.116,.675,.063],[.045,.445,.087],.019,.015,leather);box([0,.438,0],.268,.053,.183,leather);box([0,.437,.100],.064,.043,.017,metal);box([0,.437,.110],.037,.024,.008,leather);for(let i=-1;i<=1;i++)box([i*.042,.475,.09],.006,.032,.009,shade(coat,.68));
+ blob([0,.558,0],.133,.203,.094,coat,16,10);blob([0,.623,.014],.141,.128,.088,shade(coat,.93),16,7);
+ for(const side of [-1,1])blob([side*.107,.655,0],.066,.062,.066,coat,12,6);
+ blob([0,.716,0],.084,.034,.072,leather,16,6);
+ rod([-.116,.675,.063],[-.045,.445,.087],.019,.015,leather);rod([.116,.675,.063],[.045,.445,.087],.019,.015,leather);box([0,.438,0],.268,.053,.183,leather);box([0,.437,.100],.064,.043,.017,metal);box([0,.437,.110],.037,.024,.008,leather);for(let i=-1;i<=1;i++)box([i*.042,.475,.09],.006,.032,.009,shade(coat,.68));
  // Scale the head independently toward adult proportions, retaining a natural eye line.
- const headPoint=(a)=>[a[0]*.74,.855+(a[1]-.817)*.74,a[2]*.74],hb=(a,rx,ry,rz,c,n=14,r=8,seed=5)=>blob(headPoint(a),rx*.74,ry*.74,rz*.74,c,n,r,seed),hr=(a,b,r1,r2,c,n=10)=>rod(headPoint(a),headPoint(b),r1*.74,r2*.74,c,n);
+ const width=[1,1.12,.91][look.face];
+ const headPoint=(a)=>[a[0]*.74*width,.855+(a[1]-.817)*.74,a[2]*.74],hb=(a,rx,ry,rz,c,n=14,r=8,seed=5)=>blob(headPoint(a),rx*.74*width,ry*.74,rz*.74,c,n,r,seed),hr=(a,b,r1,r2,c,n=10)=>rod(headPoint(a),headPoint(b),r1*.74,r2*.74,c,n);
  m.material=9;rod([0,.681,0],[0,.80,0],.047,.042,skin);hb([0,.817,0],.086,.111,.080,skin,22,14);hb([0,.775,.014],.069,.055,.069,shade(skin,.97),18,10);
- for(const i of [-1,1]){hb([i*.082,.821,-.004],.014,.025,.016,shade(skin,.94),12,7);hb([i*.036,.823,.067],.024,.022,.014,shade(skin,1.02),12,8);hb([i*.031,.841,.074],.016,.0075,.007,rgb('d8cbb5'),14,7);hb([i*.031,.841,.080],.006,.006,.003,rgb('4b5548'),10,6);hr([i*.014,.852,.075],[i*.047,.851,.070],.0045,.003,hair,8);}
- hb([0,.825,.083],.012,.025,.022,shade(skin,1.025),15,9);hr([-.022,.789,.073],[.022,.789,.073],.0035,.003,rgb('895d4d'),8);m.material=6;hb([0,.883,-.016],.088,.054,.084,hair,22,12);for(let i=-3;i<=3;i++)hr([i*.022,.908,-.04],[i*.024,.855,-.075],.009,.006,shade(hair,1.11),7);if(a.name==='Mira'){hb([0,.855,-.091],.042,.045,.040,hair,15,9);}else{hb([0,.768,.058],.062,.030,.028,hair,18,8);}
+ for(const i of [-1,1]){hb([i*.082,.821,-.004],.014,.025,.016,shade(skin,.94),12,7);hb([i*.036,.823,.054],.025,.018,.012,shade(skin,1.02),12,8);hb([i*.031,.841,.074],.016,.0075,.007,rgb('d8cbb5'),14,7);hb([i*.031,.841,.080],.006,.006,.003,rgb('4b5548'),10,6);hr([i*.014,.852,.075],[i*.047,.851,.070],.0045,.003,hair,8);}
+ hb([0,.825,.083],.012,.025,.022,shade(skin,1.025),15,9);hb([0,.785,.085],.023,.004,.004,rgb('884434'),16,6);m.material=6;
+ const style=a.look?look.style:(a.name==='Mira'?2:0);
+ if(style!==3){
+  hb([0,.889,-.016],.094,.06,.093,hair,22,12);
+  for(let i=-3;i<=3;i++)hr([i*.022,.908,-.04],[i*.024,.855,-.075],.009,.006,shade(hair,1.11),7);
+  if(style===1)hb([.027,.894,.046],.067,.035,.048,hair,16,8);
+  if(style===2)hb([0,.884,-.09],.048,.052,.045,hair,15,9);
+ }
+ const beard=a.look?look.beard:(a.name==='Mira'?0:2);
+ if(beard)hb([0,.797,.087],.032,.006,.008,hair);
+ if(beard===2)hb([0,.754,.049],.062,.032,.031,hair,18,8);
  // The grip and tool share the same wrist; a swing rotates around that joint.
  for(const i of [-1,1]){const active=i===1&&tool&&a.swingPhase!==undefined,raise=active?.18*Math.sin(Math.PI*a.swingPhase):0,forward=active?.23*Math.sin(Math.PI*a.swingPhase):0,swing=i===1&&tool?-.018:i*step;const elbow=[i*.19,.51+raise*.55,swing+forward*.55],hand=[i*.205,.37+raise,swing+.07+forward];m.material=6;rod([i*.126,.665,0],elbow,.052,.040,coat);m.material=9;rod(elbow,hand,.038,.028,skin);m.material=6;const wrist=V.add(V.mul(elbow,.26),V.mul(hand,.74));rod(wrist,hand,.038,.036,leather);for(let j=0;j<3;j++){const v=V.add(V.mul(wrist,1-j*.3),V.mul(hand,j*.3));rod(v,V.add(v,[0,-.007,.001]),.04,.04,rgb('8a7054'),8);}m.material=9;blob(hand,.034,.042,.032,skin,14,9);m.material=6;if(i===1&&tool){const handWorld=p(...hand),temp=new NativeMesh();nativeTool(temp,0,0,0,tool);const baseTilt=['shovel','hoe','rake'].includes(tool)?1.05:-.13,tilt=active?baseTilt-.52+1.9*a.swingPhase:baseTilt;appendBasis(m,temp,handWorld,[Math.cos(angle),0,-Math.sin(angle)],[Math.sin(angle)*Math.sin(tilt),Math.cos(tilt),Math.cos(angle)*Math.sin(tilt)],[Math.sin(angle)*Math.cos(tilt),-Math.sin(tilt),Math.cos(angle)*Math.cos(tilt)]);}}
  if(player){m.material=4;blob([0,.57,-.115],.113,.14,.08,rgb('705035'),14,8,9);rod([-.103,.67,-.173],[.099,.47,-.173],.015,.015,rgb('b09564'));}
@@ -99,7 +123,7 @@ function nativeTool(m,x,y,z,id){const tmp=new NativeMesh(),wood=rgb('86603b'),ir
  appendBasis(m,tmp,[x,y,z],[1,0,0],[0,1,0],[0,0,1]);m.material=0;
 }
 /** Camera-space 3D arms and visible equipped tool; no local head occlusion in first person. */
-function nativeViewModel(cam,a,tool,time,s){const local=new NativeMesh(),world=new NativeMesh(),skin=rgb('be9576'),coat=rgb('746048'),leather=rgb('544032'),swing=a.swing&&s.time<a.swing.end?a.swing:null,held=swing?(swing.tool||'axe'):tool,bob=a.path?.length?Math.sin(time*9)*.018:0,phase=swing?Math.sin(Math.PI*G.clamp((s.time-swing.start)/(swing.end-swing.start),0,1)):0;const hand=[.24-.08*phase,(held==='bucket'?-.10:-.22)+.14*phase+bob,.64+.10*phase];local.material=6;
+function nativeViewModel(cam,a,tool,time,s){const local=new NativeMesh(),world=new NativeMesh(),skin=rgb(G.LOOK.skin[G.appearance(a.look).skin]),coat=rgb(G.LOOK.coat[G.appearance(a.look).coat]),leather=rgb('544032'),swing=a.swing&&s.time<a.swing.end?a.swing:null,held=swing?(swing.tool||'axe'):tool,bob=a.path?.length?Math.sin(time*9)*.018:0,phase=swing?Math.sin(Math.PI*G.clamp((s.time-swing.start)/(swing.end-swing.start),0,1)):0;const hand=[.24-.08*phase,(held==='bucket'?-.10:-.22)+.14*phase+bob,.64+.10*phase];local.material=6;
  // Arm lengths, cuff, separate thumb and curved fingers around the handle.
  local.rod([.51,-.47,.22],[.36,-.35+bob,.40],.087,.065,coat,14);local.material=9;local.rod([.36,-.35+bob,.40],hand,.058,.040,skin,18);local.material=6;local.rod([.30,-.29+bob,.48],[.27,-.255+bob,.56],.061,.049,leather,14);for(let i=0;i<3;i++){const t=i/3,p=[.30-.03*t,-.29+.035*t+bob,.48+.08*t];local.rod(p,V.add(p,[-.008,.006,.014]),.059-.008*t,.057-.008*t,rgb('907456'),10);}local.material=9;local.blob(...hand,.045,.058,.039,skin,20,12,7);for(let i=0;i<4;i++){const yy=hand[1]-.035+i*.021;local.blob(hand[0]-.028,yy,hand[2]+.025,.027,.015,.029,shade(skin,.94+i*.025),10,6,9+i);}local.blob(hand[0]+.034,hand[1]+.016,hand[2]+.027,.023,.042,.022,skin,12,7,5);
  if(held){const temp=new NativeMesh();nativeTool(temp,0,0,0,held);const a0=(['shovel','hoe','rake'].includes(held)?Math.PI-.25:-.22)+phase*.85,c=Math.cos(a0),q=Math.sin(a0);appendBasis(local,temp,hand,[c,q,0],[-q,c,0],[0,0,1]);}else{local.material=6;local.rod([-.46,-.46,.25],[-.23,-.27+bob,.55],.066,.042,coat,12);local.material=9;local.blob(-.23,-.25+bob,.58,.047,.061,.041,skin,12,8,8);}
@@ -111,7 +135,7 @@ function compileNative(mesh){return{a:new Float32Array(mesh.a),tags:new Uint8Arr
 /** Light changes continuously with the authoritative game clock. */
 function nativeLight(s){const hours=G.dayHour(s),alt=Math.sin((hours-6)*Math.PI/12),day=Math.min(1,Math.max(0,(alt+.10)/.60)),az=(hours-6)*Math.PI/12,dir=V.unit([-.8*Math.cos(az)-.25,Math.max(.26,alt),.62*Math.sin(az)+.45]),wet=s.weather==='rain'||s.weather==='cloud';return{dir,day,wet,ambient:(.14+.43*day)*(wet?.87:1),sun:(.04+.95*day)*(wet?.52:1),sky:wet?[.10+.45*day,.13+.48*day,.18+.44*day]:[.13+.55*day,.16+.57*day,.23+.53*day]};}
 /** Shared camera, projection, and picking follow the simulation's coordinate system. */
-function nativeCamera(a){const forward=[Math.sin(this.yaw),0,-Math.cos(this.yaw)],center=[a.x,height(a.x,a.y)+.65,a.y],mode=this.cameraMode||'third';let eye,look,fov=54;if(mode==='first'){const pitch=G.clamp(this.firstPitch??-.10,-1.15,1.15),f=[forward[0]*Math.cos(pitch),Math.sin(pitch),forward[2]*Math.cos(pitch)];eye=[a.x,height(a.x,a.y)+.85,a.y];look=V.add(eye,f);fov=70;}else if(mode==='front'){eye=V.add(V.add(center,V.mul(forward,this.distance*.60)),[0,.10+this.distance*this.pitch*.50,0]);look=V.add(center,[0,-.12,0]);fov=47;}else{eye=V.add(V.sub(center,V.mul(forward,this.distance)),[0,.73+this.distance*this.pitch,0]);look=V.add(center,V.add(V.mul(forward,2.1),[0,.22,0]));}eye[1]=Math.max(eye[1],height(eye[0],eye[2])+.22);const f=V.unit(V.sub(look,eye)),r=V.unit(V.cross(f,[0,1,0])),u=V.cross(r,f),lens=1/Math.tan(fov*Math.PI/360);this.cam={eye,forward:f,right:r,up:u,lens:[lens/(this.canvas.width/this.canvas.height),lens]};return this.cam;}
+function nativeCamera(a){const offset=(a.lift||0)-.225*(a.bend||0);const forward=[Math.sin(this.yaw),0,-Math.cos(this.yaw)],center=[a.x,height(a.x,a.y)+offset+.65,a.y],mode=this.cameraMode||'third';let eye,look,fov=54;if(mode==='first'){const pitch=G.clamp(this.firstPitch??-.10,-1.15,1.15),f=[forward[0]*Math.cos(pitch),Math.sin(pitch),forward[2]*Math.cos(pitch)];eye=[a.x,height(a.x,a.y)+offset+.85,a.y];look=V.add(eye,f);fov=70;}else if(mode==='front'){eye=V.add(V.add(center,V.mul(forward,this.distance*.60)),[0,.10+this.distance*this.pitch*.50,0]);look=V.add(center,[0,-.12,0]);fov=47;}else{eye=V.add(V.sub(center,V.mul(forward,this.distance)),[0,.73+this.distance*this.pitch,0]);look=V.add(center,V.add(V.mul(forward,2.1),[0,.22,0]));}eye[1]=Math.max(eye[1],height(eye[0],eye[2])+.22);const f=V.unit(V.sub(look,eye)),r=V.unit(V.cross(f,[0,1,0])),u=V.cross(r,f),lens=1/Math.tan(fov*Math.PI/360);this.cam={eye,forward:f,right:r,up:u,lens:[lens/(this.canvas.width/this.canvas.height),lens]};return this.cam;}
 /** Periodic two-dimensional noise texture, generated once from a deterministic seed. */
 function makeTexture(){const n=256,out=new Float32Array(n*n);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const a=G.hash(x,y,51),b=G.hash(x>>2,y>>2,52),c=G.hash(x>>4,y>>4,53);out[y*n+x]=.46*a+.34*b+.20*c;}return out;}
 const NATIVE_TEXTURE=makeTexture();

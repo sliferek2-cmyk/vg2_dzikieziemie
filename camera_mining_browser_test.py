@@ -19,6 +19,7 @@ def run():
         html = html.replace("!new URLSearchParams(location.search).has('cpu')", 'false', 1)
         page.set_content(html.replace('<head>', '<head>' + shim, 1), wait_until='domcontentloaded')
         page.wait_for_function('typeof view!=="undefined" && me()')
+        page.locator('#joinBtn').click()
         page.evaluate("state.time=600;state.weatherIndex=Math.floor(state.time/38);state.weather='sun';me().x=17;me().y=13;me().path=[];view.yaw=0;heading=Math.PI;view.dirty=true")
 
         def advance(seconds=0):

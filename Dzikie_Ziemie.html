@@ -2,7 +2,46 @@
 :root{color-scheme:dark;--ink:#f3e7d0;--muted:#b5b2a1;--line:#bca16b45;--gold:#e4bf7d;--panel:#17211ef2;--bg:#101917;font:14px system-ui,Segoe UI,sans-serif}*{box-sizing:border-box}body{margin:0;background:#111b18;color:var(--ink);height:100vh;overflow:hidden}button,select,input{font:inherit;color:inherit}button{border:1px solid var(--line);border-radius:5px;background:#344137;color:var(--ink);padding:8px 10px;cursor:pointer}button:hover,button.active{background:#62634a;border-color:var(--gold);color:#fff3d4}button:focus-visible,select:focus-visible{outline:2px solid var(--gold)}button:disabled{opacity:.42;cursor:default}#app{height:100vh;display:flex;flex-direction:column}header{background:#17211f;border-bottom:1px solid var(--line);padding:11px 20px;display:flex;gap:18px;align-items:center;min-height:70px;z-index:4}#brand{min-width:195px}#brand strong{font-family:Georgia,serif;font-size:25px;letter-spacing:1.6px;color:#edcf96;display:block;font-weight:600}small,.small{font-size:11px;color:var(--muted);letter-spacing:.5px}#resources{display:flex;align-items:center;flex:1;gap:9px;flex-wrap:wrap}.res{border-left:1px solid var(--line);padding-left:9px;min-width:60px}.res span{display:block;color:#a8ae9c;font-size:10px;text-transform:uppercase;letter-spacing:.6px}.res b{font-size:17px;font-weight:600;color:#f3e4bf}.headerBtns{display:flex;gap:6px}#play{flex:1;min-height:0;position:relative;display:flex}#view{flex:1;min-width:0;position:relative;overflow:hidden;background:linear-gradient(#8ea9ae 0%,#b4c3ba 38%,#e0d4ad 72%,#a7a885 100%)}#game{display:block;width:100%;height:100%;outline:0;cursor:crosshair}#shade{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 90px #10171065}#worldinfo{position:absolute;top:15px;left:17px;pointer-events:none;text-shadow:0 2px 6px #101915;padding:12px 15px;background:#14221cc0;border:1px solid #d5bd8b55;border-radius:6px;min-width:167px}#worldinfo .region{font:20px Georgia,serif;color:#f5dbad;margin-bottom:6px}#worldinfo .weather{font-size:12px;color:#d0d5c4}#compass{position:absolute;top:19px;left:50%;transform:translateX(-50%);background:#18221cb0;border:1px solid #cfb47d44;padding:5px 16px;letter-spacing:4px;color:#f7dca8;font-weight:600;border-radius:4px;pointer-events:none}#miniWrap{position:absolute;right:15px;top:15px;background:#18231be8;border:1px solid #c0a76e85;padding:5px;border-radius:5px;pointer-events:none}#mini{display:block;width:144px;height:104px}#miniWrap small{display:block;text-align:center;padding:4px 0 0;font-size:10px}#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}.tag{position:absolute;transform:translate(-50%,-100%);background:#16211ddd;padding:3px 7px;border-radius:3px;color:#e9dfc3;white-space:nowrap;font-size:11px;border:1px solid #d7bc8055;text-shadow:0 1px 3px #000}.tag i{display:block;font-style:normal;color:#a9c5a5;font-size:10px}.tag.target{border-color:var(--gold);color:#ffe0a2}.cross{position:absolute;left:50%;top:50%;width:13px;height:13px;transform:translate(-50%,-50%);pointer-events:none;opacity:.65}.cross:before,.cross:after{content:'';position:absolute;background:#fff2c8;box-shadow:0 0 3px #161d10}.cross:before{width:13px;height:1px;left:0;top:6px}.cross:after{width:1px;height:13px;top:0;left:6px}#status{position:absolute;bottom:15px;left:15px;max-width:48%;min-width:195px;background:#16221edc;border:1px solid var(--line);border-radius:5px;padding:10px 13px}#status strong{font-size:14px;color:#e2cda4}.bar{height:6px;background:#4a4b3b;border-radius:3px;overflow:hidden;margin:5px 0}.bar>i{display:block;background:#9ba978;height:100%}.bar.xp>i{background:#c9a36b}#notice{position:absolute;bottom:15px;right:15px;padding:12px 15px;background:#1a261fe8;border:1px solid var(--line);max-width:49%;border-radius:6px;color:#f6dfa9;text-shadow:0 1px 3px #111;min-height:46px;font-size:12px}#notice.error{border-color:#e6a492;color:#ffd2bc}#hint{position:absolute;bottom:108px;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;max-width:70%;color:#fff1cf;background:#1c261fc7;border-radius:4px;padding:7px 12px;font-size:12px;white-space:normal}aside{width:316px;flex-shrink:0;background:linear-gradient(#222d25,#18221e);border-left:1px solid #8e815353;display:flex;flex-direction:column;min-height:0}#tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:10px 9px;border-bottom:1px solid var(--line)}#tabs button{padding:9px 3px;font-size:12px}#side{overflow:auto;flex:1;padding:13px 15px;scrollbar-color:#746f50 #1c2721}h2{font:22px Georgia,serif;color:#e8c68b;margin:0 0 10px}h3{font-size:13px;color:#e9d2a7;letter-spacing:.3px;margin:12px 0 8px}p{line-height:1.45;margin:7px 0 12px}.muted{color:var(--muted);font-size:12px}.section{border:1px solid var(--line);border-radius:6px;padding:10px;margin-bottom:10px;background:#111d1859}.npcname{font:17px Georgia,serif;color:#f4dbae}.line{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0}.line select{background:#29392e;border:1px solid #756c4c;border-radius:4px;padding:4px 7px}.buildingList{display:grid;grid-template-columns:1fr 1fr;gap:6px}.buildingList button{text-align:left;min-height:49px}.buildingList small{display:block;letter-spacing:0;margin-top:3px}.plantBtns{display:flex;flex-wrap:wrap;gap:5px}.plantBtns button{font-size:12px}.skill{margin:8px 0}.skill .line{font-size:12px;padding:1px 0}#side .event{font-size:11px;line-height:1.4;color:#abb8a7;padding:6px 0;border-top:1px solid #c6c3921c}footer{min-height:112px;background:linear-gradient(#202b22,#111a16);border-top:1px solid var(--line);padding:8px 18px 10px;display:flex;align-items:center;gap:15px}#hotbar{display:flex;gap:7px;flex:1;justify-content:center;flex-wrap:wrap}#hotbar button{height:83px;min-width:76px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#1d2b24;border-color:#93845755}#hotbar button.active{background:#4b4d32;border-color:#e3bd78;box-shadow:0 0 16px #caa35430,inset 0 0 12px #c7a46d20}#hotbar button svg{width:43px;height:40px}#hotbar button .k{position:absolute;top:4px;left:6px;font-size:10px;color:#b5b6a4}#hotbar button span{font-size:11px;color:#e6d3ad}#toolinfo{min-width:170px;width:210px;color:#c5c6ad;font-size:12px}#toolinfo b{display:block;font:18px Georgia,serif;color:#e8c88e;margin-bottom:4px}#controls{font-size:11px;line-height:1.6;color:#b6b9a7;min-width:159px}kbd{background:#4a5140;border:1px solid #7f7e5f;border-radius:3px;color:#f4e3bf;padding:1px 3px;font-family:inherit;font-size:10px}.modal{position:fixed;inset:0;z-index:10;background:#09130caa;display:grid;place-items:center}.modal[hidden]{display:none}.dialog{width:min(500px,90vw);border:1px solid #ad9760;border-radius:9px;background:#1e2b23;padding:24px;box-shadow:0 14px 80px #0009}.dialog input{width:100%;padding:10px;background:#111a16;border:1px solid #ab9662;border-radius:5px;margin:8px 0}.dialog button{margin-top:8px}#rain{position:absolute;inset:0;pointer-events:none;opacity:0;background:repeating-linear-gradient(105deg,transparent 0px,transparent 24px,#cedbd638 25px,transparent 26px,transparent 43px);animation:rain .45s linear infinite}#rain.on{opacity:.5}@keyframes rain{to{background-position:30px 60px}}@media(max-width:1100px){aside{width:270px}#toolinfo{width:155px;min-width:120px}#controls{display:none}#hotbar button{min-width:64px}.res{min-width:45px}header{padding:9px 12px;gap:10px}#brand{min-width:160px}#brand strong{font-size:21px}}@media(max-width:780px){aside{display:none}header{min-height:55px;flex-wrap:wrap}#brand strong{font-size:19px}#resources{gap:4px}.res{min-width:38px;padding-left:4px}.res span{font-size:8px}.res b{font-size:12px}.headerBtns button{padding:5px}footer{padding:5px;gap:4px;min-height:82px}#hotbar{gap:3px}#hotbar button{min-width:46px;height:62px;padding:3px}#hotbar button svg{height:30px;width:30px}#hotbar button span{font-size:9px}#toolinfo{display:none}#miniWrap{display:none}#hint{bottom:95px}body.mobilePanel aside{display:flex;position:absolute;right:0;top:0;bottom:0;z-index:8;width:min(310px,90vw)}}
 #resources .res{min-width:49px;padding-left:6px}#tabs{flex-wrap:wrap}#tabs button{flex:1 1 17%;padding:8px 4px}#loading{position:absolute;inset:0;display:grid;place-items:center;z-index:12;background:#16251ee8;color:#f1d7a2;font:22px Georgia,serif;text-align:center;padding:24px}#loading[hidden],#backendNote[hidden]{display:none}#backendNote{position:absolute;left:50%;transform:translateX(-50%);top:56px;font:10px system-ui;letter-spacing:1px;color:#e4e6cc;background:#15241da8;border-radius:4px;padding:5px 9px;white-space:nowrap;pointer-events:none}#view{background:radial-gradient(ellipse at 30% 16%,#fdf0be85 0%,transparent 23%),linear-gradient(180deg,#749aaa 0%,#a4bac0 37%,#e0d9b4 76%,#97a58c 100%)}#shade{box-shadow:inset 0 0 95px #151c1644}#brand strong{letter-spacing:2.1px}#hotbar button{background:linear-gradient(135deg,#354037,#1d2921)}#notice{max-width:48%}
 #cameraModes{position:absolute;top:88px;left:50%;transform:translateX(-50%);z-index:5;display:flex;gap:4px;padding:4px;background:#17211ed9;border:1px solid #bca16b45;border-radius:7px;pointer-events:auto}#cameraModes button{font-size:11px;padding:5px 8px;white-space:nowrap}#cameraModes button.active{background:#a27c48;color:#171c18;border-color:#e4bf7d;font-weight:700}body:not(.firstPerson) .cross{opacity:.40}@media(max-width:780px){#cameraModes{top:79px}}
-</style></head><body><div id="app"><header><div id="brand"><strong>DZIKIE ZIEMIE</strong><small>WŁASNY SILNIK 3D · 0.7</small></div><div id="resources"></div><div class="headerBtns"><button id="panelBtn" title="Panel osady">Osada</button><button id="saveBtn">Zapisz</button><button id="helpBtn">Pomoc</button></div></header><main id="play"><section id="view"><canvas id="game" tabindex="0" aria-label="Trójwymiarowy świat gry"></canvas><div id="loading">Generowanie świata 3D…<br>Bez zewnętrznych bibliotek.</div><div id="backendNote" hidden></div><div id="shade"></div><div id="rain"></div><div id="labels"></div><div class="cross"></div><div id="worldinfo"></div><div id="compass">N</div><div id="cameraModes" aria-label="Widok kamery"><button data-camera="first" class="active" aria-pressed="true" title="Pierwsza osoba (C)">1. FPP</button><button data-camera="front" aria-pressed="false" title="Widok z przodu (C)">2. Przód</button><button data-camera="third" aria-pressed="false" title="Widok zza pleców (C)">3. TPP</button></div><div id="miniWrap"><canvas id="mini" width="144" height="104"></canvas><small>MAPA ŚWIATA</small></div><div id="hint"></div><div id="status"></div><div id="notice">Witaj w osadzie. Wybierz narzędzie i kliknij obiekt.</div></section><aside><nav id="tabs"><button data-tab="settle" class="active">Osada</button><button data-tab="build">Budowa</button><button data-tab="farm">Uprawy</button><button data-tab="player">Postać</button><button data-tab="forestry">Las</button></nav><div id="side"></div></aside></main><footer><div id="toolinfo"></div><div id="hotbar"></div><div id="controls"><div><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> Poruszanie</div><div><kbd>PPM</kbd> Obrót kamery</div><div><kbd>LPM</kbd> Użyj / wybierz cel</div><div><kbd>F</kbd> Interakcja · <kbd>R</kbd> Obrót</div></div></footer></div><div id="help" class="modal" hidden><div class="dialog"><h2>Jak grać</h2><p>C — przełącz trzy widoki: FPP, z przodu, zza pleców. W FPP celuj środkiem ekranu. WASD lub strzałki — ruch. Przytrzymaj prawy przycisk myszy i przeciągnij, aby obracać kamerę; kółko przybliża. LPM wybiera cel i wykonuje akcję, gracz podchodzi sam. F — zbierz plony, przyjmij wędrowca lub użyj stanowiska. 1–6 — narzędzia; 0/Esc — ręce. R — obrót elementu budowlanego.</p><p>Motyką przygotuj wolną ziemię, grabiami popraw glebę, posadź nasiona w zakładce Uprawy. Wiadro napełnij przy studni i podlewaj rośliny. Siekierą ścinaj drzewa, kilofem rozbijaj skały (3 uderzenia, potem poczekaj i zbierz odłamki F), łopatą kop glinę. Mieszkańcy pracują autonomicznie. Pełna doba trwa 48 minut rzeczywistej gry.</p><p class="muted">Prototyp proceduralny. Własny renderer 3D działa całkowicie offline. Wybiera WebGL 2 lub tryb CPU, bez dodatkowych bibliotek. Tryb LAN wymaga uruchomienia dołączonego serwera.</p><button id="closeHelp">Wróć do gry</button><button id="resetBtn">Nowy świat</button></div></div><div id="joinModal" class="modal" hidden><div class="dialog"><h2>Dołącz do świata</h2><p>Wspólny świat LAN · maksymalnie 10 graczy.</p><input id="name" maxlength="22" placeholder="Imię gracza"><button id="joinBtn">Dołącz</button><p id="joinError" class="muted"></p></div></div><script>/* Deterministic planar rigid-body tree physics; no third-party dependencies. */
+#joinModal{place-items:center;background:#0917108a;padding:20px}
+.studio{display:grid;grid-template-columns:1fr 1fr;width:min(940px,100%);background:#121f19f7;border:1px solid #e8dfbc35;box-shadow:0 20px 65px #060c0880}
+.portrait{position:relative;overflow:hidden;background:radial-gradient(ellipse at 48% 42%,#688172,#283e36 62%,#12251e);min-height:380px}
+#portrait{position:absolute;inset:0;height:100%;width:100%;object-fit:contain}
+.brand{position:absolute;top:17px;left:25px;font:32px Georgia;letter-spacing:-.05em}
+.rotate{position:absolute;bottom:0;left:0;right:0;display:grid;justify-items:center;gap:7px;background:linear-gradient(transparent,#071610dc);padding:38px 0 15px;font-size:12px}
+#rotate{width:55%;accent-color:var(--gold);cursor:grab}
+.choices{padding:clamp(20px,3vw,40px)}
+.choices h1{font:400 clamp(31px,3.8vw,48px) Georgia;margin:5px 0 18px;letter-spacing:-.04em}
+#options>div,.name{display:grid;grid-template-columns:32% auto;align-items:center;min-height:48px;color:#c5cec2;border-bottom:1px solid #e4d7ba21}
+#name,.choices select{font:inherit;background:#23332c;color:var(--ink);border:1px solid #c5d5c235;border-radius:4px;padding:7px 10px;width:100%;min-width:0}
+.swatches{display:flex;gap:clamp(5px,.8vw,10px)}
+.swatches button{padding:0;border:1px solid #fff3;width:clamp(22px,2.4vw,30px);aspect-ratio:1;border-radius:50%;background:var(--paint)}
+.swatches [aria-pressed=true]{outline:2px solid var(--gold);outline-offset:2px}
+.choices .actions{margin-top:22px}
+.choices .actions button{flex:auto;padding:12px 8px}
+#startInfo{color:#afbaae;letter-spacing:.06em}
+#roomInfo{min-height:0;margin:8px 0}
+#roomInfo:empty{margin:12px 0}
+@media(max-width:720px){.studio{grid-template-columns:1fr;max-width:440px}.portrait{min-height:290px;height:40vh}.choices{padding:20px}#joinModal{align-items:safe center;padding:8px}}
+#joinModal{overflow:auto;z-index:20;background:#0e1a15e8}
+.studio{margin:auto;border-radius:8px}
+.brand{font:600 19px Georgia;letter-spacing:2px;color:var(--gold);z-index:1}
+#joinBtn{margin-top:22px;width:100%;background:#dfbf83;color:#192419;padding:12px;font-weight:bold}
+#joinError:empty{margin:0}
+#poseInfo{display:block;color:#ecd1a3;font-size:12px;margin:6px 0}
+#worldMode{color:var(--muted)}
+</style></head><body><div id="app"><header><div id="brand"><strong>DZIKIE ZIEMIE</strong><small>WŁASNY SILNIK 3D · 0.7</small></div><div id="resources"></div><div class="headerBtns"><button id="panelBtn" title="Panel osady">Osada</button><button id="saveBtn">Zapisz</button><button id="helpBtn">Pomoc</button></div></header><main id="play"><section id="view"><canvas id="game" tabindex="0" aria-label="Trójwymiarowy świat gry"></canvas><div id="loading">Generowanie świata 3D…<br>Bez zewnętrznych bibliotek.</div><div id="backendNote" hidden></div><div id="shade"></div><div id="rain"></div><div id="labels"></div><div class="cross"></div><div id="worldinfo"><span id="poseInfo"></span></div><div id="compass">N</div><div id="cameraModes" aria-label="Widok kamery"><button data-camera="first" class="active" aria-pressed="true" title="Pierwsza osoba (C)">1. FPP</button><button data-camera="front" aria-pressed="false" title="Widok z przodu (C)">2. Przód</button><button data-camera="third" aria-pressed="false" title="Widok zza pleców (C)">3. TPP</button></div><div id="miniWrap"><canvas id="mini" width="144" height="104"></canvas><small>MAPA ŚWIATA</small></div><div id="hint"></div><div id="status"></div><div id="notice">Witaj w osadzie. Wybierz narzędzie i kliknij obiekt.</div></section><aside><nav id="tabs"><button data-tab="settle" class="active">Osada</button><button data-tab="build">Budowa</button><button data-tab="farm">Uprawy</button><button data-tab="player">Postać</button><button data-tab="forestry">Las</button></nav><div id="side"></div></aside></main><footer><div id="toolinfo"></div><div id="hotbar"></div><div id="controls"><div><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> Poruszanie</div><div><kbd>PPM</kbd> Obrót kamery</div><div><kbd>LPM</kbd> Użyj / wybierz cel</div><div><kbd>F</kbd> Interakcja · <kbd>R</kbd> Obrót</div></div></footer></div><div id="help" class="modal" hidden><div class="dialog"><h2>Jak grać</h2><p>C — przełącz trzy widoki: FPP, z przodu, zza pleców. W FPP celuj środkiem ekranu. WASD lub strzałki — ruch. Przytrzymaj prawy przycisk myszy i przeciągnij, aby obracać kamerę; kółko przybliża. LPM wybiera cel i wykonuje akcję, gracz podchodzi sam. F — zbierz plony, przyjmij wędrowca lub użyj stanowiska. 1–6 — narzędzia; 0/Esc — ręce. R — obrót elementu budowlanego. Spacja — skok. Q — kucanie i wstawanie. F przy wędrowcu rozpoczyna oswajanie (4 żywności).</p><p>Motyką przygotuj wolną ziemię, grabiami popraw glebę, posadź nasiona w zakładce Uprawy. Wiadro napełnij przy studni i podlewaj rośliny. Siekierą ścinaj drzewa, kilofem rozbijaj skały (3 uderzenia, potem poczekaj i zbierz odłamki F), łopatą kop glinę. Mieszkańcy pracują autonomicznie. Pełna doba trwa 48 minut rzeczywistej gry.</p><p class="muted">Prototyp proceduralny. Własny renderer 3D działa całkowicie offline. Wybiera WebGL 2 lub tryb CPU, bez dodatkowych bibliotek. Tryb LAN wymaga uruchomienia dołączonego serwera.</p><button id="closeHelp">Wróć do gry</button><button id="resetBtn">Nowy świat</button></div></div><section class="modal" id="joinModal" hidden>
+ <div class="studio">
+  <div class="portrait">
+   <canvas id="portrait" width="520" height="600" aria-label="Obracany podgląd postaci"></canvas>
+   <div class="brand">DZIKIE ZIEMIE</div>
+   <label class="rotate">Obróć postać <input id="rotate" aria-label="Obróć postać" type="range" min="-180" max="180" value="-12"></label>
+  </div>
+  <div class="choices">
+   <div id="worldMode">Przed wyprawą</div>
+   <h1>Stwórz postać</h1>
+   <label class="name">Imię <input id="name" maxlength="22" value="Wędrowiec" autocomplete="off"></label>
+   <div id="options"></div>
+   <button id="joinBtn">Wejdź do osady</button><p id="joinError" role="status"></p></div></div></section><script>/* Deterministic planar rigid-body tree physics; no third-party dependencies. */
 (function(root){
 'use strict';
 const STEP=1/120, GRAVITY=9.81, RELEASE=.48, CUT=.17;
@@ -83,7 +122,7 @@ function gain(a,name,amount=3){a.skills[name]=(a.skills[name]||0)+amount;a.xp+=a
 /** Add a message to the bounded shared event history. */
 function log(s,text){s.events.unshift({time:s.time,text});s.events.length=Math.min(18,s.events.length);}
 /** Create a skill-capable actor. */
-function actor(id,name,x,y,npc=false){return {id,name,x,y,xp:0,skills:{gather:0,mine:0,farm:0,craft:0,build:0,herd:0},talents:{},tools:Object.keys(TOOLS),equipped:'axe',bucket:0,hunger:100,energy:100,path:[],task:null,carry:null,npc,priorities:{gather:2,mine:3,farm:1,herd:2,craft:3},status:'Odpoczywa',lastError:''};}
+function actor(id,name,x,y,npc=false){return {id,name,x,y,gear:0,lift:0,vy:0,bend:0,crouching:false,xp:0,skills:{gather:0,mine:0,farm:0,craft:0,build:0,herd:0},talents:{},tools:Object.keys(TOOLS),equipped:'axe',bucket:0,hunger:100,energy:100,path:[],task:null,carry:null,npc,priorities:{gather:2,mine:3,farm:1,herd:2,craft:3},status:'Odpoczywa',lastError:''};}
 /** Create the shared world with a clearing, starter supplies, and varied resources. */
 function createWorld(){const s={version:4,treeRevision:0,time:0,weather:'sun',weatherIndex:0,cells:{},stock:{wood:42,bark:0,stick:0,leaf:0,stone:24,fiber:14,seed:12,food:32,egg:0,coin:25,tool:0,clay:0},grain:[0,0,0,0],players:{},npcs:{},orders:0,events:[],nextNpc:3};
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(water(x,y)||Math.hypot(x-17,y-13)<4.4)continue;const b=biome(x,y),r=hash(x,y,1);const tree=b==='desert'?.055:b==='forest'?.18:.26;const rock=b==='desert'?.12:.07; if(r<tree)editCell(s,x,y).node={type:'tree',amount:3,regen:0};else if(r<tree+rock)editCell(s,x,y).node={type:'rock',amount:3,regen:0};else if(r<tree+rock+.08)editCell(s,x,y).node={type:'bush',amount:2,regen:0};}
@@ -92,12 +131,15 @@ function createWorld(){const s={version:4,treeRevision:0,time:0,weather:'sun',we
  editCell(s,20,11).structure='pen';editCell(s,20,11).pen={feed:65,progress:.25,eggs:0};editCell(s,18,11).structure='workshop';
  s.npcs.n1=actor('n1','Mira',16,13,true);s.npcs.n1.skills.farm=35;s.npcs.n1.priorities={gather:3,mine:4,farm:1,herd:2,craft:3};
  s.npcs.n2=actor('n2','Borin',18,14,true);s.npcs.n2.skills.gather=35;s.npcs.n2.priorities={gather:1,mine:2,farm:3,herd:3,craft:4};
- editCell(s,22,17).wanderer=true;
+ for(const [x,y] of [[22,17],[7,8],[28,14],[12,21]]){
+   const spot=editCell(s,x,y);
+   if(!spot.node&&!spot.structure)spot.wanderer=true;
+ }
  // A small demonstration shed and reachable resource nodes frame the clearing.
  for(const x of [14,15]){const e=editCell(s,x,10);e.floor=true;e.roof=true;e.structure=x===14?'wall':'door';e.rot=0;}
  editCell(s,18,9).node={type:'tree',amount:TREE.hits,regen:0};editCell(s,13,14).node={type:'tree',amount:3,regen:0};editCell(s,21,15).node={type:'rock',amount:3,regen:0};log(s,'Założono obóz. Mira i Borin są gotowi do pracy.');return s;}
 /** Join the shared world; a reconnect preserves the original actor. */
-function join(s,id,name='Wędrowiec'){if(!s.players[id]){if(Object.keys(s.players).length>=10)return null;const p=actor(id,String(name).slice(0,22),START.x,START.y);s.players[id]=p;log(s,`${p.name} dołącza do osady.`);}return s.players[id];}
+function join(s,id,name='Wędrowiec',look){if(!s.players[id]){if(Object.keys(s.players).length>=10)return null;const p=actor(id,String(name).slice(0,22),START.x,START.y);p.look=appearance(look);s.players[id]=p;log(s,`${p.name} dołącza do osady.`);}return s.players[id];}
 /** Check that all requested stock is available. */
 function afford(s,cost){return Object.entries(cost).every(([k,v])=>(s.stock[k]||0)>=v);}
 /** Apply an atomic resource transaction. */
@@ -107,7 +149,7 @@ function walkable(s,x,y){if(!inside(x,y)||water(x,y))return false;const c=cell(s
 /** Compute a shortest orthogonal path, optionally to an adjacent tile. */
 function pathfind(s,from,tx,ty,near=false){if(!inside(tx,ty))return null;const sx=clamp(Math.round(from.x),0,W-1),sy=clamp(Math.round(from.y),0,H-1);const done=(x,y)=>near?Math.abs(x-tx)+Math.abs(y-ty)<=1:x===tx&&y===ty;if(done(sx,sy))return [];const q=[[sx,sy]],seen=new Map([[key(sx,sy),null]]);let end=null;for(let i=0;i<q.length;i++){const [x,y]=q[i];for(const [dx,dy] of [[1,0],[0,1],[-1,0],[0,-1]]){const nx=x+dx,ny=y+dy,k=key(nx,ny);if(seen.has(k)||!walkable(s,nx,ny))continue;seen.set(k,[x,y]);if(done(nx,ny)){end=[nx,ny];break;}q.push([nx,ny]);}if(end)break;}if(!end)return null;const path=[];while(end&&!(end[0]===sx&&end[1]===sy)){path.unshift({x:end[0],y:end[1]});end=seen.get(key(...end));}return path;}
 /** Move an actor along its current path using continuous positions. */
-function advance(s,a,dt){if(!a.path.length)return;const t=a.path[0];if(!walkable(s,t.x,t.y)){a.path=[];if(a.npc)a.task=null;else a.pending=null;return;}const d=dist(a,t),step=dt*(a.npc?2.45:4.7);if(d<=step){a.x=t.x;a.y=t.y;a.path.shift();}else{a.x+=(t.x-a.x)/d*step;a.y+=(t.y-a.y)/d*step;}}
+function advance(s,a,dt){if(!a.path.length)return;const t=a.path[0];if(!walkable(s,t.x,t.y)){a.path=[];if(a.npc)a.task=null;else a.pending=null;return;}const d=dist(a,t),step=dt*(a.npc?2.45:a.crouching?1.95:4.7);if(d<=step){a.x=t.x;a.y=t.y;a.path.shift();}else{a.x+=(t.x-a.x)/d*step;a.y+=(t.y-a.y)/d*step;}}
 /** Schedule a move without performing its future work prematurely. */
 function route(s,a,x,y,near){const p=pathfind(s,a,x,y,near);if(p===null)return false;const anchor={x:Math.round(a.x),y:Math.round(a.y)};if(dist(a,anchor)>.001&&walkable(s,anchor.x,anchor.y))p.unshift(anchor);a.path=p;return true;}
 /** Create a crop with local soil and moisture. */
@@ -121,7 +163,7 @@ function harvestResult(c,a){const q=clamp((c.weight?c.sum/c.weight:0)*.82+skill(
 /** Deposit a physical cargo into the settlement's stock. */
 function deposit(s,p){if(!p)return;if(p.items){for(const [kind,amount] of Object.entries(p.items))s.stock[kind]=(s.stock[kind]||0)+amount;return;}if(p.kind==='grain')s.grain[p.grade]+=p.amount;else s.stock[p.kind]=(s.stock[p.kind]||0)+p.amount;}
 /** Gather finite resources and schedule their regrowth. */
-function gather(s,a,c){if(!c.node||c.node.type!=='bush'||c.node.amount<=0)return null;const n=c.node;n.amount--;if(!n.amount)n.regen=s.time+32;gain(a,'gather',4);return {kind:'fiber',amount:3+Math.floor(skill(a,'gather')/35)};}
+function gather(s,a,c){if(!c.node||c.node.type!=='bush'||c.node.amount<=0)return null;const n=c.node;n.amount--;if(!n.amount)n.regen=s.time+32;gain(a,'gather',4);return {kind:'fiber',amount:3+Number(!!a.talents.gather)+Math.floor(skill(a,'gather')/35)};}
 /** Derive a tree's lifecycle, including compatibility with older saves. */
 function treeStage(n){return n?.type==='tree'?(n.stage||(n.amount>0?'standing':'stump')):null;}
 /** True while a tree or its uncollected materials occupy the origin tile. */
@@ -164,17 +206,22 @@ function advanceRockFragment(f,dt){if(f.rest)return;let left=dt;while(left>1e-8&
 /** Hit rock without granting inventory; the last hit releases physical fragments. */
 function strikeRock(s,a,x,y){const n=cell(s,x,y).node;if(rockStage(n)!=='solid')return 'Kilof wymaga całej skały; odłamki zbierz rękami (F).';if(!a.tools?.includes('pick'))return 'Brak kilofa.';if(a.swing?.end>s.time)return 'Poczekaj na zakończenie uderzenia.';markSwing(s,a,x,y,'pick');gain(a,'mine',4);n.amount=Math.max(0,n.amount-1);if(n.amount===0){n.stage='breaking';n.fragments=makeRockFragments(x,y);log(s,`${a.name}: skała rozpada się na odłamki.`);}else log(s,`${a.name}: skała pęka (${ROCK.hits-n.amount}/${ROCK.hits}).`);touchTree(s);return '';}
 /** Atomically collect settled debris; a second player cannot collect it again. */
-function takeRockLoot(s,a,c){const n=c.node;if(rockStage(n)!=='rubble')return null;const amount=n.fragments.length;n.fragments=[];n.stage='depleted';n.regen=s.time+ROCK.regrowSeconds;gain(a,'mine',2);touchTree(s);return {kind:'stone',amount};}
+function takeRockLoot(s,a,c){const n=c.node;if(rockStage(n)!=='rubble')return null;const amount=n.fragments.length+Number(!!a.talents.mine);n.fragments=[];n.stage='depleted';n.regen=s.time+ROCK.regrowSeconds;gain(a,'mine',2);touchTree(s);return {kind:'stone',amount};}
 /** Keep fragment motion authoritative and regenerate the site only after collection. */
 function updateRock(s,c,x,y,dt){const n=c.node,stage=rockStage(n);if(stage==='breaking'){for(const f of n.fragments)advanceRockFragment(f,dt);if(n.fragments.every(f=>f.rest)){n.stage='rubble';touchTree(s);}}else if(stage==='depleted'&&n.regen<=s.time&&!c.structure&&!c.floor&&!c.roof){c.node={type:'rock',amount:ROCK.hits,regen:0};touchTree(s);}}
 /** The visual sun and HUD use exactly the same 48-minute day clock. */
 function dayHour(s){return ((7+(s.dayOffset||0)+s.time*24/DAY_SECONDS)%24+24)%24;}
 /** Preserve old inventories and initialise the new schema when loading a previous world. */
-function upgradeWorld(s){if((s.version||0)<4)s.dayOffset=((s.time/10-s.time*24/DAY_SECONDS)%24+24)%24;for(const a of Object.values(s.players||{}))if(!Object.hasOwn(a,'equipped'))a.equipped='axe';for(const k of ['bark','stick','leaf'])s.stock[k]=s.stock[k]||0;for(const [k,c] of Object.entries(s.cells)){if(c.node?.type==='tree'){const [x,y]=k.split(',').map(Number);migrateTree(s,x,y,c.node);}}s.version=4;s.treeRevision=s.treeRevision||0;return s;}
+function upgradeWorld(s){
+ for(const a of Object.values(s.players||{})){
+  a.look=appearance(a.look);
+  a.gear??=0;a.lift??=0;a.vy??=0;a.bend??=0;a.crouching??=false;
+ }
+ if((s.version||0)<4)s.dayOffset=((s.time/10-s.time*24/DAY_SECONDS)%24+24)%24;for(const a of Object.values(s.players||{}))if(!Object.hasOwn(a,'equipped'))a.equipped='axe';for(const k of ['bark','stick','leaf'])s.stock[k]=s.stock[k]||0;for(const [k,c] of Object.entries(s.cells)){if(c.node?.type==='tree'){const [x,y]=k.split(',').map(Number);migrateTree(s,x,y,c.node);}}s.version=4;s.treeRevision=s.treeRevision||0;return s;}
 /** Validate and place a single modular construction component. */
 function build(s,a,x,y,id,rot=0){const def=Object.hasOwn(BUILD,id)?BUILD[id]:null;if(!def||!inside(x,y)||water(x,y))return 'Nie można budować w tym miejscu.';const c=cell(s,x,y);if(level(a.xp)<def.level)return `Wymagany poziom ${def.level}.`;if(c.node?.amount||treeOccupied(c)||rockOccupied(c)||c.wanderer)return 'Najpierw usuń przeszkodę.';if(c[def.layer])return 'To miejsce jest już zajęte.';if(id==='roof'&&!c.floor&&!c.structure)return 'Dach wymaga elementu podparcia.';if(def.solid&&[...Object.values(s.players),...Object.values(s.npcs)].some(p=>dist(p,{x,y})<.65))return 'Ktoś stoi w miejscu budowy.';if(!spend(s,def.cost))return 'Brak surowców.';const e=editCell(s,x,y);e[def.layer]=def.layer==='structure'?id:true;if(def.layer==='structure')e.rot=rot%2;if(id==='pen')e.pen={feed:55,progress:0,eggs:0};gain(a,'build',5);log(s,`${a.name}: ${def.name} — zbudowano.`);return '';}
 /** Remove the topmost built layer and refund part of its material cost. */
-function demolish(s,a,x,y){const c=cell(s,x,y);const id=c.roof?'roof':c.structure|| (c.floor?'floor':null);if(!id)return 'Brak konstrukcji.';const d=BUILD[id];delete c[d.layer];if(d.layer==='structure'){delete c.crop;delete c.pen;delete c.rot;delete c.soilBonus;}for(const [k,v] of Object.entries(d.cost))s.stock[k]+=Math.floor(v/2);log(s,`${a.name}: rozebrano ${d.name.toLowerCase()}.`);return '';}
+function demolish(s,a,x,y){const c=cell(s,x,y);const id=c.roof?'roof':c.structure|| (c.floor?'floor':null);if(!id)return 'Brak konstrukcji.';const d=BUILD[id];delete c[d.layer];if(d.layer==='structure'){delete c.crop;delete c.pen;delete c.rot;delete c.soilBonus;}for(const [k,v] of Object.entries(d.cost))s.stock[k]+=(a.talents.build?Math.ceil(v/2):Math.floor(v/2));log(s,`${a.name}: rozebrano ${d.name.toLowerCase()}.`);return '';}
 /** Plant a selected species in a prepared field. */
 function plant(s,a,c,x,y,type){if(c.structure!=='field'||c.crop)return 'Wybierz puste pole.';if(!Object.hasOwn(CROPS,type))return 'Nieznana roślina.';if(!spend(s,{seed:1}))return 'Brak nasion.';c.crop=makeCrop(type,x,y);c.crop.soil=clamp(c.crop.soil+(c.soilBonus||0),0,100);gain(a,'farm',3);return '';}
 /** Irrigate using water drawn from a nearby constructed well. */
@@ -200,7 +247,7 @@ function chooseTask(s,a){const reserved=new Set(Object.values(s.npcs).filter(n=>
  if(j==='craft'&&s.orders>0&&afford(s,{wood:3,stone:2})&&assign(s,a,'craft',find(c=>c.structure==='workshop'),2))return;}
  a.status='Czas wolny';if(hash(Math.floor(s.time),Number(a.id.slice(1))||1,4)>.6){const tx=START.x+Math.floor(hash(Math.floor(s.time),a.x|0,8)*7)-3,ty=START.y+Math.floor(hash(Math.floor(s.time),a.y|0,9)*7)-3;route(s,a,tx,ty,false);}}
 /** Complete one reserved NPC task; real stock changes happen here, not on assignment. */
-function finishTask(s,a){const t=a.task,c=cell(s,t.x,t.y);let cargo=null;switch(t.type){case'gather':case'section':chopTree(s,a,t.x,t.y);break;case'collectTree':cargo=takeTreeLoot(s,a,c);break;case'mine':strikeRock(s,a,t.x,t.y);break;case'collectRock':cargo=takeRockLoot(s,a,c);break;case'harvest':cargo=reap(s,a,c);break;case'plant':plant(s,a,c,t.x,t.y,biome(t.x,t.y)==='desert'?'date':biome(t.x,t.y)==='jungle'?'taro':'wheat');break;case'water':irrigate(s,a,c,t.x,t.y);break;case'feed':if(c.pen&&spend(s,{food:1})){c.pen.feed=clamp(c.pen.feed+50,0,100);gain(a,'herd',3);}break;case'eggs':if(c.pen?.eggs){cargo={kind:'egg',amount:c.pen.eggs};c.pen.eggs=0;gain(a,'herd',4);}break;case'craft':if(c.structure==='workshop'&&s.orders>0&&spend(s,{wood:3,stone:2})){s.orders--;cargo={kind:'tool',amount:1};gain(a,'craft',5);}break;case'deliver':if(c.structure==='storage'&&a.carry){deposit(s,a.carry);a.carry=null;}break;case'eat':if(c.structure==='storage'&&spend(s,{food:1}))a.hunger=100;break;case'rest':if(c.structure==='bed')a.energy=100;break;}if(cargo)a.carry=cargo;a.task=null;a.status='Wybiera zadanie';}
+function finishTask(s,a){const t=a.task,c=cell(s,t.x,t.y);let cargo=null;switch(t.type){case'gather':case'section':chopTree(s,a,t.x,t.y);break;case'collectTree':cargo=takeTreeLoot(s,a,c);break;case'mine':strikeRock(s,a,t.x,t.y);break;case'collectRock':cargo=takeRockLoot(s,a,c);break;case'harvest':cargo=reap(s,a,c);break;case'plant':plant(s,a,c,t.x,t.y,biome(t.x,t.y)==='desert'?'date':biome(t.x,t.y)==='jungle'?'taro':'wheat');break;case'water':irrigate(s,a,c,t.x,t.y);break;case'feed':if(c.pen&&spend(s,{food:1})){c.pen.feed=clamp(c.pen.feed+(a.talents.herd?60:50),0,100);gain(a,'herd',3);}break;case'eggs':if(c.pen?.eggs){cargo={kind:'egg',amount:c.pen.eggs};c.pen.eggs=0;gain(a,'herd',4);}break;case'craft':if(c.structure==='workshop'&&s.orders>0&&spend(s,{wood:3,stone:2})){s.orders--;cargo={kind:'tool',amount:1};gain(a,'craft',5);}break;case'deliver':if(c.structure==='storage'&&a.carry){deposit(s,a.carry);a.carry=null;}break;case'eat':if(c.structure==='storage'&&spend(s,{food:1}))a.hunger=100;break;case'rest':if(c.structure==='bed')a.energy=100;break;}if(cargo)a.carry=cargo;a.task=null;a.status='Wybiera zadanie';}
 /** Buy or sell against a quality-only price schedule. */
 function market(s,mode,grade){if(!Number.isInteger(grade)||grade<0||grade>3)return 'Niepoprawna jakość.';if(mode==='sell'){if(s.grain[grade]<1)return 'Brak plonów tej jakości.';s.grain[grade]--;s.stock.coin+=PRICES[grade];return '';}return 'Nieznana transakcja.';}
 /** Perform a tool-specific action; each successful action changes authoritative world state. */
@@ -237,16 +284,102 @@ function useTool(s,a,x,y,id){
  }
 }
 /** Execute an interaction after the player reaches the target tile. */
-function perform(s,a,cmd){const {x,y}=cmd,c=cell(s,x,y);switch(cmd.mode){case'tool':{const err=useTool(s,a,x,y,cmd.item);if(!err&&!['axe','pick'].includes(cmd.item))markSwing(s,a,x,y,cmd.item);return err;}case'build':return build(s,a,x,y,cmd.item,cmd.rot);case'demolish':return demolish(s,a,x,y);case'plant':return plant(s,a,c,x,y,cmd.item);case'water':return useTool(s,a,x,y,'bucket');case'interact':{let p;if(rockOccupied(c)){p=takeRockLoot(s,a,c);if(!p)return rockStage(c.node)==='breaking'?'Odłamki jeszcze spadają.':'Użyj kilofa, aby rozbić skałę.';deposit(s,p);log(s,`${a.name}: zebrano ${p.amount} kamienia.`);return '';}if(treeOccupied(c)){p=takeTreeLoot(s,a,c);if(!p)return treeStage(c.node)==='falling'?'Drzewo jeszcze upada.':'Użyj siekiery, aby pozyskać surowce.';deposit(s,p);log(s,`${a.name}: zebrano ${Object.entries(p.items).map(([k,v])=>v+' '+RES[k].toLowerCase()).join(', ')}.`);return '';}if(c.node?.amount>0){if(c.node.type==='tree'||c.node.type==='rock')return 'Użyj odpowiedniego narzędzia: siekiery lub kilofa.';p=gather(s,a,c);deposit(s,p);return '';}if(c.crop){p=reap(s,a,c);if(!p)return 'Roślina jeszcze rośnie.';deposit(s,p);log(s,`${a.name}: zbiory ${p.amount} (${QUAL[p.grade].toLowerCase()}).`);return '';}if(c.pen){if(c.pen.eggs){deposit(s,{kind:'egg',amount:c.pen.eggs});c.pen.eggs=0;gain(a,'herd',4);return '';}if(spend(s,{food:1})){c.pen.feed=clamp(c.pen.feed+50,0,100);gain(a,'herd',3);return '';}return 'Brak karmy.';}if(c.wanderer){if(Object.keys(s.npcs).length>=12)return 'Limit 12 mieszkańców w demo.';if(!spend(s,{food:4}))return 'Potrzebujesz 4 żywności, by przyjąć wędrowca.';delete c.wanderer;const id='n'+s.nextNpc++;s.npcs[id]=actor(id,'Eira '+(s.nextNpc-3),x,y,true);log(s,'Nowy mieszkaniec dołącza do osady.');return '';}if(c.structure==='workshop'){if(s.orders>=20)return 'Kolejka pełna.';s.orders++;return '';}return '';}default:return 'Nieznana czynność.';}}
+function perform(s,a,cmd){const {x,y}=cmd,c=cell(s,x,y);switch(cmd.mode){case'tool':{const err=useTool(s,a,x,y,cmd.item);if(!err&&!['axe','pick'].includes(cmd.item))markSwing(s,a,x,y,cmd.item);return err;}case'build':return build(s,a,x,y,cmd.item,cmd.rot);case'demolish':return demolish(s,a,x,y);case'plant':return plant(s,a,c,x,y,cmd.item);case'water':return useTool(s,a,x,y,'bucket');case'interact':{let p;if(rockOccupied(c)){p=takeRockLoot(s,a,c);if(!p)return rockStage(c.node)==='breaking'?'Odłamki jeszcze spadają.':'Użyj kilofa, aby rozbić skałę.';deposit(s,p);log(s,`${a.name}: zebrano ${p.amount} kamienia.`);return '';}if(treeOccupied(c)){p=takeTreeLoot(s,a,c);if(!p)return treeStage(c.node)==='falling'?'Drzewo jeszcze upada.':'Użyj siekiery, aby pozyskać surowce.';deposit(s,p);log(s,`${a.name}: zebrano ${Object.entries(p.items).map(([k,v])=>v+' '+RES[k].toLowerCase()).join(', ')}.`);return '';}if(c.node?.amount>0){if(c.node.type==='tree'||c.node.type==='rock')return 'Użyj odpowiedniego narzędzia: siekiery lub kilofa.';p=gather(s,a,c);deposit(s,p);return '';}if(c.crop){p=reap(s,a,c);if(!p)return 'Roślina jeszcze rośnie.';deposit(s,p);log(s,`${a.name}: zbiory ${p.amount} (${QUAL[p.grade].toLowerCase()}).`);return '';}if(c.pen){if(c.pen.eggs){deposit(s,{kind:'egg',amount:c.pen.eggs});c.pen.eggs=0;gain(a,'herd',4);return '';}if(spend(s,{food:1})){c.pen.feed=clamp(c.pen.feed+(a.talents.herd?60:50),0,100);gain(a,'herd',3);return '';}return 'Brak karmy.';}if(c.wanderer)return enlist(s,c);if(c.structure==='workshop'){
+ if(s.orders>=20)return 'Kolejka pełna.';
+ s.orders++;return '';
+ }
+ return '';}default:return 'Nieznana czynność.';}}
+/** Make a personal workshop item only within reach of a station. */
+function craftNearby(s,a){
+ if(!targets(s,c=>c.structure==='workshop').some(t=>dist(a,t)<=1.05))return 'Podejdź do warsztatu.';
+ if(!spend(s,{wood:a.talents.craft?2:3,stone:2}))return 'Brak drewna lub kamienia.';
+ s.stock.tool++;gain(a,'craft',5);
+
+ log(s,a.name+' wykonuje narzędzie.');return '';
+}
 /** Validate commands at the authority boundary, including roles and resource amounts. */
-function command(s,id,cmd){const a=s.players[id];if(!a||!cmd||typeof cmd!=='object')return 'Brak gracza.';let error='';switch(cmd.type){case'move':case'act':{if(!inside(cmd.x,cmd.y))return 'Poza mapą.';const near=cmd.type==='act';if(near&&!['build','demolish','plant','water','interact','tool'].includes(cmd.mode))return 'Nieznana akcja.';if(!route(s,a,cmd.x,cmd.y,near))return 'Brak dostępnej drogi.';a.pending=near?{mode:cmd.mode,item:cmd.item,x:cmd.x,y:cmd.y,rot:cmd.rot===1?1:0}:null;break;}case'equip':if(cmd.tool!==null&&(!Object.hasOwn(TOOLS,cmd.tool)||!a.tools.includes(cmd.tool)))return 'Nieprawidłowe narzędzie.';a.equipped=cmd.tool;break;case'priority':{const n=s.npcs[cmd.npc];if(!n||!Object.hasOwn(JOBS,cmd.job)||!Number.isInteger(cmd.value)||cmd.value<0||cmd.value>4)return 'Nieprawidłowy priorytet.';n.priorities[cmd.job]=cmd.value;break;}case'talent':if(cmd.skill!=='farm'||skill(a,'farm')<15||a.talents.farm)return 'Talent dostępny od rolnictwa 15.';a.talents.farm=true;break;case'sell':error=market(s,'sell',cmd.grade);break;case'buy':if(cmd.item==='seed'){if(spend(s,{coin:3}))s.stock.seed+=3;else error='Brak monet.';}else if(cmd.item==='food'){if(spend(s,{coin:4}))s.stock.food+=4;else error='Brak monet.';}else error='Nieznany towar.';break;case'eat':if(spend(s,{food:1}))a.hunger=100;else error='Brak żywności.';break;case'order':if(s.orders<20)s.orders++;else error='Kolejka pełna.';break;default:error='Nieznane polecenie.';}a.lastError=error;return error;}
+function command(s,id,cmd){const a=s.players[id];if(!a||!cmd||typeof cmd!=='object')return 'Brak gracza.';let error='';switch(cmd.type){
+ case 'craftNearby':return craftNearby(s,a);
+ case 'gear':{
+  const next=(a.gear||0)+1;
+  if(next>3||level(a.xp)<next*2)return 'Zbyt niski poziom lub osiągnięto najwyższą jakość.';
+  if(!spend(s,{coin:next*8}))return 'Brak monet.';
+  a.gear=next;
+  return '';
+ }
+ case 'jump':
+  if(!a.crouching&&!a.lift&&!a.vy)a.vy=3.65;
+  break;
+ case 'crouch':
+  if(typeof cmd.active!=='boolean')return 'Nieprawidłowa pozycja.';
+  a.crouching=cmd.active;
+  break;
+ case 'move':case'act':{if(!inside(cmd.x,cmd.y))return 'Poza mapą.';const near=cmd.type==='act';if(near&&!['build','demolish','plant','water','interact','tool'].includes(cmd.mode))return 'Nieznana akcja.';if(!route(s,a,cmd.x,cmd.y,near))return 'Brak dostępnej drogi.';a.pending=near?{mode:cmd.mode,item:cmd.item,x:cmd.x,y:cmd.y,rot:cmd.rot===1?1:0}:null;break;}case'equip':if(cmd.tool!==null&&(!Object.hasOwn(TOOLS,cmd.tool)||!a.tools.includes(cmd.tool)))return 'Nieprawidłowe narzędzie.';a.equipped=cmd.tool;break;case'priority':{const n=s.npcs[cmd.npc];if(!n||!Object.hasOwn(JOBS,cmd.job)||!Number.isInteger(cmd.value)||cmd.value<0||cmd.value>4)return 'Nieprawidłowy priorytet.';n.priorities[cmd.job]=cmd.value;break;}case'talent':
+ if(!Object.hasOwn(PERKS,cmd.skill)||skill(a,cmd.skill)<15||a.talents[cmd.skill])return 'Wymagana biegłość 15 i nieaktywny talent.';
+ a.talents[cmd.skill]=true;break;case'sell':error=market(s,'sell',cmd.grade);break;case'buy':if(cmd.item==='seed'){if(spend(s,{coin:3}))s.stock.seed+=3;else error='Brak monet.';}else if(cmd.item==='food'){if(spend(s,{coin:4}))s.stock.food+=4;else error='Brak monet.';}else error='Nieznany towar.';break;case'eat':if(spend(s,{food:1}))a.hunger=100;else error='Brak żywności.';break;case'order':if(s.orders<20)s.orders++;else error='Kolejka pełna.';break;default:error='Nieznane polecenie.';}a.lastError=error;return error;}
 /** Advance the authoritative simulation by a bounded delta in seconds. */
-function tick(s,dt){dt=clamp(dt,0,.5);s.time+=dt;const wi=Math.floor(s.time/38);if(wi!==s.weatherIndex){s.weatherIndex=wi;s.weather=['sun','rain','cloud','heat'][wi%4];log(s,`Pogoda: ${WEATHER[s.weather].name.toLowerCase()}.`);}for(const [k,c] of Object.entries(s.cells)){const [x,y]=k.split(',').map(Number);if(c.node?.type==='tree')updateTree(s,c,x,y,dt);else if(c.node?.type==='rock')updateRock(s,c,x,y,dt);else if(c.node&&!c.node.amount&&c.node.regen<=s.time&&!c.structure&&!c.floor){c.node.amount=c.node.type==='bush'?2:3;}if(c.crop)grow(c.crop,BIOMES[biome(x,y)],WEATHER[s.weather],dt);if(c.pen){c.pen.feed=clamp(c.pen.feed-dt*.42,0,100);if(c.pen.feed>0&&c.pen.eggs<5){c.pen.progress+=dt/18;if(c.pen.progress>=1){c.pen.progress-=1;c.pen.eggs++;}}}}
- for(const a of Object.values(s.players)){a.hunger=clamp(a.hunger-dt*.035,0,100);advance(s,a,dt);if(!a.path.length&&a.pending){const p=a.pending;a.pending=null;if(Math.abs(a.x-p.x)+Math.abs(a.y-p.y)<=1.01)a.lastError=perform(s,a,p);}}
+function tick(s,dt){dt=clamp(dt,0,.5);s.time+=dt;const wi=Math.floor(s.time/38);if(wi!==s.weatherIndex){s.weatherIndex=wi;s.weather=['sun','rain','cloud','heat'][wi%4];log(s,`Pogoda: ${WEATHER[s.weather].name.toLowerCase()}.`);}for(const [k,c] of Object.entries(s.cells)){const [x,y]=k.split(',').map(Number);if(c.node?.type==='tree')updateTree(s,c,x,y,dt);else if(c.node?.type==='rock')updateRock(s,c,x,y,dt);else if(c.node&&!c.node.amount&&c.node.regen<=s.time&&!c.structure&&!c.floor){c.node.amount=c.node.type==='bush'?2:3;}if(c.wanderer&&c.trustUntil<=s.time)settle(s,c,x,y);if(c.crop)grow(c.crop,BIOMES[biome(x,y)],WEATHER[s.weather],dt);if(c.pen){c.pen.feed=clamp(c.pen.feed-dt*.42,0,100);if(c.pen.feed>0&&c.pen.eggs<5){c.pen.progress+=dt/18;if(c.pen.progress>=1){c.pen.progress-=1;c.pen.eggs++;}}}}
+ for(const a of Object.values(s.players)){updatePose(a,dt);a.hunger=clamp(a.hunger-dt*.035,0,100);advance(s,a,dt);if(!a.path.length&&a.pending){const p=a.pending;a.pending=null;if(Math.abs(a.x-p.x)+Math.abs(a.y-p.y)<=1.01)a.lastError=perform(s,a,p);}}
  for(const a of Object.values(s.npcs)){a.hunger=clamp(a.hunger-dt*.16,0,100);a.energy=clamp(a.energy-dt*(a.task?.type==='rest'?0:.22),0,100);advance(s,a,dt);if(a.path.length)continue;if(a.task){if(Math.abs(a.x-a.task.x)+Math.abs(a.y-a.task.y)>1.01){a.task=null;continue;}a.task.remaining-=dt;if(a.task.remaining<=0)finishTask(s,a);}else chooseTask(s,a);}}
 /** A compact time-of-day display; game starts at 07:00. */
 function clock(s){const m=Math.floor(dayHour(s)*60+1e-8)%1440;return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;}
-const api={W,H,START,RES,TREE,ROCK,DAY_SECONDS,dayHour,rockStage,rockOccupied,makeRockFragments,advanceRockFragment,strikeRock,takeRockLoot,updateRock,treeStage,treeOccupied,forestryTarget,touchTree,fallDirection,treeLength,treePose,treeLootOrigin,beginTreeFall,migrateTree,terrainHeight:P.terrainHeight,markSwing,chopTree,takeTreeLoot,updateTree,upgradeWorld,TOOLS,SKILLS,JOBS,BIOMES,WEATHER,CROPS,QUAL,PRICES,BUILD,clamp,key,hash,inside,biome,water,cell,editCell,dist,level,skill,gain,log,actor,createWorld,join,afford,spend,walkable,pathfind,advance,route,makeCrop,suitability,grow,harvestResult,deposit,gather,build,demolish,plant,irrigate,reap,targets,closest,assign,chooseTask,finishTask,market,useTool,perform,command,tick,clock};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Game=api;
+const LOOK={
+ skin:['f2c49c','d99b75','b87c57','92583b','693e2a','482d23'],
+ hair:['241b19','503427','8b4329','bd9459','ccbba3','545359'],
+ coat:['9b5137','3b695b','4b6582','947338','693f52','464c50'],
+ style:['Krótkie','Przedziałek','Kok','Wygolona głowa'],
+ face:['Owalna','Szeroka','Smukła'],
+ beard:['Bez zarostu','Wąsy','Broda']
+};
+const PERKS={
+ farm:'Nawadnianie · więcej wody z wiadra',
+ mine:'Kamieniarz · +1 kamień',
+ gather:'Zielarz · +1 włókno',
+ herd:'Gospodarz · +10 karmy',
+ build:'Odzysk · zwrot zaokrąglony w górę',
+ craft:'Precyzja · zużywasz o 1 drewno mniej'
+};
+/** Validate palette indices from the network and legacy saves. */
+function appearance(raw){
+ const look={};
+ for(const [key,options] of Object.entries(LOOK)){
+  const value=raw?.[key];
+  look[key]=Number.isInteger(value)&&value>=0&&value<options.length?value:0;
+ }
+ return look;
+}
+/** Integrate one airborne trajectory and ease the crouch over 200 ms. */
+function updatePose(a,dt){
+ const h=(a.lift||0)+(a.vy||0)*dt-4.9*dt*dt;
+ a.lift=Math.max(0,h);
+ a.vy=h>0?a.vy-9.8*dt:0;
+ const target=a.crouching&&!a.lift?1:0;
+ a.bend=(a.bend||0)+clamp(target-(a.bend||0),-dt*5,dt*5);
+}
+/** Reserve food once while several players can target the same wanderer. */
+function enlist(s,c){
+ if(Object.keys(s.npcs).length>=12)return 'Limit 12 mieszkańców.';
+ if(c.trustUntil)return 'Trwa oswajanie wędrowca.';
+ if(!spend(s,{food:4}))return 'Potrzeba 4 żywności.';
+ c.trustUntil=s.time+4;
+ log(s,'Schwytano wędrowca. Po posiłku dołączy do osady.');
+ return '';
+}
+/** Finalize the recruitment on the authoritative clock. */
+function settle(s,c,x,y){
+ delete c.trustUntil;
+ if(Object.keys(s.npcs).length>=12){s.stock.food+=4;return;}
+ delete c.wanderer;
+ const id='n'+s.nextNpc++;
+ const n=actor(id,'Eira '+(s.nextNpc-3),x,y,true);
+ const specialty=Object.keys(JOBS)[(s.nextNpc-4)%5];
+ n.skills[specialty]=16;
+ n.look=appearance({hair:s.nextNpc%6,skin:s.nextNpc%4,coat:s.nextNpc%6,style:2});
+ s.npcs[id]=n;
+ log(s,n.name+' dołącza do osady. Specjalność · '+JOBS[specialty]);
+}
+
+const api={LOOK,PERKS,appearance,W,H,START,RES,TREE,ROCK,DAY_SECONDS,dayHour,rockStage,rockOccupied,makeRockFragments,advanceRockFragment,strikeRock,takeRockLoot,updateRock,treeStage,treeOccupied,forestryTarget,touchTree,fallDirection,treeLength,treePose,treeLootOrigin,beginTreeFall,migrateTree,terrainHeight:P.terrainHeight,markSwing,chopTree,takeTreeLoot,updateTree,upgradeWorld,TOOLS,SKILLS,JOBS,BIOMES,WEATHER,CROPS,QUAL,PRICES,BUILD,clamp,key,hash,inside,biome,water,cell,editCell,dist,level,skill,gain,log,actor,createWorld,join,afford,spend,walkable,pathfind,advance,route,makeCrop,suitability,grow,harvestResult,deposit,gather,build,demolish,plant,irrigate,reap,targets,closest,assign,chooseTask,finishTask,market,useTool,perform,command,tick,clock};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Game=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
 </script><script>/* Dependency-free WebGL renderer: procedural terrain, meshes, lighting and third-person camera. */
 'use strict';
@@ -439,19 +572,43 @@ class NativeChunks{
 function nativeVisible(mesh,cam){if(!mesh.center)return true;const d=V.sub(mesh.center,cam.eye),f=V.dot(d,cam.forward),r=mesh.radius;if(f < -r||f>85+r)return false;const hor=Math.abs(V.dot(d,cam.right)),vert=Math.abs(V.dot(d,cam.up));return hor*cam.lens[0] <= f+r*Math.hypot(1,cam.lens[0])&&vert*cam.lens[1] <= f+r*Math.hypot(1,cam.lens[1]);}
 /** More rounded, articulated human proportions and separate leather and cloth surfaces. */
 function nativeHuman(m,a,angle,time,tool,player=false){
- const x=a.x,z=a.y,y=height(x,z),moving=a.path?.length>0,step=moving?Math.sin(time*10)*.13:0,coat=player?rgb('746048'):a.name==='Mira'?rgb('93684a'):rgb('64774d'),skin=rgb('be9576'),pants=rgb('4e493d'),leather=rgb('453326'),hair=rgb('3e2d24'),metal=rgb('a69d87');
+ const look=G.appearance(a.look),bend=a.bend||0,air=Math.min(1,(a.lift||0)*4);
+ const x=a.x,z=a.y,y=height(x,z)+(a.lift||0)-.225*bend,moving=a.path?.length>0,step=moving?Math.sin(time*10)*.13:0,coat=a.look?rgb(G.LOOK.coat[look.coat]):player?rgb('746048'):a.name==='Mira'?rgb('93684a'):rgb('64774d'),skin=a.look?rgb(G.LOOK.skin[look.skin]):rgb('be9576'),pants=rgb('4e493d'),leather=rgb('453326'),hair=a.look?rgb(G.LOOK.hair[look.hair]):rgb('3e2d24'),metal=rgb('a69d87');
  const p=(xx,yy,zz)=>[x+xx*Math.cos(angle)+zz*Math.sin(angle),y+yy,z-xx*Math.sin(angle)+zz*Math.cos(angle)];
  const rod=(a,b,r1,r2,c,n=10)=>m.rod(p(...a),p(...b),r1,r2,c,n),blob=(a,rx,ry,rz,c,n=14,r=8,seed=5)=>m.blob(...p(...a),rx,ry,rz,c,n,r,seed),box=(a,w,h,d,c)=>m.box(...p(...a),w,h,d,c,angle);
  m.material=6;
  // Shins, articulated knees, broad thighs, boots with sole and wrap detail.
- for(const i of [-1,1]){const k=i*step;rod([i*.066,.43,0],[i*.075,.235,k*.65],.063,.045,pants);rod([i*.075,.235,k*.65],[i*.080,.095,k],.045,.037,pants);blob([i*.080,.064,k+.033],.049,.057,.079,leather,14,7,i+10);box([i*.080,.018,k+.033],.100,.021,.154,rgb('292720'));for(let j=0;j<3;j++)rod([i*.08,.105+j*.019,k],[i*.08,.112+j*.019,k],.046,.046,rgb('796348'),10);}
+ for(const i of [-1,1]){
+  const k=i*step*(1-bend*.6)-.08*air;
+  const foot=.225*bend+.06*air;
+  const knee=[i*.075,.235+foot*.5,k*.65+.16*bend+.14*air];
+  rod([i*.066,.43,0],knee,.063,.045,pants);
+  rod(knee,[i*.08,.095+foot,k],.045,.037,pants);
+  blob([i*.080,.064+foot,k+.033],.049,.057,.079,leather,14,7,i+10);
+  box([i*.080,.018+foot,k+.033],.100,.021,.154,rgb('292720'));
+  for(let j=0;j<3;j++)rod([i*.08,.105+foot+j*.019,k],[i*.08,.112+foot+j*.019,k],.046,.046,rgb('796348'),10);
+ }
  // Tunic silhouette, layered leather vest, seams, waist belt and buckle.
- blob([0,.558,0],.133,.203,.094,coat,16,10);blob([0,.623,.014],.141,.128,.088,shade(coat,.93),16,7);rod([-.116,.675,.063],[-.045,.445,.087],.019,.015,leather);rod([.116,.675,.063],[.045,.445,.087],.019,.015,leather);box([0,.438,0],.268,.053,.183,leather);box([0,.437,.100],.064,.043,.017,metal);box([0,.437,.110],.037,.024,.008,leather);for(let i=-1;i<=1;i++)box([i*.042,.475,.09],.006,.032,.009,shade(coat,.68));
+ blob([0,.558,0],.133,.203,.094,coat,16,10);blob([0,.623,.014],.141,.128,.088,shade(coat,.93),16,7);
+ for(const side of [-1,1])blob([side*.107,.655,0],.066,.062,.066,coat,12,6);
+ blob([0,.716,0],.084,.034,.072,leather,16,6);
+ rod([-.116,.675,.063],[-.045,.445,.087],.019,.015,leather);rod([.116,.675,.063],[.045,.445,.087],.019,.015,leather);box([0,.438,0],.268,.053,.183,leather);box([0,.437,.100],.064,.043,.017,metal);box([0,.437,.110],.037,.024,.008,leather);for(let i=-1;i<=1;i++)box([i*.042,.475,.09],.006,.032,.009,shade(coat,.68));
  // Scale the head independently toward adult proportions, retaining a natural eye line.
- const headPoint=(a)=>[a[0]*.74,.855+(a[1]-.817)*.74,a[2]*.74],hb=(a,rx,ry,rz,c,n=14,r=8,seed=5)=>blob(headPoint(a),rx*.74,ry*.74,rz*.74,c,n,r,seed),hr=(a,b,r1,r2,c,n=10)=>rod(headPoint(a),headPoint(b),r1*.74,r2*.74,c,n);
+ const width=[1,1.12,.91][look.face];
+ const headPoint=(a)=>[a[0]*.74*width,.855+(a[1]-.817)*.74,a[2]*.74],hb=(a,rx,ry,rz,c,n=14,r=8,seed=5)=>blob(headPoint(a),rx*.74*width,ry*.74,rz*.74,c,n,r,seed),hr=(a,b,r1,r2,c,n=10)=>rod(headPoint(a),headPoint(b),r1*.74,r2*.74,c,n);
  m.material=9;rod([0,.681,0],[0,.80,0],.047,.042,skin);hb([0,.817,0],.086,.111,.080,skin,22,14);hb([0,.775,.014],.069,.055,.069,shade(skin,.97),18,10);
- for(const i of [-1,1]){hb([i*.082,.821,-.004],.014,.025,.016,shade(skin,.94),12,7);hb([i*.036,.823,.067],.024,.022,.014,shade(skin,1.02),12,8);hb([i*.031,.841,.074],.016,.0075,.007,rgb('d8cbb5'),14,7);hb([i*.031,.841,.080],.006,.006,.003,rgb('4b5548'),10,6);hr([i*.014,.852,.075],[i*.047,.851,.070],.0045,.003,hair,8);}
- hb([0,.825,.083],.012,.025,.022,shade(skin,1.025),15,9);hr([-.022,.789,.073],[.022,.789,.073],.0035,.003,rgb('895d4d'),8);m.material=6;hb([0,.883,-.016],.088,.054,.084,hair,22,12);for(let i=-3;i<=3;i++)hr([i*.022,.908,-.04],[i*.024,.855,-.075],.009,.006,shade(hair,1.11),7);if(a.name==='Mira'){hb([0,.855,-.091],.042,.045,.040,hair,15,9);}else{hb([0,.768,.058],.062,.030,.028,hair,18,8);}
+ for(const i of [-1,1]){hb([i*.082,.821,-.004],.014,.025,.016,shade(skin,.94),12,7);hb([i*.036,.823,.054],.025,.018,.012,shade(skin,1.02),12,8);hb([i*.031,.841,.074],.016,.0075,.007,rgb('d8cbb5'),14,7);hb([i*.031,.841,.080],.006,.006,.003,rgb('4b5548'),10,6);hr([i*.014,.852,.075],[i*.047,.851,.070],.0045,.003,hair,8);}
+ hb([0,.825,.083],.012,.025,.022,shade(skin,1.025),15,9);hb([0,.785,.085],.023,.004,.004,rgb('884434'),16,6);m.material=6;
+ const style=a.look?look.style:(a.name==='Mira'?2:0);
+ if(style!==3){
+  hb([0,.889,-.016],.094,.06,.093,hair,22,12);
+  for(let i=-3;i<=3;i++)hr([i*.022,.908,-.04],[i*.024,.855,-.075],.009,.006,shade(hair,1.11),7);
+  if(style===1)hb([.027,.894,.046],.067,.035,.048,hair,16,8);
+  if(style===2)hb([0,.884,-.09],.048,.052,.045,hair,15,9);
+ }
+ const beard=a.look?look.beard:(a.name==='Mira'?0:2);
+ if(beard)hb([0,.797,.087],.032,.006,.008,hair);
+ if(beard===2)hb([0,.754,.049],.062,.032,.031,hair,18,8);
  // The grip and tool share the same wrist; a swing rotates around that joint.
  for(const i of [-1,1]){const active=i===1&&tool&&a.swingPhase!==undefined,raise=active?.18*Math.sin(Math.PI*a.swingPhase):0,forward=active?.23*Math.sin(Math.PI*a.swingPhase):0,swing=i===1&&tool?-.018:i*step;const elbow=[i*.19,.51+raise*.55,swing+forward*.55],hand=[i*.205,.37+raise,swing+.07+forward];m.material=6;rod([i*.126,.665,0],elbow,.052,.040,coat);m.material=9;rod(elbow,hand,.038,.028,skin);m.material=6;const wrist=V.add(V.mul(elbow,.26),V.mul(hand,.74));rod(wrist,hand,.038,.036,leather);for(let j=0;j<3;j++){const v=V.add(V.mul(wrist,1-j*.3),V.mul(hand,j*.3));rod(v,V.add(v,[0,-.007,.001]),.04,.04,rgb('8a7054'),8);}m.material=9;blob(hand,.034,.042,.032,skin,14,9);m.material=6;if(i===1&&tool){const handWorld=p(...hand),temp=new NativeMesh();nativeTool(temp,0,0,0,tool);const baseTilt=['shovel','hoe','rake'].includes(tool)?1.05:-.13,tilt=active?baseTilt-.52+1.9*a.swingPhase:baseTilt;appendBasis(m,temp,handWorld,[Math.cos(angle),0,-Math.sin(angle)],[Math.sin(angle)*Math.sin(tilt),Math.cos(tilt),Math.cos(angle)*Math.sin(tilt)],[Math.sin(angle)*Math.cos(tilt),-Math.sin(tilt),Math.cos(angle)*Math.cos(tilt)]);}}
  if(player){m.material=4;blob([0,.57,-.115],.113,.14,.08,rgb('705035'),14,8,9);rod([-.103,.67,-.173],[.099,.47,-.173],.015,.015,rgb('b09564'));}
@@ -472,7 +629,7 @@ function nativeTool(m,x,y,z,id){const tmp=new NativeMesh(),wood=rgb('86603b'),ir
  appendBasis(m,tmp,[x,y,z],[1,0,0],[0,1,0],[0,0,1]);m.material=0;
 }
 /** Camera-space 3D arms and visible equipped tool; no local head occlusion in first person. */
-function nativeViewModel(cam,a,tool,time,s){const local=new NativeMesh(),world=new NativeMesh(),skin=rgb('be9576'),coat=rgb('746048'),leather=rgb('544032'),swing=a.swing&&s.time<a.swing.end?a.swing:null,held=swing?(swing.tool||'axe'):tool,bob=a.path?.length?Math.sin(time*9)*.018:0,phase=swing?Math.sin(Math.PI*G.clamp((s.time-swing.start)/(swing.end-swing.start),0,1)):0;const hand=[.24-.08*phase,(held==='bucket'?-.10:-.22)+.14*phase+bob,.64+.10*phase];local.material=6;
+function nativeViewModel(cam,a,tool,time,s){const local=new NativeMesh(),world=new NativeMesh(),skin=rgb(G.LOOK.skin[G.appearance(a.look).skin]),coat=rgb(G.LOOK.coat[G.appearance(a.look).coat]),leather=rgb('544032'),swing=a.swing&&s.time<a.swing.end?a.swing:null,held=swing?(swing.tool||'axe'):tool,bob=a.path?.length?Math.sin(time*9)*.018:0,phase=swing?Math.sin(Math.PI*G.clamp((s.time-swing.start)/(swing.end-swing.start),0,1)):0;const hand=[.24-.08*phase,(held==='bucket'?-.10:-.22)+.14*phase+bob,.64+.10*phase];local.material=6;
  // Arm lengths, cuff, separate thumb and curved fingers around the handle.
  local.rod([.51,-.47,.22],[.36,-.35+bob,.40],.087,.065,coat,14);local.material=9;local.rod([.36,-.35+bob,.40],hand,.058,.040,skin,18);local.material=6;local.rod([.30,-.29+bob,.48],[.27,-.255+bob,.56],.061,.049,leather,14);for(let i=0;i<3;i++){const t=i/3,p=[.30-.03*t,-.29+.035*t+bob,.48+.08*t];local.rod(p,V.add(p,[-.008,.006,.014]),.059-.008*t,.057-.008*t,rgb('907456'),10);}local.material=9;local.blob(...hand,.045,.058,.039,skin,20,12,7);for(let i=0;i<4;i++){const yy=hand[1]-.035+i*.021;local.blob(hand[0]-.028,yy,hand[2]+.025,.027,.015,.029,shade(skin,.94+i*.025),10,6,9+i);}local.blob(hand[0]+.034,hand[1]+.016,hand[2]+.027,.023,.042,.022,skin,12,7,5);
  if(held){const temp=new NativeMesh();nativeTool(temp,0,0,0,held);const a0=(['shovel','hoe','rake'].includes(held)?Math.PI-.25:-.22)+phase*.85,c=Math.cos(a0),q=Math.sin(a0);appendBasis(local,temp,hand,[c,q,0],[-q,c,0],[0,0,1]);}else{local.material=6;local.rod([-.46,-.46,.25],[-.23,-.27+bob,.55],.066,.042,coat,12);local.material=9;local.blob(-.23,-.25+bob,.58,.047,.061,.041,skin,12,8,8);}
@@ -484,7 +641,7 @@ function compileNative(mesh){return{a:new Float32Array(mesh.a),tags:new Uint8Arr
 /** Light changes continuously with the authoritative game clock. */
 function nativeLight(s){const hours=G.dayHour(s),alt=Math.sin((hours-6)*Math.PI/12),day=Math.min(1,Math.max(0,(alt+.10)/.60)),az=(hours-6)*Math.PI/12,dir=V.unit([-.8*Math.cos(az)-.25,Math.max(.26,alt),.62*Math.sin(az)+.45]),wet=s.weather==='rain'||s.weather==='cloud';return{dir,day,wet,ambient:(.14+.43*day)*(wet?.87:1),sun:(.04+.95*day)*(wet?.52:1),sky:wet?[.10+.45*day,.13+.48*day,.18+.44*day]:[.13+.55*day,.16+.57*day,.23+.53*day]};}
 /** Shared camera, projection, and picking follow the simulation's coordinate system. */
-function nativeCamera(a){const forward=[Math.sin(this.yaw),0,-Math.cos(this.yaw)],center=[a.x,height(a.x,a.y)+.65,a.y],mode=this.cameraMode||'third';let eye,look,fov=54;if(mode==='first'){const pitch=G.clamp(this.firstPitch??-.10,-1.15,1.15),f=[forward[0]*Math.cos(pitch),Math.sin(pitch),forward[2]*Math.cos(pitch)];eye=[a.x,height(a.x,a.y)+.85,a.y];look=V.add(eye,f);fov=70;}else if(mode==='front'){eye=V.add(V.add(center,V.mul(forward,this.distance*.60)),[0,.10+this.distance*this.pitch*.50,0]);look=V.add(center,[0,-.12,0]);fov=47;}else{eye=V.add(V.sub(center,V.mul(forward,this.distance)),[0,.73+this.distance*this.pitch,0]);look=V.add(center,V.add(V.mul(forward,2.1),[0,.22,0]));}eye[1]=Math.max(eye[1],height(eye[0],eye[2])+.22);const f=V.unit(V.sub(look,eye)),r=V.unit(V.cross(f,[0,1,0])),u=V.cross(r,f),lens=1/Math.tan(fov*Math.PI/360);this.cam={eye,forward:f,right:r,up:u,lens:[lens/(this.canvas.width/this.canvas.height),lens]};return this.cam;}
+function nativeCamera(a){const offset=(a.lift||0)-.225*(a.bend||0);const forward=[Math.sin(this.yaw),0,-Math.cos(this.yaw)],center=[a.x,height(a.x,a.y)+offset+.65,a.y],mode=this.cameraMode||'third';let eye,look,fov=54;if(mode==='first'){const pitch=G.clamp(this.firstPitch??-.10,-1.15,1.15),f=[forward[0]*Math.cos(pitch),Math.sin(pitch),forward[2]*Math.cos(pitch)];eye=[a.x,height(a.x,a.y)+offset+.85,a.y];look=V.add(eye,f);fov=70;}else if(mode==='front'){eye=V.add(V.add(center,V.mul(forward,this.distance*.60)),[0,.10+this.distance*this.pitch*.50,0]);look=V.add(center,[0,-.12,0]);fov=47;}else{eye=V.add(V.sub(center,V.mul(forward,this.distance)),[0,.73+this.distance*this.pitch,0]);look=V.add(center,V.add(V.mul(forward,2.1),[0,.22,0]));}eye[1]=Math.max(eye[1],height(eye[0],eye[2])+.22);const f=V.unit(V.sub(look,eye)),r=V.unit(V.cross(f,[0,1,0])),u=V.cross(r,f),lens=1/Math.tan(fov*Math.PI/360);this.cam={eye,forward:f,right:r,up:u,lens:[lens/(this.canvas.width/this.canvas.height),lens]};return this.cam;}
 /** Periodic two-dimensional noise texture, generated once from a deterministic seed. */
 function makeTexture(){const n=256,out=new Float32Array(n*n);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const a=G.hash(x,y,51),b=G.hash(x>>2,y>>2,52),c=G.hash(x>>4,y>>4,53);out[y*n+x]=.46*a+.34*b+.20*c;}return out;}
 const NATIVE_TEXTURE=makeTexture();
@@ -572,7 +729,127 @@ class NativeGPU{
 }
 /** Prefer direct WebGL 2; CPU mode is explicit and uses the same native art, not the old renderer. */
 async function initializeRenderer(canvas){if(!new URLSearchParams(location.search).has('cpu')){try{const gl=canvas.getContext('webgl2',{alpha:false,antialias:true});if(gl)return{canvas,view:new NativeGPU(canvas,gl)};}catch(e){console.warn('Native WebGL 2 unavailable:',e);const replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);canvas=replacement;}}return{canvas,view:new NativeCPU(canvas)};}
-</script><script>/* Browser client: tool selection, authoritative game commands, 3D navigation and HUD. */
+</script><script>'use strict';
+let draftLook;
+/** Copy validated selections for offline or LAN play. */
+function chosenLook(){return G.appearance(draftLook);}
+/** Render unlocks independently from the overall character level. */
+function talentButtons(a){
+ return Object.entries(G.PERKS).map(([skill,label])=>{
+  const locked=G.skill(a,skill)<15||a.talents[skill];
+  return '<button data-action="talent" data-skill="'+skill+'" '+(locked?'disabled':'')+'>'+
+    (a.talents[skill]?'✓ ':'')+G.SKILLS[skill]+' · '+label+'</button>';
+ }).join('');
+}
+
+/** Render the same face and outfit as the game, with a portrait-sized depth buffer. */
+function portrait(){
+ const surface=$('portrait'),ctx=surface.getContext('2d');
+ const mesh=new NativeMesh(),ground=height(17,13);
+ nativeHuman(mesh,{x:17,y:13,look:chosenLook()},0,0,null,true);
+ const angle=Number($('rotate').value)*Math.PI/180;
+ const cos=Math.cos(angle),sin=Math.sin(angle);
+ const img=ctx.createImageData(surface.width,surface.height);
+ const depth=new Float32Array(img.width*img.height).fill(-Infinity);
+ const scale=1390;
+ for(let i=0;i<mesh.a.length;i+=27){
+  const points=[];
+  for(let j=i;j<i+27;j+=9){
+   const [x,y,z,nx,ny,nz]=mesh.a.slice(j,j+6);
+   const screenX=(x-17)*cos+(z-13)*sin;
+   const screenZ=(z-13)*cos-(x-17)*sin;
+   const light=.63+.56*Math.max(0,ny*.55+(nz*cos-nx*sin)*.68-(nx*cos+nz*sin)*.46);
+   points.push([260+screenX*scale,262-(y-ground-.837)*scale,screenZ,light]);
+  }
+  paintFaceTriangle(img,depth,points,mesh.a.slice(i+6,i+9));
+ }
+ ctx.putImageData(img,0,0);
+}
+/** Interpolate depth and lighting to resolve overlapping facial features. */
+function paintFaceTriangle(img,depth,[a,b,c],rgb){
+ const dx=b[0]-a[0],dy=b[1]-a[1],ex=c[0]-a[0],ey=c[1]-a[1];
+ const determinant=dx*ey-dy*ex;
+ if(Math.abs(determinant)<.001)return;
+ const left=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0])));
+ const right=Math.min(img.width-1,Math.ceil(Math.max(a[0],b[0],c[0])));
+ const top=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1])));
+ const bottom=Math.min(img.height-1,Math.ceil(Math.max(a[1],b[1],c[1])));
+ for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
+  const u=((x-a[0])*ey-(y-a[1])*ex)/determinant;
+  const v=((y-a[1])*dx-(x-a[0])*dy)/determinant;
+  const w=1-u-v;
+  if(u<0||v<0||w<0)continue;
+  const z=w*a[2]+u*b[2]+v*c[2],index=y*img.width+x;
+  if(z<=depth[index])continue;
+  depth[index]=z;
+  const light=255*(w*a[3]+u*b[3]+v*c[3]);
+  for(let channel=0;channel<3;channel++)img.data[4*index+channel]=rgb[channel]*light;
+  img.data[4*index+3]=255;
+ }
+}
+/** Bind the initial appearance controls to the shared portrait. */
+function openCreator(){
+ const saved=me();
+ draftLook=G.appearance(saved?.look||{hair:1,skin:1,style:1,coat:1,beard:2});
+ $('name').value=saved?.name||'Wędrowiec';
+ $('worldMode').textContent=online?'Wspólny świat LAN':'Osada offline';
+ $('options').replaceChildren();
+ $('rotate').oninput=portrait;
+ for(const [key,label] of Object.entries({face:'Twarz',skin:'Odcień skóry',style:'Fryzura',hair:'Włosy',beard:'Zarost',coat:'Strój'})){
+  const row=document.createElement('div');
+  row.textContent=label;
+  $('options').append(row);
+  const values=G.LOOK[key];
+  if(['style','face','beard'].includes(key)){
+   const select=document.createElement('select');
+   select.setAttribute('aria-label',label);
+   values.forEach((v,i)=>select.add(new Option(v,i)));
+   select.selectedIndex=draftLook[key];
+   select.onchange=()=>{draftLook[key]=select.selectedIndex;portrait();};
+   row.append(select);
+  }else{
+   const group=document.createElement('div');
+   group.className='swatches';
+   values.forEach((color,i)=>{
+    const chip=document.createElement('button');
+    chip.style.setProperty('--paint','#'+color);
+    chip.setAttribute('aria-label',label+' '+(i+1));
+    chip.setAttribute('aria-pressed',i===draftLook[key]);
+    chip.onclick=()=>{
+     group.children[draftLook[key]].setAttribute('aria-pressed',false);
+     chip.setAttribute('aria-pressed',true);
+     draftLook[key]=i;portrait();
+    };
+    group.append(chip);
+   });
+   row.append(group);
+  }
+ }
+ $('joinModal').hidden=false;
+ portrait();
+}
+/** Commit only the chosen character to the active world. */
+async function enterWorld(){
+ $('joinBtn').disabled=true;
+ try{
+  if(online){await joinOnline();return;}
+  me().name=$('name').value.trim().slice(0,22)||'Wędrowiec';
+  me().look=chosenLook();
+  $('joinModal').hidden=true;
+  save(true);refresh(true);canvas.focus();
+ }finally{$('joinBtn').disabled=false;}
+}
+
+/** Display the next quality unlock and its fixed market cost. */
+function gearButton(a){
+ const next=(a.gear||0)+1;
+ if(next>3)return '<small>Najwyższa jakość</small>';
+ const locked=G.level(a.xp)<next*2;
+ return '<button data-action="gear" '+(locked?'disabled':'')+'>Kup · '+G.QUAL[next]+
+  ' · poziom '+next*2+' · '+next*8+' monet</button>';
+}
+
+/* Browser client: tool selection, authoritative game commands, 3D navigation and HUD. */
 'use strict';
 const $=id=>document.getElementById(id),mini=$('mini');
 let canvas=$('game');
@@ -595,7 +872,7 @@ function save(silent=false){if(online){if(!silent)notice('Świat LAN znajduje si
 /** Send a server request; HTTP status and game-level validation are distinguished. */
 async function api(path,body){const r=await fetch(path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'Błąd połączenia');return d;}
 /** Establish a LAN session. */
-async function joinOnline(){try{const d=await api('/api/join',{name:$('name').value||'Wędrowiec'});token=d.token;playerId=d.id;state=d.state;joined=true;$('joinModal').hidden=true;view.dirty=true;refresh(true);notice('Dołączono do wspólnego świata.');}catch(e){$('joinError').textContent=e.message;}}
+async function joinOnline(){try{const d=await api('/api/join',{name:$('name').value||'Wędrowiec',look:chosenLook()});token=d.token;playerId=d.id;state=d.state;joined=true;$('joinModal').hidden=true;view.dirty=true;refresh(true);notice('Dołączono do wspólnego świata.');}catch(e){$('joinError').textContent=e.message;}}
 /** Poll server state; don't advance a duplicate client simulation. */
 async function poll(){if(!joined||!online||requestBusy)return;requestBusy=true;try{state=await api('/api/state');}catch(e){notice(e.message,true);}finally{requestBusy=false;}}
 /** Dispatch an action to the same authority in local and multiplayer modes. */
@@ -605,18 +882,27 @@ function selectMode(m,id=''){mode=m;item=id;if(me()){const tool=m==='tool'?id:nu
 /** Describe the selected action without guessing the hovered object. */
 function toolInfo(){if(mode==='tool'){const t=TOOLS.find(t=>t[0]===item);return `<b>${t[1]}</b>${t[2]}${item==='bucket'?`<br>Woda: ${me()?.bucket||0}/3`:''}`;}if(mode==='build')return `<b>${esc(G.BUILD[item].name)}</b>Wybierz miejsce. R: obrót.`;if(mode==='plant')return `<b>${esc(G.CROPS[item].name)}</b>Wybierz przygotowane pole.`;if(mode==='demolish')return '<b>Rozbiórka</b>Wybierz element.';return '<b>Wolne ręce</b>Kliknij ziemię lub obiekt.';}
 /** Human-readable target name and contextual action. */
-function targetInfo(t){if(!t||!state)return '';const c=G.cell(state,t.x,t.y),stage=G.treeStage(c.node),rock=G.rockStage(c.node);if(rock==='solid')return `Skała · pęknięcia ${G.ROCK.hits-c.node.amount}/${G.ROCK.hits} · kilof`;if(rock==='breaking')return 'Skała rozpada się · zaczekaj';if(rock==='rubble')return `Odłamki: ${c.node.fragments.length} kamienia · F lub 0`; if(stage==='standing')return `Drzewo · cięcia ${G.TREE.hits-c.node.amount}/${G.TREE.hits} · siekiera`;if(stage==='falling')return 'Drzewo w ruchu · '+(c.node.physics?.phase==='hinge'?'przechyla się':'spada i zderza z podłożem')+' — zaczekaj';if(stage==='fallen')return `Powalony pień · rozrąbano ${G.TREE.cuts-c.node.amount}/${G.TREE.cuts} · siekiera${c.node.loot?.wood?' · F: zbierz':''}`;if(stage==='debris')return `Surowce na ziemi · F lub 0: ${Object.entries(c.node.loot||{}).map(([k,v])=>v+' '+G.RES[k].toLowerCase()).join(', ')}`;if(stage==='stump'&&!c.structure&&!c.floor)return 'Pniak · drzewo odrośnie';if(c.node?.amount)return ({tree:'Drzewo · siekiera',rock:'Skała · kilof',bush:'Krzew · wolne ręce'})[c.node.type]+` (${c.node.amount})`;if(c.crop)return G.CROPS[c.crop.type].name+` · ${Math.round(c.crop.progress*100)}% · wilgoć ${Math.round(c.crop.moist)}%`;if(c.wanderer)return 'Wędrowiec · F: przyjmij';if(c.structure)return G.BUILD[c.structure].name+(c.structure==='well'?' · wiadro':c.structure==='field'?' · grabie / nasiona':'');if(G.water(t.x,t.y))return 'Woda · wiadro';return `Ziemia · ${G.BIOMES[G.biome(t.x,t.y)].name}`;}
+function targetInfo(t){if(!t||!state)return '';const c=G.cell(state,t.x,t.y),stage=G.treeStage(c.node),rock=G.rockStage(c.node);if(rock==='solid')return `Skała · pęknięcia ${G.ROCK.hits-c.node.amount}/${G.ROCK.hits} · kilof`;if(rock==='breaking')return 'Skała rozpada się · zaczekaj';if(rock==='rubble')return `Odłamki: ${c.node.fragments.length} kamienia · F lub 0`; if(stage==='standing')return `Drzewo · cięcia ${G.TREE.hits-c.node.amount}/${G.TREE.hits} · siekiera`;if(stage==='falling')return 'Drzewo w ruchu · '+(c.node.physics?.phase==='hinge'?'przechyla się':'spada i zderza z podłożem')+' — zaczekaj';if(stage==='fallen')return `Powalony pień · rozrąbano ${G.TREE.cuts-c.node.amount}/${G.TREE.cuts} · siekiera${c.node.loot?.wood?' · F: zbierz':''}`;if(stage==='debris')return `Surowce na ziemi · F lub 0: ${Object.entries(c.node.loot||{}).map(([k,v])=>v+' '+G.RES[k].toLowerCase()).join(', ')}`;if(stage==='stump'&&!c.structure&&!c.floor)return 'Pniak · drzewo odrośnie';if(c.node?.amount)return ({tree:'Drzewo · siekiera',rock:'Skała · kilof',bush:'Krzew · wolne ręce'})[c.node.type]+` (${c.node.amount})`;if(c.crop)return G.CROPS[c.crop.type].name+` · ${Math.round(c.crop.progress*100)}% · wilgoć ${Math.round(c.crop.moist)}%`;if(c.wanderer)return c.trustUntil?'Oswajanie · '+Math.ceil(c.trustUntil-state.time)+' s':'Wędrowiec · F: schwytaj i oswój za 4 żywności';if(c.structure)return G.BUILD[c.structure].name+(c.structure==='well'?' · wiadro':c.structure==='field'?' · grabie / nasiona':'');if(G.water(t.x,t.y))return 'Woda · wiadro';return `Ziemia · ${G.BIOMES[G.biome(t.x,t.y)].name}`;}
 /** Draw a compact world overview with player and NPC positions. */
 function minimap(){const ctx=mini.getContext('2d'),sx=mini.width/G.W,sy=mini.height/G.H;for(let y=0;y<G.H;y++)for(let x=0;x<G.W;x++){const c=G.cell(state,x,y);ctx.fillStyle=G.water(x,y)?'#4f8d94':({desert:'#bc9b61',forest:'#637d4d',jungle:'#365a3e'})[G.biome(x,y)];if(G.treeStage(c.node)==='standing')ctx.fillStyle='#283e2c';else if(G.treeOccupied(c))ctx.fillStyle='#d0a474';if(c.structure||c.floor)ctx.fillStyle='#b79869';ctx.fillRect(x*sx,y*sy,sx+.3,sy+.3);}for(const a of Object.values(state.npcs)){ctx.fillStyle='#e7c592';ctx.fillRect(a.x*sx-1,a.y*sy-1,3,3);}for(const a of Object.values(state.players)){ctx.fillStyle=a.id===playerId?'#fff5ce':'#6dc8de';ctx.beginPath();ctx.arc(a.x*sx,a.y*sy,3,0,TAU);ctx.fill();}}
 /** Generate status panels; never rebuild a select while the user is changing it. */
-function sideHTML(){const a=me(),s=state;if(tab==='forestry')return `<h2>Leśnictwo</h2><p class="muted">Siekiera (1): uderz trzy razy w drzewo. Poczekaj, aż pień fizycznie osiądzie na ziemi, a potem tnij go trzy razy. Wolne ręce (0) lub F zbierają odcięte części. Pniak pozostaje do odrostu.</p><div class="section"><h3>Magazyn materiałów</h3>${['wood','bark','stick','leaf'].map(k=>`<div class="line"><span>${G.RES[k]}</span><b>${s.stock[k]}</b></div>`).join('')}</div><div class="section"><h3>Stan drzew</h3>${['standing','falling','fallen','debris','stump'].map((st,i)=>`<div class="line muted"><span>${['Stojące','Upadające','Powalone','Do zebrania','Pniaki'][i]}</span><span>${Object.values(s.cells).filter(c=>G.treeStage(c.node)===st).length}</span></div>`).join('')}</div><h3>Drwale w osadzie</h3><p class="muted">Nadaj priorytet Leśnictwo w zakładce Osada. Drwal sam ścina, rozrąbuje, podnosi i zanosi materiały do magazynu.</p>`;if(tab==='settle'){return `<h2>Żyjąca osada</h2><p class="muted">${Object.keys(s.npcs).length} mieszkańców · ${Object.keys(s.players).length}/10 graczy · wspólny magazyn</p>${Object.values(s.npcs).map(n=>`<div class="section"><div class="line"><span class="npcname">${esc(n.name)}</span><small>LVL ${G.level(n.xp)}</small></div><p style="color:#a7c7a0;margin:3px 0 9px;font-size:12px">${esc(n.status)}</p><div class="line muted"><span>Energia ${Math.round(n.energy)}%</span><span>Głód ${Math.round(n.hunger)}%</span></div>${Object.entries(G.JOBS).map(([id,name])=>`<div class="line muted"><span>${name}</span><select data-npc="${esc(n.id)}" data-job="${id}" aria-label="${esc(n.name)} ${name}">${[0,1,2,3,4].map(v=>`<option value="${v}" ${n.priorities[id]===v?'selected':''}>${v===0?'—':v}</option>`).join('')}</select></div>`).join('')}</div>`).join('')}<p class="muted">1 = najwyższy priorytet, 4 = najniższy, — = wyłączony.</p><button data-action="order">Zleć produkcję narzędzi (${s.orders})</button><h3>Ostatnie wydarzenia</h3>${s.events.slice(0,4).map(e=>`<div class="event">${esc(e.text)}</div>`).join('')}`;}
+function sideHTML(){const a=me(),s=state;if(tab==='forestry')return `<h2>Leśnictwo</h2><p class="muted">Siekiera (1): uderz trzy razy w drzewo. Poczekaj, aż pień fizycznie osiądzie na ziemi, a potem tnij go trzy razy. Wolne ręce (0) lub F zbierają odcięte części. Pniak pozostaje do odrostu.</p><div class="section"><h3>Magazyn materiałów</h3>${['wood','bark','stick','leaf'].map(k=>`<div class="line"><span>${G.RES[k]}</span><b>${s.stock[k]}</b></div>`).join('')}</div><div class="section"><h3>Stan drzew</h3>${['standing','falling','fallen','debris','stump'].map((st,i)=>`<div class="line muted"><span>${['Stojące','Upadające','Powalone','Do zebrania','Pniaki'][i]}</span><span>${Object.values(s.cells).filter(c=>G.treeStage(c.node)===st).length}</span></div>`).join('')}</div><h3>Drwale w osadzie</h3><p class="muted">Nadaj priorytet Leśnictwo w zakładce Osada. Drwal sam ścina, rozrąbuje, podnosi i zanosi materiały do magazynu.</p>`;if(tab==='settle'){return `<h2>Żyjąca osada</h2><p class="muted">${Object.keys(s.npcs).length} mieszkańców · ${Object.keys(s.players).length}/10 graczy · wspólny magazyn</p>${Object.values(s.npcs).map(n=>`<div class="section"><div class="line"><span class="npcname">${esc(n.name)}</span><small>LVL ${G.level(n.xp)}</small></div><p style="color:#a7c7a0;margin:3px 0 9px;font-size:12px">${esc(n.status)}</p><div class="line muted"><span>Energia ${Math.round(n.energy)}%</span><span>Głód ${Math.round(n.hunger)}%</span></div>${Object.entries(G.JOBS).map(([id,name])=>`<div class="line muted"><span>${name}</span><select data-npc="${esc(n.id)}" data-job="${id}" aria-label="${esc(n.name)} ${name}">${[0,1,2,3,4].map(v=>`<option value="${v}" ${n.priorities[id]===v?'selected':''}>${v===0?'—':v}</option>`).join('')}</select></div>`).join('')}</div>`).join('')}<p class="muted">1 = najwyższy priorytet, 4 = najniższy, — = wyłączony. Wędrowcy na mapie · ${G.targets(s,c=>c.wanderer).map(t=>t.x+', '+t.y).join(' / ')||'brak'}. F przy wędrowcu · 4 żywności i 4 s oswajania.</p><button data-action="order">Zleć produkcję narzędzi (${s.orders})</button><h3>Ostatnie wydarzenia</h3>${s.events.slice(0,4).map(e=>`<div class="event">${esc(e.text)}</div>`).join('')}`;}
  if(tab==='build')return `<h2>Budowanie</h2><p class="muted">Dowolne rozmieszczenie elementów. Wybierz element i kliknij ziemię. R obraca ściany.</p><div class="buildingList">${Object.entries(G.BUILD).map(([id,b])=>`<button data-mode="build" data-item="${id}" class="${mode==='build'&&item===id?'active':''}" ${G.level(a.xp)<b.level?'disabled':''}>${b.name}<small>${Object.entries(b.cost).map(([k,v])=>`${v} ${G.RES[k].toLowerCase()}`).join(' · ')}${b.level>1?' · lvl '+b.level:''}</small></button>`).join('')}</div><p><button data-mode="demolish">Rozbierz element</button> <button data-action="rotate">Obróć R</button></p><p class="muted">Dach wymaga podparcia. Motyka przygotowuje pole bez zużywania drewna.</p>`;
  if(tab==='farm')return `<h2>Rolnictwo</h2><p class="muted">Uprawy zależą od biomu, pogody, wilgotności i żyzności.</p><div class="section"><h3>Posadź nasiona · ${s.stock.seed}</h3><div class="plantBtns">${Object.entries(G.CROPS).map(([id,c])=>`<button data-mode="plant" data-item="${id}" class="${mode==='plant'&&item===id?'active':''}">${c.name}</button>`).join('')}</div><p class="muted">Motyka → grabie → nasiona → wiadro → ręczny zbiór lub rolnik NPC.</p></div>${Object.entries(s.cells).filter(([k,c])=>c.structure==='field').map(([k,c])=>`<div class="section"><div class="line"><b>Pole ${esc(k)}</b><small>${c.crop?G.CROPS[c.crop.type].name:'Puste'}</small></div>${c.crop?`<div class="bar"><i style="width:${c.crop.progress*100}%"></i></div><div class="line muted"><span>Wzrost ${Math.round(c.crop.progress*100)}%</span><span>Woda ${Math.round(c.crop.moist)}%</span></div><small>Żyzność ${Math.round(c.crop.soil)}%</small>`:`<small>${c.raked?'Zagrabione':'Wymaga przygotowania'}</small>`}</div>`).join('')}<h3>Rynek plonów</h3>${G.QUAL.map((q,i)=>`<div class="line"><span>${q}: ${s.grain[i]}</span><button data-action="sell" data-grade="${i}" ${s.grain[i]? '':'disabled'}>${G.PRICES[i]} monet</button></div>`).join('')}<p><button data-action="buy" data-item="seed">Kup nasiona · 3 monety</button></p>`;
- return `<h2>${esc(a.name)}</h2><p>Poziom ${G.level(a.xp)} · ${a.xp} XP</p><p class="muted">Poziom odblokowuje receptury. Umiejętności rosną dzięki wykonywaniu pracy.</p>${Object.entries(G.SKILLS).map(([k,n])=>`<div class="skill"><div class="line"><span>${n}</span><span>${G.skill(a,k)}/100</span></div><div class="bar xp"><i style="width:${G.skill(a,k)}%"></i></div></div>`).join('')}<h3>Talenty</h3><button data-action="talent" ${G.skill(a,'farm')<15||a.talents.farm?'disabled':''}>${a.talents.farm?'✓ Efektywne nawadnianie':'Efektywne nawadnianie (rolnictwo 15)'}</button><p><button data-action="eat">Zjedz posiłek</button></p><h3>Własne narzędzia</h3><p class="muted">${a.tools.map(t=>G.TOOLS[t].name).join(' · ')}<br>Woda w wiadrze: ${a.bucket}/3</p>`;}
+ return `<h2>${esc(a.name)}</h2><p>Poziom ${G.level(a.xp)} · ${a.xp} XP</p><p class="muted">Poziom odblokowuje receptury. Umiejętności rosną dzięki wykonywaniu pracy.</p>${Object.entries(G.SKILLS).map(([k,n])=>`<div class="skill"><div class="line"><span>${n}</span><span>${G.skill(a,k)}/100</span></div><div class="bar xp"><i style="width:${G.skill(a,k)}%"></i></div></div>`).join('')}<h3>Talenty</h3><p class="muted">Dostępne od biegłości 15 w danej dziedzinie. Ceny rynkowe zależą od jakości.</p>
+${talentButtons(a)}
+<p><button data-action="eat">Zjedz posiłek</button></p><h3>Warsztat</h3>
+<button data-action="craftNearby">Wykonaj narzędzie przy warsztacie</button>
+<p class="muted">Koszt · ${a.talents.craft?2:3} kłody i 2 kamienie. F przy warsztacie zleca pracę mieszkańcom.</p>
+<h3>Uzbrojenie · ${G.QUAL[a.gear||0]}</h3>
+${gearButton(a)}
+<h3>Własne narzędzia</h3><p class="muted">${a.tools.map(t=>G.TOOLS[t].name).join(' · ')}<br>Woda w wiadrze: ${a.bucket}/3</p>`;}
 /** Synchronize the HUD at low frequency; live movement stays in WebGL. */
-function refresh(full=false){if(!me())return;const s=state,a=me(),x=G.clamp(Math.round(a.x),0,G.W-1),y=G.clamp(Math.round(a.y),0,G.H-1),b=G.BIOMES[G.biome(x,y)],w=G.WEATHER[s.weather];$('resources').innerHTML=['wood','bark','stick','leaf','stone','clay','fiber','seed','food','coin'].map(k=>`<div class="res"><span>${G.RES[k]}</span><b>${s.stock[k]}</b></div>`).join('');$('worldinfo').innerHTML=`<div class="region">${b.name}</div><div class="weather">${w.name} · ${b.temp+w.heat}°C · ${G.clock(s)}</div><small>${online?'LAN · wspólny świat':'TRYB OFFLINE'} · ${x}, ${y} · ${view.backend}</small>`;$('rain').classList.toggle('on',s.weather==='rain');$('status').innerHTML=`<strong>${esc(a.name)} · poziom ${G.level(a.xp)}</strong><div class="line muted"><span>Sytość</span><span>${Math.round(a.hunger)}%</span></div><div class="bar"><i style="width:${a.hunger}%"></i></div><small>${a.pending?'W drodze do celu':a.path.length?'W ruchu':'Gotowy'} · ${a.xp} XP</small>`;$('toolinfo').innerHTML=toolInfo();if(full||!$('hotbar').children.length){$('hotbar').innerHTML=TOOLS.map((t,i)=>`<button data-mode="tool" data-item="${t[0]}" title="${t[2]}" class="${mode==='tool'&&item===t[0]?'active':''}"><span class="k">${i+1}</span>${toolIcon(t[0])}<span>${t[1]}</span></button>`).join('')+`<button data-mode="interact" class="${mode==='interact'?'active':''}"><span class="k">0</span>${toolIcon('hand')}<span>Ręce</span></button>`;}$('hint').textContent=hover?targetInfo(hover):'WASD · PPM obraca kamerę · C: widok · 1–6: narzędzia';if(full||(performance.now()-lastSideRefresh>2000&&!$('side').contains(document.activeElement)&&!$('side').matches(':hover'))){lastSideRefresh=performance.now();const html=sideHTML();if($('side').dataset.last!==html){$('side').innerHTML=html;$('side').dataset.last=html;}}minimap();}
+function refresh(full=false){if(!me())return;
+const poseText=me().lift>0?'W powietrzu':me().crouching?'Kucasz · Q, aby wstać':'Spacja · skok   Q · kucanie';
+const s=state,a=me(),x=G.clamp(Math.round(a.x),0,G.W-1),y=G.clamp(Math.round(a.y),0,G.H-1),b=G.BIOMES[G.biome(x,y)],w=G.WEATHER[s.weather];$('resources').innerHTML=['wood','bark','stick','leaf','stone','clay','fiber','seed','food','coin'].map(k=>`<div class="res"><span>${G.RES[k]}</span><b>${s.stock[k]}</b></div>`).join('');$('worldinfo').innerHTML=`<span id="poseInfo">${poseText}</span><div class="region">${b.name}</div><div class="weather">${w.name} · ${b.temp+w.heat}°C · ${G.clock(s)}</div><small>${online?'LAN · wspólny świat':'TRYB OFFLINE'} · ${x}, ${y} · ${view.backend}</small>`;$('rain').classList.toggle('on',s.weather==='rain');$('status').innerHTML=`<strong>${esc(a.name)} · poziom ${G.level(a.xp)}</strong><div class="line muted"><span>Sytość</span><span>${Math.round(a.hunger)}%</span></div><div class="bar"><i style="width:${a.hunger}%"></i></div><small>${a.pending?'W drodze do celu':a.path.length?'W ruchu':'Gotowy'} · ${a.xp} XP</small>`;$('toolinfo').innerHTML=toolInfo();if(full||!$('hotbar').children.length){$('hotbar').innerHTML=TOOLS.map((t,i)=>`<button data-mode="tool" data-item="${t[0]}" title="${t[2]}" class="${mode==='tool'&&item===t[0]?'active':''}"><span class="k">${i+1}</span>${toolIcon(t[0])}<span>${t[1]}</span></button>`).join('')+`<button data-mode="interact" class="${mode==='interact'?'active':''}"><span class="k">0</span>${toolIcon('hand')}<span>Ręce</span></button>`;}$('hint').textContent=hover?targetInfo(hover):'WASD · PPM obraca kamerę · C: widok · 1–6: narzędzia';if(full||(performance.now()-lastSideRefresh>2000&&!$('side').contains(document.activeElement)&&!$('side').matches(':hover'))){lastSideRefresh=performance.now();const html=sideHTML();if($('side').dataset.last!==html){$('side').innerHTML=html;$('side').dataset.last=html;}}minimap();}
 /** Build a projected label for a nearby visible entity. */
-function labels(){const a=me(),list=[];if(!a)return;for(const n of [...Object.values(state.npcs),...Object.values(state.players).filter(p=>p.id!==playerId)]){if(G.dist(a,n)>8)continue;const p=view.project([n.x,height(n.x,n.y)+1.08,n.y]);if(p&&p.x>0&&p.x<canvas.clientWidth&&p.y>0&&p.y<canvas.clientHeight)list.push(`<div class="tag" style="left:${p.x}px;top:${p.y}px">${esc(n.name)}${n.npc?`<i>${esc(n.status)}</i>`:''}</div>`);}if(hover){const p=view.project([hover.x,height(hover.x,hover.y)+.65,hover.y]);if(p&&p.x>=0&&p.y>40&&p.x<canvas.clientWidth&&p.y<canvas.clientHeight)list.push(`<div class="tag target" style="left:${p.x}px;top:${p.y}px">${esc(targetInfo(hover))}</div>`);}$('labels').innerHTML=list.join('');}
+function labels(){const a=me(),list=[];if(!a)return;for(const n of [...Object.values(state.npcs),...Object.values(state.players).filter(p=>p.id!==playerId)]){if(G.dist(a,n)>8)continue;const p=view.project([n.x,height(n.x,n.y)+1.08+(n.lift||0)-.225*(n.bend||0),n.y]);if(p&&p.x>0&&p.x<canvas.clientWidth&&p.y>0&&p.y<canvas.clientHeight)list.push(`<div class="tag" style="left:${p.x}px;top:${p.y}px">${esc(n.name)}${n.npc?`<i>${esc(n.status)}</i>`:''}</div>`);}if(hover){const p=view.project([hover.x,height(hover.x,hover.y)+.65,hover.y]);if(p&&p.x>=0&&p.y>40&&p.x<canvas.clientWidth&&p.y<canvas.clientHeight)list.push(`<div class="tag target" style="left:${p.x}px;top:${p.y}px">${esc(targetInfo(hover))}</div>`);}$('labels').innerHTML=list.join('');}
 /** Convert WASD to nearest camera-relative grid step; throttle commands. */
 function moveKeys(now){if(now-lastMove<220||!pressed.size||!me())return;const a=me(),f=(pressed.has('w')||pressed.has('arrowup')?1:0)-(pressed.has('s')||pressed.has('arrowdown')?1:0),r=(pressed.has('d')||pressed.has('arrowright')?1:0)-(pressed.has('a')||pressed.has('arrowleft')?1:0);if(!f&&!r)return;if(a.path.length&&G.dist(a,a.path[a.path.length-1])>.85)return;const dx=Math.sin(view.yaw)*f+Math.cos(view.yaw)*r,dy=-Math.cos(view.yaw)*f+Math.sin(view.yaw)*r;const step=Math.abs(dx)>Math.abs(dy)?[Math.sign(dx),0]:[0,Math.sign(dy)];const end=a.path.length?a.path[a.path.length-1]:a,x=Math.round(end.x)+step[0],y=Math.round(end.y)+step[1];lastMove=now;heading=Math.atan2(step[0],step[1]);if(G.walkable(state,x,y))send({type:'move',x,y});}
 /** Resolve clicks into a world action. Right drag is exclusively camera rotation. */
@@ -627,10 +913,16 @@ function setCamera(mode){if(!CAMERA_MODES.includes(mode)||!view)return;view.came
 /** Get the actual target for the selected camera, with crosshair aiming in FPP. */
 function aimAt(x,y,ground=false){if(!view||!state)return null;if(view.cameraMode==='first'){x=canvas.clientWidth/2;y=canvas.clientHeight/2;}return view.pick(x,y,state,ground);}
 /** Keep inputs responsive while continuously updating the offline simulation. */
-function frame(now){requestAnimationFrame(frame);const dt=lastFrame?Math.min(.5,(now-lastFrame)/1000):0;lastFrame=now;if(!me())return;if(!online)G.tick(state,dt);moveKeys(now);view.draw(state,playerId,mode==='tool'?item:null,heading,now/1000,hover);frameCount++;if((mouse||view.cameraMode==='first')&&!drag){hover=aimAt(mouse?.x||0,mouse?.y||0,mode==='build'||mode==='demolish'||item==='hoe'||item==='shovel');}if(frameCount%5===0)labels();if(now-lastHUD>500){const e=me().lastError;if(e&&e!==lastError)notice(e,true);lastError=e;refresh(false);const dirs=['N','NE','E','SE','S','SW','W','NW'];$('compass').textContent=dirs[((Math.round(view.yaw/(Math.PI/4))%8)+8)%8]+'  ·  '+Math.round(((view.yaw/TAU%1+1)%1)*360)+'°';lastHUD=now;}if(!online&&now-lastSave>12000){save(true);lastSave=now;}if(noticeUntil&&now>noticeUntil){$('notice').textContent='Wybierz narzędzie lub zadanie. NPC pracują samodzielnie.';$('notice').classList.remove('error');noticeUntil=0;}}
+function frame(now){requestAnimationFrame(frame);const dt=lastFrame?Math.min(.5,(now-lastFrame)/1000):0;lastFrame=now;if(!me()||!$('joinModal').hidden)return;if(!online)G.tick(state,dt);moveKeys(now);view.draw(state,playerId,mode==='tool'?item:null,heading,now/1000,hover);frameCount++;if((mouse||view.cameraMode==='first')&&!drag){hover=aimAt(mouse?.x||0,mouse?.y||0,mode==='build'||mode==='demolish'||item==='hoe'||item==='shovel');}if(frameCount%5===0)labels();if(now-lastHUD>500){const e=me().lastError;if(e&&e!==lastError)notice(e,true);lastError=e;refresh(false);const dirs=['N','NE','E','SE','S','SW','W','NW'];$('compass').textContent=dirs[((Math.round(view.yaw/(Math.PI/4))%8)+8)%8]+'  ·  '+Math.round(((view.yaw/TAU%1+1)%1)*360)+'°';lastHUD=now;}if(!online&&now-lastSave>12000){save(true);lastSave=now;}if(noticeUntil&&now>noticeUntil){$('notice').textContent='Wybierz narzędzie lub zadanie. NPC pracują samodzielnie.';$('notice').classList.remove('error');noticeUntil=0;}}
 /** Register input, UI commands and camera drag handling. */
-function wire(){canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('pointerdown',e=>{canvas.focus();const r=canvas.getBoundingClientRect();mouse={x:e.clientX-r.left,y:e.clientY-r.top};if(e.button===2){drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);return;}if(e.button===0)clickAt(aimAt(mouse.x,mouse.y,mode==='build'||mode==='demolish'||item==='hoe'||item==='shovel'));});canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();mouse={x:e.clientX-r.left,y:e.clientY-r.top};if(drag){view.yaw+=(e.clientX-drag.x)*.006;if(view.cameraMode==='first')view.firstPitch=G.clamp(view.firstPitch-(e.clientY-drag.y)*.004,-1.15,1.15);else view.pitch=G.clamp(view.pitch+(e.clientY-drag.y)*.002,-.10,.75);heading=Math.PI-view.yaw;view.dirty=true;drag={x:e.clientX,y:e.clientY};}});canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);canvas.addEventListener('pointerleave',()=>{if(!drag){mouse=null;hover=null;}});canvas.addEventListener('wheel',e=>{e.preventDefault();if(view.cameraMode!=='first'){view.distance=G.clamp(view.distance+e.deltaY*.002,1.8,6.4);view.dirty=true;}},{passive:false});document.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||!$('help').hidden||!$('joinModal').hidden)return;const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){e.preventDefault();pressed.add(k);}if(e.repeat)return;if(/^[1-6]$/.test(k))selectMode('tool',TOOLS[Number(k)-1][0]);if(k==='0'||k==='escape')selectMode('interact');if(k==='c'){setCamera(CAMERA_MODES[(CAMERA_MODES.indexOf(view.cameraMode)+1)%CAMERA_MODES.length]);}if(k==='r'){rot=1-rot;notice('Obrót elementu: '+(rot*90)+'°');}if(k==='f'&&me()){const target=view.cameraMode==='first'?aimAt(0,0):hover||aimAt(canvas.clientWidth/2,canvas.clientHeight/2);clickAt(target,true);}});document.addEventListener('keyup',e=>pressed.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>pressed.clear());$('cameraModes').addEventListener('click',e=>{const b=e.target.closest('button[data-camera]');if(b)setCamera(b.dataset.camera);});$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;for(const t of $('tabs').children)t.classList.toggle('active',t===b);refresh(true);});const handle=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.dataset.mode)selectMode(b.dataset.mode,b.dataset.item||'');if(b.dataset.action){const act=b.dataset.action;if(act==='rotate'){rot=1-rot;notice('Obrót: '+rot*90+'°');}else if(act==='sell')send({type:'sell',grade:Number(b.dataset.grade)});else if(act==='buy')send({type:'buy',item:b.dataset.item});else if(act==='talent')send({type:'talent',skill:'farm'});else send({type:act});}};$('side').addEventListener('click',handle);$('hotbar').addEventListener('click',handle);$('side').addEventListener('change',e=>{const d=e.target.dataset;if(d.job)send({type:'priority',npc:d.npc,job:d.job,value:Number(e.target.value)});});$('panelBtn').onclick=()=>{document.body.classList.toggle('mobilePanel');if(innerWidth>780){tab='settle';for(const t of $('tabs').children)t.classList.toggle('active',t.dataset.tab===tab);refresh(true);}};$('saveBtn').onclick=()=>save();$('helpBtn').onclick=()=>{$('help').hidden=false;pressed.clear();};$('closeHelp').onclick=()=>$('help').hidden=true;$('resetBtn').onclick=()=>{if(online){notice('Reset nie jest dostępny w LAN.',true);return;}if(confirm('Usunąć poprzedni świat?')){startLocal(true);save(true);$('help').hidden=true;}};$('joinBtn').onclick=joinOnline;window.addEventListener('pagehide',()=>save(true));}
+function wire(){canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('pointerdown',e=>{canvas.focus();const r=canvas.getBoundingClientRect();mouse={x:e.clientX-r.left,y:e.clientY-r.top};if(e.button===2){drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);return;}if(e.button===0)clickAt(aimAt(mouse.x,mouse.y,mode==='build'||mode==='demolish'||item==='hoe'||item==='shovel'));});canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();mouse={x:e.clientX-r.left,y:e.clientY-r.top};if(drag){view.yaw+=(e.clientX-drag.x)*.006;if(view.cameraMode==='first')view.firstPitch=G.clamp(view.firstPitch-(e.clientY-drag.y)*.004,-1.15,1.15);else view.pitch=G.clamp(view.pitch+(e.clientY-drag.y)*.002,-.10,.75);heading=Math.PI-view.yaw;view.dirty=true;drag={x:e.clientX,y:e.clientY};}});canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);canvas.addEventListener('pointerleave',()=>{if(!drag){mouse=null;hover=null;}});canvas.addEventListener('wheel',e=>{e.preventDefault();if(view.cameraMode!=='first'){view.distance=G.clamp(view.distance+e.deltaY*.002,1.8,6.4);view.dirty=true;}},{passive:false});document.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||!$('help').hidden||!$('joinModal').hidden)return;const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){e.preventDefault();pressed.add(k);}if(e.repeat)return;
+if(e.code==='Space'){e.preventDefault();send({type:'jump'});return;}
+if(k==='q'&&me()){send({type:'crouch',active:!me().crouching});return;}
+if(/^[1-6]$/.test(k))selectMode('tool',TOOLS[Number(k)-1][0]);if(k==='0'||k==='escape')selectMode('interact');if(k==='c'){setCamera(CAMERA_MODES[(CAMERA_MODES.indexOf(view.cameraMode)+1)%CAMERA_MODES.length]);}if(k==='r'){rot=1-rot;notice('Obrót elementu: '+(rot*90)+'°');}if(k==='f'&&me()){const target=view.cameraMode==='first'?aimAt(0,0):hover||aimAt(canvas.clientWidth/2,canvas.clientHeight/2);clickAt(target,true);}});document.addEventListener('keyup',e=>pressed.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>pressed.clear());$('cameraModes').addEventListener('click',e=>{const b=e.target.closest('button[data-camera]');if(b)setCamera(b.dataset.camera);});$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;for(const t of $('tabs').children)t.classList.toggle('active',t===b);refresh(true);});const handle=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.dataset.mode)selectMode(b.dataset.mode,b.dataset.item||'');if(b.dataset.action){const act=b.dataset.action;if(act==='rotate'){rot=1-rot;notice('Obrót: '+rot*90+'°');}else if(act==='sell')send({type:'sell',grade:Number(b.dataset.grade)});else if(act==='buy')send({type:'buy',item:b.dataset.item});else if(act==='talent')send({type:'talent',skill:b.dataset.skill});else send({type:act});}};$('side').addEventListener('click',handle);$('hotbar').addEventListener('click',handle);$('side').addEventListener('change',e=>{const d=e.target.dataset;if(d.job)send({type:'priority',npc:d.npc,job:d.job,value:Number(e.target.value)});});$('panelBtn').onclick=()=>{document.body.classList.toggle('mobilePanel');if(innerWidth>780){tab='settle';for(const t of $('tabs').children)t.classList.toggle('active',t.dataset.tab===tab);refresh(true);}};$('saveBtn').onclick=()=>save();$('helpBtn').onclick=()=>{$('help').hidden=false;pressed.clear();};$('closeHelp').onclick=()=>$('help').hidden=true;$('resetBtn').onclick=()=>{if(online){notice('Reset nie jest dostępny w LAN.',true);return;}if(confirm('Usunąć poprzedni świat?')){startLocal(true);$('help').hidden=true;openCreator();}};$('joinBtn').onclick=enterWorld;window.addEventListener('pagehide',()=>save(true));}
 /** Initialize the renderer asynchronously before wiring input to its active canvas. */
-async function boot(){try{const result=await initializeRenderer(canvas);view=result.view;canvas=result.canvas;$('loading').hidden=true;wire();if(online){$('joinModal').hidden=false;setInterval(poll,330);}else startLocal();setCamera('first');$('backendNote').textContent=view.backend+(online?' • LAN':' • OFFLINE');$('backendNote').hidden=false;requestAnimationFrame(frame);}catch(e){$('loading').textContent='Nie można uruchomić gry: '+e.message;console.error(e);}}
+async function boot(){try{const result=await initializeRenderer(canvas);view=result.view;canvas=result.canvas;$('loading').hidden=true;wire();if(online)setInterval(poll,150);
+else startLocal();
+openCreator();
+setCamera('first');$('backendNote').textContent=view.backend+(online?' • LAN':' • OFFLINE');$('backendNote').hidden=false;requestAnimationFrame(frame);}catch(e){$('loading').textContent='Nie można uruchomić gry: '+e.message;console.error(e);}}
 boot();
 </script></body></html>

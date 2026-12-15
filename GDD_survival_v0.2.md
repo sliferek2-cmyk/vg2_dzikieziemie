@@ -184,3 +184,9 @@ Pierwszeństwo: ustalenie własności osad i reguł współpracy/konfliktu. W mi
 - Decyzja prototypu: doba 48 min, trzy uderzenia kilofem i dziewięć odłamków. Parametry podlegają balansowi; w tej wersji odłamki zbierane są wspólnie.
 - Wspólny stan serwera i trybu offline, migracja zapisów, brak zewnętrznych bibliotek.
 - Repozytorium i współpraca: https://github.com/sliferek2-cmyk/vg2_dzikieziemie oraz issue #1.
+
+## Integracja po wersji 0.7 — postać i życie osady
+
+Wygląd, skok oraz kucanie należą do stanu gracza. Autorytatywna symulacja LAN sprawdza wybory kreatora, a zapis offline uzupełnia starsze dane. Skok wpływa na wysokość modelu i kamery. Nawigacja nadal używa siatki 2D.
+
+Wędrowcy przechodzą czterosekundowy etap oswajania z jednorazową rezerwacją żywności. Następnie działają według potrzeb, priorytetów i dostępności stanowisk. Samodzielna produkcja narzędzi daje doświadczenie rzemiosła. Talenty dotyczą pracy i zużycia materiałów. Cena zboża zależy od jakości. Poziom udostępnia zakup jakości wyposażenia, bez automatycznego zwiększania siły postaci. Walka pozostaje poza zakresem prototypu.
