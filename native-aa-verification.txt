@@ -1,0 +1,18 @@
+Wygładzanie natywne — raport z wykonanej weryfikacji
+Baza bezpośrednia #19: 01890a1cfee2058cfdca1191e3a0d25826f9f6bb
+Main: 5fd3390ef7b63880a1e33c7a1e5071d929ba2e1d
+Testowany kod/HTML: 6d79dc52db727f7d8c1ae66a401fa47268b16a2f
+CI: https://github.com/sliferek2-cmyk/vg2_dzikieziemie/actions/runs/49594566738
+Wynik CI: SUCCESS (build, Node i HTTP/LAN, wszystkie 6 scenariuszy Chromium, artefakty PNG).
+SHA-256 obu identycznych HTML: 4e782523f7d21894ecc768d71b7fb95b1a0b4badd1f810b9b7f0501ef103ac38.
+Blob Git: 4ff41174319c07a6c39fa279d00fe065ed7388e3
+
+Wykonano:
+- 67/67 synchronicznych testów źródeł w adapterze V8 (11 nowych). Syntetyczny ukośny kontur 24x24: 43 piksele o pośredniej jasności, jednolite powierzchnie identyczne; bez modyfikacji wejścia. 133 drzewa: 197234 trójkąty odciętych modeli (poprzednio 168434, +17,1%), 0 zdegenerowanych trójkątów, max błąd długości normalnej 4,45e-16, max promień 0,6143. Bez zmian mechaniki.
+- Rzeczywiste Node: 69/69, w tym 2 HTTP/LAN.
+- Chromium CPU: 229876 pikseli, filtr zmienił 54309 (23,6%), 4814 próbkowanych kolorów, 47348 widocznych trójkątów, stan gry niezmieniony. Zmiana rozmiaru buforów i offline PASS.
+- Chromium WebGL 2 przez SwiftShader: 378140 pikseli, filtr końcowy (MSAA pozostaje aktywne) zmienił 58599 (15,5%), 7076 kolorów, 178870 trójkątów, rzeczywiste MSAA 4x, MAX_SAMPLES=4, gl.getError()==0. Resize, usunięcie starej tekstury, niezmieniony stan i offline PASS.
+- native_aa_browser_test.py, native_aa_browser_test.py --gpu, natural_graphics_browser_test.py, natural_graphics_browser_test.py --gpu, forestry_browser_test.py, browser_test.py: PASS. Regresja CPU w browser_test.py raportowała 153 ms jednej klatki w środowisku CI, nie jest to gwarancja płynności.
+- native-aa-comparison.png: 884x660, lewa strona wersja #19, prawa strona nowa. Dwa identyczne ustawienia kamer, każda klatka 440x328, rzeczywisty NativeCPU.draw, adapter gradientu i I/O pikseli Canvas (nie zrzut Chromium). W tym nieporównywalnym z docelowym sprzętem V8 koszt dwóch klatek: 2690->3345 ms i 1834->2601 ms. To narzut wygładzania/teksturowania oraz geometrii; nie benchmark FPS. Artefakt z rzeczywistymi zrzutami Chromium w CI.
+
+Ograniczenia: lokalny git ls-remote nadal blokowany przez DNS; rzeczywiste testy wykonane zdalnie w GitHub Actions. Nie testowano fizycznego GPU, Windows ani instalacji tego snapshotu przez Electron. Wygładzanie nie usuwa całej stylizacji low-poly; narzut CPU i możliwe przyciemnienie drobnego kontrastu. Nie modyfikowano fizycznej bryły kolizyjnej. Gałąź bazuje na wcześniejszym natywnym #19, nie zawiera całego stabilnego 0.10.0. Nie scalać niezależnie z #19 ani publikować na main automatycznie. MOD to kandydat (pełna migawka solo); katalog desktop/mods.json niezmieniony do akceptacji właściciela i weryfikacji instalacji. Raport i PNG dołączono po CI bez zmian testowanego kodu/HTML.

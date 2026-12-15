@@ -20,6 +20,7 @@ Dokument roboczy. „Wymaganie” oznacza element wynikający z dotychczasowej w
 | W-08 | Surowce wyższej jakości mają odpowiednio wyższą wartość; talent rolniczy nie modyfikuje bezpośrednio ceny sprzedaży. |
 | W-09 | Osada i jej mieszkańcy funkcjonują autonomicznie, zamiast pozostawać nieruchomo przy stanowiskach. |
 | W-10 | Autorska grafika proceduralna bez gotowych silników graficznych; naturalne, niekanciaste sylwetki roślinności, zróżnicowane gatunki i spójność widocznego drzewa z jego fizycznym upadkiem. |
+| W-11 | Czytelne, wygładzone krawędzie, płynne cieniowanie i filtrowanie tekstur bez rozmywania całego obrazu; CPU pozostaje dostępną alternatywą, WebGL 2 wykorzystuje dostępne próbkowanie wielokrotne. |
 
 ### Propozycja filarów
 
