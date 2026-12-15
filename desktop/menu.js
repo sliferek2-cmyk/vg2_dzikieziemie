@@ -63,14 +63,14 @@ function renderMods(s){
  const list=get('modsList');list.replaceChildren();
  for(const m of s.items){
   const card=document.createElement('article'),title=document.createElement('h3'),revision=document.createElement('small'),desc=document.createElement('p'),buttons=document.createElement('div');
-  title.textContent=m.title;revision.textContent='TEST · '+m.commit.slice(0,8)+' · '+(m.installed?'Zainstalowany':'Do pobrania');desc.textContent=m.description;buttons.className='mod-actions';
+  title.textContent=m.title;revision.textContent='TEST · r'+(m.revision||1)+' · '+m.commit.slice(0,8)+' · '+(m.installed?'Zainstalowany':'Do pobrania')+(m.updateKey?' · Aktualizacja r'+m.updateRevision:'');desc.textContent=m.description;buttons.className='mod-actions';
   /** Create one action using the immutable snapshot key. */
   const button=(label,action,disabled)=>{
    const el=document.createElement('button');el.textContent=label;el.dataset.modAction=action;el.dataset.modKey=m.key;el.disabled=disabled;
    el.onclick=()=>refreshMods(action,m.key);buttons.append(el);
   };
-  if(m.installed){button('Uruchom MOD','launch',s.busy||!!s.running||!!m.broken);button('Usuń MOD','remove',s.busy||!!s.running);}
-  else button('Pobierz MOD','install',s.busy||!!s.running);
+  if(m.installed){button('Uruchom MOD','launch',s.busy||!!s.running||!!m.broken);if(m.updateKey)button('Aktualizuj MOD → r'+m.updateRevision,'update',s.busy||!!s.running||!!m.broken);button('Usuń MOD','remove',s.busy||!!s.running);}
+  else button(m.updateAvailableFrom?'Pobierz bez kopiowania zapisu':'Pobierz MOD','install',s.busy||!!s.running);
   card.append(title,revision,desc,buttons);list.append(card);
  }
 }

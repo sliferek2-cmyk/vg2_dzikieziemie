@@ -34,6 +34,12 @@ Archiwum startowe powstaje przez `python desktop/starter.py`. Po zmianach kodu g
 
 W menu **MOD-y testowe** wybierz **Odśwież katalog**, **Pobierz MOD**, a następnie **Uruchom MOD**. Migawki są przypięte do pełnego SHA commitu i weryfikowane SHA-256. Działają offline w oddzielnym oknie solo bez dostępu do IPC stabilnej gry ani LAN; każdy MOD ma osobną partycję zapisu. Nie instalują się automatycznie. Zamknij okno MOD, aby wrócić do stabilnej gry. **Usuń MOD** po potwierdzeniu usuwa wyłącznie jego pliki i osobny zapis testowy. Stable save nie jest kopiowany do MOD. Obecnie mody są pełnymi migawkami gry, nie łączonymi wtyczkami.
 
+### Aktualizacje MOD-ów
+
+Po zamknięciu MOD-u wybierz **Odśwież katalog**. Jeżeli autor opublikował zgodną nowszą rewizję, przy zainstalowanej wersji pojawi się **Aktualizuj MOD**. Pobieranie i kopiowanie zapisu są dobrowolne, wymagają potwierdzenia. Nowa rewizja ma własną partycję; kopiuje tylko `localStorage` poprzedniego MOD-u (nie stabilną grę), bez uruchamiania jego kodu. Stara wersja pozostaje dostępna wraz ze swoim niezależnym zapisem, a powrót polega na jej ręcznym uruchomieniu. Nie ma automatycznego scalania zapisów ani cofania postępu między rewizjami. Jeżeli nową wersję pobierzesz od nowa, aktualizator nie nadpisze istniejącego zapisu. Błąd sumy kontrolnej lub kopiowania zachowuje starszą wersję; przerwaną nieukończoną rewizję można usunąć i ponowić próbę.
+
+Autor aktualizacji zachowuje identyfikator `id`, przypina nowy `commit` i `sha256`, ustawia rosnący całkowity `revision` (starsze wpisy = 1) i `updatesFrom` jako tablicę pełnych SHA zgodnych poprzedników. Należy zweryfikować zgodność formatu zapisu i test E2E przed publikacją. Brak jawnego następstwa oznacza osobną migawkę, nie aktualizację. Rewizja test-only nie może poprzez aktualizację utracić flag `testOnly: true` i `promotable: false`; usunięcie wpisu z katalogu nie odwołuje zainstalowanych kopii offline. Aktualizacja MOD-u nie jest jego promocją do main.
+
 Pierwsza migawka udostępnia przetestowany PR #16 do niezależnego eksperymentowania, również gdy te mechaniki są już dostępne w stabilnej grze. Kolejne próbne aktualizacje publikuj zgodnie z AGENTS.md tylko w katalogu MOD; katalog nie jest częścią automatycznej aktualizacji stabilnej gry. Właściciel osobno zatwierdza promocję na main.
 
 ## Pełna paczka offline na Windows 10/11 x64
