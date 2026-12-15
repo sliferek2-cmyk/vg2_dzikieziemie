@@ -226,7 +226,7 @@ Oddzielna lokalna piaskownica solo, niezależna od Survival i partycji MOD. Wyb�
 
 Zachowuje rzemiosło 0.10.2 i jego potrzeby, jakość, świeżość, wszystkie receptury; pełny katalog materiałów w Admin, normalna progresja specjalizacji i psucie produktów.
 
-### Eksperyment graficzny: import drzew CC0
+## Modele drzew CC0 i naturalne zasoby — wydanie 0.10.5
 
 W rendererze Three.js pełne drzewa mogą używać licencjonowanych, osadzonych modeli, z normalizacją względem płaszczyzny cięcia i zachowaniem autorytatywnej fizyki. Wymagania: brak żądań sieciowych w trybie offline, brak duplikacji modeli po ścięciu, zgodność z CPU jako alternatywą, testy wszystkich faz leśnictwa.
 

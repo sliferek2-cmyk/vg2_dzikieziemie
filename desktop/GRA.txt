@@ -42,3 +42,6 @@ Admin ma po 1000 każdego surowca, w tym surowców i wyrobów rzemiosła,
 wszystkie narzędzia i konstrukcje, udźwig bez limitu i ręczne uzupełnianie.
 Budowa przełącza na TPP; kliknij ziemię lub B i zielony kafel siatki.
 Tryby mają osobne zapisy. Admin nie działa w LAN.
+
+Aktualizacje 0.10.5
+Modele 3D drzew CC0, naturalna nasada i przekroje po ścince, zaokrąglone głazy oraz rozgałęzione krzewy. W głównej grze, bez osobnego MOD-u. Mechanika i zapisy bez zmian. Fizyczny GPU wymaga pomiaru wydajności.

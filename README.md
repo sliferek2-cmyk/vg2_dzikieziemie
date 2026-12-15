@@ -1,6 +1,6 @@
 # Dzikie Ziemie • Głusza i zapomniane przejście
 
-## Aktualizacje z GitHuba • 0.10.3
+## Aktualizacje z GitHuba • 0.10.5
 
 **Jeżeli masz już 0.9**, zamknij grę i rozpakuj nowy ZIP do tego samego katalogu nadrzędnego. Połącz foldery Dzikie-Ziemie i zezwól na zastąpienie plików gry. Folder `resources` ma leżeć obok dotychczasowego `DzikieZiemie.exe`. Uruchom ten EXE. Nie musisz drugi raz pobierać Electron. W menu pojawi się panel GitHub z numerem wersji i identyfikatorem kompilacji.
 
@@ -30,11 +30,11 @@ Przy starcie gra w tle sprawdza `desktop/update.json` w gałęzi **main** repozy
 
 Archiwum startowe powstaje przez `python desktop/starter.py`. Po zmianach kodu gry najpierw uruchom `node build.js`, a na końcu `python desktop/starter_test.py`.
 
-## Drzewa z gotowych modeli (eksperyment Three.js)
+## Drzewa z gotowych modeli — stabilne wydanie 0.10.5
 
 W rendererze Głusza zamiast proceduralnych drzew i płaskich sylwetek w obszarze rozgrywki użyto trzech oryginalnych modeli CC0 Quaternius: Pine_4, CommonTree_5, PalmTree_1. Siatki, normalne, UV i tekstury liści osadzono w HTML; mapy kory sosny i drzewa liściastego zastąpiono mniejszymi mapami CC0 z wcześniejszego pakietu autora. Palma zachowuje oryginalne mapy. Pochodzenie, pełne identyfikatory źródeł i licencja: `vendor/LICENSE-trees.txt`. Współdzielone instancjonowane siatki obejmują korony, oryginalną nasadę i powierzchnie cięcia wszystkich drzew. Żywe drzewo ma jednolitą korę aż do gruntu, bez dodatkowego walca/pniaka. Oryginalną siatkę kory rozdziela się na płaszczyźnie cięcia, a słoje stają się widoczne dopiero po ścięciu. Kamienie mają nieregularne zaokrąglone powierzchnie z gładkimi normalnymi, a krzewy rozgałęzione pędy, modelowane spiczaste liście z teksturą i drobne owoce. Tylko daleki las dekoracyjny pozostaje uproszczony. Drzewo podąża za G.treePose podczas ścinki i upadku, pniak i surowce pozostają w istniejącym systemie; CPU i natywny WebGL nadal działają jak wcześniej. Nie dodano nowego silnika ani pobierania w czasie gry.
 
-Kandydat PR #27 integruje eksperyment z bazą stabilną 0.10.3 (HUD, rzemiosło i Admin/Survival). Pozostaje wersją testową do czasu oceny CI i fizycznego GPU; nie jest opublikowaną aktualizacją stabilną ani wpisem katalogu MOD.
+Zatwierdzony zakres PR #27 trafia bezpośrednio do głównej aplikacji. Bez instalacji osobnego MOD-u, importowania zapisów czy dodatkowych pobrań modeli w czasie gry. Zachowano HUD, rzemiosło i Admin/Survival. Fizyczne GPU i Windows pozostają do sprawdzenia; CPU i WebGL są alternatywnymi trybami renderowania.
 
 ## MOD-y testowe
 
