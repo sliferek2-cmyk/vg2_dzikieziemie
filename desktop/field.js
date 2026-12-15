@@ -270,17 +270,23 @@ const Field=(()=>{
   const time=el('input',el('label',pane,'Godzina'));
   time.type='time';time.id='adminClock';time.value=G.clock(state);
   const speed=el('select',el('label',pane,'Tempo doby'));
-  for(const n of [0,1,10,60])el('option',speed,n?n+'×':'Zatrzymaj').value=n;
+  for(const n of [0,1,10,60,600,3600])el('option',speed,n?n+'×':'Zatrzymaj').value=n;
   speed.value=test.speed;speed.id='adminSpeed';
+  const season=el('select',el('label',pane,'Pora roku'));
+  season.id='adminSeason';
+  for(const entry of G.Climate.SEASONS)el('option',season,entry.name).value=entry.id;
+  season.value=G.climateProfile(state).season;
   const weather=el('select',el('label',pane,'Pogoda'));
   el('option',weather,'Zmienna').value='auto';
   for(const [k,v] of Object.entries(G.WEATHER))el('option',weather,v.name).value=k;
   weather.value=test.weather;weather.id='adminWeather';
+  weather.onchange=()=>{if(weather.value==='snow')season.value='winter';};
+  el('small',pane,'Śnieg pada w lesie. W dżungli zmienia się w deszcz, na pustyni w wiatr.');
   el('button',pane,'Zastosuj czas i pogodę',()=>{
    const [h,m]=time.value.split(':').map(Number);
-   if(!G.setClimate(state,h*60+m,Number(speed.value),weather.value)){msg.textContent='Sprawdź godzinę.';return;}
+   if(!G.setClimate(state,h*60+m,Number(speed.value),weather.value,season.value)){msg.textContent='Sprawdź godzinę.';return;}
    view.dirty=true;view.lastShadow=-Infinity;refresh(true);dialog.close();
-   notice(G.clock(state)+' · '+G.WEATHER[state.weather].name);
+   notice(G.clock(state)+' · '+G.environment(state,me().x,me().y).name);
   }).className='gold';
  }
  /** Open a modal over gameplay or the forest launcher. */

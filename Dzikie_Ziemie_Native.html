@@ -115,7 +115,7 @@ header{position:absolute;right:14px;top:12px;min-height:0;max-width:calc(100% - 
 #miniWrap{right:18px;top:59px;background:#101914b5;border:1px solid var(--hud-edge);padding:3px;border-radius:5px}
 #mini{width:104px;height:76px}
 #miniWrap small{display:none}
-#questSummary{position:absolute;left:18px;top:69px;font-size:12px;line-height:1.55}
+#questSummary{position:absolute;left:18px;top:103px;font-size:12px;line-height:1.55}
 #questSummary small{display:block;color:var(--hud-sub);font-size:11px;letter-spacing:0}
 .cross{width:5px;height:5px;background:#fff9e8;border:1px solid #272b23;border-radius:50%;box-shadow:0 0 4px #000a;opacity:.92}
 .cross:before,.cross:after{display:none}
@@ -171,7 +171,7 @@ body.hud-panel-open #notice{z-index:8;left:18px;bottom:110px;transform:none;max-
  #notice{bottom:160px}
  #compass{top:57px}
  #worldinfo{top:56px}
- #questSummary{top:111px}
+ #questSummary{top:145px}
  #miniWrap{top:86px}
 }
 @media(max-width:600px){
@@ -181,7 +181,7 @@ body.hud-panel-open #notice{z-index:8;left:18px;bottom:110px;transform:none;max-
  #worldinfo .region{font-size:14px}
  #worldinfo .weather{font-size:11px}
  #compass{top:47px;font-size:12px}
- #questSummary{left:10px;top:116px;font-size:11px}
+ #questSummary{left:10px;top:154px;font-size:11px}
  #miniWrap{display:block;top:72px;right:10px}
  #mini{width:76px;height:55px}
  #status{left:10px;bottom:83px;min-width:120px}
@@ -538,6 +538,10 @@ const STATIONS=Object.freeze(Object.fromEntries(Object.entries({
  furnace:{name:'Piec hutniczy',subtitle:'Obróbka metali',description:'Przetapiaj rudę ze złóż, zużywając opał.',icon:'firewood',items:['copper','iron','firewood','copper_ingot','iron_ingot'],cost:{stoneblock:2,clay:3,plank:2},level:2,recipes:['copper-ingot','iron-ingot']},
  waterfilter:{name:'Stanowisko oczyszczania wody',subtitle:'Obróbka wody',description:'Przelewaj wodę z wiadra i oczyszczaj ją przy użyciu piasku oraz opału.',icon:'clean_water',items:['raw_water','clean_water','sand','firewood'],cost:{plank:3,stoneblock:1,sand:2},level:1,recipes:['pour','purify']},
  foodtable:{name:'Stół obróbki żywności',subtitle:'Ryby, mięso i rośliny',description:'Przygotuj żywność z połowu, hodowli i upraw.',icon:'food',items:['fish','meat','fillet','cut_meat','leaf','dried_plant','grain0','grain1','grain2','grain3','flour','firewood','food'],cost:{wood:3,stone:2},level:1,recipes:['fillet','butcher','dry-leaves','mill0','mill1','mill2','mill3','cook-fish','cook-meat','cook-plants','bake']},
+ ...Object.fromEntries(Object.entries({
+  campfire:['Ognisko',{stone:3,stick:2}],torch:['Pochodnia stojąca',{stick:2,fiber:1}],
+  hearth:['Palenisko otwarte',{stone:6,clay:2}],oven:['Piec zamknięty',{stone:8,clay:4}]
+ }).map(([id,[name,cost]])=>[id,{name,cost,level:1,subtitle:'Ogień',description:'Dach chroni opał i płomień przed deszczem i śniegiem.',icon:'firewood',items:['wood','egg','clay'],recipes:[]}])),
  workshop:{name:'Warsztat',subtitle:'Narzędzia i zlecenia',description:'Wykonaj narzędzia lub zleć pracę mieszkańcom.',icon:'plank',items:['wood','stone','clay','tool'],recipes:[]},
  pen:{name:'Zagroda',subtitle:'Hodowla',description:'Zbierz jaja, nakarm zagrodę lub pozyskaj mięso.',icon:'meat',items:['egg','food','meat'],recipes:[]},
  source:{name:'Ujęcie wody',subtitle:'Pobieranie wody',description:'Napełnij wiadro przy studni lub brzegu i przelej wodę do zapasów.',icon:'raw_water',items:['raw_water','clean_water','fish'],recipes:['fill','pour','catch-fish']}
@@ -946,6 +950,323 @@ function cost(s,id,base){
 const api={cost,recipes,materials,deposits,scrolls,valley,create,start,explore,depot,command,interact};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Expedition=api;
 })(globalThis);
+</script><script>/* Deterministic calendar and weather: simulation time is authoritative offline and in LAN. */
+(function(root){
+'use strict';
+const DAY_SECONDS=2880,WEATHER_SECONDS=DAY_SECONDS/4,PHASE_SECONDS=300,TRIAL_DAY_SECONDS=600,SNOW_SECONDS=75;
+const SEASON_DAYS=10,YEAR_DAYS=4*SEASON_DAYS,START_HOUR=6;
+const SEASON_SECONDS=SEASON_DAYS*DAY_SECONDS;
+const YEAR_SLOTS=YEAR_DAYS*4,yearPlans=new Map();
+const SEASONS=[
+ {id:'summer',name:'Lato',weather:'sun',offset:{forest:4,desert:5,jungle:3}},
+ {id:'autumn',name:'Jesień',weather:'rain',offset:{forest:-8,desert:-5,jungle:-3}},
+ {id:'winter',name:'Zima',weather:'snow',offset:{forest:-28,desert:-12,jungle:-12}},
+ {id:'spring',name:'Wiosna',weather:'wind',offset:{forest:-2,desert:0,jungle:0}}
+];
+const WEATHER={
+ sun:{name:'Słonecznie',rain:0,heat:2,wind:0,evaporation:0},
+ rain:{name:'Deszcz',rain:1.9,heat:-4,wind:.25,evaporation:0},
+ snow:{name:'Śnieg',rain:0,heat:-3,wind:.35,evaporation:0},
+ wind:{name:'Silny wiatr',rain:0,heat:-1,wind:1,evaporation:.35},
+ cloud:{name:'Pochmurno',rain:0,heat:-2,wind:0,evaporation:0},
+ heat:{name:'Upał',rain:0,heat:7,wind:0,evaporation:.2}
+};
+/** Bound a fraction to [0,1]. */
+function unit(v){return Math.max(0,Math.min(1,v));}
+/** Preserve the original five-minute demo as an explicitly selected regression/test clock. */
+function trialAt(time){
+ const elapsed=Number.isFinite(time)?Math.max(0,time):0;
+ const index=Math.floor((elapsed+1e-8)/PHASE_SECONDS);
+ const within=Math.max(0,elapsed-index*PHASE_SECONDS),season=SEASONS[index%SEASONS.length],night=index%2===1;
+ const snow=season.id==='winter'?unit(within/SNOW_SECONDS):season.id==='spring'?unit(1-within/SNOW_SECONDS):0;
+ return {elapsed,index,mode:'trial',calendarOffset:0,weatherIndex:index,weatherRemainingSeconds:Math.max(0,PHASE_SECONDS-within),season:season.id,seasonName:season.name,weather:season.weather,night,
+  hour:((night?18:6)+within*12/PHASE_SECONDS)%24,snow,...seasonalSurface(season.id,within,index,snow),remainingSeconds:Math.max(0,PHASE_SECONDS-within)};
+}
+/** Resolve an absolute day, counted from dawn on the first day of summer. */
+function calendarDate(day){
+ day=Number.isFinite(day)?Math.max(0,Math.floor(day)):0;
+ const cycle=Math.floor(day/YEAR_DAYS),dayInYear=day%YEAR_DAYS,seasonPart=Math.floor(dayInYear/SEASON_DAYS);
+ return {cycle,dayNumber:day+1,dayInYear,year:cycle+1,index:cycle*4+seasonPart,
+  seasonPart,seasonDay:dayInYear%SEASON_DAYS+1,seasonDays:SEASON_DAYS};
+}
+/** Produce a reproducible pseudo-random fraction; never use Math.random or a wall clock. */
+function weatherHash(n,salt=0){
+ let h=(n^Math.imul(salt+1,0x9e3779b1))>>>0;
+ h=Math.imul(h^(h>>>16),0x7feb352d);h=Math.imul(h^(h>>>15),0x846ca68b);
+ return ((h^(h>>>16))>>>0)/4294967296;
+}
+/** Select a six-game-hour weather episode independently of daylight.
+ * A daily dry interval prevents permanent precipitation; winter has at least one snow episode per day.
+ * The first dry summer day clears any residual water and depressions within four episodes.
+ */
+function weatherForSlot(slot){
+ slot=Number.isFinite(slot)?Math.max(0,Math.floor(slot)):0;const day=Math.floor(slot/4),part=slot%4,d=calendarDate(day);
+ if(d.dayInYear===0)return 'sun';
+ const drySlot=Math.floor(weatherHash(day,11)*4),pick=weatherHash(slot,23);
+ if(d.seasonPart===0&&d.dayInYear%4===0)return pick<.22?'heat':'sun';
+ if(d.seasonPart===2&&part===(drySlot+2)%4)return 'snow';
+ if(part===drySlot)return pick<.55?'sun':pick<.85?'cloud':'wind';
+ const choices=[
+  [[.54,'sun'],[.72,'cloud'],[.89,'rain'],[.96,'heat'],[1,'wind']],
+  [[.20,'sun'],[.43,'cloud'],[.83,'rain'],[1,'wind']],
+  [[.17,'sun'],[.37,'cloud'],[.89,'snow'],[1,'wind']],
+  [[.33,'sun'],[.54,'cloud'],[.84,'rain'],[1,'wind']]
+ ][d.seasonPart];
+ return choices.find(([limit])=>pick<limit)[1];
+}
+/** Evolve snow, biome water and eroded terrain for one complete weather episode.
+ * Water drains before the basin is filled back in; all values are normalized to [0,1].
+ */
+function advanceSurface(previous,weather,season){
+ const winter=season==='winter',summer=season==='summer';
+ const snow=unit(previous.snow+(winter&&weather==='snow'?.25:!winter?-.125:0));
+ const melt=Math.max(0,previous.snow-snow);
+ const puddle=unit(previous.puddle+(weather==='rain'?.85:winter?-.60:melt>0?melt*3-.16:summer?-.72:-.40));
+ const junglePool=unit(previous.junglePool+(['rain','snow'].includes(weather)?1:summer?-.65:-.48));
+ const desertPool=unit(previous.desertPool+(weather==='rain'?.45:-.85));
+ const wetBefore=Math.max(previous.puddle,previous.junglePool,previous.desertPool),wetAfter=Math.max(puddle,junglePool,desertPool);
+ const wetting=weather==='rain'||weather==='snow'||melt>0;
+ const basinShape=unit(previous.basinShape+(wetAfter>0?(wetting?.5:0):wetBefore>0||winter?0:summer?-.5:-.35));
+ return {snow,puddle,junglePool,desertPool,basinShape};
+}
+/** Generate one year from the exact initial physical state; input surface is never mutated. */
+function simulateYear(cycle,initial){
+ const plan=[];let surface=initial;
+ for(let i=0;i<YEAR_SLOTS;i++){
+  const slot=cycle*YEAR_SLOTS+i,weather=weatherForSlot(slot),season=SEASONS[calendarDate(Math.floor(slot/4)).seasonPart].id;
+  const next=advanceSurface(surface,weather,season);plan.push({weather,before:surface,after:next});surface=next;
+ }
+ return plan;
+}
+/** Cache three years. Compute the previous year's final state if it is not cached.
+ * The guaranteed dry first summer day drains and levels all inherited water and basins.
+ * Spring clears all winter snow before the next year. Therefore a previous year
+ * simulated from a dry initial state has the correct final state without recursion.
+ */
+function yearPlan(cycle){
+ if(yearPlans.has(cycle))return yearPlans.get(cycle);
+ const zero={snow:0,puddle:0,junglePool:0,desertPool:0,basinShape:0};
+ const prior=cycle>0?(yearPlans.get(cycle-1)||simulateYear(cycle-1,zero)):null;
+ const plan=simulateYear(cycle,prior?prior[YEAR_SLOTS-1].after:zero);
+ yearPlans.set(cycle,plan);if(yearPlans.size>3)yearPlans.delete(yearPlans.keys().next().value);return plan;
+}
+/** Interpolate the deterministic plan within the episode; no abrupt changes to water or snow at slot edges. */
+function calendarSurface(slot,fraction){
+ slot=Number.isFinite(slot)?Math.max(0,Math.floor(slot)):0;
+ const cycle=Math.floor(slot/YEAR_SLOTS),entry=yearPlan(cycle)[slot%YEAR_SLOTS],f=Number.isFinite(fraction)?unit(fraction):0,surface={};
+ for(const k of Object.keys(entry.before))surface[k]=entry.before[k]+(entry.after[k]-entry.before[k])*f;
+ surface.basinShape=Math.round(surface.basinShape*20)/20;return {...surface,weather:entry.weather};
+}
+/** Resolve the 40-day calendar: every day and season starts at 06:00. */
+function calendarAt(time,offset=0){
+ const elapsed=Number.isFinite(time)?Math.max(0,time):0,calendarOffset=Number.isFinite(offset)?offset:0;
+ const absolute=Math.max(0,elapsed+calendarOffset),day=Math.floor(absolute/DAY_SECONDS),within=absolute-day*DAY_SECONDS;
+ const slot=Math.floor(absolute/WEATHER_SECONDS),slotTime=absolute-slot*WEATHER_SECONDS,d=calendarDate(day),season=SEASONS[d.seasonPart],hour=(START_HOUR+within*24/DAY_SECONDS)%24;
+ const surface=calendarSurface(slot,slotTime/WEATHER_SECONDS),seasonElapsed=(d.seasonDay-1)*DAY_SECONDS+within;
+ const bloom=season.id==='spring'?unit(seasonElapsed/(3*DAY_SECONDS)):season.id==='summer'&&d.cycle>0?unit(1-seasonElapsed/(2*DAY_SECONDS)):0;
+ return {...d,...surface,elapsed,mode:'calendar',calendarOffset,weatherIndex:slot,
+  season:season.id,seasonName:season.name,hour,night:hour<6||hour>=18,bloom,
+  remainingSeconds:d.seasonDays*DAY_SECONDS-seasonElapsed,weatherRemainingSeconds:WEATHER_SECONDS-slotTime};
+}
+/** Public clock: production calendar by default, trial mode only when explicitly selected. */
+function at(time,mode='calendar',offset=0){return mode==='trial'?trialAt(time):calendarAt(time,offset);}
+/** Preserve an old trial save's season, approximate season progress and time of day without changing its timers. */
+function legacyCalendarOffset(time){
+ const old=trialAt(time),within=old.elapsed-old.index*PHASE_SECONDS;
+ const day=old.index*SEASON_DAYS+Math.min(SEASON_DAYS-1,Math.floor(within/PHASE_SECONDS*SEASON_DAYS));
+ return day*DAY_SECONDS+((old.hour-START_HOUR+24)%24)*DAY_SECONDS/24-old.elapsed;
+}
+/** Format a calendar date for the HUD; the trial clock remains visibly marked. */
+function dateLabel(profile){return profile.mode==='trial'?'Tryb próbny':'Dzień '+(profile.dayInYear+1)+'/'+YEAR_DAYS+' · rok '+profile.year+' · sezon '+profile.seasonDay+'/'+SEASON_DAYS;}
+/** Format time until the next season in game days/hours, or trial minutes/seconds. */
+function seasonCountdown(profile){
+ if(profile.mode==='trial')return countdown(profile.remainingSeconds);
+ const hours=Math.ceil(profile.remainingSeconds*24/DAY_SECONDS-1e-8);
+ return Math.floor(hours/24)+' d '+hours%24+' h świata';
+}
+/** Terrain recovery uses 5% steps so physics and cached renderer vertices agree exactly.
+ * First summer starts flat; rain forms shallow basins, snow retains them, summer infiltration precedes leveling.
+ */
+function basinShape(season,t,index){
+ const shape=season==='autumn'?unit(t/45):season==='summer'?(index===0?0:unit(1-Math.max(0,t-90)/60)):1;
+ return Math.round(shape*20)/20;
+}
+/** Model rain accumulation, runoff, snowmelt and spring bloom without mutable per-tile state. */
+function seasonalSurface(season,t,index,snow){
+ const rain=unit(t/90),melt=unit(t/SNOW_SECONDS)*(1-.65*unit(Math.max(0,t-SNOW_SECONDS)/225));
+ const summerPool=index>0?.35*unit(1-t/90):0;
+ const puddle=season==='autumn'?rain:season==='spring'?melt:season==='summer'?summerPool:0;
+ const junglePool=season==='winter'?1:season==='spring'?1-.65*unit(t/300):puddle;
+ const desertPool=season==='autumn'?rain*.45:season==='winter'?unit(1-t/45)*.45:0;
+ const bloom=season==='spring'?unit((t-35)/120):season==='summer'&&index>0?unit(1-t/90):0;
+ return {puddle,junglePool,desertPool,bloom,basinShape:basinShape(season,t,index)};
+}
+/** Derive stable, spatially correlated pooling, drifting and plant patches from tile and terrain. */
+function site(x,y,height=()=>0){
+ x=Math.round(x);y=Math.round(y);
+ const center=height(x,y),neighbors=[height(x-1,y),height(x+1,y),height(x,y-1),height(x,y+1)];
+ const slope=Math.max(...neighbors.map(h=>Math.abs(h-center)));
+ const low=unit(.64+(neighbors.reduce((a,b)=>a+b,0)/4-center)*4-slope*1.6);
+ const wet=unit((Math.sin(x*.91+y*.67)+Math.cos(x*.53-y*.91)+.42)/1.8);
+ const drift=unit((Math.sin(x*.81+y*.47)+Math.cos(y*.96-x*.28)-.12)/1.5);
+ const plants=unit((Math.sin(x*.61-y*.54)+Math.cos(x*.47+y*.83)+.8)/2);
+ return {pool:wet*low,drift,plants};
+}
+/** Resolve exposed surface effects, measured in world units; built and occupied tiles stay clear. */
+function surface(profile,biome,cell={},location={},water=false){
+ const clear=water||cell.roof||cell.floor||cell.structure||cell.crop||(cell.node?.amount>0&&cell.node.type!=='bush');
+ if(clear)return {puddleDepth:0,waterLevel:null,driftHeight:0,vegetation:0};
+ const wet=biome==='jungle'?profile.junglePool:biome==='desert'?profile.desertPool:profile.puddle;
+ const puddleDepth=Math.min(.12,location.capacity??.12)*unit(wet||0)*unit(location.pool||0);
+ return {puddleDepth,waterLevel:puddleDepth>0&&Number.isFinite(location.floor)?location.floor+puddleDepth:null,
+  driftHeight:biome==='forest'?1.05*unit(profile.snow)*unit(location.drift||0):0,
+  vegetation:biome==='desert'?0:unit(profile.bloom||0)*unit(location.plants||0)*(biome==='forest'?1-unit(profile.snow):1)};
+}
+/** Resolve local biome, shelter, frost, crop growth and traversability from a shared calendar. */
+function local(profile,biome,baseTemperature,cell={},location={},water=false){
+ const season=SEASONS[profile.index%SEASONS.length];
+ const weather=profile.weather==='snow'&&biome!=='forest'?(biome==='jungle'?'rain':'wind'):profile.weather;
+ const w=WEATHER[weather],sheltered=Boolean(cell.roof),snow=biome==='forest'&&!sheltered?profile.snow:0;
+ const heat=(season.offset[biome]??0)+w.heat-(profile.night?3:0);
+ const temperature=baseTemperature+heat,frozen=temperature<=0;
+ const melt=profile.season==='spring'&&snow>0?(profile.mode==='calendar'?Math.max(0,temperature)*.025+w.evaporation+.5*snow:.6*snow):0;
+ const rain=sheltered||frozen?0:w.rain+melt;
+ const naturalIrrigation=!sheltered&&(weather==='rain'||weather==='snow'||snow>0);
+ const growth=frozen?0:(profile.night?.55:1)*(weather==='rain'?.8:1);
+ const groundPenalty=sheltered||cell.floor?0:Math.max(.35*snow,weather==='rain'?.15:0);
+ const windPenalty=!sheltered&&weather==='wind'?.10:0,features=surface(profile,biome,cell,location,water);
+ const localPenalty=Math.max(.12*features.puddleDepth/.12,.15*features.driftHeight/1.05);
+ return {...profile,...w,...features,weather,heat,temperature,frozen,snow,groundSnow:cell.floor||water?0:snow,sheltered,rain,naturalIrrigation,
+  evaporation:sheltered?0:w.evaporation,growth,movement:(1-groundPenalty)*(1-windPenalty)*(1-localPenalty)};
+}
+/** Validate a saved clothing wetness percentage. */
+function clampWetness(value){return Number.isFinite(value)?100*unit(value/100):0;}
+/** Net snow wetting in percentage points per simulated second, below liquid rain/water rates.
+ * Snowflakes affect exposed clothing; snow cover and deeper drifts affect footwear even after snowfall.
+ * Melting snow transfers more moisture than frozen snow. Floors remove ground contact, roofs both.
+ */
+function snowWetRate(e){
+ if(e.sheltered)return 0;
+ const snowfall=e.weather==='snow'?.20:0;
+ const cover=unit(e.groundSnow??e.snow??0),drift=unit((e.driftHeight??0)/1.05);
+ return snowfall+cover*(e.frozen?.10:.22)+drift*(e.frozen?.30:.55);
+}
+/** Resolve wetting or drying; liquid contact has priority and snow never causes an instant jump. */
+function wetClothing(value,e,depth,dt){
+ value=clampWetness(value);if(!Number.isFinite(dt)||dt<=0)return value;
+ if(depth>.004)return clampWetness(Math.max(value,25+25*unit(depth/.12))+(12+28*unit(depth/.12))*dt);
+ if(!e.sheltered&&e.weather==='rain')return clampWetness(value+1.8*dt);
+ const snowRate=snowWetRate(e);if(snowRate>0)return clampWetness(value+snowRate*dt);
+ const drying=e.frozen?.12:e.sheltered?2.2:e.weather==='wind'?2.4:e.night?.4:1.8;
+ return clampWetness(value-drying*dt);
+}
+/** A stable player-facing clothing status derived from the authoritative percentage. */
+function wetStatus(value){const n=clampWetness(value);return n>=70?'Przemoczone':n>=25?'Mokre':n>0?'Wilgotne':'Suche';}
+/** Quantize visual surface fractions only; gameplay uses continuous values. */
+function visualProfile(time,mode='calendar',offset=0){
+ const p=typeof time==='object'&&time?time:at(time,mode,offset),q=v=>Math.round(v*10)/10,snow=q(p.snow),puddle=q(p.puddle),junglePool=q(p.junglePool),desertPool=q(p.desertPool),bloom=q(p.bloom);
+ return {...p,snow,puddle,junglePool,desertPool,bloom,key:[p.season,snow,puddle,junglePool,desertPool,bloom,p.basinShape].join(':')};
+}
+/** Interpolate RGB channels without mutating their original material. */
+function mix(color,target,amount){return color.map((v,i)=>v+(target[i]-v)*amount);}
+/** Tint only temperate vegetation and ground; preserve water, structures and warm biomes. */
+function tint(color,p,biome,tag){
+ if(biome!=='forest'||![1,3,8].includes(tag))return color;
+ let result=color;
+ if(p.season==='spring'||p.bloom>0)result=mix(result,[.24,.64,.14],.20+.36*(p.bloom||0));
+ if(p.season==='autumn')result=mix(result,[.59,.34,.15],tag===3?.65:.40);
+ if(p.season==='winter')result=mix(result,[.53,.52,.45],.35);
+ if(p.snow>0)result=mix(result,[.91,.95,.98],p.snow*(tag===3?.73:.97));
+ return result;
+}
+/** Format a nonnegative remaining duration for the HUD. */
+function countdown(seconds){const n=Math.max(0,Math.ceil(seconds-1e-8));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');}
+const api={PHASE_SECONDS,DAY_SECONDS,TRIAL_DAY_SECONDS,WEATHER_SECONDS,SNOW_SECONDS,SEASON_DAYS,SEASON_SECONDS,YEAR_DAYS,SEASONS,WEATHER,at,trialAt,calendarAt,calendarDate,weatherHash,weatherForSlot,advanceSurface,calendarSurface,legacyCalendarOffset,dateLabel,seasonCountdown,basinShape,seasonalSurface,site,surface,local,clampWetness,snowWetRate,wetClothing,wetStatus,visualProfile,tint,countdown};
+if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Climate=api;
+})(typeof globalThis!=='undefined'?globalThis:this);
+</script><script>/* Deterministic combustion, precipitation, drying and thermal production. */
+(function(root){
+'use strict';
+const TYPES={
+ campfire:{name:'Ognisko',seconds:120,rain:4,snow:1,recipes:['roast']},
+ torch:{name:'Pochodnia stojąca',seconds:60,rain:10,snow:2.5,recipes:[]},
+ hearth:{name:'Palenisko otwarte',seconds:150,rain:2.5,snow:.65,recipes:['roast','brick']},
+ oven:{name:'Piec zamknięty',seconds:180,rain:0,snow:0,enclosed:true,recipes:['roast','brick']}
+};
+const RECIPES={
+ roast:{name:'Pieczone jajko',input:{egg:1},output:{food:2},seconds:20},
+ brick:{name:'Wypalanie cegieł',input:{clay:2},output:{brick:2},seconds:45}
+};
+const MAX_FUEL=8,DRY_LIMIT=15,MIN_HEAT=30;
+/** Resolve a fire type without accepting inherited object keys. */
+function type(id){return Object.hasOwn(TYPES,id)?TYPES[id]:null;}
+/** Limit finite state values and replace invalid saved numbers with zero. */
+function limit(n,max){return Number.isFinite(n)?Math.min(max,Math.max(0,n)):0;}
+/** Initialise or migrate a fire station without granting fuel or completed production. */
+function normalize(id,raw){
+ const t=type(id);if(!t)return null;const f=raw||{},fuel=Math.floor(limit(f.fuel,MAX_FUEL)),burnLeft=limit(f.burnLeft,t.seconds),lit=f.lit===true&&burnLeft>0&&limit(f.heat,100)>0;
+ const job=f.job&&t.recipes.includes(f.job.recipe)?{recipe:f.job.recipe,progress:limit(f.job.progress,RECIPES[f.job.recipe].seconds)}:null;
+ return {fuel,moisture:fuel?limit(f.moisture,100):0,lit,burnLeft:lit?burnLeft:0,heat:lit?limit(f.heat,100):0,job};
+}
+/** A roof or closed oven protects the fuel and flame from local precipitation and wind. */
+function exposed(id,e){return Boolean(type(id)&&!type(id).enclosed&&!e.sheltered);}
+/** Initial moisture of a log placed in the station during precipitation. */
+function incomingMoisture(id,e){return exposed(id,e)?e.weather==='rain'?80:e.weather==='snow'?35:0:0;}
+/** Add one already-paid log to a bounded fuel bin, combining moisture by fuel mass. */
+function addFuel(f,moisture){if(f.fuel>=MAX_FUEL)return false;f.moisture=(f.moisture*f.fuel+limit(moisture,100))/(f.fuel+1);f.fuel++;return true;}
+/** Explain why ignition is not possible before consuming anything. */
+function ignitionReason(id,f,e){
+ if(!type(id))return 'Brak paleniska.';
+ if(f.lit)return 'Ogień już płonie.';
+ if(f.fuel<1)return 'Dołóż opał.';
+ if(f.moisture>DRY_LIMIT)return 'Mokry opał — poczekaj aż wyschnie.';
+ if(exposed(id,e)&&e.weather==='wind')return 'Silny wiatr utrudnia rozpalenie. Zbuduj dach.';
+ return '';
+}
+/** Start one fuel unit; subsequent units are consumed only when needed. */
+function startUnit(id,f){if(f.fuel<1||f.moisture>DRY_LIMIT)return false;f.fuel--;f.burnLeft=type(id).seconds;if(!f.fuel)f.moisture=0;return true;}
+/** Light a dry fuel unit, without creating or replacing production orders. */
+function ignite(id,f,e){const reason=ignitionReason(id,f,e);if(reason)return reason;if(!startUnit(id,f))return 'Brak suchego opału.';f.lit=true;f.heat=100;return '';}
+/** Stop the active log and retain unburned stock and exact production progress. */
+function extinguish(f){f.lit=false;f.heat=0;f.burnLeft=0;}
+/** Apply only weather exposure, not fuel consumption or production time. */
+function weatherStep(id,f,e,dt){
+ const t=type(id);if(!t||!Number.isFinite(dt)||dt<=0)return;
+ const open=exposed(id,e),rain=open&&e.weather==='rain',snow=open&&e.weather==='snow',wind=open&&e.weather==='wind';
+ if(f.fuel){
+  const wet=rain?4:snow?1.2:0,dry=e.frozen?.20:!open?2.5:wind?3.5:e.night?.4:1.6;
+  f.moisture=limit(f.moisture+(wet||-dry)*dt,100);
+ }else f.moisture=0;
+ if(!f.lit)return;
+ const loss=rain?t.rain:snow?t.snow:wind?.8:0;
+ f.heat=limit(f.heat+(loss?-loss:8)*dt,100);
+ if(f.heat<=0)extinguish(f);
+}
+/** Whether production can currently use the heat source. */
+function hot(f){return Boolean(f.lit&&f.heat>=MIN_HEAT&&f.burnLeft>0);}
+/** Advance paid fuel and a single thermal order for actual active gameplay seconds. */
+function burnStep(id,f,e,dt){
+ const t=type(id);if(!t||!Number.isFinite(dt)||dt<=0||!f.lit)return;
+ const rate=exposed(id,e)&&e.weather==='wind'?1.25:1;
+ let remaining=dt;
+ while(remaining>1e-8&&f.lit){
+  const span=Math.min(remaining,f.burnLeft/rate);
+  if(hot(f)&&f.job){const recipe=RECIPES[f.job.recipe];f.job.progress=Math.min(recipe.seconds,f.job.progress+span);}
+  f.burnLeft=Math.max(0,f.burnLeft-span*rate);remaining-=span;
+  if(f.burnLeft<=1e-8){if(!startUnit(id,f))extinguish(f);}
+ }
+}
+/** Validate one production request before the engine charges the materials. */
+function recipeFor(id,recipe){const t=type(id);return t?.recipes.includes(recipe)?RECIPES[recipe]:null;}
+/** Return completed goods, never an unfinished order. */
+function output(f){const r=f.job&&RECIPES[f.job.recipe];return r&&f.job.progress>=r.seconds?{...r.output}:null;}
+/** A station must be emptied before demolition to avoid silent loss. */
+function occupied(f){return !!(f&&(f.lit||f.fuel||f.job));}
+/** Localized status for target hints and the station panel. */
+function status(f){return f.lit?(hot(f)?'Płonie':'Słaby ogień'):'Zgaszone';}
+const api={TYPES,RECIPES,MAX_FUEL,DRY_LIMIT,MIN_HEAT,type,limit,normalize,exposed,incomingMoisture,addFuel,ignitionReason,startUnit,ignite,extinguish,weatherStep,hot,burnStep,recipeFor,output,occupied,status};
+if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Fire=api;
+})(typeof globalThis!=='undefined'?globalThis:this);
 </script><script>/* Wilds & Hearth: deterministic, server-authoritative gameplay rules. No browser dependencies. */
 (function(root){
 'use strict';
@@ -953,17 +1274,19 @@ const P=typeof module!=='undefined'&&module.exports?require('./tree_physics.js')
 const E=typeof module!=='undefined'&&module.exports?require('./expedition.js'):root.Expedition;
 const R=typeof module!=='undefined'&&module.exports?require('./processing.js'):root.Processing;
 const L=typeof module!=='undefined'&&module.exports?require('./logistics.js'):root.Logistics;
+const Climate=typeof module!=='undefined'&&module.exports?require('./climate.js'):root.Climate;
+const Fire=typeof module!=='undefined'&&module.exports?require('./fire.js'):root.Fire;
 const W=36,H=26, START={x:17,y:13};
 // Only the explicit local test-world constructors can grant this runtime capability.
 const adminWorlds=new WeakSet(),ADMIN_STOCK=1000;
 const RES={...E.materials,...R.ITEMS,wood:'Kłody',bark:'Kora',stick:'Patyki',leaf:'Liście',stone:'Kamień',fiber:'Włókno',seed:'Nasiona',food:'Żywność',grain:'Zboże',egg:'Jaja',coin:'Monety',tool:'Narzędzia',clay:'Glina'};
-const DAY_SECONDS=2880, ROCK={hits:3,fragments:9,gravity:4.9,regrowSeconds:60};
+const DAY_SECONDS=Climate.DAY_SECONDS, ROCK={hits:3,fragments:9,gravity:4.9,regrowSeconds:60};
 const TREE={hits:3,cuts:3,regrowSeconds:100,perCut:{wood:1,bark:1,branch:1}};
 const TOOLS={axe:{name:'Siekiera'},pick:{name:'Kilof'},shovel:{name:'Łopata'},hoe:{name:'Motyka'},rake:{name:'Grabie'},bucket:{name:'Wiadro'}};
 const SKILLS={gather:'Zbieractwo',mine:'Górnictwo',farm:'Rolnictwo',craft:'Rzemiosło',build:'Budowanie',herd:'Hodowla'};
 const JOBS={gather:'Leśnictwo',mine:'Górnictwo',farm:'Rolnictwo',herd:'Hodowla',craft:'Warsztat'};
 const BIOMES={desert:{name:'Pustynia',temp:35,soil:40,moist:22},forest:{name:'Las',temp:22,soil:78,moist:65},jungle:{name:'Dżungla',temp:29,soil:88,moist:88}};
-const WEATHER={sun:{name:'Słonecznie',rain:0,heat:2},cloud:{name:'Pochmurno',rain:0,heat:-2},rain:{name:'Deszcz',rain:1.9,heat:-4},heat:{name:'Upał',rain:0,heat:7}};
+const WEATHER=Climate.WEATHER;
 const CROPS={wheat:{name:'Pszenica',temp:22,moist:65,seconds:28,yield:7},date:{name:'Daktyle',temp:35,moist:38,seconds:32,yield:6},taro:{name:'Taro',temp:29,moist:86,seconds:29,yield:8}};
 const QUAL=['Niska','Zwykła','Dobra','Doskonała'];
 const PRICES=[3,6,10,16];
@@ -1044,7 +1367,7 @@ function toggleAdmin(s,enabled){
   a.pack={...a.pack};a.freshUntil={...a.freshUntil};a.tools=Object.keys(TOOLS);
   adminWorlds.add(s);restockAdmin(s,a);
  }else if(!enabled&&originals.has(s)){
-  Object.assign(a,originals.get(s));originals.delete(s);adminWorlds.delete(s);climates.delete(s);
+  Object.assign(a,originals.get(s));originals.delete(s);adminWorlds.delete(s);climates.delete(s);syncWeather(s);
   R.syncFreshness(s,a.pack,a);
  }
  return true;
@@ -1054,13 +1377,47 @@ function snapshot(s){
  const players=original?{...s.players,local:{...s.players.local,...original}}:s.players;
  return {...s,players,savedAt:Date.now()};
 }
-function setClimate(s,minutes,speed,weather){
- if(!admin(s,s.players.local)||!Number.isInteger(minutes)||minutes<0||minutes>=1440||
-    ![0,1,10,60].includes(speed)||(weather!=='auto'&&!Object.hasOwn(WEATHER,weather)))return false;
- s.dayOffset=minutes/60-7-s.time*24/DAY_SECONDS;
+/** Calendar and overrides are derived independently of production and movement time. */
+const profiles=new WeakMap();
+/** Reuse the same forecast across player, NPC, crop and renderer queries in a tick. */
+function climateProfile(s){
+ const raw=(s.time||0)+(1+(s.dayOffset||0))*DAY_SECONDS/24;
+ const elapsed=raw<0?(raw%DAY_SECONDS+DAY_SECONDS)%DAY_SECONDS:raw;
+ const override=climates.get(s)?.weather||'auto',last=profiles.get(s);
+ if(last?.elapsed===elapsed&&last.override===override)return last;
+ const p=Climate.at(elapsed);p.override=override;
+ if(override!=='auto'){
+  p.weather=override;
+  if(override==='snow')p.snow=1;
+  if(override==='rain')p.puddle=p.junglePool=p.desertPool=1;
+ }
+ profiles.set(s,p);return p;
+}
+/** Compute biome-specific precipitation and shelter from world coordinates. */
+function environment(s,x,y,profile=climateProfile(s)){
+ x=Math.round(x);y=Math.round(y);
+ const b=biome(x,y),site=Climate.site(x,y,P.terrainHeight);
+ return Climate.local(profile,b,BIOMES[b].temp,cell(s,x,y),site,water(x,y));
+}
+/** Wetness is saved per actor. Airborne characters do not step into puddles. */
+function expose(s,a,dt){
+ const e=environment(s,a.x,a.y);
+ a.clothingWetness=Climate.wetClothing(a.clothingWetness,e,a.lift>0?0:e.puddleDepth,dt);
+}
+/** Only the local administrator can jump seasons or force precipitation. */
+function setClimate(s,minutes,speed,weather,season=climateProfile(s).season){
+ const part=Climate.SEASONS.findIndex(t=>t.id===season);
+ if(!admin(s,s.players.local)||!Number.isInteger(minutes)||minutes<0||minutes>=1440||part<0||
+    ![0,1,10,60,600,3600].includes(speed)||(weather!=='auto'&&!Object.hasOwn(WEATHER,weather)))return false;
+ const p=climateProfile(s),day=p.cycle*Climate.YEAR_DAYS+part*Climate.SEASON_DAYS+(part===p.seasonPart?p.seasonDay-1:0);
+ s.dayOffset=day*24+((minutes/60+18)%24)-1-s.time*24/DAY_SECONDS;
  climates.set(s,{speed,weather});
- s.weather=weather==='auto'?['sun','rain','cloud','heat'][s.weatherIndex%4]:weather;
- return true;
+ syncWeather(s);return true;
+}
+/** Synchronize legacy weather fields for HUD, saves and LAN. */
+function syncWeather(s){
+ const p=climateProfile(s);
+ s.weather=p.weather;s.weatherIndex=p.weatherIndex;
 }
 function climate(s){return climates.get(s)||{speed:1,weather:'auto'};}
 /** Start the same survival expedition with a separate, local test capability and unlocked building tools. */
@@ -1111,15 +1468,36 @@ function walkable(s,x,y){if(!inside(x,y)||water(x,y))return false;const c=cell(s
 /** Compute a shortest orthogonal path, optionally to an adjacent tile. */
 function pathfind(s,from,tx,ty,near=false){if(!inside(tx,ty))return null;const sx=clamp(Math.round(from.x),0,W-1),sy=clamp(Math.round(from.y),0,H-1);const done=(x,y)=>near?Math.abs(x-tx)+Math.abs(y-ty)<=1:x===tx&&y===ty;if(s.expedition&&E.valley(sx,sy)!==E.valley(tx,ty))return null;if(done(sx,sy))return [];const q=[[sx,sy]],seen=new Map([[key(sx,sy),null]]);let end=null;for(let i=0;i<q.length;i++){const [x,y]=q[i];for(const [dx,dy] of [[1,0],[0,1],[-1,0],[0,-1]]){const nx=x+dx,ny=y+dy,k=key(nx,ny);if((s.expedition&&E.valley(nx,ny)!==E.valley(sx,sy))||seen.has(k)||!walkable(s,nx,ny))continue;seen.set(k,[x,y]);if(done(nx,ny)){end=[nx,ny];break;}q.push([nx,ny]);}if(end)break;}if(!end)return null;const path=[];while(end&&!(end[0]===sx&&end[1]===sy)){path.unshift({x:end[0],y:end[1]});end=seen.get(key(...end));}return path;}
 /** Move an actor along its current path using continuous positions. */
-function advance(s,a,dt){if(!a.path.length)return;const t=a.path[0];if(!walkable(s,t.x,t.y)){a.path=[];if(a.npc)a.task=null;else a.pending=null;return;}const d=dist(a,t),step=dt*(a.npc?2.45:a.crouching?1.95:4.7);if(d<=step){a.x=t.x;a.y=t.y;a.path.shift();}else{a.x+=(t.x-a.x)/d*step;a.y+=(t.y-a.y)/d*step;}}
+function advance(s,a,dt){if(!a.path.length)return;const t=a.path[0];if(!walkable(s,t.x,t.y)){a.path=[];if(a.npc)a.task=null;else a.pending=null;return;}const d=dist(a,t),step=environment(s,a.x,a.y).movement*dt*(a.npc?2.45:a.crouching?1.95:4.7);if(d<=step){a.x=t.x;a.y=t.y;a.path.shift();}else{a.x+=(t.x-a.x)/d*step;a.y+=(t.y-a.y)/d*step;}}
 /** Schedule a move without performing its future work prematurely. */
 function route(s,a,x,y,near){const p=pathfind(s,a,x,y,near);if(p===null)return false;const anchor={x:Math.round(a.x),y:Math.round(a.y)};if(dist(a,anchor)>.001&&walkable(s,anchor.x,anchor.y))p.unshift(anchor);a.path=p;return true;}
 /** Create a crop with local soil and moisture. */
 function makeCrop(type,x,y){const b=BIOMES[biome(x,y)];return {type,moist:b.moist,soil:b.soil,progress:0,sum:0,weight:0};}
 /** Compute current environmental suitability; no biome is an absolute lock. */
 function suitability(c,b,w){const spec=CROPS[c.type],t=clamp(1-Math.abs(b.temp+w.heat-spec.temp)/30,.15,1),m=clamp(1-Math.abs(c.moist-spec.moist)/75,.05,1);return clamp(t*.40+m*.42+(c.soil/100)*.18,.05,1);}
-/** Integrate growth and historical stress for an individual crop. */
-function grow(c,b,w,dt){if(c.progress>=1)return;c.moist=clamp(c.moist+(w.rain-(b.temp+w.heat)*.025)*dt,0,100);const q=suitability(c,b,w),inc=Math.min(1-c.progress,dt*q/CROPS[c.type].seconds);c.progress+=inc;c.sum+=inc*q;c.weight+=inc;}
+/** Snow water equivalent is stored while frozen, then slowly infiltrates the soil during thaw. */
+function hydrateSoil(soil,b,w,dt){
+ if(!Number.isFinite(dt)||dt<=0)return;
+ dt*=w.mode==='calendar'?Climate.TRIAL_DAY_SECONDS/Climate.DAY_SECONDS:1;
+ let reserve=Number.isFinite(soil.snowWater)?clamp(soil.snowWater,0,100):0;
+ if(w.weather==='snow'&&!w.sheltered){reserve=clamp(reserve+dt,0,100);soil.snowWater=reserve;}
+ if(w.frozen)return;
+ const released=Math.min(reserve,1.6*dt);
+ if(reserve>0)soil.snowWater=reserve-released;
+ const evap=Math.max(0,b.temp+(w.heat||0))*.025+(w.evaporation||0);
+ soil.moist=clamp((Number.isFinite(soil.moist)?soil.moist:b.moist)+((w.rain||0)-evap)*dt+released,0,100);
+}
+/** Update water even when ripe; frost pauses biological growth, not snow retention. */
+function grow(c,b,w,dt,waterDt=dt){hydrateSoil(c,b,w,waterDt);if(c.progress>=1||w.frozen)return;const q=suitability(c,b,w),inc=Math.min(1-c.progress,dt*q*(w.growth??1)/CROPS[c.type].seconds);c.progress+=inc;c.sum+=inc*q;c.weight+=inc;}
+/** Unplanted fields retain their moisture and snow reserve for the next sowing. */
+function updateFieldWater(s,c,x,y,dt,waterDt=dt){
+ const b=BIOMES[biome(x,y)],w=environment(s,x,y);
+ if(c.crop)grow(c.crop,b,w,dt,waterDt);
+ else if(c.structure==='field'){c.fieldWater=c.fieldWater||{moist:b.moist};hydrateSoil(c.fieldWater,b,w,waterDt);}
+}
+/** Store soil water independently of a harvested plant. */
+function retainFieldWater(c){c.fieldWater={moist:c.crop.moist,snowWater:c.crop.snowWater||0};}
+
 /** Determine yield and grade from history and the harvester's farming skill. */
 function harvestResult(c,a){const q=clamp((c.weight?c.sum/c.weight:0)*.82+skill(a,'farm')/100*.18+(a.talents.farm?.05:0),0,1);return {kind:'grain',grade:q>=.90?3:q>=.74?2:q>=.51?1:0,amount:Math.max(1,Math.round(CROPS[c.type].yield*(.45+q*.75)))};}
 /** Deposit a physical cargo into the settlement's stock. */
@@ -1181,7 +1559,7 @@ function upgradeWorld(s){
   a.path=[];a.pending=null;
   a.walking=false;a.gear??=0;a.lift??=0;a.vy??=0;a.bend??=0;a.crouching??=false;
  }
-s.scenario=s.scenario||'demo';if((s.version||0)<4)s.dayOffset=((s.time/10-s.time*24/DAY_SECONDS)%24+24)%24;for(const a of Object.values(s.players||{}))if(!Object.hasOwn(a,'equipped'))a.equipped='axe';for(const k of ['bark','stick','leaf',...Object.keys(R.ITEMS)])s.stock[k]=s.stock[k]||0;for(const [k,c] of Object.entries(s.cells)){if(c.node?.type==='tree'){const [x,y]=k.split(',').map(Number);migrateTree(s,x,y,c.node);}}s.version=survival(s)?5:4;s.treeRevision=s.treeRevision||0;if(survival(s)){for(const a of Object.values(s.players))a.pack={...L.empty(),...(a.pack||{})};for(const t of stores(s))t.c.inventory={...L.empty(),...(t.c.inventory||{})};syncStock(s);}R.ageWorld(api,s);return s;}
+s.scenario=s.scenario||'demo';if((s.version||0)<4)s.dayOffset=((s.time/10-s.time*24/DAY_SECONDS)%24+24)%24;for(const a of Object.values(s.players||{}))if(!Object.hasOwn(a,'equipped'))a.equipped='axe';for(const k of ['bark','stick','leaf',...Object.keys(R.ITEMS)])s.stock[k]=s.stock[k]||0;for(const [k,c] of Object.entries(s.cells)){if(c.node?.type==='tree'){const [x,y]=k.split(',').map(Number);migrateTree(s,x,y,c.node);}}s.version=survival(s)?5:4;s.treeRevision=s.treeRevision||0;if(survival(s)){for(const a of Object.values(s.players))a.pack={...L.empty(),...(a.pack||{})};for(const t of stores(s))t.c.inventory={...L.empty(),...(t.c.inventory||{})};syncStock(s);}R.ageWorld(api,s);syncWeather(s);return s;}
 /** Validate and place a single modular construction component. */
 function buildError(s,a,x,y,id){
  const def=Object.hasOwn(BUILD,id)?BUILD[id]:null;
@@ -1200,15 +1578,15 @@ function buildError(s,a,x,y,id){
 function build(s,a,x,y,id,rot=0){
  const error=buildError(s,a,x,y,id);if(error)return error;
  const def=BUILD[id];if(!actorSpend(s,a,E.cost(s,id,def.cost)))return 'Brak surowców w ekwipunku.';
- const e=editCell(s,x,y);e[def.layer]=def.layer==='structure'?id:true;if(def.layer==='structure')e.rot=rot%2;if(id==='storage'&&survival(s)){e.inventory=L.empty();syncStock(s);}if(id==='pen')e.pen={feed:survival(s)?0:55,progress:0,eggs:0};gain(a,'build',5);log(s,`${a.name}: ${def.name} — zbudowano.`);return '';}
+ const e=editCell(s,x,y);s.surfaceRevision=(s.surfaceRevision||0)+1;e[def.layer]=def.layer==='structure'?id:true;if(def.layer==='structure')e.rot=rot%2;if(Fire.type(id))e.fire=Fire.normalize(id);if(id==='storage'&&survival(s)){e.inventory=L.empty();syncStock(s);}if(id==='pen')e.pen={feed:survival(s)?0:55,progress:0,eggs:0};gain(a,'build',5);log(s,`${a.name}: ${def.name} — zbudowano.`);return '';}
 /** Remove the topmost built layer and refund part of its material cost. */
-function demolish(s,a,x,y){const c=cell(s,x,y);const id=c.roof?'roof':c.structure|| (c.floor?'floor':null);if(!id)return 'Brak konstrukcji.';if(id===c.structure&&R.slots(c.products).length)return 'Odbierz produkty przed rozbiórką.';const d=BUILD[id];const refund=Object.fromEntries(Object.entries(E.cost(s,id,d.cost)).map(([k,v])=>[k,a.talents.build?Math.ceil(v/2):Math.floor(v/2)]));if(survival(s)){if(id==='storage'&&L.weight(c.inventory)>0)return 'Opróżnij magazyn przed rozbiórką.';if(id==='bed'&&(c.trainee||Object.values(s.npcs).some(n=>n.home?.x===x&&n.home?.y===y)))return 'To posłanie jest zajęte.';if(!canCarry(s,a,{items:refund}))return 'Za mało miejsca na odzyskane materiały.';}delete c[d.layer];if(d.layer==='structure'){delete c.crop;delete c.pen;delete c.rot;delete c.soilBonus;}if(survival(s)){if(id==='storage')delete c.inventory;receive(s,a,{items:refund});syncStock(s);}else for(const [k,v] of Object.entries(E.cost(s,id,d.cost)))s.stock[k]+=Math.floor(v/2);log(s,`${a.name}: rozebrano ${d.name.toLowerCase()}.`);return '';}
+function demolish(s,a,x,y){const c=cell(s,x,y);const id=c.roof?'roof':c.structure|| (c.floor?'floor':null);if(!id)return 'Brak konstrukcji.';if(id===c.structure&&Fire.occupied(c.fire))return 'Zgaś ogień, opróżnij opał i zakończ pracę.';if(id===c.structure&&R.slots(c.products).length)return 'Odbierz produkty przed rozbiórką.';const d=BUILD[id];const refund=Object.fromEntries(Object.entries(E.cost(s,id,d.cost)).map(([k,v])=>[k,a.talents.build?Math.ceil(v/2):Math.floor(v/2)]));if(survival(s)){if(id==='storage'&&L.weight(c.inventory)>0)return 'Opróżnij magazyn przed rozbiórką.';if(id==='bed'&&(c.trainee||Object.values(s.npcs).some(n=>n.home?.x===x&&n.home?.y===y)))return 'To posłanie jest zajęte.';if(!canCarry(s,a,{items:refund}))return 'Za mało miejsca na odzyskane materiały.';}s.surfaceRevision=(s.surfaceRevision||0)+1;delete c[d.layer];if(d.layer==='structure'){delete c.crop;delete c.fieldWater;delete c.fire;delete c.pen;delete c.rot;delete c.soilBonus;}if(survival(s)){if(id==='storage')delete c.inventory;receive(s,a,{items:refund});syncStock(s);}else for(const [k,v] of Object.entries(E.cost(s,id,d.cost)))s.stock[k]+=Math.floor(v/2);log(s,`${a.name}: rozebrano ${d.name.toLowerCase()}.`);return '';}
 /** Plant a selected species in a prepared field. */
-function plant(s,a,c,x,y,type){if(c.structure!=='field'||c.crop)return 'Wybierz puste pole.';if(!Object.hasOwn(CROPS,type))return 'Nieznana roślina.';if(!actorSpend(s,a,{seed:1}))return 'Brak nasion.';c.crop=makeCrop(type,x,y);c.crop.soil=clamp(c.crop.soil+(c.soilBonus||0),0,100);gain(a,'farm',3);return '';}
+function plant(s,a,c,x,y,type){if(c.structure!=='field'||c.crop)return 'Wybierz puste pole.';if(!Object.hasOwn(CROPS,type))return 'Nieznana roślina.';if(!actorSpend(s,a,{seed:1}))return 'Brak nasion.';c.crop=Object.assign(makeCrop(type,x,y),c.fieldWater);c.crop.soil=clamp(c.crop.soil+(c.soilBonus||0),0,100);gain(a,'farm',3);return '';}
 /** Irrigate using water drawn from a nearby constructed well. */
-function irrigate(s,a,c,x,y){if(!c.crop)return 'Nie ma tu roślin.';const wells=targets(s,t=>t.structure==='well');if(!wells.some(t=>dist(t,{x,y})<=8))return 'Potrzebna studnia w promieniu 8 pól.';c.crop.moist=clamp(c.crop.moist+(a.talents.farm?36:28),0,100);gain(a,'farm',1);return '';}
+function irrigate(s,a,c,x,y){if(!c.crop)return 'Nie ma tu roślin.';if(environment(s,x,y).naturalIrrigation)return 'Naturalne nawodnienie pola.';const wells=targets(s,t=>t.structure==='well');if(!wells.some(t=>dist(t,{x,y})<=8))return 'Potrzebna studnia w promieniu 8 pól.';c.crop.moist=clamp(c.crop.moist+(a.talents.farm?36:28),0,100);gain(a,'farm',1);return '';}
 /** Harvest mature crops, returning their cargo and a seed. */
-function reap(s,a,c){if(!c.crop||c.crop.progress<.99999)return null;const result=harvestResult(c.crop,a);if(survival(s)){const bundle={items:{['grain'+result.grade]:result.amount,seed:1}};if(!canCarry(s,a,bundle))return null;delete c.crop;gain(a,'farm',6);return {...result,items:bundle.items};}delete c.crop;s.stock.seed++;gain(a,'farm',6);return result;}
+function reap(s,a,c){if(!c.crop||c.crop.progress<.99999)return null;const result=harvestResult(c.crop,a);if(survival(s)){const bundle={items:{['grain'+result.grade]:result.amount,seed:1}};if(!canCarry(s,a,bundle))return null;retainFieldWater(c);delete c.crop;gain(a,'farm',6);return {...result,items:bundle.items};}retainFieldWater(c);delete c.crop;s.stock.seed++;gain(a,'farm',6);return result;}
 /** Enumerate actual cells that satisfy a predicate. */
 function targets(s,pred){return Object.entries(s.cells).map(([k,v])=>{const [x,y]=k.split(',').map(Number);return{x,y,v};}).filter(t=>pred(t.v,t.x,t.y)).map(({x,y})=>({x,y}));}
 /** Find an available, reachable target by distance. */
@@ -1225,7 +1603,7 @@ function chooseTask(s,a){const reserved=new Set(Object.values(s.npcs).filter(n=>
  const jobs=Object.keys(JOBS).filter(j=>a.priorities[j]>0).sort((j,k)=>a.priorities[j]-a.priorities[k]);
  for(const j of jobs){if(j==='gather'&&a.tools?.includes('axe')){if(assign(s,a,'collectTree',find(c=>treeStage(c.node)==='debris'),.6))return;if(assign(s,a,'section',find(c=>treeStage(c.node)==='fallen'),1.1))return;if(s.stock.wood<95&&assign(s,a,'gather',find(c=>treeStage(c.node)==='standing'),1.1))return;}
  if(j==='mine'&&a.tools?.includes('pick')){if(assign(s,a,'collectRock',find(c=>rockStage(c.node)==='rubble'),.6))return;if(s.stock.stone<65&&assign(s,a,'mine',find(c=>rockStage(c.node)==='solid'),1.7))return;}
- if(j==='farm'){if(assign(s,a,'harvest',find(c=>c.crop?.progress>=.99999),1))return;if(s.stock.seed>0&&assign(s,a,'plant',find(c=>c.structure==='field'&&!c.crop),.8))return;if(assign(s,a,'water',find((c,x,y)=>c.crop&&c.crop.moist<Math.max(10,CROPS[c.crop.type].moist-23)&&targets(s,v=>v.structure==='well').some(w=>dist(w,{x,y})<=8)),.7))return;}
+ if(j==='farm'){if(assign(s,a,'harvest',find(c=>c.crop?.progress>=.99999),1))return;if(s.stock.seed>0&&assign(s,a,'plant',find(c=>c.structure==='field'&&!c.crop),.8))return;if(assign(s,a,'water',find((c,x,y)=>c.crop&&!environment(s,x,y).naturalIrrigation&&c.crop.moist<Math.max(10,CROPS[c.crop.type].moist-23)&&targets(s,v=>v.structure==='well').some(w=>dist(w,{x,y})<=8)),.7))return;}
  if(j==='herd'){if(assign(s,a,'eggs',find(c=>c.pen?.eggs>0),1))return;if(s.stock.food>0&&assign(s,a,'feed',find(c=>c.pen&&c.pen.feed<30),.8))return;}
  if(j==='craft'&&s.orders>0&&afford(s,{wood:3,stone:2})&&assign(s,a,'craft',find(c=>c.structure==='workshop'),2))return;}
  a.status='Czas wolny';if(hash(Math.floor(s.time),Number(a.id.slice(1))||1,4)>.6){const tx=START.x+Math.floor(hash(Math.floor(s.time),a.x|0,8)*7)-3,ty=START.y+Math.floor(hash(Math.floor(s.time),a.y|0,9)*7)-3;route(s,a,tx,ty,false);}}
@@ -1262,6 +1640,7 @@ function useTool(s,a,x,y,id){
   if(c.structure==='well'||water(x,y)){a.bucket=3;log(s,`${a.name}: napełniono wiadro.`);return '';}
   if(!c.crop)return 'Wiadro: wybierz studnię, wodę lub roślinę.';
   if(!a.bucket)return 'Wiadro jest puste. Napełnij je przy studni.';
+  if(environment(s,x,y).naturalIrrigation)return 'Naturalne nawodnienie pola.';
   if(c.crop.moist>=99)return 'Gleba jest już nasiąknięta.';
   a.bucket--;c.crop.moist=clamp(c.crop.moist+(a.talents.farm?36:28),0,100);gain(a,'farm',1);return '';
  }
@@ -1314,11 +1693,12 @@ function canStand(s,a,x,y){
 /** Sweep in short steps so a slow frame cannot cross an obstacle or miss a landing. */
 function movePlayer(s,a,dt){
  if(!(dt>0))return;
+ const speed=environment(s,a.x,a.y).movement;
  const control=controls.get(a),startX=a.x,startY=a.y;
  const steps=Math.max(1,Math.ceil(dt*100)),h=dt/steps;
  for(let k=0;k<steps;k++){
   if(control&&control.left>0){
-   const distance=Math.min(h,control.left)*(a.crouching?1.25:WALK_SPEED);
+   const distance=Math.min(h,control.left)*speed*(a.crouching?1.25:WALK_SPEED);
    control.left-=h;
    const x=a.x+distance*control.x,y=a.y+distance*control.y;
    const corner=Math.round(x)!==Math.round(a.x)&&Math.round(y)!==Math.round(a.y);
@@ -1378,7 +1758,8 @@ function command(s,id,cmd){const a=s.players[id];if(!a||!cmd||typeof cmd!=='obje
   case 'eat-item':error=R.eatMeal(api,s,a,cmd.item);break;
   case 'sell-crafted':error=R.sellCraft(api,s,a,cmd.item);break;
   case 'discard-spoiled':error=R.discardWaste(api,s,a);break;
-  case 'production-take':error=R.take(api,s,a,cmd.x,cmd.y,cmd.item,cmd.count);break;
+  case 'fire':return fireAction(s,a,cmd);
+ case 'production-take':error=R.take(api,s,a,cmd.x,cmd.y,cmd.item,cmd.count);break;
  case 'production-add':error=R.enqueue(api,s,a,cmd.x,cmd.y,cmd.recipe,cmd.count,cmd.mode,cmd.target);break;
  case 'production-cancel':error=R.cancel(a,cmd.id);break;
  case 'production-pause':if(typeof cmd.paused!=='boolean')error='Nieprawidłowy stan.';else a.productionPaused=cmd.paused;break;
@@ -1409,13 +1790,59 @@ function command(s,id,cmd){const a=s.players[id];if(!a||!cmd||typeof cmd!=='obje
  case 'move':error=manualStep(s,a,cmd.x,cmd.y);break;case'act':error=manualAction(s,a,cmd);break;case'equip':if(cmd.tool!==null&&(!Object.hasOwn(TOOLS,cmd.tool)||!a.tools.includes(cmd.tool)))return 'Nieprawidłowe narzędzie.';a.equipped=cmd.tool;break;case'priority':{const n=s.npcs[cmd.npc];if(!n||!Object.hasOwn(JOBS,cmd.job)||!Number.isInteger(cmd.value)||cmd.value<0||cmd.value>4)return 'Nieprawidłowy priorytet.';n.priorities[cmd.job]=cmd.value;break;}case'talent':
  if(!Object.hasOwn(PERKS,cmd.skill)||skill(a,cmd.skill)<15||a.talents[cmd.skill])return 'Wymagana biegłość 15 i nieaktywny talent.';
  a.talents[cmd.skill]=true;break;case'transfer':error=transferStock(s,a,cmd.x,cmd.y,cmd.direction,cmd.kind,cmd.amount);break;case'sell':if(survival(s)){if(!nearMarket(s,a)){error='Wybuduj kram handlowy i podejdź do niego.';break;}if(!Number.isInteger(cmd.grade)||cmd.grade<0||cmd.grade>3)error='Niepoprawna jakość.';else{const k='grain'+cmd.grade,coins={coin:PRICES[cmd.grade]};if(!L.has(a.pack,{[k]:1})||L.weight(a.pack)-L.WEIGHTS[k]+L.weight(coins)>packLimit(s,a))error='Brak plonu lub miejsca.';else{L.remove(a.pack,{[k]:1});L.add(a.pack,coins,packLimit(s,a));}}}else error=market(s,'sell',cmd.grade);break;case'buy':if(survival(s)){if(!nearMarket(s,a)){error='Wybuduj kram handlowy i podejdź do niego.';break;}const deal=cmd.item==='seed'?{coin:3,item:{seed:3}}:cmd.item==='food'?{coin:4,item:{food:4}}:null;if(!deal)error='Nieznany towar.';else if(!L.has(a.pack,{coin:deal.coin})||L.weight(a.pack)-deal.coin*L.WEIGHTS.coin+L.weight(deal.item)>packLimit(s,a))error='Brak monet lub miejsca.';else{L.remove(a.pack,{coin:deal.coin});L.add(a.pack,deal.item,packLimit(s,a));}break;}if(cmd.item==='seed'){if(spend(s,{coin:3}))s.stock.seed+=3;else error='Brak monet.';}else if(cmd.item==='food'){if(spend(s,{coin:4}))s.stock.food+=4;else error='Brak monet.';}else error='Nieznany towar.';break;case'eat':if(actorSpend(s,a,{food:1})){a.hunger=100;R.nourish(a,4,4,4);}else error='Brak żywności.';break;case'order':if(survival(s)&&!targets(s,c=>c.structure==='workshop').length)error='Najpierw wybuduj warsztat.';else if(s.orders<20)s.orders++;else error='Kolejka pełna.';break;default:error='Nieznane polecenie.';}a.lastError=error;return error;}
-/** Advance the authoritative simulation by a bounded delta in seconds. */
+/** Apply a fire action at a reachable adjacent construction, charging and crediting the ledger once. */
+function fireAction(s,a,cmd){
+ const {x,y,action}=cmd;if(!inside(x,y)||R.access(api,s,a,x,y,cell(s,x,y).structure))return 'Podejdź do paleniska.';
+ const c=cell(s,x,y),id=c.structure;if(!Fire.type(id)||!c.fire)return 'Najpierw zbuduj źródło ognia.';
+ const f=c.fire,e=environment(s,x,y);
+ switch(action){
+  case'fuel':
+   if(f.fuel>=Fire.MAX_FUEL)return 'Zapas opału pełny.';
+   if(!actorSpend(s,a,{wood:1}))return 'Potrzebujesz jednej kłody.';
+   Fire.addFuel(f,Fire.incomingMoisture(id,e));return '';
+  case'ignite':return Fire.ignite(id,f,e);
+  case'extinguish':Fire.extinguish(f);return '';
+  case'unload':
+   if(!f.fuel)return 'Brak zapasu opału.';
+   if(f.moisture>Fire.DRY_LIMIT)return 'Mokry opał — wysusz go przed odzyskaniem.';
+   if(!receive(s,a,{items:{wood:1}}))return 'Ekwipunek pełny.';
+   f.fuel--;if(!f.fuel)f.moisture=0;return '';
+  case'discard':
+   if(!f.fuel)return 'Brak zapasu opału.';
+   f.fuel=0;f.moisture=0;return '';
+  case'produce':{
+   const recipe=Fire.recipeFor(id,cmd.recipe);if(!recipe)return 'Nieznana receptura.';
+   if(!R.canDeposit(c,recipe.output))return 'Odbierz produkty ze stanowiska.';
+   if(f.job)return 'Najpierw odbierz poprzedni produkt.';
+   if(!actorSpend(s,a,recipe.input))return 'Brak składników.';
+   f.job={recipe:cmd.recipe,progress:0};return '';
+  }
+  case'cancel':
+   if(!f.job)return 'Brak zadania.';
+   if(f.job.progress>0)return 'Rozpoczęty proces wymaga dokończenia.';
+   if(!receive(s,a,{items:Fire.RECIPES[f.job.recipe].input}))return 'Ekwipunek pełny.';
+   f.job=null;return '';
+  default:return 'Nieznana czynność paleniska.';
+ }
+}
+/** Tick actual combustion and log an extinguishing transition once. */
+function updateFire(s,c,x,y,dt,weatherDt=dt){
+ if(!Fire.type(c.structure)||!c.fire)return;
+ const f=c.fire,e=environment(s,x,y),wasLit=f.lit;
+ Fire.weatherStep(c.structure,f,e,weatherDt);Fire.burnStep(c.structure,f,e,dt);
+ const items=Fire.output(f);
+ if(items&&R.canDeposit(c,items)&&L.add(c.products??={},items,Infinity))f.job=null;
+ if(wasLit&&!f.lit)log(s,BUILD[c.structure].name+' — ogień zgasł.');
+}
+
+/** Advance the world on the authority. */
 function tick(s,dt){dt=clamp(dt,0,.5);s.time+=dt;
  const test=climates.get(s);
  if(test)s.dayOffset+=(test.speed-1)*dt*24/DAY_SECONDS;
- R.ageWorld(api,s);for(const a of Object.values(s.players)){R.tickNeeds(a,s,dt);R.advanceQueue(api,s,a,dt);}const wi=Math.floor(s.time/38);if(wi!==s.weatherIndex){s.weatherIndex=wi;s.weather=test&&test.weather!=='auto'?test.weather:['sun','rain','cloud','heat'][wi%4];log(s,`Pogoda: ${WEATHER[s.weather].name.toLowerCase()}.`);}for(const [k,c] of Object.entries(s.cells)){const [x,y]=k.split(',').map(Number);if(c.node?.type==='tree')updateTree(s,c,x,y,dt);else if(c.node?.type==='rock')updateRock(s,c,x,y,dt);else if(c.node&&!c.node.amount&&c.node.regen<=s.time&&!c.structure&&!c.floor){c.node.amount=c.node.type==='bush'?2:3;}if(c.wanderer&&c.trustUntil<=s.time)settle(s,c,x,y);if(c.crop)grow(c.crop,BIOMES[biome(x,y)],WEATHER[s.weather],dt);if(c.trainee)updateTraining(s,c,x,y,dt);if(c.pen){c.pen.feed=clamp(c.pen.feed-dt*.42,0,100);if(c.pen.feed>0&&c.pen.eggs<5){c.pen.progress+=dt/18;if(c.pen.progress>=1){c.pen.progress-=1;c.pen.eggs++;}}}}
- for(const a of Object.values(s.players)){movePlayer(s,a,dt);a.hunger=clamp(a.hunger-dt*.035,0,100);advance(s,a,dt);E.explore(api,s,a);a.pending=null;}
- for(const a of Object.values(s.npcs)){updatePose(a,dt);a.hunger=clamp(a.hunger-dt*.16,0,100);a.energy=clamp(a.energy-dt*(a.task?.type==='rest'?0:.22),0,100);advance(s,a,dt);if(a.path.length)continue;if(a.task){if(Math.abs(a.x-a.task.x)+Math.abs(a.y-a.task.y)>1.01){a.task=null;continue;}a.task.remaining-=dt;if(a.task.remaining<=0)finishTask(s,a);}else chooseTask(s,a);}}
+ syncWeather(s);
+ R.ageWorld(api,s);for(const a of Object.values(s.players)){R.tickNeeds(a,s,dt);R.advanceQueue(api,s,a,dt);}for(const [k,c] of Object.entries(s.cells)){const [x,y]=k.split(',').map(Number);if(c.node?.type==='tree')updateTree(s,c,x,y,dt);else if(c.node?.type==='rock')updateRock(s,c,x,y,dt);else if(c.node&&!c.node.amount&&c.node.regen<=s.time&&!c.structure&&!c.floor){c.node.amount=c.node.type==='bush'?2:3;}if(c.wanderer&&c.trustUntil<=s.time)settle(s,c,x,y);if(c.crop||c.structure==='field')updateFieldWater(s,c,x,y,dt,dt*(test?.speed??1));if(c.fire)updateFire(s,c,x,y,dt);if(c.trainee)updateTraining(s,c,x,y,dt);if(c.pen){c.pen.feed=clamp(c.pen.feed-dt*.42,0,100);if(c.pen.feed>0&&c.pen.eggs<5){c.pen.progress+=dt/18;if(c.pen.progress>=1){c.pen.progress-=1;c.pen.eggs++;}}}}
+ for(const a of Object.values(s.players)){movePlayer(s,a,dt);expose(s,a,dt);a.hunger=clamp(a.hunger-dt*.035,0,100);advance(s,a,dt);E.explore(api,s,a);a.pending=null;}
+ for(const a of Object.values(s.npcs)){expose(s,a,dt);updatePose(a,dt);a.hunger=clamp(a.hunger-dt*.16,0,100);a.energy=clamp(a.energy-dt*(a.task?.type==='rest'?0:.22),0,100);advance(s,a,dt);if(a.path.length)continue;if(a.task){if(Math.abs(a.x-a.task.x)+Math.abs(a.y-a.task.y)>1.01){a.task=null;continue;}a.task.remaining-=dt;if(a.task.remaining<=0)finishTask(s,a);}else chooseTask(s,a);}}
 /** A compact time-of-day display; game starts at 07:00. */
 function clock(s){const m=Math.floor(dayHour(s)*60+1e-8)%1440;return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;}
 const LOOK={
@@ -1480,7 +1907,7 @@ function newExpedition(seed=0){return E.create(api,createWorld({seed}));}
 function woodProcessingError(s,a,x,y,id,count=1){return R.woodError(api,s,a,x,y,id,count);}
 /** Compatibility adapter for existing wood processing integrations. */
 function processWood(s,a,x,y,id,count=1){return R.woodProcess(api,s,a,x,y,id,count);}
-const api={rockSupport,movePlayer,toggleAdmin,snapshot,setClimate,climate,ADMIN_STOCK,admin,packLimit,packLimitLabel,restockAdmin,newAdminWorld,resumeAdminWorld,Processing:R,WOOD_RECIPES:R.WOOD_RECIPES,WOOD_BATCH_LIMIT:R.LIMIT,woodBundle:R.bundle,woodProcessingError,processWood,newExpedition,LOOK,PERKS,appearance,L,nearMarket,survival,stores,syncStock,carried,actorSpend,canCarry,receive,transferStock,deliverCargo,capture,releaseEscort,beginTraining,updateTraining,W,H,START,RES,TREE,ROCK,DAY_SECONDS,dayHour,rockStage,rockOccupied,makeRockFragments,advanceRockFragment,strikeRock,takeRockLoot,updateRock,treeStage,treeOccupied,forestryTarget,touchTree,fallDirection,treeLength,treePose,treeLootOrigin,beginTreeFall,migrateTree,terrainHeight:P.terrainHeight,markSwing,chopTree,takeTreeLoot,updateTree,upgradeWorld,TOOLS,SKILLS,JOBS,BIOMES,WEATHER,CROPS,QUAL,PRICES,BUILD,clamp,key,hash,inside,biome,water,cell,editCell,dist,level,skill,gain,log,actor,createWorld,join,afford,spend,walkable,pathfind,advance,route,makeCrop,suitability,grow,harvestResult,deposit,gather,buildError,build,demolish,plant,irrigate,reap,targets,closest,assign,chooseTask,finishTask,market,useTool,actionRangeError,manualStep,manualAction,perform,command,tick,clock};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Game=api;
+const api={Climate,Fire,environment,climateProfile,hydrateSoil,rockSupport,movePlayer,toggleAdmin,snapshot,setClimate,climate,ADMIN_STOCK,admin,packLimit,packLimitLabel,restockAdmin,newAdminWorld,resumeAdminWorld,Processing:R,WOOD_RECIPES:R.WOOD_RECIPES,WOOD_BATCH_LIMIT:R.LIMIT,woodBundle:R.bundle,woodProcessingError,processWood,newExpedition,LOOK,PERKS,appearance,L,nearMarket,survival,stores,syncStock,carried,actorSpend,canCarry,receive,transferStock,deliverCargo,capture,releaseEscort,beginTraining,updateTraining,W,H,START,RES,TREE,ROCK,DAY_SECONDS,dayHour,rockStage,rockOccupied,makeRockFragments,advanceRockFragment,strikeRock,takeRockLoot,updateRock,treeStage,treeOccupied,forestryTarget,touchTree,fallDirection,treeLength,treePose,treeLootOrigin,beginTreeFall,migrateTree,terrainHeight:P.terrainHeight,markSwing,chopTree,takeTreeLoot,updateTree,upgradeWorld,TOOLS,SKILLS,JOBS,BIOMES,WEATHER,CROPS,QUAL,PRICES,BUILD,clamp,key,hash,inside,biome,water,cell,editCell,dist,level,skill,gain,log,actor,createWorld,join,afford,spend,walkable,pathfind,advance,route,makeCrop,suitability,grow,harvestResult,deposit,gather,buildError,build,demolish,plant,irrigate,reap,targets,closest,assign,chooseTask,finishTask,market,useTool,actionRangeError,manualStep,manualAction,perform,command,tick,clock};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Game=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
 </script><script>/* Dependency-free WebGL renderer: procedural terrain, meshes, lighting and third-person camera. */
 'use strict';
@@ -1536,6 +1963,32 @@ function tree(m,x,z,b,seed){const y=height(x,z),h=1.45+G.hash(x|0,z|0,77)*.95;m.
 /** Draw a finite resource node. */
 function resource(m,x,z,c){const y=height(x,z),n=c.node,b=G.biome(x,z);if(!n.amount){if(n.type==='tree')m.rod([x,y,z],[x,y+.12,z],.13,.14,WOOD);return;}if(n.type==='tree')tree(m,x,z,b,x+z);if(n.type==='rock'){m.shadow(x,z,.5,.5);m.blob(x,y+.22,z,.44,.37,.38,STONE,7,4,x+z);m.blob(x+.32,y+.10,z+.18,.20,.16,.22,shade(STONE,.82),6,3,x);}if(n.type==='bush'){m.blob(x,y+.20,z,.31,.28,.30,rgb('526b34'),7,3,x+z);for(let i=0;i<4;i++)m.blob(x+.19*Math.sin(i*2),y+.24,z+.19*Math.cos(i*2),.045,.045,.045,rgb('a75440'),5,2,i);}}
 /** Build a plank platform, wall, roof or functional station from individual components. */
+/** Shared fire-station body and flame geometry for native CPU and WebGL renderers. */
+function fireStructure(m,x,z,c){
+ const y=height(x,z),id=c.structure,f=c.fire,stone=rgb('77736a'),wood=rgb('61442d'),ash=rgb('292622'),brick=rgb('925b43');
+ const box=(xx,yy,zz,w,h,d,col,rot=0)=>m.box(x+xx,y+yy,z+zz,w,h,d,col,rot);
+ if(id==='torch'){
+  box(0,.52,0,.07,1.04,.07,wood);box(0,1.03,0,.17,.14,.17,ash);
+ }else if(id==='oven'){
+  box(0,.36,0,.85,.72,.75,brick);box(0,.33,.386,.30,.29,.025,ash);box(.19,.85,-.16,.19,.28,.21,brick);
+ }else{
+  const h=id==='hearth'?.32:.13;
+  for(let i=0;i<8;i++){const a=i*TAU/8;box(Math.cos(a)*.35,h/2,Math.sin(a)*.35,.25,h,.25,shade(stone,.85+i%3*.09),a);}
+  box(0,.055,0,.48,.10,.48,ash);box(0,.13,0,.43,.09,.09,wood,.65);box(0,.14,0,.40,.09,.09,wood,-.65);
+ }
+ if(f?.fuel){const damp=f.moisture>G.Fire.DRY_LIMIT?rgb('454a47'):wood;for(let i=0;i<Math.min(3,f.fuel);i++)box(.36,.09+i*.07,-.32,.27,.065,.09,damp);}
+ if(!f?.lit)return;
+ const prior=m.material;if(prior!==undefined)m.material=13;
+ const flameY=id==='torch'?1.12:id==='oven'?.23:id==='hearth'?.19:.16,flameZ=id==='oven'?.40:0;
+ const scale=Math.max(.15,Math.ceil(f.heat/20)/5)*(id==='torch'?.55:id==='oven'?.48:1);
+ for(let i=0;i<3;i++){const a=i*Math.PI*2/3,dx=Math.cos(a)*.09*scale,dz=Math.sin(a)*.09*scale;
+  const b=[x+dx,y+flameY,z+flameZ+dz],tip=[b[0]+.035*scale,y+flameY+.48*scale,b[2]];
+  m.tri([b[0]-.12*scale,b[1],b[2]],[b[0]+.12*scale,b[1],b[2]],tip,rgb('f19738'));
+  m.tri([b[0],b[1],b[2]-.10*scale],[b[0],b[1],b[2]+.10*scale],tip,rgb('ffcc55'));
+  m.tri([b[0]-.045*scale,b[1]+.025,b[2]],[b[0]+.045*scale,b[1]+.025,b[2]],[b[0],b[1]+.23*scale,b[2]],rgb('ffec91'));
+ }
+ if(prior!==undefined)m.material=prior;
+}
 function structure(m,x,z,c){const y=height(x,z),rot=(c.rot||0)*Math.PI/2;const box=(xx,yy,zz,w,h,d,col,rr=0)=>m.box(x+xx,y+yy,z+zz,w,h,d,col,rr);if(c.dug&&!c.structure)box(0,.01,0,.75,.035,.75,rgb('735239'));if(c.floor){for(let i=0;i<7;i++)box(0,.055,(i-3)*.14,.99,.10,.135,shade(BOARD,.84+i%3*.08));}switch(c.structure){case'wall':case'door':case'stonewall':case'fence':{const st=c.structure,base=st==='stonewall'?STONE:WOOD,h=st==='fence'?.46:1.04;const local=(a,b)=>[a*Math.cos(rot)+b*Math.sin(rot),-a*Math.sin(rot)+b*Math.cos(rot)];for(const off of [-.44,.44]){const [xx,zz]=local(off,0);box(xx,h/2,zz,.095,h,.095,shade(base,.72));}if(st==='stonewall'){for(let j=0;j<4;j++)for(let i=0;i<3;i++){const [xx,zz]=local((i-1)*.30,0);box(xx,.13+j*.25,zz,.29,.238,.17,shade(STONE,.83+(i+j)%3*.1),rot);}}else if(st==='door'){box(0,.98,0,.95,.12,.12,WOOD,rot);const [xx,zz]=local(-.38,0);box(xx,.48,zz,.14,.95,.13,BOARD,rot);}else if(st==='fence'){for(const yy of [.17,.39])box(0,yy,0,.99,.09,.07,BOARD,rot);}else {for(let j=0;j<7;j++)box(0,.095+j*.136,0,.87,.13,.09,shade(BOARD,.86+(j%3)*.08),rot);}break;}
  case'field':{box(0,.024,0,.92,.035,.90,rgb(c.raked?'52371e':'65452c'));for(let i=0;i<4;i++)box((i-1.5)*.22,.052,0,.15,.06,.84,shade(rgb('805739'),.9+i%2*.12));break;}
  case'storage':{m.shadow(x,z,.56,.52);box(0,.26,0,.72,.44,.66,WOOD);for(const off of [-.27,.27])box(off,.29,0,.07,.5,.70,BOARD);box(0,.51,0,.76,.09,.70,BOARD);box(0,.31,.34,.12,.15,.035,IRON);break;}
@@ -1547,6 +2000,7 @@ function structure(m,x,z,c){const y=height(x,z),rot=(c.rot||0)*Math.PI/2;const b
  case'stonetable':{m.shadow(x,z,.55,.55);for(const xx of [-.32,.32])box(xx,.23,0,.24,.46,.58,shade(STONE,.82));box(0,.49,0,.91,.16,.68,STONE);box(-.19,.64,.04,.32,.16,.30,rgb('b1ada1'));box(.28,.61,-.12,.14,.12,.19,IRON);box(.19,.62,.10,.07,.07,.34,WOOD);break;}
  case'furnace':{m.shadow(x,z,.56,.55);for(let i=0;i<4;i++)for(let j=0;j<10;j++){const a=(j+i*.5)*TAU/10;if(i<2&&Math.cos(a)>.55)continue;box(Math.sin(a)*.33,.115+i*.18,Math.cos(a)*.33,.22,.17,.18,shade(STONE,.68+(j%3)*.10),a);}box(0,.11,0,.44,.12,.48,rgb('503526'));box(0,.20,.16,.28,.10,.20,rgb('df732d'));box(0,.80,0,.49,.13,.49,STONE);box(0,1.01,-.13,.23,.33,.23,rgb('5b5248'));break;}
  case'waterfilter':{m.shadow(x,z,.56,.52);for(const xx of [-.32,.32])for(const zz of [-.24,.24])box(xx,.24,zz,.09,.48,.09,WOOD);box(0,.49,0,.86,.10,.64,BOARD);m.rod([x-.22,y+.54,z],[x-.22,y+.88,z],.20,.20,WOOD,10);m.rod([x-.22,y+.88,z],[x-.22,y+.90,z],.18,.18,rgb('638d99'),10);m.rod([x+.23,y+.55,z],[x+.23,y+.72,z],.19,.17,rgb('a89a7b'),10);box(-.02,.68,.01,.31,.05,.06,IRON);break;}
+ case'campfire':case'hearth':case'torch':case'oven':fireStructure(m,x,z,c);break;
  case'workshop':{m.shadow(x,z,.56,.55);for(const xx of [-.33,.33])for(const zz of [-.26,.26])box(xx,.25,zz,.085,.48,.085,WOOD);box(0,.52,0,.88,.11,.73,BOARD);box(0,.64,0,.29,.16,.21,rgb('454b4d'));box(0,.75,0,.43,.07,.20,IRON);break;}
  case'pen':{for(const off of [-.44,.44]){box(off,.27,0,.06,.09,.91,BOARD);box(0,.27,off,.91,.09,.06,BOARD);}for(const xx of [-.44,.44])for(const zz of [-.44,.44])box(xx,.22,zz,.08,.42,.08,WOOD);box(.19,.10,.18,.30,.15,.25,WOOD);break;}}
  if(c.roof){const cy=y+1.12;const a=[x-.54,cy,z-.54],b=[x+.54,cy,z-.54],d=[x-.54,cy,z+.54],e=[x+.54,cy,z+.54],f=[x,cy+.36,z-.54],g=[x,cy+.36,z+.54];m.quad(a,d,g,f,rgb('81633c'));m.quad(f,g,e,b,rgb('9d7845'));m.tri(a,f,b,WOOD);m.tri(d,e,g,WOOD);for(let i=0;i<6;i++)m.rod([x-.55,cy,z-.48+i*.19],[x,cy+.37,z-.48+i*.19],.018,.018,rgb('c09a5a'),4);}}
@@ -1741,7 +2195,7 @@ function nativeBush(m,x,z,n){
 }
 function nativeCell(m,x,z,c,externalTreeRadius=null){if(c.node){if(c.node.type==='tree')nativeForestryCell(m,x,z,c,externalTreeRadius);else if(c.node.type==='rock')nativeRock(m,x,z,c.node);else if(c.node.type==='bush')nativeBush(m,x,z,c.node);else resource(m,x,z,c);}if(c.structure||c.floor||c.roof||c.dug)structure(m,x,z,c);if(c.crop)crops(m,x,z,c.crop);}
 /** Identify only visual changes, quantizing plant growth to avoid per-frame mesh rebuilds. */
-function cellVisualKey(c){return JSON.stringify([c.node?.type,!!c.node?.amount,G.treeStage(c.node),['tree','rock','bush'].includes(c.node?.type)?c.node.amount:null,G.rockStage(c.node),G.rockStage(c.node)==='rubble'?c.node.fragments:null,c.node?.dir,G.treeStage(c.node)==='fallen'?c.node?.physics:null,c.node?.loot,c.structure,c.floor,c.roof,c.rot,c.dug,c.raked,c.crop?.type,Math.floor((c.crop?.progress||0)*12)]);}
+function cellVisualKey(c){return JSON.stringify([c.node?.type,!!c.node?.amount,G.treeStage(c.node),['tree','rock','bush'].includes(c.node?.type)?c.node.amount:null,G.rockStage(c.node),G.rockStage(c.node)==='rubble'?c.node.fragments:null,c.node?.dir,G.treeStage(c.node)==='fallen'?c.node?.physics:null,c.node?.loot,c.structure,c.floor,c.roof,c.rot,c.dug,c.raked,c.fire&&[c.fire.lit,Math.ceil(c.fire.heat/20),c.fire.fuel,c.fire.moisture>15],c.crop?.type,Math.floor((c.crop?.progress||0)*12)]);}
 /** Cache sites until their type, availability or portal stage changes. */
 function siteKey(s,c){
  if(!s.expedition||!c.site||c.site.ready>s.time)return '';
@@ -1871,15 +2325,81 @@ function nativeViewModel(cam,a,tool,time,s){const local=new NativeMesh(),world=n
  local.rod([.51,-.47,.22],[.36,-.35+bob,.40],.087,.065,coat,14);local.material=9;local.rod([.36,-.35+bob,.40],hand,.058,.040,skin,18);local.material=6;local.rod([.30,-.29+bob,.48],[.27,-.255+bob,.56],.061,.049,leather,14);for(let i=0;i<3;i++){const t=i/3,p=[.30-.03*t,-.29+.035*t+bob,.48+.08*t];local.rod(p,V.add(p,[-.008,.006,.014]),.059-.008*t,.057-.008*t,rgb('907456'),10);}local.material=9;local.blob(...hand,.045,.058,.039,skin,20,12,7);for(let i=0;i<4;i++){const yy=hand[1]-.035+i*.021;local.blob(hand[0]-.028,yy,hand[2]+.025,.027,.015,.029,shade(skin,.94+i*.025),10,6,9+i);}local.blob(hand[0]+.034,hand[1]+.016,hand[2]+.027,.023,.042,.022,skin,12,7,5);
  if(held){const temp=new NativeMesh();nativeTool(temp,0,0,0,held);const a0=(['shovel','hoe','rake'].includes(held)?Math.PI-.25:-.22)+phase*.85,c=Math.cos(a0),q=Math.sin(a0);appendBasis(local,temp,hand,[c,q,0],[-q,c,0],[0,0,1]);}else{local.material=6;local.rod([-.46,-.46,.25],[-.23,-.27+bob,.55],.066,.042,coat,12);local.material=9;local.blob(-.23,-.25+bob,.58,.047,.061,.041,skin,12,8,8);}
  appendBasis(world,local,cam.eye,cam.right,cam.up,cam.forward);return world;}
-/** Build mutable actors and animals; gameplay is not modified. */
+/** Raised snow banks taper to terrain, with a wind-shaped ridge and a distinct snow material. */
+function nativeDrift(m,x,z,h){
+ const n=12,r=.42,top=[x+.10,height(x+.10,z)+h,z];
+ const ring=(i,f,y)=>{const a=i*TAU/n,xx=x+Math.cos(a)*r*f,zz=z+Math.sin(a)*r*f*.86;return [xx,height(xx,zz)+y,zz];};
+ m.material=6;for(let i=0;i<n;i++){const j=(i+1)%n,a=ring(i,.57,h*.62),b=ring(j,.57,h*.62),c=ring(j,1,.012),d=ring(i,1,.012);m.tri(top,b,a,rgb('f2f7fa'));m.quad(a,b,c,d,rgb('dce9f1'));}m.material=0;
+}
+/** Extra spring grasses and wildflowers are decorative, never harvestable resource nodes. */
+function nativeBloom(m,x,z,density){
+ const count=Math.ceil(density*6);for(let k=0;k<count;k++){const xx=x+(G.hash(x,z,k+302)-.5)*.8,zz=z+(G.hash(x,z,k+311)-.5)*.8,yy=height(xx,zz)+.014,h=.16+density*.22+G.hash(x,z,k+320)*.1;
+ m.material=8;for(let j=0;j<3;j++){const a=j*TAU/3+k,dx=Math.cos(a),dz=Math.sin(a);m.tri([xx-dz*.026,yy,zz+dx*.026],[xx+dz*.026,yy,zz-dx*.026],[xx+dx*.10,yy+h,zz+dz*.10],rgb('60a43b'),[0,1,0]);}
+ if(G.hash(x,z,k+330)<density*.65){m.material=8;m.tri([xx-.013,yy,zz],[xx+.013,yy,zz],[xx,yy+h+.08,zz],rgb('55943a'),[0,1,0]);m.material=6;const y=yy+h+.08,col=G.hash(x,z,k+340)<.5?rgb('f4d15d'):rgb('eeb6dc');for(let j=0;j<5;j++){const a=j*TAU/5,b=a+.66;m.tri([xx,y,zz],[xx+Math.cos(a)*.075,y+.015,zz+Math.sin(a)*.075],[xx+Math.cos(b)*.075,y+.015,zz+Math.sin(b)*.075],col,[0,1,0]);}}
+ }m.material=0;
+}
+/** Combine immutable static and seasonal geometry while preserving material tags. */
+function mergeWeatherMesh(base,extra){
+ if(!extra.a.length)return base;const a=new Float32Array(base.a.length+extra.a.length),tags=new Uint8Array(base.tags.length+extra.tags.length);
+ a.set(base.a);a.set(extra.a,base.a.length);tags.set(base.tags);tags.set(extra.tags,base.tags.length);return {a,tags};
+}
+/** Recolor a shared CPU/GPU mesh without changing vertices, normals, topology or the cached original. */
+function climateMesh(mesh,profile){if(profile.season==='summer'&&profile.snow===0&&!profile.bloom)return mesh;const a=new Float32Array(mesh.a);for(let i=0,t=0;i<a.length;i+=27,t++){const tag=mesh.tags[t];if(tag!==1&&tag!==3&&tag!==8)continue;const x=Math.round((a[i]+a[i+9]+a[i+18])/3),z=Math.round((a[i+2]+a[i+11]+a[i+20])/3),b=G.biome(x,z);if(b!=='forest')continue;for(let k=0;k<27;k+=9){const j=i+k+6,c=G.Climate.tint([a[j],a[j+1],a[j+2]],profile,b,tag);a.set(c,j);}}return {...mesh,a};}
+/** Build a small seasonal layer shared by all three backends. */
+function seasonalTerrain(view,s,base,t){
+ const p=G.Climate.visualProfile(G.climateProfile(s));
+ const key=[p.season,p.snow,p.bloom,p.puddle,p.junglePool,p.desertPool,(p.snow||p.bloom||p.puddle||p.junglePool||p.desertPool)?s.surfaceRevision||0:0].join(':');
+ if(key===view.terrainClimateKey||(!view.dirty&&t-view.lastClimate<.7))return null;
+ view.lastClimate=t;view.terrainClimateKey=key;
+ if(!view.land&&p.season==='summer'&&!p.snow&&!p.bloom&&!p.puddle&&!p.junglePool&&!p.desertPool)return base;
+ const m=new NativeMesh();
+ if(p.snow||p.bloom||p.puddle||p.junglePool||p.desertPool){
+  for(let z=0;z<G.H;z++)for(let x=0;x<G.W;x++){
+   const e=G.environment(s,x,z,p);
+   if(e.driftHeight>.12)nativeDrift(m,x,z,.45*e.driftHeight);
+   if(e.vegetation>.45)nativeBloom(m,x,z,e.vegetation*.65);
+   if(e.puddleDepth>.015){
+    const r=Math.min(.46,Math.sqrt(e.puddleDepth)*1.6);
+    m.material=2;
+    const point=i=>{const a=i*TAU/10,u=x+Math.sin(a)*r,v=z+Math.cos(a)*r*.72;return [u,height(u,v)+.016,v];};
+    for(let i=0;i<10;i++)m.tri([x,height(x,z)+.02,z],point(i),point(i+1),rgb('749aa7'),[0,1,0]);
+   }
+  }
+ }
+ return mergeWeatherMesh(climateMesh(base,p),m);
+}
+/** Replace buffers only at quantized surface transitions. */
+function updateSeason(view,s,t){
+ const mesh=seasonalTerrain(view,s,view.terrainBase??=view.terrain,t);
+ if(mesh){view.terrain=mesh;view.lastShadow=-Infinity;view.dirty=true;}
+}
+/** Depth-tested flakes follow fixed world paths across camera turns. */
+function snowfall(m,s,a,time,cam){
+ if(!cam||G.environment(s,a.x,a.y).weather!=='snow')return;
+ const prev=m.material;m.material=13;
+ for(let i=0;i<550;i++){
+  const wrap=(v,origin,n)=>v-n*Math.floor((v-origin)/n+.5);
+  const x=wrap(12*G.hash(i,73)+.35*time+.22*Math.sin(time+i),cam.eye[0],12);
+  const z=wrap(12*G.hash(i,83)+.19*Math.sin(time*.7+i),cam.eye[2],12);
+  const y=wrap(7*G.hash(i,93)-time*(.54+.55*G.hash(i,31)),cam.eye[1],7);
+  const u=Math.round(x),v=Math.round(z);
+  if(G.biome(u,v)!=='forest'||y<height(x,z)+(G.cell(s,u,v).roof?1.2:.02))continue;
+  const center=[x,y,z],depth=V.dot(V.sub(center,cam.eye),cam.forward);
+  if(depth<.42||depth>7)continue;
+  const r=.006+.012*G.hash(i,55),right=V.mul(cam.right,r),up=V.mul(cam.up,r);
+  m.quad(V.add(center,right),V.add(center,up),V.sub(center,right),V.sub(center,up),[1,1,1],[0,1,0]);
+ }
+ m.material=prev;
+}
+/** Collect dynamic actors, debris and precipitation. */
 function nativeActors(s,id,tool,heading,time,target,cam=null,cameraMode="third",externalTrees=false){const oldHuman=human,oldMesh=Mesh;human=(m,a,angle,t,held,player)=>{
  if(cam&&!player&&!nativeVisible({center:[a.x,height(a.x,a.y)+.5,a.y],radius:1.25},cam))return;
  nativeHuman(m,a,angle,t,held,player,cam);
-};Mesh=NativeMesh;try{const m=animated(s,id,tool,heading,time,target,cameraMode==="first");for(const [k,c] of Object.entries(s.cells)){if(c.site&&s.expedition?.stage===3&&(c.site.type==='gate'||c.site.type==='return'))renderSite(m,s,k,c.site,time);if(!externalTrees&&G.treeStage(c.node)==='falling'){const [x,z]=k.split(',').map(Number);nativeFallingTree(m,x,z,c.node);}if(G.rockStage(c.node)==='breaking')nativeRockDebris(m,c.node);}if(typeof Nature!=='undefined')Nature.draw(m,s,s.players[id],target?.plan,cam,externalTrees);return m;}finally{human=oldHuman;Mesh=oldMesh;}}
+};Mesh=NativeMesh;try{const m=animated(s,id,tool,heading,time,target,cameraMode==="first");for(const [k,c] of Object.entries(s.cells)){if(c.site&&s.expedition?.stage===3&&(c.site.type==='gate'||c.site.type==='return'))renderSite(m,s,k,c.site,time);if(!externalTrees&&G.treeStage(c.node)==='falling'){const [x,z]=k.split(',').map(Number);nativeFallingTree(m,x,z,c.node);}if(G.rockStage(c.node)==='breaking')nativeRockDebris(m,c.node);}snowfall(m,s,s.players[id],time,cam);if(typeof Nature!=='undefined')Nature.draw(m,s,s.players[id],target?.plan,cam,externalTrees);return m;}finally{human=oldHuman;Mesh=oldMesh;}}
 /** Build an efficient immutable typed-array representation. */
 function compileNative(mesh){return{a:new Float32Array(mesh.a),tags:new Uint8Array(mesh.tags)};}
 /** Light changes continuously with the authoritative game clock. */
-function nativeLight(s){const hours=G.dayHour(s),alt=Math.sin((hours-6)*Math.PI/12),day=Math.min(1,Math.max(0,(alt+.10)/.60)),az=(hours-6)*Math.PI/12,dir=V.unit([-.8*Math.cos(az)-.25,Math.max(.26,alt),.62*Math.sin(az)+.45]),wet=s.weather==='rain'||s.weather==='cloud';return{dir,day,wet,ambient:(.14+.43*day)*(wet?.87:1),sun:(.04+.95*day)*(wet?.52:1),sky:wet?[.10+.45*day,.13+.48*day,.18+.44*day]:[.13+.55*day,.16+.57*day,.23+.53*day]};}
+function nativeLight(s){const hours=G.dayHour(s),alt=Math.sin((hours-6)*Math.PI/12),day=Math.min(1,Math.max(0,(alt+.10)/.60)),az=(hours-6)*Math.PI/12,dir=V.unit([-.8*Math.cos(az)-.25,Math.max(.26,alt),.62*Math.sin(az)+.45]),wet=['snow','rain','cloud'].includes(s.weather);return{dir,day,wet,ambient:(.14+.43*day)*(wet?.87:1),sun:(.04+.95*day)*(wet?.52:1),sky:wet?[.10+.45*day,.13+.48*day,.18+.44*day]:[.13+.55*day,.16+.57*day,.23+.53*day]};}
 /** Shared camera, projection, and picking follow the simulation's coordinate system. */
 function nativeCamera(a){const offset=(a.lift||0)-.225*(a.bend||0);const forward=[Math.sin(this.yaw),0,-Math.cos(this.yaw)],center=[a.x,height(a.x,a.y)+offset+.65,a.y],mode=this.cameraMode||'third';let eye,look,fov=54;if(mode==='first'){const pitch=G.clamp(this.firstPitch??-.10,-1.15,1.15),f=[forward[0]*Math.cos(pitch),Math.sin(pitch),forward[2]*Math.cos(pitch)];eye=[a.x,height(a.x,a.y)+offset+.85,a.y];look=V.add(eye,f);fov=70;}else if(mode==='front'){eye=V.add(V.add(center,V.mul(forward,this.distance*.60)),[0,.10+this.distance*this.pitch*.50,0]);look=V.add(center,[0,-.12,0]);fov=47;}else{eye=V.add(V.sub(center,V.mul(forward,this.distance)),[0,.73+this.distance*this.pitch,0]);look=V.add(center,V.add(V.mul(forward,2.1),[0,.22,0]));}eye[1]=Math.max(eye[1],height(eye[0],eye[2])+.22);const f=V.unit(V.sub(look,eye)),r=V.unit(V.cross(f,[0,1,0])),u=V.cross(r,f),lens=1/Math.tan(fov*Math.PI/360);this.cam={eye,forward:f,right:r,up:u,lens:[lens/(this.canvas.width/this.canvas.height),lens]};return this.cam;}
 /** Periodic two-dimensional noise texture, generated once from a deterministic seed. */
@@ -1911,7 +2431,7 @@ class NativeCPU{
  /** Reuse accurate ray-based grid picking. */
  pick(px,py,s,ground=false){return View3D.prototype.pick.call(this,px,py,s,ground);}
  /** Render a frame into a real depth buffer, with material and shadow sampling. */
- draw(s,id,tool,heading,t,target){const start=performance.now(),a=s.players[id];if(!a)return;const w=Math.max(1,Math.min(850,Math.round(this.canvas.clientWidth*this.scale))),h=Math.max(1,Math.round(w*this.canvas.clientHeight/this.canvas.clientWidth));if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;this.zbuffer=new Float32Array(w*h);this.lastDraw=-999;}if(t-this.lastDraw<.045&&!this.dirty&&this.treeRevision===s.treeRevision)return;this.lastDraw=t;this.camera(a);let rebuild=!this.model||t-this.lastScene>1.3||this.dirty||this.treeRevision!==s.treeRevision;if(rebuild){this.treeRevision=s.treeRevision;this.model=this.cache.refresh(s,a);this.lastScene=t;this.dirty=false;}this.actors=compileNative(nativeActors(s,id,tool,heading,t,target,this.cam,this.cameraMode));const light=nativeLight(s);if(this.lastShadow<0||t-this.lastShadow>1.1){this.shadowMap.build([this.terrain,...this.model,this.actors],light.dir);this.lastShadow=t;}nativeSky(this.ctx,w,h,light);const img=this.ctx.getImageData(0,0,w,h),pixels=img.data,zbuf=this.zbuffer;zbuf.fill(0);this.visibleTriangles=0;const cam=this.cam,lx=w*.5*cam.lens[0],ly=h*.5*cam.lens[1];const shadow=this.shadowMap;
+ draw(s,id,tool,heading,t,target){const start=performance.now(),a=s.players[id];if(!a)return;const w=Math.max(1,Math.min(850,Math.round(this.canvas.clientWidth*this.scale))),h=Math.max(1,Math.round(w*this.canvas.clientHeight/this.canvas.clientWidth));if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;this.zbuffer=new Float32Array(w*h);this.lastDraw=-999;}if(t-this.lastDraw<.045&&!this.dirty&&this.treeRevision===s.treeRevision)return;this.lastDraw=t;this.camera(a);updateSeason(this,s,t);let rebuild=!this.model||t-this.lastScene>1.3||this.dirty||this.treeRevision!==s.treeRevision;if(rebuild){this.treeRevision=s.treeRevision;this.model=this.cache.refresh(s,a);this.lastScene=t;this.dirty=false;}this.actors=compileNative(nativeActors(s,id,tool,heading,t,target,this.cam,this.cameraMode));const light=nativeLight(s);if(this.lastShadow<0||t-this.lastShadow>1.1){this.shadowMap.build([this.terrain,...this.model,this.actors],light.dir);this.lastShadow=t;}nativeSky(this.ctx,w,h,light);const img=this.ctx.getImageData(0,0,w,h),pixels=img.data,zbuf=this.zbuffer;zbuf.fill(0);this.visibleTriangles=0;const cam=this.cam,lx=w*.5*cam.lens[0],ly=h*.5*cam.lens[1];const shadow=this.shadowMap;
   /** Transform a vertex and its Lambert term into camera coordinates. */
   const eye=(arr,i)=>{const x=arr[i],y=arr[i+1],z=arr[i+2],dx=x-cam.eye[0],dy=y-cam.eye[1],dz=z-cam.eye[2],f=arr[i+3]*light.dir[0]+arr[i+4]*light.dir[1]+arr[i+5]*light.dir[2];return[dx*cam.right[0]+dy*cam.right[1]+dz*cam.right[2],dx*cam.up[0]+dy*cam.up[1]+dz*cam.up[2],dx*cam.forward[0]+dy*cam.forward[1]+dz*cam.forward[2],x,y,z,Math.max(0,f)];};
   /** Perspective divide while storing reciprocal depth and attributes divided by depth. */
@@ -1967,7 +2487,7 @@ class NativeGPU{
  /** Bind position, normal, color and material, and issue one triangle draw. */
  drawMesh(mesh,buf){const gl=this.gl;gl.bindBuffer(gl.ARRAY_BUFFER,buf);for(let i=0;i<4;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===3?1:3,gl.FLOAT,false,40,i*12);}gl.drawArrays(gl.TRIANGLES,0,mesh.a.length/9);this.visibleTriangles+=mesh.a.length/27;}
  /** Update authoritative geometry and render an accelerated frame. */
- draw(s,id,tool,heading,t,target){const gl=this.gl,a=s.players[id];if(!a)return;const start=performance.now(),scale=Field.scale(this.canvas.clientWidth,this.canvas.clientHeight,Math.min(devicePixelRatio||1,1.5)),w=Math.max(1,Math.round(this.canvas.clientWidth*scale)),h=Math.max(1,Math.round(this.canvas.clientHeight*scale));if(w!==this.canvas.width||h!==this.canvas.height){this.canvas.width=w;this.canvas.height=h;}this.camera(a);const rebuild=!this.model||t-this.lastScene>.7||this.dirty||this.treeRevision!==s.treeRevision;if(rebuild){this.treeRevision=s.treeRevision;this.model=this.cache.refresh(s,a);this.syncBuffers();this.lastScene=t;this.dirty=false;}this.actors=compileNative(nativeActors(s,id,tool,heading,t,target,this.cam,this.cameraMode));gl.bindBuffer(gl.ARRAY_BUFFER,this.actorBuffer);gl.bufferData(gl.ARRAY_BUFFER,gpuVertices(this.actors),gl.DYNAMIC_DRAW);const light=nativeLight(s);if(this.lastShadow<0||t-this.lastShadow>.8){this.shadowMap.build([this.terrain,...this.model,this.actors],light.dir);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.shadows);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,256,gl.RED,gl.FLOAT,this.shadowMap.map);this.lastShadow=t;}gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);gl.useProgram(this.sky);gl.uniform1f(this.skyU.day,light.day);gl.uniform1f(this.skyU.wet,light.wet?1:0);gl.uniform1f(this.skyU.aspect,w/h);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);gl.useProgram(this.p);for(const k of ['eye','right','up','forward'])gl.uniform3fv(this.u[k],this.cam[k]);gl.uniform2fv(this.u.lens,this.cam.lens);gl.uniform3fv(this.u.sunDir,light.dir);gl.uniform3fv(this.u.shadowDir,this.shadowMap.dir);gl.uniform3fv(this.u.fog,light.sky);for(const k of ['ambient','sun','day'])gl.uniform1f(this.u[k],light[k]);gl.uniform1f(this.u.time,t);this.visibleTriangles=0;this.drawMesh(this.terrain,this.buffers.get(this.terrain));for(const chunk of this.model)if(nativeVisible(chunk,this.cam))this.drawMesh(chunk,this.buffers.get(chunk));this.drawMesh(this.actors,this.actorBuffer);if(this.cameraMode==="first"){gl.clear(gl.DEPTH_BUFFER_BIT);const vm=compileNative(nativeViewModel(this.cam,a,tool,t,s));gl.bindBuffer(gl.ARRAY_BUFFER,this.actorBuffer);gl.bufferData(gl.ARRAY_BUFFER,gpuVertices(vm),gl.DYNAMIC_DRAW);this.drawMesh(vm,this.actorBuffer);}this.lastRenderMs=performance.now()-start;}
+ draw(s,id,tool,heading,t,target){const gl=this.gl,a=s.players[id];if(!a)return;const start=performance.now(),scale=Field.scale(this.canvas.clientWidth,this.canvas.clientHeight,Math.min(devicePixelRatio||1,1.5)),w=Math.max(1,Math.round(this.canvas.clientWidth*scale)),h=Math.max(1,Math.round(this.canvas.clientHeight*scale));if(w!==this.canvas.width||h!==this.canvas.height){this.canvas.width=w;this.canvas.height=h;}this.camera(a);updateSeason(this,s,t);const rebuild=!this.model||t-this.lastScene>.7||this.dirty||this.treeRevision!==s.treeRevision;if(rebuild){this.treeRevision=s.treeRevision;this.model=this.cache.refresh(s,a);this.syncBuffers();this.lastScene=t;this.dirty=false;}this.actors=compileNative(nativeActors(s,id,tool,heading,t,target,this.cam,this.cameraMode));gl.bindBuffer(gl.ARRAY_BUFFER,this.actorBuffer);gl.bufferData(gl.ARRAY_BUFFER,gpuVertices(this.actors),gl.DYNAMIC_DRAW);const light=nativeLight(s);if(this.lastShadow<0||t-this.lastShadow>.8){this.shadowMap.build([this.terrain,...this.model,this.actors],light.dir);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.shadows);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,256,gl.RED,gl.FLOAT,this.shadowMap.map);this.lastShadow=t;}gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);gl.useProgram(this.sky);gl.uniform1f(this.skyU.day,light.day);gl.uniform1f(this.skyU.wet,light.wet?1:0);gl.uniform1f(this.skyU.aspect,w/h);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);gl.useProgram(this.p);for(const k of ['eye','right','up','forward'])gl.uniform3fv(this.u[k],this.cam[k]);gl.uniform2fv(this.u.lens,this.cam.lens);gl.uniform3fv(this.u.sunDir,light.dir);gl.uniform3fv(this.u.shadowDir,this.shadowMap.dir);gl.uniform3fv(this.u.fog,light.sky);for(const k of ['ambient','sun','day'])gl.uniform1f(this.u[k],light[k]);gl.uniform1f(this.u.time,t);this.visibleTriangles=0;this.drawMesh(this.terrain,this.buffers.get(this.terrain));for(const chunk of this.model)if(nativeVisible(chunk,this.cam))this.drawMesh(chunk,this.buffers.get(chunk));this.drawMesh(this.actors,this.actorBuffer);if(this.cameraMode==="first"){gl.clear(gl.DEPTH_BUFFER_BIT);const vm=compileNative(nativeViewModel(this.cam,a,tool,t,s));gl.bindBuffer(gl.ARRAY_BUFFER,this.actorBuffer);gl.bufferData(gl.ARRAY_BUFFER,gpuVertices(vm),gl.DYNAMIC_DRAW);this.drawMesh(vm,this.actorBuffer);}this.lastRenderMs=performance.now()-start;}
 }
 /** Prefer direct WebGL 2; CPU mode is explicit and uses the same native art, not the old renderer. */
 function requestedQuality(){
@@ -6326,7 +6846,7 @@ const Nature=(()=>{
   for(let z=cz-7;z<=cz+7;z++)for(let x=cx-7;x<=cx+7;x++){
    if((x-a.x)**2+(z-a.y)**2>49||!clear(g,s,x,z))continue;
    const seed=g.hash(x,z,173+(s.seed||0)),biome=g.biome(x,z);
-   const flower=seed<.32;
+   const flower=seed<.32&&!(biome==='forest'&&g.climateProfile(s).snow>.05);
    const animal=(g.hash(x,z,87+(s.seed||0))<.045||!s.seed&&x===15&&z===10)&&clear(g,s,x+1,z)&&g.biome(x+1,z)===biome;
    if(flower||animal)out.push({x,z,seed,biome,flower,animal});
   }
@@ -6665,10 +7185,10 @@ function hands(renderer){
   };
 }
 /** Map tagged native triangles to textured Three.js geometry in one draw per material. */
-function convert(source,materials){
+function convert(source,materials,profile){
  const bins=new Map(),group=new T.Group();
  for(let i=0;i<source.a.length;i+=27){
-  const tag=source.tags[i/27],id=materials[tag]?tag:0;
+  const tag=source.tags[i/27],id=tag===1&&profile&&(profile.snow>0||profile.season!=='summer')&&G.biome(Math.round((source.a[i]+source.a[i+9]+source.a[i+18])/3),Math.round((source.a[i+2]+source.a[i+11]+source.a[i+20])/3))==='forest'?14:materials[tag]?tag:0;
   if(!bins.has(id))bins.set(id,{pos:[],uv:[],col:[],n:[]});
   const b=bins.get(id),v=source.a;
   for(let j=i;j<i+27;j+=9){
@@ -6687,7 +7207,7 @@ function convert(source,materials){
  for(const [id,b] of bins){
   const geo=new T.BufferGeometry();
   for(const [key,data] of Object.entries({position:b.pos,normal:b.n,color:b.col,uv:b.uv}))geo.setAttribute(key,new T.Float32BufferAttribute(data,key==='uv'?2:3));
-  const mesh=new T.Mesh(geo,materials[id]);mesh.castShadow=id!==1&&id!==8&&id!==12;mesh.receiveShadow=true;group.add(mesh);
+  const mesh=new T.Mesh(geo,materials[id]);mesh.castShadow=id!==1&&id!==14&&id!==13&&id!==8&&id!==12;mesh.receiveShadow=true;group.add(mesh);
  }
  return group;
 }
@@ -6710,7 +7230,7 @@ function streamActors(view,source){
    if(mesh){mesh.geometry.dispose();mesh.geometry=geo;}
    else{
     mesh=new T.Mesh(geo,view.materials[id]);mesh.frustumCulled=false;
-    mesh.castShadow=id!==8&&id!==12;mesh.receiveShadow=true;
+    mesh.castShadow=id!==13&&id!==8&&id!==12;mesh.receiveShadow=true;
     streams.set(id,mesh);view.scene.add(mesh);
    }
   }
@@ -6767,7 +7287,7 @@ class Wilderness{
   scene.add(this.sun,this.sun.target,this.ambient,this.gateLight);
   const Surface=this.lite?T.MeshLambertMaterial:T.MeshStandardMaterial;
   const opts={side:T.DoubleSide,vertexColors:true};
-  this.materials={12:new T.MeshBasicMaterial({...opts,transparent:true,opacity:.63,depthWrite:false}),0:new Surface(opts),1:new Surface({...opts,map:texture('ground'),normalMap:this.lite?null:texture('normal'),normalScale:new T.Vector2(.65,.65)}),4:new Surface({...opts,map:texture('bark')}),5:new Surface({...opts,map:texture('rock')}),8:new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}),11:new Surface({...opts,map:shrubTexture()})};
+  this.materials={13:new T.MeshBasicMaterial(opts),14:new Surface(opts),12:new T.MeshBasicMaterial({...opts,transparent:true,opacity:.63,depthWrite:false}),0:new Surface(opts),1:new Surface({...opts,map:texture('ground'),normalMap:this.lite?null:texture('normal'),normalScale:new T.Vector2(.65,.65)}),4:new Surface({...opts,map:texture('bark')}),5:new Surface({...opts,map:texture('rock')}),8:new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}),11:new Surface({...opts,map:shrubTexture()})};
   const terrain=nativeLandscape();
   // Fine, curved grass in the foreground between the larger clumps.
   const rand=randomGenerator(81);
@@ -6786,7 +7306,8 @@ class Wilderness{
    const x=i<10?30.55:31+i-10,z=i<10?i*.57:5.52;
    terrain.material=5;terrain.blob(x,height(x,z)+.48,z,.59,1.1+G.hash(i,1),.6,rgb('898481'),9,5,i);
   }
-  scene.add(convert(terrain,this.materials));
+  this.terrainBase=compileNative(terrain);
+  this.land=convert(terrain,this.materials);scene.add(this.land);
   this.hands=hands(r);
   this.horizon=[];
   for(let i=0;i<(this.lite?100:320);i++){
@@ -6862,6 +7383,19 @@ class Wilderness{
   const automatic=Math.min(this.high?Math.max(1.25,devicePixelRatio):1,Math.sqrt((this.high?3840*2160:2560*1440)/(w*h)));
   const scale=this.lite?Math.min(1,720/w):Field.scale(w,h,automatic);
   if(this.canvas.width!==Math.floor(w*scale)||this.canvas.height!==Math.floor(h*scale))r.setSize(w*scale,h*scale,false);
+  const seasonal=seasonalTerrain(this,s,this.terrainBase,t);
+  if(seasonal){
+   const profile=G.climateProfile(s);
+   for(const batch of this.grove.batches.values()){
+    if(batch.asset.key==='palm')continue;
+    const crown=batch.far[1].material;
+    crown.summer??=crown.color.clone();
+    crown.color.copy(crown.summer).lerp(new T.Color(0xd8ebf3),profile.snow*.68);
+    batch.meshes[1].material.color.setRGB(1+profile.snow,1+profile.snow*.45,1+profile.snow*1.6);
+   }
+   removeGroup(this.scene,this.land);
+   this.land=convert(seasonal,this.materials,G.climateProfile(s));this.scene.add(this.land);
+  }
   const cam=this.camera(a),lens=this.lens;
   lens.aspect=w/h;lens.fov=360/Math.PI*Math.atan(1/cam.lens[1]);lens.updateProjectionMatrix();
   lens.position.set(...cam.eye);lens.lookAt(...V.add(cam.eye,cam.forward));
@@ -6876,7 +7410,10 @@ class Wilderness{
   this.sun.intensity=(light.wet?.8:2.85)*light.day;
   this.sun.target.position.set(a.x,0,a.y);
   this.sun.position.set(...V.add([a.x,0,a.y],V.mul(light.dir,19)));
-  this.ambient.intensity=day*1.72;
+  const cold=G.environment(s,a.x,a.y).snow;
+  this.ambient.color.setRGB(1, .88+.10*cold, .70+.44*cold);
+  this.sun.color.setRGB(1,.72+.20*cold,.42+.58*cold);
+  this.ambient.intensity=day*(1.72+.24*cold);
   if(s.expedition?.stage===3){
    const {x,y}=s.expedition.gate;this.gateLight.position.set(x,height(x,y)+.75,y+.22);
    this.gateLight.intensity=1.2+.22*Math.sin(t*3);
@@ -7300,10 +7837,25 @@ function productSlots(s,a,t,near){
  return '<section class="proc-output"><button data-p-action="take" '+(items.length&&near&&!processingBusy?'':'disabled')+'>Odbierz wszystko</button><h3>Gotowe do odbioru · '+items.length+' / '+R.SLOT_COUNT+'</h3><div>'+boxes.join('')+'</div><small>Produkcja trwa po odejściu. Kliknij stos, aby zabrać tyle, ile uniesiesz.</small></section>';
 }
 /** Render current quantities, batch controls and status from authoritative state. */
+function flamePanel(s,t){
+ const f=G.cell(s,t.x,t.y).fire,F=G.Fire;
+ if(!f)return '';
+ const button=(action,label,recipe='')=>'<button data-p-action="fire" data-op="'+action+'" data-recipe="'+recipe+'">'+label+'</button>';
+ const controls=[button('fuel','Dodaj kłodę'),button(f.lit?'extinguish':'ignite',f.lit?'Zgaś':'Rozpal'),button('unload','Wyjmij kłodę'),button('discard','Wyrzuć opał')];
+ if(f.job){
+  const job=F.RECIPES[f.job.recipe];
+  controls.push('<span>'+job.name+' · '+Math.floor(f.job.progress)+' / '+job.seconds+' s · '+(F.output(f)?'Odbierz produkty':F.hot(f)?'W toku':'Potrzebny ogień')+'</span>');
+  if(!f.job.progress)controls.push(button('cancel','Anuluj'));
+ }else for(const id of F.type(t.station).recipes){
+  const r=F.RECIPES[id];controls.push(button('produce',r.name+' · '+processingBundleLabel(r.input)+' → '+processingBundleLabel(r.output),id));
+ }
+ return '<p>'+F.status(f)+' · '+Math.ceil(f.burnLeft)+' s · opał '+f.fuel+'/'+F.MAX_FUEL+' · wilgotność '+Math.ceil(f.moisture)+'%</p><div class="proc-buttons" style="flex-wrap:wrap">'+controls.join('')+'</div>';
+}
+/** Render current quantities and actions for this station. */
 function processingHTML(s,a,t){
  const R=G.Processing,station=R.STATIONS[t.station],ledger=G.carried(s,a),valid=R.stationAt(G,s,t.x,t.y)===t.station,near=!R.access(G,s,a,t.x,t.y,t.station);
  const water=t.station==='source'||t.station==='waterfilter';
- return '<div class="proc-title"><span class="proc-kicker">DZIKIE ZIEMIE · RZEMIOSŁO</span><h2 id="processingTitle">'+esc(station.name)+'</h2><p>'+esc(station.subtitle)+'</p><button class="proc-close" data-p-action="close" aria-label="Zamknij okno">×</button></div><div class="proc-intro">'+processingIcon(station.icon)+'<div><h3>'+esc(station.name)+(station.level?' · poziom '+station.level:'')+'</h3><p>'+esc(station.description)+'</p></div><span class="proc-location">'+t.x+', '+t.y+'</span></div>'+stationTabs(s,a,t)+productSlots(s,a,t,near)+'<div class="proc-grid"><section class="proc-inventory"><h3>Materiały w ekwipunku</h3>'+station.items.map(k=>'<div class="proc-item">'+processingIcon(k)+'<span>'+esc(G.RES[k]||({'grain0':'Zboże · niska','grain1':'Zboże · zwykła','grain2':'Zboże · dobra','grain3':'Zboże · doskonała'})[k]||k)+'</span><b>'+Number(ledger[k]||0)+freshLabel(s,R.freshnessOwner(G,s,a),k,ledger[k])+'</b></div>').join('')+(water?'<div class="proc-item">'+processingIcon('raw_water')+'<span>Woda w wiadrze</span><b>'+Number(a.bucket||0)+'/3</b></div>':'')+(G.survival(s)?'<p class="proc-weight">Udźwig '+(G.L.weight(ledger)/10).toFixed(1)+' / '+G.packLimitLabel(s,a)+'</p>':'')+'</section><section class="proc-recipes"><h3>Przepisy</h3>'+(t.station==='workshop'?workshopActions(s,a,near):t.station==='pen'?'<div class="proc-buttons"><button data-p-action="pen-interact">Zbierz jaja / nakarm</button><button data-p-action="meat">Pozyskaj mięso</button></div>':station.recipes.map(id=>processingCard(s,a,t,id)).join(''))+'</section></div>'+processingQueue(s,a)+'<div class="proc-footer"><span>'+(t.station==='workshop'?'Odbierz narzędzia w warsztacie':t.station==='source'?'Pobranie wody nie daje XP':'+2 XP rzemiosła za partię obróbki')+'</span><span class="proc-status" role="status">'+esc(processingMessage||(!valid?'Stanowisko już nie istnieje.':near?'Stanowisko w zasięgu.':'Podejdź do stanowiska.'))+'</span>'+(!near&&valid?'<button data-p-action="close">Zamknij i podejdź (WASD)</button>':'')+'<button data-p-action="close">Zamknij</button></div>';
+ return '<div class="proc-title"><span class="proc-kicker">DZIKIE ZIEMIE · RZEMIOSŁO</span><h2 id="processingTitle">'+esc(station.name)+'</h2><p>'+esc(station.subtitle)+'</p><button class="proc-close" data-p-action="close" aria-label="Zamknij okno">×</button></div><div class="proc-intro">'+processingIcon(station.icon)+'<div><h3>'+esc(station.name)+(station.level?' · poziom '+station.level:'')+'</h3><p>'+esc(station.description)+'</p></div><span class="proc-location">'+t.x+', '+t.y+'</span></div>'+stationTabs(s,a,t)+productSlots(s,a,t,near)+'<div class="proc-grid"><section class="proc-inventory"><h3>Materiały w ekwipunku</h3>'+station.items.map(k=>'<div class="proc-item">'+processingIcon(k)+'<span>'+esc(G.RES[k]||({'grain0':'Zboże · niska','grain1':'Zboże · zwykła','grain2':'Zboże · dobra','grain3':'Zboże · doskonała'})[k]||k)+'</span><b>'+Number(ledger[k]||0)+freshLabel(s,R.freshnessOwner(G,s,a),k,ledger[k])+'</b></div>').join('')+(water?'<div class="proc-item">'+processingIcon('raw_water')+'<span>Woda w wiadrze</span><b>'+Number(a.bucket||0)+'/3</b></div>':'')+(G.survival(s)?'<p class="proc-weight">Udźwig '+(G.L.weight(ledger)/10).toFixed(1)+' / '+G.packLimitLabel(s,a)+'</p>':'')+'</section><section class="proc-recipes"><h3>Przepisy</h3>'+(G.Fire.type(t.station)?flamePanel(s,t):t.station==='workshop'?workshopActions(s,a,near):t.station==='pen'?'<div class="proc-buttons"><button data-p-action="pen-interact">Zbierz jaja / nakarm</button><button data-p-action="meat">Pozyskaj mięso</button></div>':station.recipes.map(id=>processingCard(s,a,t,id)).join(''))+'</section></div>'+processingQueue(s,a)+'<div class="proc-footer"><span>'+(G.Fire.type(t.station)?'Suchy opał · do 15% wilgotności':t.station==='workshop'?'Odbierz narzędzia w warsztacie':t.station==='source'?'Pobranie wody nie daje XP':'+2 XP rzemiosła za partię obróbki')+'</span><span class="proc-status" role="status">'+esc(processingMessage||(!valid?'Stanowisko już nie istnieje.':near?'Stanowisko w zasięgu.':'Podejdź do stanowiska.'))+'</span>'+(!near&&valid?'<button data-p-action="close">Zamknij i podejdź (WASD)</button>':'')+'<button data-p-action="close">Zamknij</button></div>';
 }
 /** Render saved jobs and real simulation progress. */
 function processingQueue(s,a){const R=G.Processing,j=R.orders(a)[0],p=j?Math.min(100,Math.floor(100*j.elapsed/R.duration(j.recipe))):0;return '<section class="proc-queue"><h3>Kolejka produkcji</h3>'+(j?'<div class="proc-work '+(j.status==='running'&&!a.productionPaused?'working':'')+'">'+processingIcon(R.RECIPES[j.recipe].icon)+'<span>⚒</span></div><progress max="100" value="'+p+'"></progress> '+p+'% · '+esc(({running:'W toku',waiting:'Oczekuje',paused:'Wstrzymano'})[j.status]||j.status):'Brak zleceń')+R.orders(a).map(q=>'<div class="proc-job">'+esc(R.RECIPES[q.recipe].name)+' · '+esc(R.STATIONS[q.station]?.name||'')+' ('+q.x+', '+q.y+') · '+(q.total-q.left)+'/'+q.total+' <button data-p-action="cancel" data-count="'+q.id+'">Anuluj</button></div>').join('')+'<button data-p-action="pause">'+(a.productionPaused?'Wznów':'Wstrzymaj')+'</button></section>';}
@@ -7333,6 +7885,12 @@ async function processingAction(b){
  const t=processingTarget,id=b.dataset.recipe,act=b.dataset.pAction;
  if(act==='close'){closeProcessing();return;}
  if(processingBusy)return;
+ if(act==='fire'){
+  processingBusy=true;
+  try{processingMessage=await send({type:'fire',action:b.dataset.op,recipe:id,x:t.x,y:t.y})||'';}
+  finally{processingBusy=false;refreshProcessing();}
+  return;
+ }
  if(act==='take'){
   processingBusy=true;
   try{processingMessage=await send({type:'production-take',x:t.x,y:t.y,item:b.dataset.item,count:b.dataset.count?Number(b.dataset.count):undefined})||'Przeniesiono produkty do ekwipunku.';}
@@ -7713,17 +8271,23 @@ const Field=(()=>{
   const time=el('input',el('label',pane,'Godzina'));
   time.type='time';time.id='adminClock';time.value=G.clock(state);
   const speed=el('select',el('label',pane,'Tempo doby'));
-  for(const n of [0,1,10,60])el('option',speed,n?n+'×':'Zatrzymaj').value=n;
+  for(const n of [0,1,10,60,600,3600])el('option',speed,n?n+'×':'Zatrzymaj').value=n;
   speed.value=test.speed;speed.id='adminSpeed';
+  const season=el('select',el('label',pane,'Pora roku'));
+  season.id='adminSeason';
+  for(const entry of G.Climate.SEASONS)el('option',season,entry.name).value=entry.id;
+  season.value=G.climateProfile(state).season;
   const weather=el('select',el('label',pane,'Pogoda'));
   el('option',weather,'Zmienna').value='auto';
   for(const [k,v] of Object.entries(G.WEATHER))el('option',weather,v.name).value=k;
   weather.value=test.weather;weather.id='adminWeather';
+  weather.onchange=()=>{if(weather.value==='snow')season.value='winter';};
+  el('small',pane,'Śnieg pada w lesie. W dżungli zmienia się w deszcz, na pustyni w wiatr.');
   el('button',pane,'Zastosuj czas i pogodę',()=>{
    const [h,m]=time.value.split(':').map(Number);
-   if(!G.setClimate(state,h*60+m,Number(speed.value),weather.value)){msg.textContent='Sprawdź godzinę.';return;}
+   if(!G.setClimate(state,h*60+m,Number(speed.value),weather.value,season.value)){msg.textContent='Sprawdź godzinę.';return;}
    view.dirty=true;view.lastShadow=-Infinity;refresh(true);dialog.close();
-   notice(G.clock(state)+' · '+G.WEATHER[state.weather].name);
+   notice(G.clock(state)+' · '+G.environment(state,me().x,me().y).name);
   }).className='gold';
  }
  /** Open a modal over gameplay or the forest launcher. */
@@ -7903,7 +8467,7 @@ async function joinOnline(){try{const d=await api('/api/join',{name:$('name').va
 /** Poll server state; don't advance a duplicate client simulation. */
 async function poll(){if(!joined||!online||requestBusy||processingBusy)return;requestBusy=true;try{const snapshot=await api('/api/state');if(!processingBusy)state=snapshot;}catch(e){notice(e.message,true);}finally{requestBusy=false;}}
 /** Dispatch an action to the same authority in local and multiplayer modes. */
-async function send(cmd){if(!me())return;try{if(online){await api('/api/action',cmd);if(['act','move','make','craftNearby','transfer','process-resource','wood-process','production-take','production-add','production-cancel','production-pause','harvest-meat','specialize','drink','eat-item','sell-crafted','discard-spoiled'].includes(cmd.type))state=await api('/api/state');}else {const err=G.command(state,playerId,cmd);if(err)throw Error(err);if(cmd.type!=='move')view.dirty=true;}if(cmd.type==='act'&&cmd.mode==='build'){
+async function send(cmd){if(!me())return;try{if(online){await api('/api/action',cmd);if(['fire','act','move','make','craftNearby','transfer','process-resource','wood-process','production-take','production-add','production-cancel','production-pause','harvest-meat','specialize','drink','eat-item','sell-crafted','discard-spoiled'].includes(cmd.type))state=await api('/api/state');}else {const err=G.command(state,playerId,cmd);if(err)throw Error(err);if(cmd.type!=='move')view.dirty=true;}if(cmd.type==='act'&&cmd.mode==='build'){
   const station=G.Processing.stationAt(G,state,cmd.x,cmd.y);
   if(station&&cmd.item===G.cell(state,cmd.x,cmd.y).structure){
    preferredStation={x:cmd.x,y:cmd.y};
@@ -7995,14 +8559,14 @@ function renderHotbar(a){
 function refresh(full=false){if(!me())return;refreshProcessing();refreshStationAction();
  const isAdmin=!online&&G.admin(state,me());$('localModeBtn').hidden=online;$('localModeBtn').textContent='Postać i zapisy';$('adminBtn').hidden=online;$('adminBtn').textContent=isAdmin?'Admin • aktywny':'Admin';$('adminSupply').hidden=!isAdmin;
 const poseText=me().onRock?(me().crouching?'Kucasz na głazie':'Na głazie'):me().lift>0?'W powietrzu':me().crouching?'Kucasz · Q, aby wstać':'';
-const s=state,a=me(),x=G.clamp(Math.round(a.x),0,G.W-1),y=G.clamp(Math.round(a.y),0,G.H-1),b=G.BIOMES[G.biome(x,y)],w=G.WEATHER[s.weather];
+const s=state,a=me(),x=G.clamp(Math.round(a.x),0,G.W-1),y=G.clamp(Math.round(a.y),0,G.H-1),b=G.BIOMES[G.biome(x,y)],w=G.environment(s,x,y);
  const panelOpen=!$('gamePanel').hidden;
  if(panelOpen){const resources=$('resources'),html=SurvivalHUD.resources(a.pack||s.stock,G.RES).map(r=>`<div class="res"><span>${esc(r.name)}</span><b>${r.count}</b></div>`).join('');
   if(resources.dataset.last!==html){resources.innerHTML=html;resources.dataset.last=html;}
  }
- $('worldinfo').innerHTML=`<span id="poseInfo">${poseText}</span><div class="region">${s.expedition&&Expedition.valley(x,y)?"Dolina Echa":b.name}</div><div class="weather">${w.name} · ${b.temp+w.heat}°C · ${G.clock(s)}</div>${isAdmin?'<div class="mode-label">ADMIN / TEST · SOLO</div>':''}`;
- $('rain').classList.toggle('on',s.weather==='rain');
- $('status').innerHTML=`<strong>${esc(a.name)} · poziom ${G.level(a.xp)}</strong><div class="line"><span>Sytość</span><span>${Math.round(a.hunger)}%</span></div><div class="bar"><i style="width:${G.clamp(a.hunger,0,100)}%"></i></div><div class="line"><span>Nawodnienie</span><span>${Math.round(a.thirst??100)}%</span></div><div class="bar hydration"><i style="width:${G.clamp(a.thirst??100,0,100)}%"></i></div><small>${a.pack?'Plecak '+(G.L.weight(a.pack)/10).toFixed(1)+' / '+G.packLimitLabel(s,a):a.xp+' XP'}</small>`;
+ $('worldinfo').innerHTML=`<span id="poseInfo">${poseText}</span><div class="region">${s.expedition&&Expedition.valley(x,y)?"Dolina Echa":b.name}</div><div class="weather">${w.name} · ${Math.round(w.temperature)}°C · ${G.clock(s)}</div><div class="weather">${w.seasonName} · dzień ${w.seasonDay}/10${w.snow?' · śnieg '+Math.round(w.snow*100)+'%':''}</div>${isAdmin?'<div class="mode-label">ADMIN / TEST · SOLO</div>':''}`;
+ $('rain').classList.toggle('on',w.weather==='rain'&&!w.sheltered);
+ $('status').innerHTML=`<small>Ubranie · ${G.Climate.wetStatus(a.clothingWetness)} (${Math.round(a.clothingWetness||0)}%)</small><br><strong>${esc(a.name)} · poziom ${G.level(a.xp)}</strong><div class="line"><span>Sytość</span><span>${Math.round(a.hunger)}%</span></div><div class="bar"><i style="width:${G.clamp(a.hunger,0,100)}%"></i></div><div class="line"><span>Nawodnienie</span><span>${Math.round(a.thirst??100)}%</span></div><div class="bar hydration"><i style="width:${G.clamp(a.thirst??100,0,100)}%"></i></div><small>${a.pack?'Plecak '+(G.L.weight(a.pack)/10).toFixed(1)+' / '+G.packLimitLabel(s,a):a.xp+' XP'}</small>`;
  const progress=SurvivalHUD.questProgress(s.expedition);
  $('questSummary').hidden=!progress;
  if(progress)$('questSummary').innerHTML=esc(progress)+'<small>J · Wyprawa</small>';

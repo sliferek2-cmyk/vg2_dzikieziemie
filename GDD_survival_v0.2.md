@@ -249,7 +249,7 @@ Warstwa wizualna przechowuje stałe elementy świata w oddzielnych fragmentach m
 0.12.0 • Światy, admin i grafika
 
 - Nowa gra w menu lub w Esc → Zapisy gry losuje rozmieszczenie drzew, skał, złóż, jaskiń, roślin i zwierząt. Granice biomów, obóz startowy i punkt powrotu pozostają stałe. Numer świata jest widoczny przy zapisie. Przed zmianą gra kopiuje bieżącą wyprawę do pierwszego wolnego miejsca 01–03. Gdy wszystkie są zajęte, najpierw zwolnij jedno miejsce.
-- Admin → Włącz admina w solo zachowuje postać i świat. Plecak i narzędzia testowe są tymczasowe. Budowa, postępy, przeniesione przedmioty i zmiany w świecie pozostają w zapisie. W panelu Admin ustaw godzinę, tempo doby (pauza, ×1, ×10, ×60) oraz pogodę. Zatwierdź przyciskiem Zastosuj czas i pogodę. Zmiana godziny nie przewija symulacji. Blokada pogody i tempo wygasają po wyłączeniu admina lub wczytaniu świata. Starsze zapisy Admin/Test otwiera Postać i zapisy → Osobna piaskownica.
+- Admin → Włącz admina w solo zachowuje postać i świat. Plecak i narzędzia testowe są tymczasowe. Budowa, postępy, przeniesione przedmioty i zmiany w świecie pozostają w zapisie. W panelu Admin ustaw godzinę, tempo doby (pauza, ×1, ×10, ×60, ×600, ×3600), porę roku oraz pogodę. Zatwierdź przyciskiem Zastosuj czas i pogodę. Zmiana godziny nie przewija symulacji. Blokada pogody i tempo wygasają po wyłączeniu admina lub wczytaniu świata. Starsze zapisy Admin/Test otwiera Postać i zapisy → Osobna piaskownica.
 - Esc → Grafika → Zastosuj zmiany przełącza renderer bez ponownego wchodzenia do świata. Głusza · Wysoka używa cieni 2048 i podwyższonej rozdzielczości do 8,3 mln pikseli. Obciąża GPU mocniej od Auto. Lekka wyłącza dynamiczne cienie i ogranicza szerokość obrazu do 720 pikseli.
 
 0.12.1 • Okno i mysz
@@ -271,3 +271,11 @@ Składniki trzymaj w plecaku. Po odejściu produkcja trwa, dopóki działa symul
 WASD i strzałki prowadzą postać zgodnie z kierunkiem kamery. Możesz iść po skosie, zmieniać kierunek w trakcie biegu i zatrzymać się pomiędzy środkami pól. Q spowalnia ruch. Zasięg interakcji gracza jest liczony po linii prostej (1,01 jednostki). Budowa i uprawy nadal korzystają z pól.
 
 Aby wskoczyć na głaz, wyprostuj się, skieruj kamerę w stronę skały, naciśnij spację i rusz do przodu. Puść ruch nad kamieniem. Możesz na nim stać, kucać, ponownie skoczyć lub zejść. Po rozbiciu głazu postać spada na ziemię. W LAN serwer oblicza prędkość, kolizje i lądowanie. Po zaniku sygnału ruch ustaje najpóźniej po 0,4 s symulacji. Wszyscy uczestnicy powinni używać tej samej wersji.
+
+0.14.0 • Śnieg, pory roku i ogień
+
+W solo wybierz Admin → Włącz admina → Pogoda → Śnieg → Zastosuj czas i pogodę. Śnieg ustawia zimę i od razu pokrywa las. W dżungli pada wtedy deszcz, na pustyni wieje. Opcja „Zmienna” przywraca naturalną prognozę. Zapis zachowuje datę, godzinę i wilgotność ubrań. Wymuszona pogoda oraz tempo działają do wyjścia z trybu administratora lub wczytania gry.
+
+Rok ma 40 dób po 48 minut, każda pora roku trwa 10 dób. Nowa gra zaczyna się latem. Prognoza zmienia się co 6 godzin świata. Zimą śnieg gromadzi się w lesie, spowalnia marsz i moczy ubrania. Mróz zatrzymuje wzrost roślin. Wiosną topniejący śnieg nawadnia pola. W LAN kalendarzem steruje serwer.
+
+B → Ognisko, Pochodnia stojąca, Palenisko otwarte lub Piec zamknięty. Podejdź, naciśnij E, dodaj kłodę i rozpal. Dach i piec chronią przed opadami. Mokry opał musi wyschnąć do 15%. Po zgaśnięciu ognia rozpal ponownie, by wznowić pracę. Produkty odbierz ze stanowiska.
