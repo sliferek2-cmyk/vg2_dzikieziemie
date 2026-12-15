@@ -82,7 +82,7 @@ function nativeLandscape(){
   if(camp<2.8)continue;
   if(b!=='desert'){
    m.material=MATERIAL.grass;
-   const count=3+Math.floor(G.hash(x,z,170)*3);
+   const count=2+Math.floor(G.hash(x,z,170)*2);
    for(let k=0;k<count;k++){
     const xx=x+(G.hash(x,z,k+35)-.5)*.88,zz=z+(G.hash(x,z,k+41)-.5)*.88;
     if(G.water(xx,zz))continue;
@@ -90,9 +90,9 @@ function nativeLandscape(){
     for(let j=0;j<3;j++)nativeGrassBlade(m,[xx,yy,zz],hh*(.73+.27*G.hash(x+k,z,j+91)),a+j*2.4,.013+G.hash(x,z,k+j+99)*.008,col);
    }
   }
-  if(G.hash(x,z,171)<(b==='desert'?.24:.12)){
+  if(G.hash(x,z,171)<(b==='desert'?.15:.07)){
    const xx=x+(G.hash(x,z,172)-.5)*.7,zz=z+(G.hash(x,z,173)-.5)*.7,s=.045+G.hash(x,z,174)*.045;
-   if(!G.water(xx,zz)){m.material=MATERIAL.stone;m.blob(xx,height(xx,zz)+s*.27,zz,s,s*.49,s*.72,rgb(b==='desert'?'ac9169':'8b8b73'),6,3,x*31+z);}
+   if(!G.water(xx,zz)){m.material=MATERIAL.stone;m.blob(xx,height(xx,zz)+s*.27,zz,s,s*.49,s*.72,rgb(b==='desert'?'ac9169':'8b8b73'),5,2,x*31+z);}
   }
  }
  m.material=0;nativeRidge(m,59,31,rgb('82918c'));nativeRidge(m,44,17,rgb('6d8073'));return m;
@@ -167,15 +167,15 @@ function treeConifer(m,layout,bark,green){
  const s=layout.seed;
  for(let j=0;j<5;j++){
   const f=.46+j*.113,r=.43*(1-j*.185),center=treeAxisPoint(layout,f);
-  for(let i=0;i<5;i++){
-   const a=i*TAU/5+j*1.10+G.hash(s,i,j+19)*.36,dx=Math.sin(a),dz=Math.cos(a);
+  for(let i=0;i<4;i++){
+   const a=i*TAU/4+j*1.10+G.hash(s,i,j+19)*.36,dx=Math.sin(a),dz=Math.cos(a);
    const from=treeAxisPoint(layout,f+.035),mid=V.add(center,[dx*r*.48,-.035,dz*r*.48]),tip=V.add(center,[dx*r,-.075,dz*r]);
-   m.material=MATERIAL.wood;treeTube(m,[from,mid,tip],[.024*(1-j*.10),.014,.004],bark,s+j*5+i,5);
+   m.material=MATERIAL.wood;treeTube(m,[from,mid,tip],[.024*(1-j*.10),.014,.004],bark,s+j*5+i,4);
    const col=shade(green,.91+.065*j+.09*G.hash(s,i,j+63));
    treeSpray(m,center,tip,r*.23,s+i+j,col);
-   for(const k of [-1,1]){
-    const twig=V.add(mid,[dx*r*.31-dz*r*.28*k,.008,dz*r*.31+dx*r*.28*k]);
-    treeSpray(m,mid,twig,r*.13,s+i+j+k,shade(col,1.04));
+   if((i+j)%2===0){
+    const k=j%2?1:-1,twig=V.add(mid,[dx*r*.31-dz*r*.28*k,.008,dz*r*.31+dx*r*.28*k]);
+    treeSpray(m,mid,twig,r*.15,s+i+j+k,shade(col,1.04));
    }
   }
  }
@@ -185,23 +185,23 @@ function treeConifer(m,layout,bark,green){
 }
 /** Small irregular leaf masses grow at twig tips; individual pointed leaves break the silhouette. */
 function treeLeafClump(m,p,rx,ry,rz,seed,col){
- m.material=MATERIAL.leaf;m.blob(...p,rx,ry,rz,col,9,5,seed);
- for(let i=0;i<4;i++){
-  const a=i*TAU/4+G.hash(seed,i,36),dx=Math.sin(a),dz=Math.cos(a),q=V.add(p,[dx*rx*.68,ry*.12,dz*rz*.68]);
+ m.material=MATERIAL.leaf;m.blob(...p,rx,ry,rz,col,8,4,seed);
+ for(let i=0;i<2;i++){
+  const a=i*TAU/2+G.hash(seed,i,36),dx=Math.sin(a),dz=Math.cos(a),q=V.add(p,[dx*rx*.68,ry*.12,dz*rz*.68]);
   treeLeaf(m,q,V.add(q,[dx*rx*.45,ry*(.23+.30*G.hash(seed,i,37)),dz*rz*.45]),.024,shade(col,.95+.17*G.hash(seed,i,38)));
  }
 }
 /** Forking broadleaf crown, with a clear trunk, staggered branches and asymmetric lobes. */
 function treeBroadleaf(m,layout,bark,green){
  const s=layout.seed,h=layout.h;
- for(let i=0;i<6;i++){
-  const a=i*TAU/6+G.hash(s,i,3)*.65,r=.23+.09*G.hash(s,i,4),dx=Math.sin(a),dz=Math.cos(a),f=.77+.13*G.hash(s,i,5);
+ for(let i=0;i<5;i++){
+  const a=i*TAU/5+G.hash(s,i,3)*.65,r=.22+.08*G.hash(s,i,4),dx=Math.sin(a),dz=Math.cos(a),f=.77+.13*G.hash(s,i,5);
   const from=treeAxisPoint(layout,.47+.19*G.hash(s,i,6)),mid=V.add(treeAxisPoint(layout,f-.10),[dx*r*.55,0,dz*r*.55]),tip=V.add(treeAxisPoint(layout,f),[dx*r,0,dz*r]);
-  m.material=MATERIAL.wood;treeTube(m,[from,mid,tip],[.042,.024,.009],bark,s+i,6);
+  m.material=MATERIAL.wood;treeTube(m,[from,mid,tip],[.042,.024,.009],bark,s+i,5);
   for(const k of [-1,1]){
    const twig=V.add(tip,[dx*.04-dz*.09*k,h*.045+G.hash(s,i,k+20)*.045,dz*.04+dx*.09*k]);
-   m.material=MATERIAL.wood;treeTube(m,[mid,tip,twig],[.016,.009,.003],bark,s+i+k,5);
-   const col=shade(green,.88+.25*G.hash(s,i,k+22)),sz=.155+.045*G.hash(s,i,k+23);
+   m.material=MATERIAL.wood;treeTube(m,[tip,twig],[.009,.003],bark,s+i+k,4);
+   const col=shade(green,.88+.25*G.hash(s,i,k+22)),sz=.15+.035*G.hash(s,i,k+23);
    treeLeafClump(m,V.add(twig,[0,.065,0]),sz,sz*.76,sz*.92,s+i*3+k,col);
   }
  }
@@ -212,7 +212,7 @@ function treeBroadleaf(m,layout,bark,green){
 function treePalm(m,layout,green){
  const s=layout.seed,top=treeAxisPoint(layout,1);
  for(let i=0;i<8;i++){
-  const a=i*TAU/8+G.hash(s,i,81)*.28,dx=Math.sin(a),dz=Math.cos(a),reach=.48+.095*G.hash(s,i,82);
+  const a=i*TAU/8+G.hash(s,i,81)*.28,dx=Math.sin(a),dz=Math.cos(a),reach=.44+.08*G.hash(s,i,82);
   const at=t=>V.add(top,[dx*reach*t,Math.sin(t*Math.PI)*.17-t*t*.28,dz*reach*t]);
   const points=Array.from({length:6},(_,j)=>at(j/5));
   m.material=MATERIAL.leaf;treeTube(m,points,[.017,.015,.013,.010,.007,.003],shade(green,.86),s+i,5);
@@ -242,10 +242,10 @@ function appendTilted(out,source,pivot,dir,angle,destination=pivot){const [dx,dz
 /** End grain uses non-overlapping concentric bands rather than coplanar rings. */
 function cutEnd(m,p,axis,r){
  const normal=V.unit(axis),u=V.unit(V.cross(normal,Math.abs(normal[1])>.9?[1,0,0]:[0,1,0])),v=V.cross(normal,u),q=V.add(p,V.mul(normal,.004));
- const bands=[0,.23,.27,.46,.50,.70,.74,.89,1],colors=['d5a871','aa7947','e0b782','ab7948','d6a36b','976338','d1a069','68452d'];
+ const bands=[0,.30,.34,.62,.66,.89,1],colors=['d5a871','aa7947','e0b782','a36d3d','d1a069','68452d'];
  m.material=MATERIAL.cloth;
- for(let i=0;i<16;i++){
-  const a=i*TAU/16,b=(i+1)*TAU/16,pt=(f,t)=>V.add(q,V.add(V.mul(u,r*f*Math.cos(t)),V.mul(v,r*f*Math.sin(t))));
+ for(let i=0;i<12;i++){
+  const a=i*TAU/12,b=(i+1)*TAU/12,pt=(f,t)=>V.add(q,V.add(V.mul(u,r*f*Math.cos(t)),V.mul(v,r*f*Math.sin(t))));
   for(let j=0;j<colors.length;j++){
    const c=rgb(colors[j]),lo=bands[j],hi=bands[j+1];
    if(j===0)m.tri(q,pt(hi,a),pt(hi,b),c,normal);
