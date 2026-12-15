@@ -20,6 +20,7 @@ def run():
         html=html.replace("!new URLSearchParams(location.search).has('cpu')",'false',1)
         page.set_content(html.replace('<head>','<head>'+shim,1),wait_until='domcontentloaded')
         page.wait_for_function('typeof view!=="undefined" && me()')
+        page.evaluate("setCamera('third')")
         page.evaluate("state.npcs={};me().x=17;me().y=10;me().path=[];view.yaw=0;view.dirty=true")
         page.locator('#hotbar button[data-item="axe"]').click()
         page.locator('[data-tab="forestry"]').click()
@@ -31,7 +32,7 @@ def run():
 
         def click_tree():
             """Locate a projected point whose actual picking ray selects the tree."""
-            point=page.evaluate('''()=>{const r=canvas.getBoundingClientRect();for(const z of [9,9.1,8.9])for(const x of [18,18.1,17.9])for(const h of [.12,.2,.4,.55,.8,1,1.3,1.5,2]){const p=view.project([x,height(x,z)+h,z]);if(!p)continue;const t=view.pick(p.x,p.y,state);if(t?.x===18&&t?.y===9&&p.x>0&&p.x<r.width&&p.y>0&&p.y<r.height)return [p.x+r.left,p.y+r.top];}return null}''')
+            point=page.evaluate('''()=>{const r=canvas.getBoundingClientRect(),n=G.cell(state,18,9).node,stage=G.treeStage(n),pose=G.treePose(18,9,n),pts=[];if(stage==='standing'){for(const h of [.12,.2,.4,.55,.8,1,1.3,1.5,2])pts.push([18,height(18,9)+h,9]);}else if(stage==='fallen'){for(let d=.22;d<G.treeLength(18,9)*n.amount/G.TREE.cuts;d+=.13){const p=V.add(pose.base,V.mul(pose.axis,d));pts.push(p,V.add(p,[0,.08,0]));}}if(Object.values(n.loot||{}).some(v=>v>0)){const [bx,bz]=G.treeLootOrigin(18,9,n),[dx,dz]=pose.dir;for(let u=.24;u<1.9;u+=.12)for(const v of [-.54,.48,.60]){const x=bx+dx*u-dz*v,z=bz+dz*u+dx*v;pts.push([x,height(x,z)+.12,z]);}}for(const z of [9,9.1,8.9])for(const x of [18,18.1,17.9])for(const h of [.08,.12,.2,.4,.55,.8,1])pts.push([x,height(x,z)+h,z]);for(const pt of pts){const p=view.project(pt);if(!p)continue;const t=view.pick(p.x,p.y,state);if(t?.x===18&&t?.y===9&&p.x>0&&p.x<r.width&&p.y>0&&p.y<r.height){const x=p.x+r.left,y=p.y+r.top;const el=document.elementFromPoint(x,y);if(el===canvas||el?.classList.contains('cross'))return[x,y];}}return null}''')
             assert point,'Tree not pickable'
             page.mouse.click(*point)
 

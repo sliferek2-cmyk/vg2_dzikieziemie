@@ -177,3 +177,10 @@ Testy jednostkowe: czyste reguły wzrostu, jakości, ceny, doświadczenia, selek
 - Jakie są docelowe limity mieszkańców, wielkość mapy, sprzęt docelowy i wymagania jakości wizualnej?
 
 Pierwszeństwo: ustalenie własności osad i reguł współpracy/konfliktu. W międzyczasie można rozwijać niezależne reguły domenowe rolnictwa, jakości i pracy NPC bez przesądzania wszystkich pozostałych decyzji.
+
+## Aneks v0.7 — perspektywa, górnictwo i zegar
+
+- Wymaganie użytkownika: trzy perspektywy (pierwsza osoba, widok z przodu, trzecia osoba zza pleców), bardziej realistyczne postacie i narzędzia w rękach, rozpad skał, wolniejszy cykl dobowy.
+- Decyzja prototypu: doba 48 min, trzy uderzenia kilofem i dziewięć odłamków. Parametry podlegają balansowi; w tej wersji odłamki zbierane są wspólnie.
+- Wspólny stan serwera i trybu offline, migracja zapisów, brak zewnętrznych bibliotek.
+- Repozytorium i współpraca: https://github.com/sliferek2-cmyk/vg2_dzikieziemie oraz issue #1.
