@@ -4,10 +4,10 @@ const test=require('node:test'),assert=require('node:assert/strict'),G=require('
 function fixture(){const s=G.newAdminWorld();return {s,a:s.players.local};}
 /** Advance a real world through several seconds without wall-clock delay. */
 function tick(s,n=20){for(let i=0;i<n;i++)G.tick(s,.1);}
-test('manual reach: bounds, fractional position, region and cardinal reach',()=>{
+test('manual reach: bounds, fractional position, region and radial reach',()=>{
  const {s,a}=fixture();assert.equal(G.actionRangeError(s,a,17,14),'');
  assert.match(G.actionRangeError(s,a,18,14),/WASD/);assert.match(G.actionRangeError(s,a,-1,0),/mapą/);
- assert.match(G.actionRangeError(s,a,33,3),/urwisko/);a.x=17.02;
+ assert.match(G.actionRangeError(s,a,33,3),/urwisko/);a.x=17.02;assert.equal(G.actionRangeError(s,a,17,14),'');a.x=17.2;
  assert.match(G.actionRangeError(s,a,17,14),/WASD/);
  assert.match(G.actionRangeError(s,null,17,14),/gracza/);
 });

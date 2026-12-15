@@ -251,7 +251,7 @@ function buildings(){return Object.fromEntries(Object.entries(STATIONS).filter((
 function bundle(items,n){return Object.fromEntries(Object.entries(items).map(([k,v])=>[k,v*n]));}
 /** Check station, distance, region and actor before a resource transaction. */
 function access(G,s,a,x,y,station){
- if(!a||a.npc||!G.inside(x,y)||!Number.isFinite(a.x)||!Number.isFinite(a.y)||Math.abs(a.x-x)+Math.abs(a.y-y)>1.01)return 'Podejdź do stanowiska.';
+ if(!a||a.npc||!G.inside(x,y)||!Number.isFinite(a.x)||!Number.isFinite(a.y)||Math.hypot(a.x-x,a.y-y)>1.01)return 'Podejdź do stanowiska.';
  if(!station||stationAt(G,s,x,y)!==station)return 'Stanowisko nie istnieje lub zostało zmienione.';
  if(s.expedition&&G.pathfind(s,a,x,y,true)===null)return 'Stanowisko jest niedostępne.';
  return '';

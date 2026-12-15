@@ -265,3 +265,9 @@ Esc odwołuje budowę lub rozbiórkę, a kolejne naciśnięcie otwiera menu. Po 
 Stań na sąsiednim polu, bez skosu. E otwiera pobliskie stanowisko, F wskazane celownikiem. Jeśli w zasięgu jest kilka obiektów, przełączaj je w panelu. Stół drwala przetwarza drewno i włókna, stół kamieniarza kamień i glinę, piec wytapia metale i wypala ceramikę, filtr uzdatnia wodę, a stół żywności służy do przygotowania posiłków. Studnia napełnia wiadro, zagroda pozwala karmić zwierzęta i odbierać produkty. Warsztat wytwarza narzędzia dla osady i przyjmuje zlecenia dla mieszkańców.
 
 Składniki trzymaj w plecaku. Produkcja w kolejce wymaga obecności przy właściwym stanowisku. Po oddaleniu wróć na miejsce wskazane przy pierwszym zleceniu. Gotowe produkty trafiają do ekwipunku. Proste narzędzia osobiste nadal można wykonać na początku wyprawy.
+
+0.13.0 • Swobodne poruszanie się
+
+WASD i strzałki prowadzą postać zgodnie z kierunkiem kamery. Możesz iść po skosie, zmieniać kierunek w trakcie biegu i zatrzymać się pomiędzy środkami pól. Q spowalnia ruch. Zasięg interakcji gracza jest liczony po linii prostej (1,01 jednostki). Budowa i uprawy nadal korzystają z pól.
+
+Aby wskoczyć na głaz, wyprostuj się, skieruj kamerę w stronę skały, naciśnij spację i rusz do przodu. Puść ruch nad kamieniem. Możesz na nim stać, kucać, ponownie skoczyć lub zejść. Po rozbiciu głazu postać spada na ziemię. W LAN serwer oblicza prędkość, kolizje i lądowanie. Po zaniku sygnału ruch ustaje najpóźniej po 0,4 s symulacji. Wszyscy uczestnicy powinni używać tej samej wersji.

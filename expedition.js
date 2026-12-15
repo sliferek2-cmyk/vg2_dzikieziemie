@@ -141,7 +141,7 @@ function interact(G,s,a,cmd,c){
   if(e.stage<3)return assemble(G,s,a,x,y);
   const out=site.type==='gate';
   const destination=out?{x:33,y:3}:e.gate;
-  a.x=destination.x;a.y=destination.y;a.path=[];a.pending=null;
+  a.x=destination.x;a.y=destination.y;a.path=[];a.pending=null;a.lift=0;a.vy=0;a.onRock=false;
   if(out&&!e.visits.includes(a.id)){e.visits.push(a.id);G.log(s,a.name+' odkrywa Dolinę Echa.');}
   explore(G,s,a);return '';
  }

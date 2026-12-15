@@ -450,7 +450,7 @@ class Wilderness{
   this.visibleTriangles=r.info.render.triangles;
   if(this.cameraMode==='first'){
    const swing=a.swing?.end>s.time?Math.sin(Math.PI*(a.swing.end-s.time)/.48):0;
-   this.hands({skin:G.appearance(a.look).skin,tool:({axe:3,pick:4,shovel:5,hoe:6,rake:7,bucket:8})[swing?a.swing.tool:tool]||0,swing,bob:a.path.length?.02*Math.sin(t*10):0},t,1-day,0);
+   this.hands({skin:G.appearance(a.look).skin,tool:({axe:3,pick:4,shovel:5,hoe:6,rake:7,bucket:8})[swing?a.swing.tool:tool]||0,swing,bob:(a.walking||a.path.length)?.02*Math.sin(t*10):0},t,1-day,0);
   }
   this.lastRenderMs=performance.now()-start;
  }

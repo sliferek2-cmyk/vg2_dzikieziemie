@@ -3,6 +3,13 @@
 
 
 
+
+## 0.13.0 • Swobodne poruszanie się
+
+WASD i strzałki prowadzą postać zgodnie z kierunkiem kamery. Możesz iść po skosie, zmieniać kierunek w trakcie biegu i zatrzymać się pomiędzy środkami pól. Q spowalnia ruch. Zasięg interakcji gracza jest liczony po linii prostej (1,01 jednostki). Budowa i uprawy nadal korzystają z pól.
+
+Aby wskoczyć na głaz, wyprostuj się, skieruj kamerę w stronę skały, naciśnij spację i rusz do przodu. Puść ruch nad kamieniem. Możesz na nim stać, kucać, ponownie skoczyć lub zejść. Po rozbiciu głazu postać spada na ziemię. W LAN serwer oblicza prędkość, kolizje i lądowanie. Po zaniku sygnału ruch ustaje najpóźniej po 0,4 s symulacji. Wszyscy uczestnicy powinni używać tej samej wersji.
+
 ## 0.12.2 • Budowanie i stanowiska
 
 **Esc** odwołuje budowę lub rozbiórkę, a kolejne naciśnięcie otwiera menu. Po postawieniu stanowiska w terenie gra kończy stawianie. Siatka admina pozostaje otwarta do wyjścia przez Esc lub użycia stanowiska.
@@ -23,7 +30,7 @@ Kliknij teren, aby przejąć mysz. W pierwszej osobie rozglądaj się swobodnie.
 - **Admin → Włącz admina** w solo zachowuje postać i świat. Plecak i narzędzia testowe są tymczasowe. Budowa, postępy, przeniesione przedmioty i zmiany w świecie pozostają w zapisie. W panelu Admin ustaw godzinę, tempo doby (pauza, ×1, ×10, ×60) oraz pogodę. Zatwierdź przyciskiem **Zastosuj czas i pogodę**. Zmiana godziny nie przewija symulacji. Blokada pogody i tempo wygasają po wyłączeniu admina lub wczytaniu świata. Starsze zapisy Admin/Test otwiera **Postać i zapisy → Osobna piaskownica**.
 - **Esc → Grafika → Zastosuj zmiany** przełącza renderer bez ponownego wchodzenia do świata. **Głusza · Wysoka** używa cieni 2048 i podwyższonej rozdzielczości do 8,3 mln pikseli. Obciąża GPU mocniej od Auto. **Lekka** wyłącza dynamiczne cienie i ogranicza szerokość obrazu do 720 pikseli.
 
-## Aktualizacje z GitHuba • 0.12.2
+## Aktualizacje z GitHuba • 0.13.0
 
 **Płynność gry.** Gra przechowuje geometrię nieruchomych złóż i roślin, ponownie wykorzystuje bufory animacji i upraszcza odległe drzewa, krzewy i postacie. Głusza preferuje wydajny układ graficzny i w trybie Auto ogranicza liczbę pikseli sceny do odpowiednika 2560 × 1440. Przy spadkach płynności wybierz w menu **Głusza · Lekka** i zastosuj zmiany. Ten tryb wyłącza wielopróbkowanie i cienie dynamiczne. Tryb CPU automatycznie dostosowuje skalę obrazu. HUD, zasięg działań, fizyka i zapisy pozostają niezależne od poziomu szczegółów.
 

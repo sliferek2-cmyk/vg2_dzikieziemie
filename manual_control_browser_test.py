@@ -22,9 +22,12 @@ def advance(page):
 
 
 def key_step(page, key):
-    """Use a real keydown and keyup, driving only the frame clock deterministically."""
+    """Hold for 400 ms, check the intermediate fractional position, and release."""
+    before = page.evaluate('me().x')
     page.keyboard.down(key)
-    page.evaluate('moveKeys(lastMove+300);for(let i=0;i<10;i++)G.tick(state,.1)')
+    page.evaluate('moveKeys(lastMove+100);G.tick(state,.1)')
+    assert abs(abs(page.evaluate('me().x') - before) - .25) < 1e-6
+    page.evaluate('for(let i=0;i<3;i++){moveKeys(lastMove+100);G.tick(state,.1)}')
     page.keyboard.up(key)
     advance(page)
 
@@ -43,20 +46,20 @@ def exercise(browser, quality):
     advance(page)
     backend = page.evaluate('view.backend')
     assert {'cpu':'CPU','native':'WebGL 2','lite':'Three.js'}[quality] in backend,backend
-    pos = page.evaluate('[me().x,me().y]')
+    pos = page.evaluate('[me().x,me().y].map(v=>Number(v.toFixed(8)))')
     assert pos == [17,13], pos
     click_tile(page,18,13)
     advance(page)
-    assert page.evaluate('[me().x,me().y]') == pos
+    assert page.evaluate('[me().x,me().y].map(v=>Number(v.toFixed(8)))') == pos
     page.evaluate("hover={x:18,y:13}")
     page.keyboard.press('f')
     advance(page)
-    assert page.evaluate('[me().x,me().y]') == pos
+    assert page.evaluate('[me().x,me().y].map(v=>Number(v.toFixed(8)))') == pos
     # A distant actual resource cannot be collected or approached by clicking.
     stone = page.evaluate('me().pack.stone')
     click_tile(page,18,12)
     advance(page)
-    assert page.evaluate('[me().x,me().y]') == pos
+    assert page.evaluate('[me().x,me().y].map(v=>Number(v.toFixed(8)))') == pos
     assert page.evaluate('me().pack.stone') == stone
     # The east-side tiles are resource sites. Use the clear west-side tile in the
     # actual Admin map, without deleting resources, changing state or teleporting.
@@ -71,28 +74,28 @@ def exercise(browser, quality):
     advance(page)
     assert page.evaluate('([x,y])=>!G.cell(state,x,y).structure&&!me().pending&&!me().path.length',[x,y])
     assert page.evaluate('me().pack.wood') == before
-    assert page.evaluate('[me().x,me().y]') == pos
+    assert page.evaluate('[me().x,me().y].map(v=>Number(v.toFixed(8)))') == pos
     assert 'WASD' in page.locator('#notice').inner_text()
     key_step(page,'a')
-    assert page.evaluate('[me().x,me().y]') == [16,13]
+    assert page.evaluate('[me().x,me().y].map(v=>Number(v.toFixed(8)))') == [16,13]
     assert page.evaluate('!G.actionRangeError(state,me(),15,13)')
     click_tile(page,x,y)
     advance(page)
     assert page.evaluate('([x,y])=>G.cell(state,x,y).structure==="woodtable"&&!me().path.length&&!me().pending',[x,y])
     assert page.evaluate('me().pack.wood') == before-3
-    assert page.evaluate('[me().x,me().y]') == [16,13]
+    assert page.evaluate('[me().x,me().y].map(v=>Number(v.toFixed(8)))') == [16,13]
     page.keyboard.press('0')
     page.evaluate('t=>hover=t',target)
     page.keyboard.press('f')
     assert page.locator('#processingModal').is_visible()
     page.keyboard.press('Escape')
     key_step(page,'d')
-    assert page.evaluate('[me().x,me().y]') == pos
+    assert page.evaluate('[me().x,me().y].map(v=>Number(v.toFixed(8)))') == pos
     page.evaluate('t=>hover=t',target)
     page.keyboard.press('f')
     advance(page)
     assert page.locator('#processingModal').is_hidden()
-    assert page.evaluate('[me().x,me().y]') == pos
+    assert page.evaluate('[me().x,me().y].map(v=>Number(v.toFixed(8)))') == pos
     # The new menu must pause solo without reintroducing automatic motion.
     before_pause = page.evaluate('({time:state.time,pos:[me().x,me().y],wood:me().pack.wood})')
     page.keyboard.press('Escape')
@@ -106,7 +109,7 @@ def exercise(browser, quality):
     assert page.locator('#field').is_hidden()
     assert page.evaluate('!Field.active()&&!pressed.size')
     key_step(page,'a')
-    assert page.evaluate('[me().x,me().y]') == [16,13]
+    assert page.evaluate('[me().x,me().y].map(v=>Number(v.toFixed(8)))') == [16,13]
     assert page.evaluate('state.time') > before_pause['time']
     assert not errors, errors
     print('PASS manual mouse actions, WASD and solo pause/resume, '+backend,flush=True)

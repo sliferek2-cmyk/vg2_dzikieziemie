@@ -4,7 +4,7 @@ let preferredStation=null;
 // Only adjacent tiles can be used. A direct aim wins, followed by the last construction.
 function nearbyStations(s,a){
  const found=[],cx=Math.round(a.x),cy=Math.round(a.y);
- for(const [dx,dy] of [[0,0],[0,-1],[1,0],[0,1],[-1,0]]){
+ for(const [dx,dy] of [[0,0],[0,-1],[1,0],[0,1],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]]){
   const x=cx+dx,y=cy+dy,station=G.Processing.stationAt(G,s,x,y);
   if(station&&!G.actionRangeError(s,a,x,y)&&!G.Processing.access(G,s,a,x,y,station))found.push({x,y,station});
  }
