@@ -1,0 +1,25 @@
+{
+  "source": "https://grab3d.com/dl/medieval-villager-rigged/medieval-villager-rigged.glb",
+  "license": "CC0-1.0",
+  "origin": "AI-assisted, Grab3D",
+  "originalSha256": "c7e547bdf9da3e770f8b89b25ef78ff241601678f08ba487ce374f02aac57c2d",
+  "optimizedSha256": "a56c4e5833b90ef15f4a25fdda8e63a2fc1a9bf1164ae2b121ac68f58204ab80",
+  "original": {
+    "triangles": 300000,
+    "parts": 1,
+    "skins": 1,
+    "animations": [
+      "run",
+      "walk"
+    ]
+  },
+  "optimized": {
+    "triangles": 65999,
+    "parts": 1,
+    "skins": 1,
+    "animations": [
+      "run",
+      "walk"
+    ]
+  }
+}
