@@ -22,6 +22,13 @@ Rozpakuj ZIP. Otwórz `Dzikie_Ziemie_Native.html` w Chrome lub Edge albo kliknij
 - Rozbudowana geometria drzew, gór i postaci, trawy, różne materiały, cienie z mapy głębokości, animowane powierzchnie wody, mgła oraz oświetlenie zgodne z zegarem gry i pogodą.
 - Buforowanie fragmentów świata i odrzucanie niewidocznych fragmentów. CPU i WebGL 2 używają tych samych modeli.
 
+### Naturalna grafika natywna — bez gotowych silników
+- Drzewa mają ciągły, lekko wygięty pień ze zwężeniem, korzenie osadzone w terenie, rozwidlające się gałęzie i zmienną sylwetkę. Iglaki mają zachodzące na siebie, postrzępione piętra igieł; liściaste nieregularne, zaokrąglone korony; palmy łukowate osie liści z parami listków. Żaden gatunek nie używa prostokątnych kart jako korony.
+- Po ścince ta sama siatka nad płaszczyzną cięcia podąża za fizyczną pozą; korzenie pozostają przy pniaku. Przekroje kłód mają niepokrywające się pierścienie drewna i kory.
+- Przejścia kolorów biomów są ciągłe, źdźbła trawy zakrzywione, kamyki zaokrąglone, a brzeg jeziora wycięty z ciągłego obrysu zamiast kwadratowych pól. Siatka logiczna i zasady świata są niezmienione.
+- Nowe testy: `node --test natural_graphics.test.js`, `python natural_graphics_browser_test.py` (CPU) i `python natural_graphics_browser_test.py --gpu` (wymaga WebGL 2, bez cichego fallbacku). Zachować także dotychczasowe testy leśnictwa.
+- Weryfikacja tej zmiany: 56/56 synchronicznych testów źródeł w adapterze V8 (14 nowych, 42 wcześniejsze), 133 drzewa z poprawnymi normalnymi i bez trójkątów zerowej powierzchni. 532 pozy spoczynkowe: średnia maksymalna penetracja rzeczywistej siatki zmniejszyła się z 0,497 do 0,213 jednostki; najgorsza z 0,777 do 0,404. To poprawa, nie usunięcie ograniczenia proxy fizycznego. Liczba trójkątów wszystkich drzew stojących: 151112 → 178808 (+18,3%); największy pojedynczy model bez korzeni: 2076 → 1404; krajobraz 21650 → 25840. Klatki rasteryzatora CPU sprawdzone w adapterze Canvas, nie w rzeczywistym Chromium. Szczegóły: `natural-graphics-verification.txt`. Pełne Node/HTTP i Chromium CPU/WebGL 2 wymagają uruchomienia przed scaleniem.
+
 ## Sterowanie
 WASD / strzałki — ruch; PPM + przeciągnięcie — obrót kamery; rolka — zoom; LPM — akcja lub cel. F — interakcja. R — obrót elementu budowlanego. 1–6 — siekiera, kilof, łopata, motyka, grabie, wiadro. 0 lub Esc — wolne ręce.
 

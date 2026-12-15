@@ -1,0 +1,21 @@
+Naturalna grafika natywna — zakres weryfikacji
+Baza main: 7dcb636d950d9afb5f089ef25d636b808c8b9930
+Źródła: własne CPU i WebGL 2, brak nowych zależności i zmian engine.js/tree_physics.js.
+Wykonano:
+- git ls-remote: niepowodzenie DNS (Could not resolve host: github.com); pliki pobrano przez konektor GitHub.
+- Rzeczywiste pliki engine.test.js, forestry.test.js, tree_physics.test.js: 14+7+11 = 32 testy synchroniczne zaliczone w V8 z adapterem Node test/assert/require.
+- native.test.js: 10/10; natural_graphics.test.js: 14/14 w tym samym V8, adapter vm/fs/path. Razem 56/56 różnych testów synchronicznych. Nie jest to wykonanie polecenia node --test.
+- Rzeczywiste funkcje tworzące siatki: 133 drzewa (33 iglaste, 29 liściaste lasu, 60 dżungli, 11 palm). 0 niefinitywnych danych, 0 trójkątów o powierzchni poniżej 1e-10 (norma iloczynu wektorowego), maks. błąd długości normalnej 4.45e-16. Promień korony maks. 0.6143, najwyższy punkt ponad fizyczną długością 0.1727.
+- Liczba trójkątów (przed -> po): drzewa stojące 151112 -> 178808; odcięte 137812 -> 168434; największy odcięty model 2076 -> 1404; krajobraz 21650 -> 25840; trawa 11412 -> 14454, woda 62 -> 310, ozdobne kamienie 0 -> 900.
+- 532 rzeczywiste pozy spoczynkowe (133 x 4 kierunki, TreePhysics.create/advance). Najgorsza penetracja wierzchołków wizualnej siatki 0.77737 -> 0.40430 jednostki; średnia maksimum na scenariusz 0.49672 -> 0.21340. Pozostaje niedokładność sferycznego proxy, nie modyfikowano fizyki.
+- NativeCPU.draw, rzeczywisty z-buffer i rasteryzator: porównano klatki w adapterze Canvas 399x280. W pierwszej wersji korony zbyt rzadkie; odrzucono, dodano pełne zachodzące na siebie piętra i płaty. Sprawdzono w adapterze klatkę z pełniejszymi koronami. Pomiar V8 nie reprezentuje wydajności przeglądarkowej.
+- Rzeczywisty build.js.build() z adapterem FS: odtworzył bajt w bajt HTML bazowy; wygenerowano dwa identyczne HTML, bez nierozwiniętych markerów. Nie uruchomiono polecenia node build.js w lokalnym checkout.
+
+Nie wykonano: pełnego node --test *.test.js w Node, dwóch testów HTTP z server.test.js, rzeczywistych testów Chromium (native/forestry/browser), fizycznego GPU i Windows. Dodano natural_graphics_browser_test.py dla CPU i WebGL 2 (--gpu) oraz 14 testów w natural_graphics.test.js. Przed scaleniem wykonać:
+node build.js
+node --test *.test.js
+python natural_graphics_browser_test.py
+python natural_graphics_browser_test.py --gpu
+python forestry_browser_test.py
+python browser_test.py
+Sprawdzić zgodność obu wygenerowanych HTML i wydajność na komputerze gracza.

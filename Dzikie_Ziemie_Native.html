@@ -371,31 +371,270 @@ class NativeMesh extends Mesh{
 /** Continuous terrain normal. */
 function terrainNormal(x,z){const e=.08;return V.unit([height(x-e,z)-height(x+e,z),2*e,height(x,z-e)-height(x,z+e)]);}
 /** Gentle deterministic variations in the ground, avoiding a checkerboard appearance. */
-function nativeGround(x,z){const b=G.biome(Math.round(x),Math.round(z)),d=Math.hypot(x-17,z-12.5),n=.5+.24*Math.sin(x*.72+z*.51)+.14*Math.sin(z*1.63-x*.75);const base=b==='desert'?blend(rgb('a9824c'),rgb('d4ae70'),n):b==='jungle'?blend(rgb('374b28'),rgb('607b38'),n):blend(rgb('4b6132'),rgb('788b43'),n);return blend(blend(rgb('795738'),rgb('a48958'),n),base,(d-2.5)/2.0);}
+/** Continuous colour across biome boundaries, without changing the gameplay grid. */
+function nativeGround(x,z){
+ const n=.55+.19*Math.sin(x*.72+z*.51)+.12*Math.sin(z*1.63-x*.75)+.10*Math.sin(x*3.2+z*2.7),d=Math.hypot(x-17,z-12.5);
+ const palette=b=>b==='desert'?blend(rgb('ae8954'),rgb('d8b980'),n):b==='jungle'?blend(rgb('3c5630'),rgb('73924b'),n):blend(rgb('526638'),rgb('8d9d59'),n);
+ const i=Math.floor(x),j=Math.floor(z),smooth=t=>t*t*(3-2*t),u=smooth(x-i),v=smooth(z-j);
+ const a=blend(palette(G.biome(i,j)),palette(G.biome(i+1,j)),u),b=blend(palette(G.biome(i,j+1)),palette(G.biome(i+1,j+1)),u);
+ return blend(blend(rgb('826344'),rgb('b39b74'),n),blend(a,b,v),Math.max(0,Math.min(1,(d-2.2)/2.8)));
+}
 /** A layered, jagged mountain ring with a broad foot, rather than a vertical wall. */
 function nativeRidge(m,dist,seed,base){const count=96,rows=7,points=[];for(let r=0;r<=rows;r++){const ring=[];const f=r/rows;for(let i=0;i<=count;i++){const a=(i%count)*TAU/count,peak=3+3.1*Math.sin(a*5+seed)**2+3.2*Math.sin(a*11+seed*.3)**2+1.3*G.hash(i%count,seed);const radius=dist+(f-.6)*12+Math.sin(a*8+seed)*2;const h=-1.8+peak*Math.sin(f*Math.PI*.92)**1.4;ring.push([17+Math.sin(a)*radius,h,13+Math.cos(a)*radius]);}points.push(ring);}m.material=MATERIAL.mountain;for(let r=0;r<rows;r++)for(let i=0;i<count;i++){const a=points[r][i],b=points[r][i+1],c=points[r+1][i+1],d=points[r+1][i],co=shade(base,.92+G.hash(i,r,seed)*.15);m.tri(a,b,d,co);m.tri(b,c,d,co);}m.material=0;}
-/** Terrain, grass, rocks, water and two distant ridge layers. */
-function nativeLandscape(){const m=new NativeMesh();const step=.5;const pt=(x,z)=>[x,height(x,z),z];m.material=1;for(let z=-.5;z<G.H-.5;z+=step)for(let x=-.5;x<G.W-.5;x+=step){const a=pt(x,z),b=pt(x+step,z),c=pt(x+step,z+step),d=pt(x,z+step),na=terrainNormal(x,z),nb=terrainNormal(x+step,z),nc=terrainNormal(x+step,z+step),nd=terrainNormal(x,z+step),col=nativeGround(x+step/2,z+step/2);m.smoothTri(a,d,b,col,na,nd,nb);m.smoothTri(b,d,c,col,nb,nd,nc);}for(let z=0;z<G.H;z++)for(let x=0;x<G.W;x++){if(G.water(x,z)){m.material=2;const y=-.16;m.quad([x-.51,y,z-.51],[x-.51,y,z+.51],[x+.51,y,z+.51],[x+.51,y,z-.51],rgb('397b7a'),[0,1,0]);continue;}const b=G.biome(x,z),camp=Math.hypot(x-17,z-13);if(b==='desert'||camp<2.8)continue;m.material=8;for(let k=0;k<6;k++){const xx=x+(G.hash(x,z,k+35)-.5)*.88,zz=z+(G.hash(x,z,k+41)-.5)*.88,yy=height(xx,zz)+.008,hh=.07+G.hash(x,z,k+50)*.16,col=blend(rgb('38562b'),rgb('9ba453'),G.hash(x,z,k+55));for(let j=0;j<3;j++){const a=j*TAU/3+k,dx=Math.cos(a),dz=Math.sin(a);m.tri([xx-dx*.017,yy,zz-dz*.017],[xx+dx*.017,yy,zz+dz*.017],[xx+dx*.065,yy+hh,zz+dz*.065],col,[0,1,0]);}}}m.material=0;nativeRidge(m,59,31,rgb('82918c'));nativeRidge(m,44,17,rgb('6d8073'));return m;}
-/** Irregular leaf clusters with smooth internal shading and small silhouette leaves. */
-function foliage(m,x,y,z,rx,ry,rz,seed,col){m.material=3;m.blob(x,y,z,rx,ry,rz,col,7,4,seed);for(let i=0;i<9;i++){const a=i*2.399963,cy=G.hash(i,seed,12)*2-1,rr=Math.sqrt(1-cy*cy),xx=x+Math.sin(a)*rx*rr,yy=y+cy*ry,zz=z+Math.cos(a)*rz*rr;const s=.05+G.hash(i,seed,13)*.11;const n=V.unit([xx-x,yy-y,zz-z]);const u=V.unit(V.cross(n,Math.abs(n[1])>.8?[1,0,0]:[0,1,0]));const v=V.cross(n,u),p=[xx,yy,zz],co=shade(col,.82+.3*G.hash(i,seed,14));m.quad(V.add(p,V.mul(u,-s)),V.add(p,V.mul(v,s*1.2)),V.add(p,V.mul(u,s)),V.add(p,V.mul(v,-s*1.2)),co,n);}m.material=0;}
-/** Distinct palm, conifer and broadleaf trees, with tapering trunks and smaller branches. */
-function nativeTree(m,x,z,b,seed,roots=true){const y=height(x,z),h=G.treeLength(x,z),bark=rgb('6d4d31'),green=b==='jungle'?rgb('3d6836'):rgb('405b29');m.material=4;const top=[x+.10,y+h,z-.04];m.rod([x,y,z],[x+.035,y+h*.54,z-.01],.12,.071,bark,10);m.rod([x+.035,y+h*.54,z-.01],top,.071,.016,bark,9);if(roots)for(let i=0;i<5;i++){const a=i*TAU/5+seed,xx=x+Math.sin(a)*.23,zz=z+Math.cos(a)*.23;m.rod([xx,height(xx,zz)+.02,zz],[x,y+.27,z],.024,.06,bark,5);}if(b==='desert'){m.material=3;for(let i=0;i<10;i++){const a=i*TAU/10,dx=Math.sin(a),dz=Math.cos(a),p=t=>[top[0]+dx*t*.98,top[1]+Math.sin(t*Math.PI)*.21-t*t*.35,top[2]+dz*t*.98];for(let j=0;j<7;j++){const t=j/7,t2=(j+1)/7,u=p(t),v=p(t2),w=.13*Math.sin((t+.035)*Math.PI),w2=.13*Math.sin((t2+.035)*Math.PI);m.quad([u[0]-dz*w,u[1],u[2]+dx*w],[u[0]+dz*w,u[1],u[2]-dx*w],[v[0]+dz*w2,v[1],v[2]-dx*w2],[v[0]-dz*w2,v[1],v[2]+dx*w2],shade(green,.9+.2*t),[0,1,0]);}}}else if(b==='forest'&&G.hash(x,z,81)<.55){for(let j=0;j<5;j++){const r=.65*(1-j*.17),by=y+h*(.37+j*.14);for(let i=0;i<5;i++){const a=i*TAU/5+seed+j*.7,xx=x+Math.sin(a)*r*.64,zz=z+Math.cos(a)*r*.64;m.material=4;m.rod([x,by+.08,z],[xx,by-.025,zz],.025,.009,bark,5);foliage(m,xx,by+.04,zz,r*.49,r*.27,r*.49,seed+j*7+i,shade(green,.88+j*.035));}}}else{for(let i=0;i<7;i++){const a=i*TAU/7+seed*.2,r=.28+G.hash(seed,i,3)*.33,xx=x+Math.sin(a)*r,zz=z+Math.cos(a)*r,by=y+h*(.61+G.hash(seed,i,4)*.26);m.material=4;m.rod([x,y+h*.44,z],[xx,by,zz],.048,.013,bark,7);foliage(m,xx,by+.2,zz,.34,.34,.32,seed*7+i,shade(green,.89+.18*G.hash(i,seed,12)));}foliage(m,x,y+h+.09,z,.36,.33,.34,seed,shade(green,1.08));}m.material=0;}
+/** Clip one horizontal triangle to the continuous lake footprint. Binary search
+ * keeps a shared edge identical whichever of its two triangles is visited. */
+function nativeWaterPolygon(points){
+ const out=[];
+ for(let i=0;i<points.length;i++){
+  const a=points[i],b=points[(i+1)%points.length],inside=G.water(a[0],a[2]),next=G.water(b[0],b[2]);
+  if(inside)out.push(a);
+  if(inside!==next){
+   let lo=inside?a:b,hi=inside?b:a;
+   for(let j=0;j<12;j++){const p=V.mul(V.add(lo,hi),.5);if(G.water(p[0],p[2]))lo=p;else hi=p;}
+   out.push(V.mul(V.add(lo,hi),.5));
+  }
+ }
+ return out;
+}
+/** Rounded lake mesh; gameplay still uses the original G.water predicate. */
+function nativeLake(m){
+ m.material=MATERIAL.water;
+ const step=.5,y=-.16;
+ for(let z=-.5;z<G.H-.5;z+=step)for(let x=-.5;x<G.W-.5;x+=step){
+  const a=[x,y,z],b=[x+step,y,z],c=[x+step,y,z+step],d=[x,y,z+step];
+  for(const tri of [[a,d,b],[b,d,c]]){
+   const p=nativeWaterPolygon(tri);
+   for(let k=1;k+1<p.length;k++)m.tri(p[0],p[k],p[k+1],rgb('43817a'),[0,1,0]);
+  }
+ }
+ m.material=0;
+}
+/** A curved, tapered blade of grass with two softly shaded sections. */
+function nativeGrassBlade(m,p,h,angle,width,col){
+ const dx=Math.cos(angle),dz=Math.sin(angle),side=[-dz*width,0,dx*width];
+ const mid=V.add(p,[dx*h*.22,h*.57,dz*h*.22]),tip=V.add(p,[dx*h*.58,h,dz*h*.58]);
+ const a=V.sub(p,side),b=V.add(p,side),c=V.add(mid,V.mul(side,.47)),d=V.sub(mid,V.mul(side,.47));
+ const n=V.unit([dx*.24,1,dz*.24]);
+ m.quad(a,b,c,d,shade(col,.82),n);m.tri(d,c,tip,col,n);
+}
+/** Terrain and natural ground cover. Static geometry is shared by CPU and GPU. */
+function nativeLandscape(){
+ const m=new NativeMesh(),step=.5,pt=(x,z)=>[x,height(x,z),z];
+ m.material=MATERIAL.terrain;
+ for(let z=-.5;z<G.H-.5;z+=step)for(let x=-.5;x<G.W-.5;x+=step){
+  const a=pt(x,z),b=pt(x+step,z),c=pt(x+step,z+step),d=pt(x,z+step);
+  const na=terrainNormal(x,z),nb=terrainNormal(x+step,z),nc=terrainNormal(x+step,z+step),nd=terrainNormal(x,z+step);
+  const col=nativeGround(x+step/2,z+step/2);
+  m.smoothTri(a,d,b,col,na,nd,nb);m.smoothTri(b,d,c,col,nb,nd,nc);
+ }
+ nativeLake(m);
+ for(let z=0;z<G.H;z++)for(let x=0;x<G.W;x++){
+  if(G.water(x,z))continue;
+  const b=G.biome(x,z),camp=Math.hypot(x-17,z-13);
+  if(camp<2.8)continue;
+  if(b!=='desert'){
+   m.material=MATERIAL.grass;
+   const count=2+Math.floor(G.hash(x,z,170)*2);
+   for(let k=0;k<count;k++){
+    const xx=x+(G.hash(x,z,k+35)-.5)*.88,zz=z+(G.hash(x,z,k+41)-.5)*.88;
+    if(G.water(xx,zz))continue;
+    const yy=height(xx,zz)+.008,hh=.075+G.hash(x,z,k+50)*.16,col=blend(rgb('48672e'),rgb('9caf62'),G.hash(x,z,k+55)),a=G.hash(x,z,k+80)*TAU;
+    for(let j=0;j<3;j++)nativeGrassBlade(m,[xx,yy,zz],hh*(.73+.27*G.hash(x+k,z,j+91)),a+j*2.4,.013+G.hash(x,z,k+j+99)*.008,col);
+   }
+  }
+  if(G.hash(x,z,171)<(b==='desert'?.15:.07)){
+   const xx=x+(G.hash(x,z,172)-.5)*.7,zz=z+(G.hash(x,z,173)-.5)*.7,s=.045+G.hash(x,z,174)*.045;
+   if(!G.water(xx,zz)){m.material=MATERIAL.stone;m.blob(xx,height(xx,zz)+s*.27,zz,s,s*.49,s*.72,rgb(b==='desert'?'ac9169':'8b8b73'),5,2,x*31+z);}
+  }
+ }
+ m.material=0;nativeRidge(m,59,31,rgb('82918c'));nativeRidge(m,44,17,rgb('6d8073'));return m;
+}
+/** Generate one connected, tapered tube with smooth outward normals. The angular
+ * bark variation is shared between rings, so it reads as grain rather than boxes. */
+function treeTube(m,points,radii,col,seed,sides=8){
+ const axis=V.unit(V.sub(points[points.length-1],points[0])),ref=Math.abs(axis[1])>.85?[1,0,0]:[0,1,0];
+ const rings=points.map((p,j)=>{
+  const l=Math.max(0,j-1),r=Math.min(points.length-1,j+1),delta=V.sub(points[r],points[l]),t=V.unit(delta),u=V.unit(V.cross(t,ref)),v=V.cross(t,u);
+  const slope=(radii[l]-radii[r])/(Math.hypot(...delta)||1);
+  return Array.from({length:sides},(_,i)=>{
+   const a=i*TAU/sides,radial=V.add(V.mul(u,Math.cos(a)),V.mul(v,Math.sin(a))),radius=radii[j]*(.94+.12*G.hash(i,seed,29));
+   return {p:V.add(p,V.mul(radial,radius)),n:V.unit(V.add(radial,V.mul(t,slope)))};
+  });
+ });
+ for(let j=0;j<rings.length-1;j++)for(let i=0;i<sides;i++){
+  const k=(i+1)%sides,a=rings[j][i],b=rings[j][k],c=rings[j+1][k],d=rings[j+1][i],co=shade(col,.91+.15*G.hash(i,seed,47));
+  m.smoothTri(a.p,b.p,c.p,co,a.n,b.n,c.n);m.smoothTri(a.p,c.p,d.p,co,a.n,c.n,d.n);
+ }
+ const last=rings.length-1;
+ for(let i=0;i<sides;i++){
+  const k=(i+1)%sides;
+  m.tri(points[0],rings[0][k].p,rings[0][i].p,col,V.mul(axis,-1));
+  m.tri(points[last],rings[last][i].p,rings[last][k].p,col,axis);
+ }
+}
+/** Deterministic curved trunk centreline in the same cut-plane coordinate system
+ * as the authoritative falling rigid body. Length never depends on visual seed. */
+function treeLayout(x,z,seed){
+ const h=G.treeLength(x,z),s=Math.floor(G.hash(x,z,seed+109)*2147483647),base=G.treePose(x,z,{type:'tree',stage:'standing',amount:G.TREE.hits}).base;
+ const a=G.hash(s,4,91)*TAU,lean=.035+.045*G.hash(s,5,92);
+ const points=Array.from({length:6},(_,i)=>{
+  const f=i/5,curve=i<2?0:lean*f*f,bend=i<2?0:Math.sin(f*Math.PI*1.5)*lean*.32;
+  return [x+Math.cos(a)*curve-Math.sin(a)*bend,base[1]+h*f,z+Math.sin(a)*curve+Math.cos(a)*bend];
+ });
+ return {base,h,seed:s,points,radii:[.112,.095,.075,.050,.029,.010]};
+}
+/** Interpolate the actual trunk centre at a normalized height. */
+function treeAxisPoint(layout,f){
+ const t=Math.max(0,Math.min(1,f))*5,i=Math.min(4,Math.floor(t));
+ return V.add(layout.points[i],V.mul(V.sub(layout.points[i+1],layout.points[i]),t-i));
+}
+/** Root flare follows local terrain and is identical on the standing tree and stump. */
+function treeBase(m,layout,bark){
+ const [x,,z]=layout.base,y=height(x,z),s=layout.seed;
+ m.material=MATERIAL.wood;
+ treeTube(m,[[x,y-.025,z],[x,y+.07,z],layout.base],[.145,.128,.112],bark,s,10);
+ for(let i=0;i<5;i++){
+  const a=i*TAU/5+G.hash(s,i,17)*.40,r=.17+.10*G.hash(s,i,18),dx=Math.sin(a)*r,dz=Math.cos(a)*r;
+  const mid=[x+dx*.53,height(x+dx*.53,z+dz*.53)+.045,z+dz*.53],end=[x+dx,height(x+dx,z+dz)-.008,z+dz];
+  treeTube(m,[[x,y+.12,z],mid,end],[.050,.032,.009],bark,s+i+1,5);
+ }
+ m.material=0;
+}
+/** Pointed, slightly folded leaf or palm leaflet, with no rectangular billboard. */
+function treeLeaf(m,from,to,width,col){
+ const dir=V.sub(to,from),side=V.mul(V.unit(V.cross(dir,[0,1,0])),width),mid=V.mul(V.add(from,to),.5);
+ const a=V.add(mid,side),b=V.sub(mid,side),ridge=V.add(mid,[0,width*.26,0]);
+ m.tri(from,a,ridge,col);m.tri(a,to,ridge,col);m.tri(from,ridge,b,shade(col,.86));m.tri(ridge,to,b,shade(col,.94));
+}
+/** A volume with a tapered, jagged outline, used for a conifer needle spray. */
+function treeSpray(m,from,to,width,seed,col){
+ const d=V.sub(to,from),side=V.unit(V.cross(d,[0,1,0])),at=(t,w)=>V.add(V.add(from,V.mul(d,t)),V.mul(side,w*width));
+ const outline=[from,at(.25,.78),at(.40,.48),at(.54,1),at(.73,.38),to,at(.74,-.45),at(.55,-.91),at(.39,-.48),at(.23,-.76)];
+ const mid=V.add(from,V.mul(d,.46)),top=V.add(mid,[0,width*.58,0]),bottom=V.add(mid,[0,-width*.30,0]);
+ m.material=MATERIAL.leaf;
+ for(let i=0;i<outline.length;i++){const j=(i+1)%outline.length,co=shade(col,.88+.17*G.hash(i,seed,8));m.tri(top,outline[i],outline[j],co);m.tri(bottom,outline[j],outline[i],shade(co,.82));}
+}
+/** Sculpt one irregular whorl as a closed, overlapping foliage volume.
+ * The scalloped lower ring represents drooping needle-bearing branch tips. */
+function treeConiferTier(m,layout,f,r,seed,col){
+ const center=treeAxisPoint(layout,f),upper=treeAxisPoint(layout,Math.min(1,f+.09)),top=treeAxisPoint(layout,Math.min(1,f+.20));
+ if(f+.20>1)top[1]+=.14;
+ const bottom=V.add(center,[0,-.045,0]),n=14,offset=G.hash(seed,11,45)*TAU;
+ const rings=Array.from({length:n},(_,i)=>{
+  const a=i*TAU/n+offset,dx=Math.sin(a),dz=Math.cos(a),q=(i%2?.79:1)*(.92+.12*G.hash(seed,i,31));
+  return {outer:V.add(center,[dx*r*q,-.025-.055*G.hash(seed,i,32),dz*r*q]),
+   inner:V.add(upper,[dx*r*.57*q,0,dz*r*.57*q]),outerN:V.unit([dx,.34,dz]),innerN:V.unit([dx,.85,dz])};
+ });
+ m.material=MATERIAL.leaf;
+ for(let i=0;i<n;i++){
+  const a=rings[i],b=rings[(i+1)%n],c=shade(col,.91+.16*G.hash(seed,i,33));
+  m.smoothTri(a.outer,a.inner,b.inner,c,a.outerN,a.innerN,b.innerN);
+  m.smoothTri(a.outer,b.inner,b.outer,c,a.outerN,b.innerN,b.outerN);
+  m.smoothTri(a.inner,top,b.inner,c,a.innerN,[0,1,0],b.innerN);
+  m.tri(bottom,a.outer,b.outer,shade(c,.77),[0,-1,0]);
+ }
+}
+/** Spruce-like crown: overlapping scalloped whorls taper towards a pointed tip.
+ * Branches and a few individual needle sprays interrupt the continuous silhouette. */
+function treeConifer(m,layout,bark,green){
+ const s=layout.seed;
+ for(let j=0;j<6;j++){
+  const f=.35+j*.115,r=.49*(1-j*.165),center=treeAxisPoint(layout,f);
+  const col=shade(green,.91+.055*j+.07*G.hash(s,j,63));
+  treeConiferTier(m,layout,f,r,s+j,col);
+  for(let i=0;i<4;i++){
+   const a=i*TAU/4+j*1.10+G.hash(s,i,j+19)*.36,dx=Math.sin(a),dz=Math.cos(a);
+   const from=treeAxisPoint(layout,f+.035),mid=V.add(center,[dx*r*.48,-.035,dz*r*.48]),tip=V.add(center,[dx*r*1.03,-.085,dz*r*1.03]);
+   m.material=MATERIAL.wood;treeTube(m,[from,mid,tip],[.024*(1-j*.10),.014,.004],bark,s+j*5+i,4);
+   if((i+j)%2===0)treeSpray(m,mid,tip,r*.19,s+i+j,shade(col,1.05));
+  }
+ }
+}
+/** Small irregular leaf masses grow at twig tips; individual pointed leaves break the silhouette. */
+function treeLeafClump(m,p,rx,ry,rz,seed,col){
+ m.material=MATERIAL.leaf;m.blob(...p,rx,ry,rz,col,8,4,seed);
+ for(let i=0;i<2;i++){
+  const a=i*TAU/2+G.hash(seed,i,36),dx=Math.sin(a),dz=Math.cos(a),q=V.add(p,[dx*rx*.68,ry*.12,dz*rz*.68]);
+  treeLeaf(m,q,V.add(q,[dx*rx*.45,ry*(.23+.30*G.hash(seed,i,37)),dz*rz*.45]),.024,shade(col,.95+.17*G.hash(seed,i,38)));
+ }
+}
+/** Forking broadleaf crown: overlapping foliage fills the centre, irregular
+ * lobes at staggered twig ends give a rounded silhouette with natural gaps. */
+function treeBroadleaf(m,layout,bark,green){
+ const s=layout.seed,h=layout.h;
+ treeLeafClump(m,treeAxisPoint(layout,.77),.275,.245,.255,s+61,shade(green,.92));
+ for(let i=0;i<5;i++){
+  const a=i*TAU/5+G.hash(s,i,3)*.65,r=.19+.055*G.hash(s,i,4),dx=Math.sin(a),dz=Math.cos(a),f=.61+.21*G.hash(s,i,5);
+  const from=treeAxisPoint(layout,.39+.16*G.hash(s,i,6)),mid=V.add(treeAxisPoint(layout,f-.10),[dx*r*.55,0,dz*r*.55]),tip=V.add(treeAxisPoint(layout,f),[dx*r,0,dz*r]);
+  m.material=MATERIAL.wood;treeTube(m,[from,mid,tip],[.042,.024,.009],bark,s+i,5);
+  for(const k of [-1,1]){
+   const twig=V.add(tip,[dx*.04-dz*.08*k,h*(k===1?.085:.022),dz*.04+dx*.08*k]);
+   m.material=MATERIAL.wood;treeTube(m,[tip,twig],[.009,.003],bark,s+i+k,4);
+   const col=shade(green,.88+.25*G.hash(s,i,k+22)),sz=.215+.032*G.hash(s,i,k+23);
+   treeLeafClump(m,V.add(twig,[0,.035,0]),sz,sz*(.80+.20*G.hash(s,i,k+24)),sz*.93,s+i*3+k,col);
+  }
+ }
+ const top=treeAxisPoint(layout,.96);
+ treeLeafClump(m,V.add(top,[0,.015,0]),.24,.23,.22,s,shade(green,1.12));
+}
+/** Arching pinnate palm fronds, supported by a curved rachis and paired leaflets. */
+function treePalm(m,layout,green){
+ const s=layout.seed,top=treeAxisPoint(layout,1);
+ for(let i=0;i<8;i++){
+  const a=i*TAU/8+G.hash(s,i,81)*.28,dx=Math.sin(a),dz=Math.cos(a),reach=.44+.08*G.hash(s,i,82);
+  const at=t=>V.add(top,[dx*reach*t,Math.sin(t*Math.PI)*.17-t*t*.28,dz*reach*t]);
+  const points=Array.from({length:6},(_,j)=>at(j/5));
+  m.material=MATERIAL.leaf;treeTube(m,points,[.017,.015,.013,.010,.007,.003],shade(green,.86),s+i,5);
+  for(let j=1;j<=6;j++){
+   const t=j/7,p=at(t),w=.115*Math.sin(t*Math.PI);
+   for(const k of [-1,1]){
+    const tip=V.add(p,[dx*.095-dz*w*k,-.045-.025*t,dz*.095+dx*w*k]);
+    treeLeaf(m,p,tip,.023*Math.sin(t*Math.PI)+.008,shade(green,.88+.20*G.hash(s,i,j+k+13)));
+   }
+  }
+ }
+}
+/** Native tree artwork uses the authoritative length and cut origin. Standing
+ * and detached meshes are identical above the cut; roots stay with the stump. */
+function nativeTree(m,x,z,b,seed,roots=true){
+ const layout=treeLayout(x,z,seed),bark=rgb(b==='desert'?'806649':'715038'),green=rgb(b==='jungle'?'47783f':b==='desert'?'748e43':'4b7138');
+ m.material=MATERIAL.wood;treeTube(m,layout.points,layout.radii,bark,layout.seed,10);
+ if(b==='desert')treePalm(m,layout,green);
+ else if(b==='forest'&&G.hash(x,z,81)<.55)treeConifer(m,layout,bark,green);
+ else treeBroadleaf(m,layout,bark,green);
+ if(roots)treeBase(m,layout,bark);else cutEnd(m,layout.base,[0,-1,0],layout.radii[0]);
+ m.material=0;
+}
 /** Rotate a tree or an axe around a horizontal hinge, including its lighting normals. */
 function appendTilted(out,source,pivot,dir,angle,destination=pivot){const [dx,dz]=dir,cs=Math.cos(angle),sn=Math.sin(angle);const tilt=v=>{const along=v[0]*dx+v[2]*dz,delta=along*(cs-1)+v[1]*sn;return [v[0]+dx*delta,v[1]*cs-along*sn,v[2]+dz*delta];};for(let i=0;i<source.a.length;i+=9){const pos=V.add(destination,tilt(V.sub(source.a.slice(i,i+3),pivot))),normal=tilt(source.a.slice(i+3,i+6));out.a.push(...pos,...normal,...source.a.slice(i+6,i+9));}for(const tag of source.tags)out.tags.push(tag);}
 /** Cut wood end grain, with concentric rings and a darker bark rim. */
-function cutEnd(m,p,axis,r){const normal=V.unit(axis),u=V.unit(V.cross(normal,Math.abs(normal[1])>.9?[1,0,0]:[0,1,0])),v=V.cross(normal,u),q=V.add(p,V.mul(normal,.004));m.material=6;for(let i=0;i<14;i++){const a=i*TAU/14,b=(i+1)*TAU/14;const pt=(r,t)=>V.add(q,V.add(V.mul(u,r*Math.cos(t)),V.mul(v,r*Math.sin(t))));m.tri(q,pt(r*.88,a),pt(r*.88,b),rgb('d4a36a'),normal);for(const radius of [.42,.71])m.quad(pt(r*radius,a),pt(r*radius,b),pt(r*(radius+.045),b),pt(r*(radius+.045),a),rgb('946337'),normal);}m.material=0;}
+/** End grain uses non-overlapping concentric bands rather than coplanar rings. */
+function cutEnd(m,p,axis,r){
+ const normal=V.unit(axis),u=V.unit(V.cross(normal,Math.abs(normal[1])>.9?[1,0,0]:[0,1,0])),v=V.cross(normal,u),q=V.add(p,V.mul(normal,.004));
+ const bands=[0,.30,.34,.62,.66,.89,1],colors=['d5a871','aa7947','e0b782','a36d3d','d1a069','68452d'];
+ m.material=MATERIAL.cloth;
+ for(let i=0;i<12;i++){
+  const a=i*TAU/12,b=(i+1)*TAU/12,pt=(f,t)=>V.add(q,V.add(V.mul(u,r*f*Math.cos(t)),V.mul(v,r*f*Math.sin(t))));
+  for(let j=0;j<colors.length;j++){
+   const c=rgb(colors[j]),lo=bands[j],hi=bands[j+1];
+   if(j===0)m.tri(q,pt(hi,a),pt(hi,b),c,normal);
+   else m.quad(pt(lo,a),pt(hi,a),pt(hi,b),pt(lo,b),c,normal);
+  }
+ }
+ m.material=0;
+}
 /** A detached log with visible end grain on both ends. */
 function cutLog(m,a,b,r=.105){m.material=4;m.rod(a,b,r,r*.91,rgb('69462e'),12);const axis=V.unit(V.sub(b,a));cutEnd(m,a,V.mul(axis,-1),r);cutEnd(m,b,axis,r*.91);m.material=0;}
 /** A cut stump stays in the world until regrowth or construction. */
-function nativeStump(m,x,z){const y=height(x,z);m.material=4;m.rod([x,y-.025,z],[x,y+.17,z],.145,.112,rgb('69462e'),12);cutEnd(m,[x,y+.17,z],[0,1,0],.112);m.material=0;}
+function nativeStump(m,x,z){const layout=treeLayout(x,z,x+z),bark=rgb(G.biome(x,z)==='desert'?'806649':'715038');treeBase(m,layout,bark);cutEnd(m,layout.base,[0,1,0],layout.radii[0]);}
 /** Transform the entire tree and lighting normals to the authoritative rigid-body pose. */
-function nativeFallingTree(m,x,z,n){const source=new NativeMesh();nativeTree(source,x,z,G.biome(x,z),x+z,false);const pose=G.treePose(x,z,n);appendTilted(m,source,[x,height(x,z),z],pose.dir,pose.angle,pose.base);}
+function nativeFallingTree(m,x,z,n){const source=new NativeMesh();nativeTree(source,x,z,G.biome(x,z),x+z,false);const pose=G.treePose(x,z,n);appendTilted(m,source,treeLayout(x,z,x+z).base,pose.dir,pose.angle,pose.base);}
 /** Return a point on the physically settled trunk's axis. */
 function trunkPoint(pose,d){return V.add(pose.base,V.mul(pose.axis,d));}
 /** Show each material as a distinct physical object or bundle beside the stump. */
 function nativeTreeLoot(m,x,z,n){const loot=n.loot||{},[dx,dz]=n.dir||[1,0],[bx,bz]=G.treeLootOrigin(x,z,n),side=[-dz,dx],base=(u,v)=>[bx+dx*u+side[0]*v,bz+dz*u+side[1]*v];const at=(u,v,h)=>{const [xx,zz]=base(u,v);return [xx,height(xx,zz)+h,zz];};for(let i=0;i<(loot.wood||0);i++){const u=.24+i*.61;cutLog(m,at(u,-.54,.12),at(u+.52,-.54,.12),.11);}for(let i=0;i<(loot.bark||0);i++){const p=at(.29+i*.11,.48,.055);m.material=4;m.box(...p,.19,.035,.075,rgb('50341e'),i*.6);m.box(p[0],p[1]+.022,p[2],.145,.014,.059,rgb('a87742'),i*.6);}for(let i=0;i<(loot.stick||0);i++){const u=.70+(i%3)*.10,v=.46+Math.floor(i/3)*.095;m.material=4;m.rod(at(u,v,.045),at(u+.28,v+.08*Math.sin(i),.065),.018,.012,rgb('a67c4e'),5);}for(let i=0;i<(loot.leaf||0);i++){const u=1.22+(i%3)*.10,v=.47+Math.floor(i/3)*.09,p=at(u,v,.035);m.material=3;m.blob(...p,.075,.035,.055,rgb(i%2?'758343':'526b35'),6,3,i);}m.material=0;}
 /** Render static stages; falling geometry is appended to the per-frame mesh. */
-function nativeForestryCell(m,x,z,c){const n=c.node,stage=G.treeStage(n);if(stage==='standing'){nativeTree(m,x,z,G.biome(x,z),x+z);if(n.amount<G.TREE.hits){const y=height(x,z);m.material=6;m.box(x,y+.22,z+.102,.12,.038+(G.TREE.hits-n.amount)*.04,.027,rgb('d8ac71'));m.material=0;}return;}if(stage==='stump'&&(c.structure||c.floor||c.roof))return;nativeStump(m,x,z);if(stage==='fallen'){if(n.amount===G.TREE.cuts)nativeFallingTree(m,x,z,n);else{const pose=G.treePose(x,z,n),length=G.treeLength(x,z)*n.amount/G.TREE.cuts;cutLog(m,trunkPoint(pose,.2),trunkPoint(pose,Math.max(.35,length)),.105);}}if(stage==='fallen'||stage==='debris')nativeTreeLoot(m,x,z,n);}
+function nativeForestryCell(m,x,z,c){const n=c.node,stage=G.treeStage(n);if(stage==='standing'){nativeTree(m,x,z,G.biome(x,z),x+z);if(n.amount<G.TREE.hits){m.material=6;m.box(x,G.treePose(x,z,n).base[1],z+.102,.12,.038+(G.TREE.hits-n.amount)*.04,.027,rgb('d8ac71'));m.material=0;}return;}if(stage==='stump'&&(c.structure||c.floor||c.roof))return;nativeStump(m,x,z);if(stage==='fallen'){if(n.amount===G.TREE.cuts)nativeFallingTree(m,x,z,n);else{const pose=G.treePose(x,z,n),length=G.treeLength(x,z)*n.amount/G.TREE.cuts;cutLog(m,trunkPoint(pose,.2),trunkPoint(pose,Math.max(.35,length)),.105);}}if(stage==='fallen'||stage==='debris')nativeTreeLoot(m,x,z,n);}
 /** Add a cell's visible geometry; resource amounts and crop stages remain authoritative. */
 function nativeCell(m,x,z,c){if(c.node){if(c.node.type==='tree')nativeForestryCell(m,x,z,c);else resource(m,x,z,c);}if(c.structure||c.floor||c.roof||c.dug)structure(m,x,z,c);if(c.crop)crops(m,x,z,c.crop);}
 /** Identify only visual changes, quantizing plant growth to avoid per-frame mesh rebuilds. */
