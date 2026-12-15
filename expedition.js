@@ -26,6 +26,26 @@ const camps=[
 ];
 /** Keep the far basin isolated until a portal is opened. */
 function valley(x,y){return x>=31&&y<=5;}
+/** Keep caves, the portal and starter supplies reachable within their original regions. */
+function layout(G,s){
+ if(!s.seed)return camps;
+ const used=new Set(['17,13','33,3']),sites=[];
+ for(const [type,x,y,page] of camps){
+  if(type==='return'){sites.push([type,x,y]);continue;}
+  const near=Math.hypot(x-17,y-13)<=3;
+  const candidates=[];
+  for(let i=0;i<G.W;i++)for(let j=0;j<G.H;j++){
+   if(used.has(G.key(i,j))||G.water(i,j)||G.cell(s,i,j).encounter)continue;
+   if(valley(i,j)!==valley(x,y)||G.biome(i,j)!==G.biome(x,y))continue;
+   const d=Math.hypot(i-17,j-13);
+   if(near?d>2.5:d<3.5)continue;
+   candidates.push([i,j]);
+  }
+  const [i,j]=candidates[Math.floor(G.hash(x,y,s.seed)*candidates.length)];
+  used.add(G.key(i,j));sites.push([type,i,j,page]);
+ }
+ return sites;
+}
 /** Convert a fresh procedural map into an uninhabited wilderness. */
 function create(G,s){
  s.expedition={pages:[],stage:0,gate:null,sites:[],visits:[]};
@@ -34,13 +54,20 @@ function create(G,s){
  for(const [key,c] of Object.entries(s.cells)){
   if(c.structure||c.floor||c.roof)delete s.cells[key];
  }
- for(const [type,x,y,page] of camps){
+ for(const [type,x,y,page] of layout(G,s)){
   const key=G.key(x,y);
   s.cells[key]={site:{type,page,ready:0}};
   s.expedition.sites.push(key);
  }
  for(let x=31;x<G.W;x++)for(let y=0;y<=5;y++){
   if(!G.cell(s,x,y).site)delete s.cells[G.key(x,y)];
+ }
+ // A deposit can be surrounded by solid trees. Open a trail only for isolated sites.
+ if(s.seed)for(const key of s.expedition.sites){
+  const [x,y]=key.split(',').map(Number);
+  if(valley(x,y)||G.pathfind(s,G.START,x,y))continue;
+  const trail=G.pathfind({expedition:s.expedition,cells:{}},G.START,x,y);
+  for(const p of trail)delete G.cell(s,p.x,p.y).node;
  }
  G.log(s,'Na polanie leżą gałęzie i otoczaki. Wybierz zakładkę Wyprawa.');
  return s;

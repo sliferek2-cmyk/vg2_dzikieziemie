@@ -245,3 +245,9 @@ Wybrany element jest rysowany tą samą funkcją co gotowa konstrukcja. Walidacj
 
 ## Płynność 0.11.3
 Warstwa wizualna przechowuje stałe elementy świata w oddzielnych fragmentach mapy. Odległe obiekty używają uproszczonej geometrii. Ścinanie zachowuje fizyczną oś i pozycję pnia. Obniżenie jakości rysowania nie skraca zasięgu widzenia symulacji ani nie zmienia sterowania i kosztów budowy.
+
+0.12.0 • Światy, admin i grafika
+
+- Nowa gra w menu lub w Esc → Zapisy gry losuje rozmieszczenie drzew, skał, złóż, jaskiń, roślin i zwierząt. Granice biomów, obóz startowy i punkt powrotu pozostają stałe. Numer świata jest widoczny przy zapisie. Przed zmianą gra kopiuje bieżącą wyprawę do pierwszego wolnego miejsca 01–03. Gdy wszystkie są zajęte, najpierw zwolnij jedno miejsce.
+- Admin → Włącz admina w solo zachowuje postać i świat. Plecak i narzędzia testowe są tymczasowe. Budowa, postępy, przeniesione przedmioty i zmiany w świecie pozostają w zapisie. W panelu Admin ustaw godzinę, tempo doby (pauza, ×1, ×10, ×60) oraz pogodę. Zatwierdź przyciskiem Zastosuj czas i pogodę. Zmiana godziny nie przewija symulacji. Blokada pogody i tempo wygasają po wyłączeniu admina lub wczytaniu świata. Starsze zapisy Admin/Test otwiera Postać i zapisy → Osobna piaskownica.
+- Esc → Grafika → Zastosuj zmiany przełącza renderer bez ponownego wchodzenia do świata. Głusza · Wysoka używa cieni 2048 i podwyższonej rozdzielczości do 8,3 mln pikseli. Obciąża GPU mocniej od Auto. Lekka wyłącza dynamiczne cienie i ogranicza szerokość obrazu do 720 pikseli.

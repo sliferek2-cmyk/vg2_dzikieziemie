@@ -33,9 +33,9 @@ const Nature=(()=>{
   const out=[],cx=Math.round(a.x),cz=Math.round(a.y);
   for(let z=cz-7;z<=cz+7;z++)for(let x=cx-7;x<=cx+7;x++){
    if((x-a.x)**2+(z-a.y)**2>49||!clear(g,s,x,z))continue;
-   const seed=g.hash(x,z,173),biome=g.biome(x,z);
+   const seed=g.hash(x,z,173+(s.seed||0)),biome=g.biome(x,z);
    const flower=seed<.32;
-   const animal=(g.hash(x,z,87)<.045||x===15&&z===10)&&clear(g,s,x+1,z)&&g.biome(x+1,z)===biome;
+   const animal=(g.hash(x,z,87+(s.seed||0))<.045||!s.seed&&x===15&&z===10)&&clear(g,s,x+1,z)&&g.biome(x+1,z)===biome;
    if(flower||animal)out.push({x,z,seed,biome,flower,animal});
   }
   return out;
@@ -132,7 +132,7 @@ const Nature=(()=>{
  /** Reuse one plant buffer until the nearby patch selection changes. */
  function plants(s,a,previous){
   const list=patches(G,s,{x:Math.round(a.x),y:Math.round(a.y)}).filter(p=>p.flower);
-  const key=list.map(p=>p.x+','+p.z).join('|');
+  const key=(s.seed||0)+":"+list.map(p=>p.x+','+p.z).join('|');
   if(previous?.key===key)return previous;
   const m=new NativeMesh();m.material=8;
   for(const p of list)flora(m,p.x-.27,p.z+.27,p.biome,p.seed);

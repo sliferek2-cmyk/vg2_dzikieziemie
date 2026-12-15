@@ -84,6 +84,7 @@ get('closeMods').onclick=()=>get('modsDialog').close();
 get('refreshMods').onclick=()=>refreshMods('refresh');
 setInterval(()=>{if(get('modsDialog').open)refreshMods();},1200);
 Field.init();
+get('newGame').onclick=()=>{Field.open('save');Field.newGame();};
 get('library').onclick=()=>Field.open('save');
 get('optionsBtn').onclick=()=>Field.open('general');
 get('bugBtn').onclick=()=>Field.open('bug');

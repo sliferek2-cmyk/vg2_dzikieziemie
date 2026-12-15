@@ -307,11 +307,13 @@ function removeGroup(scene,group){
 }
 /** Three.js presentation layer. Physics and picking use the simulation's coordinate system. */
 class Wilderness{
- constructor(canvas,gl){
+ constructor(canvas,gl,quality="auto"){
   Object.assign(this,{canvas,gl,backend:'Głusza · Three.js r'+T.REVISION,yaw:0,pitch:.12,firstPitch:-.18,cameraMode:'first',distance:3.65,dirty:true,lastScene:-999});
   const r=this.renderer=new T.WebGLRenderer({canvas,context:gl,antialias:true});
   const ext=gl.getExtension('WEBGL_debug_renderer_info');
-  this.lite=new URLSearchParams(location.search).has('lite')||!!(ext&&/swiftshader|llvmpipe/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)));
+  this.lite=quality==='lite'||quality==='auto'&&!!(ext&&/swiftshader|llvmpipe/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)));
+  this.high=quality==='high';
+  this.backend+=this.lite?' · Lekka':this.high?' · Wysoka':' · Standard';
   lowPower=this.lite;
   r.shadowMap.enabled=!this.lite;r.shadowMap.type=T.PCFShadowMap;
   const scene=this.scene=new T.Scene();
@@ -321,7 +323,7 @@ class Wilderness{
   this.lens=new T.PerspectiveCamera(70,1,.04,130);
   this.sun=new T.DirectionalLight(0xffdbac,2.6);
   this.sun.castShadow=true;
-  this.sun.shadow.mapSize.set(1536,1536);
+  this.sun.shadow.mapSize.setScalar(this.high?2048:1536);
   Object.assign(this.sun.shadow.camera,{left:-10,right:10,bottom:-10,top:10,near:.1,far:48});
   this.sun.shadow.normalBias=.018;this.sun.shadow.bias=-.0002;
   this.ambient=new T.HemisphereLight(0xfff1d8,0x8294aa,1.45);
@@ -421,7 +423,7 @@ class Wilderness{
  draw(s,id,tool,heading,t,target){
   const start=performance.now(),a=s.players[id],r=this.renderer,w=this.canvas.clientWidth,h=this.canvas.clientHeight;
   if(!a||!w||!h)return;
-  const scale=this.lite?Math.min(1,720/w):Math.min(1,Math.sqrt(2560*1440/(w*h)));
+  const scale=this.lite?Math.min(1,720/w):Math.min(this.high?Math.max(1.25,devicePixelRatio):1,Math.sqrt((this.high?3840*2160:2560*1440)/(w*h)));
   if(this.canvas.width!==Math.floor(w*scale)||this.canvas.height!==Math.floor(h*scale))r.setSize(w*scale,h*scale,false);
   const cam=this.camera(a),lens=this.lens;
   lens.aspect=w/h;lens.fov=360/Math.PI*Math.atan(1/cam.lens[1]);lens.updateProjectionMatrix();

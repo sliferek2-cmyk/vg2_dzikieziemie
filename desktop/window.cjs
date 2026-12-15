@@ -32,7 +32,7 @@ async function play(mode,ip,quality){
   const query={};
   if(host)query.online='1';
   if(mode==='host')query.address=addresses().join('  ·  ');
-  if(['lite','cpu','native'].includes(quality))query[quality]='1';
+  if(['lite','cpu','native','high'].includes(quality))query[quality]='1';
   await win.loadFile(path.join(__dirname,'game.html'),{query});
  }catch(e){
   stopHost();return e.code==='EADDRINUSE'?'Port 8080 jest zajęty. Zamknij drugi serwer.':'Nie udało się uruchomić gry.';

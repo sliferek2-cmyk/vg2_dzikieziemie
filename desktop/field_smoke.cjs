@@ -53,7 +53,7 @@ app.on('browser-window-created',(_,win)=>{
    }else if(page===3){
     assert.equal(await run("get('quality').value"),'cpu');
     await run("get('library').click();document.querySelectorAll('#field article')[2].querySelector('button').click();true");
-   }else{
+   }else if(page===4){
     await wait("typeof joined!=='undefined'&&joined&&frameCount>0");
     assert.equal(await run('me().pack.wood'),37);
     assert.equal(await run("Field.key({key:'s'})"),'w');
@@ -63,7 +63,14 @@ app.on('browser-window-created',(_,win)=>{
     assert.ok(await run("!localStorage.getItem(SAVE+'.1') && G.admin(state,me())"));
     await run("document.querySelectorAll('#field article')[1].querySelector('button').click();true");
     assert.ok(await run("JSON.parse(localStorage.getItem(ADMIN_SAVE+'.1')).adminSandbox && !localStorage.getItem(SAVE+'.1')"));
-    console.log('PASS settings, remap, report, pause, slot and launcher restore');app.exit(0);
+    console.log('PASS settings, remap, report, pause, slot and launcher restore');
+    await run("document.querySelector('#field').close();Field.home();true");
+   }else if(page===5){
+    await run("get('newGame').click();document.querySelector('#field section .gold').click();true");
+   }else{
+    await wait("typeof joined!=='undefined'&&joined&&state.seed>0");
+    assert.ok(await run("!G.admin(state,me())&&me().pack.wood===0&&JSON.parse(localStorage.getItem(SAVE+'.1')).players.local.pack.wood===37"));
+    console.log('PASS New game preserves previous solo world');app.exit(0);
    }
   }catch(e){console.error(e);app.exit(1);}
  });
