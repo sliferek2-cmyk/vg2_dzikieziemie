@@ -1,0 +1,269 @@
+# Verify the combined stable release and prepare its downloadable assets.
+name: Integrated stable 0.11.0 verification
+on:
+  push:
+    branches:
+      - chatgpt/integracja-0110
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build stable HTML and manifest
+        run: |
+          node build.js
+          cmp Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
+          sha256sum Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
+          node -e "const fs=require('node:fs'),cp=require('node:child_process'),crypto=require('node:crypto'); for(const m of require('./desktop/mods.json').mods){const bytes=cp.execFileSync('git',['show',m.commit+':Dzikie_Ziemie_Native.html'],{maxBuffer:33554432}); if(crypto.createHash('sha256').update(bytes).digest('hex')!==m.sha256)throw Error('MOD hash mismatch'); console.log('Verified pinned MOD:',m.id,m.commit)}"
+      - name: Run real Node unit, LAN, updater and MOD tests
+        run: node --test *.test.js
+      - name: Verify the regenerated Windows starter archive
+        run: |
+          python desktop/starter.py
+          python desktop/starter_test.py
+      - name: Record exact candidate checksums
+        run: sha256sum Dzikie_Ziemie.html Dzikie_Ziemie_Native.html desktop/update.json desktop/Dzikie-Ziemie-Start.zip > release-checksums.sha256
+      - name: Save candidate bytes for every regression job
+        uses: actions/upload-artifact@v4
+        with:
+          name: tested-integrated-0110
+          path: |
+            Dzikie_Ziemie.html
+            Dzikie_Ziemie_Native.html
+            desktop/update.json
+            desktop/Dzikie-Ziemie-Start.zip
+            release-checksums.sha256
+          if-no-files-found: error
+  browser-regression:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-integrated-0110
+      - name: Verify the exact candidate bytes
+        run: sha256sum -c release-checksums.sha256
+      - name: Install Chromium
+        run: |
+          python -m pip install playwright pillow
+          python -m playwright install --with-deps chromium
+          if [ ! -x /usr/bin/chromium ]; then
+            sudo ln -s "$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" /usr/bin/chromium
+          fi
+      - name: Real mouse and WASD regression on all renderers
+        run: python manual_control_browser_test.py
+      - name: Verify the imported CC0 models and physical tree transforms
+        run: python tree_models_browser_test.py
+      - name: Run all ten browser regression scenarios
+        run: |
+          status=0
+          for script in admin_panel_browser_test.py admin_mode_browser_test.py craft_survival_browser_test.py survival_hud_browser_test.py processing_browser_test.py expedition_browser_test.py browser_test.py forestry_browser_test.py camera_mining_browser_test.py survival_browser_test.py; do
+            echo "::group::$script"
+            python "$script" || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
+      - name: Admin real mouse and grid placement on both WebGL renderers
+        run: |
+          python admin_mode_browser_test.py native
+          python admin_mode_browser_test.py lite
+      - name: Confirm the browser suite tested unchanged candidate files
+        run: sha256sum -c release-checksums.sha256
+  desktop-regression:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-integrated-0110
+      - name: Verify the exact candidate bytes
+        run: sha256sum -c release-checksums.sha256
+      - name: Install Chromium and Electron
+        run: |
+          python -m pip install playwright pillow
+          python -m playwright install --with-deps chromium
+          if [ ! -x /usr/bin/chromium ]; then
+            sudo ln -s "$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" /usr/bin/chromium
+          fi
+          command -v xvfb-run || sudo apt-get install -y xvfb
+          npm install --prefix "$RUNNER_TEMP/electron" electron@45.7.0 --no-audit --no-fund
+      - name: Stage actual earlier releases including Admin 0.10.3 and candidate
+        run: |
+          mkdir -p "$RUNNER_TEMP/old-source"
+          git archive 735c6fd75c76274f4809edea830e401d32229534 | tar -x -C "$RUNNER_TEMP/old-source"
+          python "$RUNNER_TEMP/old-source/desktop/pack.py" --stage "$RUNNER_TEMP/old-app"
+          mkdir -p "$RUNNER_TEMP/current-source"
+          git archive 4b751a600b6ff6bfc5e507dab60d9b901a83a0f2 | tar -x -C "$RUNNER_TEMP/current-source"
+          python "$RUNNER_TEMP/current-source/desktop/pack.py" --stage "$RUNNER_TEMP/current-app"
+          mkdir -p "$RUNNER_TEMP/hud-source"
+          git archive d33cdc1366a7e78559f2fba6d9da1fd0ea13bfdc | tar -x -C "$RUNNER_TEMP/hud-source"
+          python "$RUNNER_TEMP/hud-source/desktop/pack.py" --stage "$RUNNER_TEMP/hud-app"
+          mkdir -p "$RUNNER_TEMP/craft-source"
+          git archive 380c3db92ede86b69a35d42e5a38f569ed017b33 | tar -x -C "$RUNNER_TEMP/craft-source"
+          python "$RUNNER_TEMP/craft-source/desktop/pack.py" --stage "$RUNNER_TEMP/craft-app"
+          mkdir -p "$RUNNER_TEMP/admin-source"
+          git archive 860048a0a99b822583002f76d79b1ae5354a36e4 | tar -x -C "$RUNNER_TEMP/admin-source"
+          python "$RUNNER_TEMP/admin-source/desktop/pack.py" --stage "$RUNNER_TEMP/admin-app"
+          mkdir -p "$RUNNER_TEMP/admin-fixed-source"
+          git archive 821e48a14e881d1f1a7896f4144712a124fe225f | tar -x -C "$RUNNER_TEMP/admin-fixed-source"
+          python "$RUNNER_TEMP/admin-fixed-source/desktop/pack.py" --stage "$RUNNER_TEMP/admin-fixed-app"
+          mkdir -p "$RUNNER_TEMP/wasd-source"
+          git archive 4ac16042af9b4cb9626ffb5e06655ab570a92702 | tar -x -C "$RUNNER_TEMP/wasd-source"
+          python "$RUNNER_TEMP/wasd-source/desktop/pack.py" --stage "$RUNNER_TEMP/wasd-app"
+          python desktop/pack.py --stage "$RUNNER_TEMP/new-app"
+      - name: Verify Electron solo and LAN host
+        run: |
+          xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/smoke.cjs "$RUNNER_TEMP/new-app"
+      - name: Verify update from existing 0.9.1, MOD lifecycle and rollback
+        run: |
+          for phase in install updated restored; do
+            xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/release_smoke.cjs "$RUNNER_TEMP/old-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-release" "$phase"
+          done
+      - name: Verify update from existing 0.10.0 and rollback
+        run: |
+          for phase in install updated restored; do
+            xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/release_smoke.cjs "$RUNNER_TEMP/current-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-current-release" "$phase"
+          done
+      - name: Verify update from published 0.10.1 and rollback
+        run: |
+          for phase in install updated restored; do
+            xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/release_smoke.cjs "$RUNNER_TEMP/hud-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-hud-release" "$phase"
+          done
+      - name: Verify update from published crafting 0.10.2 and rollback
+        run: |
+          for phase in install updated restored; do
+            xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/release_smoke.cjs "$RUNNER_TEMP/craft-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-craft-release" "$phase"
+          done
+      - name: Verify update from published Admin 0.10.3 and rollback
+        run: |
+          for phase in install updated restored; do
+            xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/release_smoke.cjs "$RUNNER_TEMP/admin-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-admin-release" "$phase"
+          done
+      - name: Verify update from current 0.10.4 and rollback
+        run: |
+          for phase in install updated restored; do
+            xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/release_smoke.cjs "$RUNNER_TEMP/admin-fixed-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-admin-fixed-release" "$phase"
+          done
+      - name: Verify update from published 0.10.6 and rollback
+        run: |
+          for phase in install updated restored; do
+            xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/release_smoke.cjs "$RUNNER_TEMP/wasd-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-wasd-release" "$phase"
+          done
+      - name: Verify actual pause menu, settings, report and separate save slots
+        run: |
+          mkdir -p "$RUNNER_TEMP/field-shots"
+          DZ_SHOTS="$RUNNER_TEMP/field-shots" xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/field_smoke.cjs "$RUNNER_TEMP/new-app"
+      - name: Verify pinned crafting MOD and stable crafting retain independent saves
+        run: |
+          git show 4c7bbfa5cfcec7ae0663f70a3ecb2cfc9709f2a4:Dzikie_Ziemie_Native.html > "$RUNNER_TEMP/craft-snapshot.html"
+          xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/craft_mod_smoke.cjs "$RUNNER_TEMP/new-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-craft-promoted" "$RUNNER_TEMP/craft-snapshot.html"
+      - name: Verify pinned HUD MOD lifecycle remains isolated after promotion
+        run: |
+          git show 334eb8bae466f919c2525b2d3f24d1373e5c7d2e:Dzikie_Ziemie_Native.html > "$RUNNER_TEMP/hud-snapshot.html"
+          xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/hud_mod_smoke.cjs "$RUNNER_TEMP/new-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-hud-promoted" "$RUNNER_TEMP/hud-snapshot.html"
+      - name: Confirm the desktop suite tested unchanged candidate files
+        run: sha256sum -c release-checksums.sha256
+      - name: Save actual menu and report screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integrated-0110-interface
+          path: ${{ runner.temp }}/field-shots/*.png
+          if-no-files-found: warn
+  publish-build:
+    needs: [build, browser-regression, desktop-regression]
+    # One-time owner authorization: this exact candidate, not any future branch changes.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/chatgpt/integracja-0110'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-integrated-0110
+      - name: Verify the exact candidate bytes
+        run: sha256sum -c release-checksums.sha256
+      - name: Verify approved scope and release identity before changing either branch
+        env:
+          EXPECTED_BASE: 4ac16042af9b4cb9626ffb5e06655ab570a92702
+          EXPECTED_PARENT: 4ac16042af9b4cb9626ffb5e06655ab570a92702
+          EXPECTED_UI: 3f880788b8a6c7e6d3c09e8302ab5ba1d63509bf
+          TESTED_SOURCE: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TESTED_SOURCE"
+          test "$(git rev-parse HEAD^)" = "$EXPECTED_PARENT"
+          test "$(git rev-parse HEAD^2)" = "$EXPECTED_UI"
+          git merge-base --is-ancestor "$EXPECTED_BASE" HEAD
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$EXPECTED_BASE"
+          test "$(git ls-remote origin refs/heads/chatgpt/integracja-0110 | cut -f1)" = "$TESTED_SOURCE"
+          git diff --exit-code "$EXPECTED_BASE" -- desktop/mods.json engine.js tree_models.js vendor/tree-pine.js vendor/tree-broadleaf.js vendor/tree-palm.js glusza.js native_renderer.js
+          cmp Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
+          sha256sum -c release-checksums.sha256
+          node -e "const fs=require('node:fs'),crypto=require('node:crypto'),m=JSON.parse(fs.readFileSync('desktop/update.json')),p=JSON.parse(fs.readFileSync('desktop/package.json'));if(m.version!=='0.11.0'||p.version!==m.version)throw Error('wrong release version');for(const [f,h] of Object.entries(m.files)){if(crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex')!==h)throw Error('manifest mismatch '+f)};console.log('PASS manifest version and all file digests',m.version,Object.keys(m.files).length)"
+          git add Dzikie_Ziemie.html Dzikie_Ziemie_Native.html desktop/update.json desktop/Dzikie-Ziemie-Start.zip
+          git diff --cached --name-only
+          git diff --exit-code
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --cached --quiet; then
+            git commit -m "build: verified stable 0.11.0 application assets [skip ci]"
+          fi
+          release="$(git rev-parse HEAD)"
+          git diff --exit-code "$EXPECTED_BASE" -- desktop/mods.json
+          git diff --name-only "$TESTED_SOURCE" "$release" | while read -r f; do
+            case "$f" in Dzikie_Ziemie.html|Dzikie_Ziemie_Native.html|desktop/update.json|desktop/Dzikie-Ziemie-Start.zip) ;; *) echo "Unexpected release file: $f"; exit 1 ;; esac
+          done
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$EXPECTED_BASE"
+          test "$(git ls-remote origin refs/heads/chatgpt/integracja-0110 | cut -f1)" = "$TESTED_SOURCE"
+          git push origin "$release:refs/heads/chatgpt/manualne-czynnosci-wasd"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$EXPECTED_BASE"
+          test "$(git ls-remote origin refs/heads/chatgpt/manualne-czynnosci-wasd | cut -f1)" = "$release"
+          git push origin "$release:refs/heads/main"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$release"
+          echo "PUBLISHED STABLE 0.11.0 $release"

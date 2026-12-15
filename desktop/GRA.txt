@@ -47,6 +47,11 @@ Panel zasobów ma osobne przewijanie; pełny ekwipunek Admina nie zasłania budo
 Przy wyborze budynku kamera przygotowuje widok TPP także wtedy, gdy już w nim jesteś.
 Siatka uwzględnia dostępność drogi do pola.
 
-Aktualizacje 0.10.6 (kandydat)
+Aktualizacje 0.10.6
 Nowe modele CC0 drzew, krzewów i kamieni, panel Admin 0.10.4.
 WASD lub strzałki poruszają postacią. LPM używa narzędzia lub wykonuje czynność w zasięgu; F to interakcja. Kliknięcie ziemi nie przesuwa bohatera. Podejdź do celu klawiszami.
+
+Aktualizacje 0.11.0
+Menu Esc zatrzymuje grę solo (LAN nadal działa). 0 wybiera wolne ręce.
+Ustawienia grafiki, dźwięku i sterowania; trzy ręczne zapisy dla każdego trybu solo.
+Raporty błędów TXT pozostają w Dokumenty/Dzikie Ziemie/raport błędów.

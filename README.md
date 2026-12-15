@@ -1,6 +1,6 @@
 # Dzikie Ziemie • Głusza i zapomniane przejście
 
-## Aktualizacje z GitHuba • 0.10.6
+## Aktualizacje z GitHuba • 0.11.0
 
 **Jeżeli masz już 0.9**, zamknij grę i rozpakuj nowy ZIP do tego samego katalogu nadrzędnego. Połącz foldery Dzikie-Ziemie i zezwól na zastąpienie plików gry. Folder `resources` ma leżeć obok dotychczasowego `DzikieZiemie.exe`. Uruchom ten EXE. Nie musisz drugi raz pobierać Electron. W menu pojawi się panel GitHub z numerem wersji i identyfikatorem kompilacji.
 
@@ -112,7 +112,7 @@ Przed wejściem do świata ustaw imię, twarz, odcień skóry, fryzurę, kolor w
 ## Leśnictwo (wprowadzone w 0.5)
 - Wybierz siekierę (1), uderz drzewo trzy razy (odstęp co najmniej 0,48 s). Pień upada fizycznie od wersji 0.6, w kierunku wyznaczanym na podstawie pozycji drwala i dostępnego terenu.
 - Następnie rozrąb powalone drzewo trzema cięciami. Na ziemi pojawiają się modele kłód, kory, patyków i liści. Możesz zbierać odcięte części w trakcie rozrąbywania lub po zakończeniu.
-- Wybierz wolne ręce (0 lub Esc), kliknij materiały albo naciśnij F. Jedno w pełni rozrąbane drzewo daje 3 kłody, 3 kory, 6 patyków, 9 liści. Pniak pozostaje do odrostu (100 sekund symulacji demonstracyjnej). Ilości i czasy są do balansu.
+- Wybierz wolne ręce (0), kliknij materiały albo naciśnij F. Jedno w pełni rozrąbane drzewo daje 3 kłody, 3 kory, 6 patyków, 9 liści. Pniak pozostaje do odrostu (100 sekund symulacji demonstracyjnej). Ilości i czasy są do balansu.
 - Drwale NPC przechodzą przez te same etapy. Surowce są przewożone do magazynu osady; po podniesieniu z ziemi nie można ich podnieść ponownie.
 - Zakładka Leśnictwo pokazuje zasoby oraz aktualne stany drzew. Stan drzewa, kierunek upadku, postęp i materiały są częścią autorytatywnej symulacji LAN.
 - Pień nie zadaje obrażeń i nie niszczy budynków. Cztery typy materiałów są oddzielnie widoczne i liczone, ale odbierane wspólnie z danego drzewa. W tej wersji nie mają jeszcze nowych receptur (poza kłodami, używanymi w dotychczasowych recepturach drewna).
@@ -126,7 +126,7 @@ Przed wejściem do świata ustaw imię, twarz, odcień skóry, fryzurę, kolor w
 
 **HUD survivalowy (0.10.1):** świat zajmuje całe okno; panel jest zamknięty domyślnie. Tab lub I — plecak, J — wyprawa, B — budowa, O — osada, U — uprawy, K — postać, L — las. Ponowne naciśnięcie skrótu lub Esc zamyka panel; wybór narzędzia lub elementu budowlanego wraca do gry. Podczas otwartego panelu nie są wysyłane nowe klawiaturowe komendy ruchu, lecz świat i kolejki produkcji działają dalej. W FPP pozostaje mały celownik; zniknęła przestrzenna ramka terenu. Kontekstowe opisy pojawiają się przy istotnych celach i w trybach pracy. Nieposiadane narzędzia to puste miejsca hotbara. Pełne instrukcje i wybór kamery są w menu Pomoc / Panel, C nadal przełącza kamery.
 
-C — zmiana kamery; WASD / strzałki — ruch; PPM + przeciągnięcie — obrót kamery; rolka — zoom w widoku z przodu lub zza pleców; LPM — czynność w zasięgu, bez automatycznego chodzenia. F — interakcja w zasięgu. R — obrót elementu budowlanego. 1–6 — siekiera, kilof, łopata, motyka, grabie, wiadro. 0 — wolne ręce; Esc zamyka panel, a w świecie wybiera wolne ręce.
+C — zmiana kamery; WASD / strzałki — ruch; PPM + przeciągnięcie — obrót kamery; rolka — zoom w widoku z przodu lub zza pleców; LPM — czynność w zasięgu, bez automatycznego chodzenia. F — interakcja w zasięgu. R — obrót elementu budowlanego. 1–6 — siekiera, kilof, łopata, motyka, grabie, wiadro. 0 — wolne ręce; Esc zamyka panel, a w świecie otwiera menu (pauza solo).
 
 Motyką przygotuj grunt, grabiami popraw glebę, posadź nasiona z zakładki Uprawy, napełnij wiadro przy studni i podlewaj. W zakładkach Osada i Budowa zmienisz priorytety NPC i postawisz elementy budowlane. Zapis offline jest przechowywany w localStorage, jeżeli przeglądarka go zezwala. Wersja 0.6 zachowuje klucz zapisu 0.4 i migruje strukturę stanu drzewa oraz dodatkowe typy zapasów. Zapisy starsze niż 0.4 nie są importowane automatycznie.
 
@@ -199,3 +199,17 @@ W rendererze Głusza zamiast proceduralnych drzew i płaskich sylwetek w obszarz
 
 Zatwierdzony zakres PR #27 trafia bezpośrednio do głównej aplikacji. Bez instalacji osobnego MOD-u, importowania zapisów czy dodatkowych pobrań modeli w czasie gry. Zachowano HUD, rzemiosło i Admin/Survival. Fizyczne GPU i Windows pozostają do sprawdzenia; CPU i WebGL są alternatywnymi trybami renderowania.
 
+
+## Interfejs 0.11.0
+
+W aplikacji otwórz **Ustawienia** lub **Zapisy gry**. W trakcie gry użyj **Menu · Esc**. Esc najpierw zamyka otwarty panel lub zwalnia kursor. W solo menu zatrzymuje świat. Sesja LAN trwa dalej i nie korzysta z lokalnych zapisów.
+
+- **Zapisz** aktualizuje bieżący świat. W **Zapisach gry** możesz zachować trzy osobne kopie dla każdego trybu solo. Wczytanie kopii przywraca postać i świat. Następny autozapis lub wyjście aktualizuje bieżący świat. Nadpisanie i usunięcie kopii wymaga potwierdzenia.
+- **Ogólne** obejmują częstotliwość autozapisu, kamerę początkową, minimapę, podpowiedzi i pauzę po opuszczeniu okna. **Grafika** zmienia jasność, kontrast, limit klatek i renderer. Wybór renderera działa przy kolejnym wejściu z menu głównego.
+- **Dźwięk** steruje wiatrem, sygnałami interfejsu i akcji oraz głośnością główną. **Sterowanie** obsługuje czułość myszy, odwrócenie osi Y i przypisywanie liter. Pozostałe skróty są stałe. Podpowiedzi w starszych panelach opisują domyślne klawisze.
+- **Zgłoś błąd** zapisuje wersję gry, czas, kategorię, opis oraz opcjonalne kroki w pliku TXT w systemowym folderze `Dokumenty/Dzikie Ziemie/raport błędów`. Przycisk **Otwórz folder** prowadzi do raportów. Gra nie przesyła ich na GitHub. Samodzielny HTML oferuje pobranie TXT bez dostępu do folderów aplikacji.
+
+Do testu okna uruchom Electron z argumentami `desktop/field_smoke.cjs <ścieżka-do-rozpakowanego-resources/app>`. Test używa osobnego profilu i katalogu dokumentów.
+
+
+Wydanie 0.11.0 łączy #47 z opublikowaną 0.10.6 (#43), w tym pojedyncze kroki WASD, akcje tylko w zasięgu, modele drzew CC0 oraz istniejące zapisy. Bez profilu Ultra z #48 i bez zmian modelu człowieka. Fizyczny GPU i Windows wymagają osobnej próby.

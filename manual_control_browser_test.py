@@ -93,8 +93,23 @@ def exercise(browser, quality):
     advance(page)
     assert page.locator('#processingModal').is_hidden()
     assert page.evaluate('[me().x,me().y]') == pos
+    # The new menu must pause solo without reintroducing automatic motion.
+    before_pause = page.evaluate('({time:state.time,pos:[me().x,me().y],wood:me().pack.wood})')
+    page.keyboard.press('Escape')
+    assert page.locator('#field').is_visible()
+    assert page.evaluate('Field.active()&&!pressed.size')
+    page.keyboard.down('a')
+    page.evaluate('lastFrame=1000;frame(1300)')
+    page.keyboard.up('a')
+    assert page.evaluate('({time:state.time,pos:[me().x,me().y],wood:me().pack.wood})') == before_pause
+    page.keyboard.press('Escape')
+    assert page.locator('#field').is_hidden()
+    assert page.evaluate('!Field.active()&&!pressed.size')
+    key_step(page,'a')
+    assert page.evaluate('[me().x,me().y]') == [16,13]
+    assert page.evaluate('state.time') > before_pause['time']
     assert not errors, errors
-    print('PASS manual mouse actions and WASD, '+backend,flush=True)
+    print('PASS manual mouse actions, WASD and solo pause/resume, '+backend,flush=True)
     page.close()
 
 

@@ -232,3 +232,9 @@ Niezależne, ograniczone wysokością przewijanie listy zasobów i zawartości p
 
 ## Sterowanie ręczne — 0.10.6
 Ruch przez WASD/strzałki: autorytatywny pojedynczy krok do sąsiedniego dostępnego pola. LPM/F wykonują akcję natychmiast tylko w rzeczywistym zasięgu 1,01 Manhattan i właściwym regionie, bez trasy i bez odłożonej czynności. Stacje, budowanie, dziennik i magazyny nie zlecają dojścia. NPC zachowują routing. Migracja zapisów usuwa kolejkę ruchu/czynności gracza. Zintegrowane modele CC0 z #39 i układ Admin z 0.10.4.
+
+## Menu, pauza i zapis gry · 0.11.0
+
+Gracz otwiera menu w czasie wyprawy klawiszem Esc lub przyciskiem w HUD. W solo zatrzymuje to symulację i wejście postaci. LAN nadal odbiera stan serwera. Ustawienia interfejsu, grafiki, dźwięku i sterowania należą do profilu aplikacji. Survival i Admin/Test mają osobne bieżące światy oraz po trzy miejsca na ręczne kopie. Raporty błędów trafiają do lokalnych plików tekstowych w folderze „raport błędów” w Dokumentach gry. Izolowane MOD-y zachowują własne dane i nie uzyskują dostępu do plików aplikacji.
+
+Zakres 0.11.0 zachowuje autorytatywną symulację 0.10.6, modele drzew CC0 i ręczny ruch; menu nie wysyła ruchu, LAN nie jest zatrzymywany. Esc w otwartym świecie otwiera menu, 0 wybiera wolne ręce. Profil Ultra z #48 poza zakresem.

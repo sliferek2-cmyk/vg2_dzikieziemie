@@ -1,0 +1,31 @@
+.noMap #miniWrap,.noTips #hint{display:none!important}
+#field{box-sizing:border-box;color-scheme:dark;position:fixed;inset:0;margin:auto;padding:0;width:min(900px,96vw);height:min(585px,92vh);max-height:none;overflow:hidden;font:15px/1.45 system-ui;color:#f1ebdc;background:radial-gradient(ellipse at top right,#284137,#14231f 68%);border:1px solid #b89a61;border-radius:7px;box-shadow:0 26px 90px #0008;text-align:left}
+#field[open]{display:grid;grid-template-columns:225px minmax(0,1fr)}
+#field::backdrop{background:#060f0ddb;backdrop-filter:blur(5px)}
+#field nav{display:flex;flex-direction:column;background:#0d1916bf;padding:25px 15px;gap:5px;border-right:1px solid #c6b27e44;overflow:auto}
+#field nav small{font:bold 11px system-ui;letter-spacing:2px;color:#d7b87d;margin:9px 11px 21px}
+#field>section{display:flex;flex-direction:column;padding:30px 34px 20px;min-height:0;width:auto;gap:12px}
+#field h2{font:36px Georgia,serif;color:#ffe3ae;letter-spacing:0;margin:0;padding-bottom:16px;border-bottom:1px solid #dfbf8040}
+#field section section{display:block;width:auto;overflow:auto;scrollbar-color:#8c835f transparent;padding-right:10px;flex:1}
+#field p{color:#b7c9be;font:14px/1.5 system-ui;margin:10px 0 16px;overflow-wrap:anywhere}
+#field p[role]{color:#f1cf8f;margin:0;min-height:24px}
+#field label,#field article{display:flex;align-items:center;gap:10px;justify-content:space-between;font:15px system-ui;color:#eee9d8;min-height:54px;border-bottom:1px solid #dee8cb1c;padding:8px 0;margin:0}
+#field label:has(textarea){display:grid;gap:6px;grid-template-columns:1fr}
+#field span{flex:1;min-width:0;overflow-wrap:anywhere}
+#field article small{display:block;color:#b5c9b9;font:13px system-ui;margin-top:5px}
+#field input,#field select,#field textarea,#field button{font:500 14px system-ui;color:#f6eeda;accent-color:#dfbf80;background:#10201c;border:1px solid #a5997266;border-radius:4px;padding:9px 13px;width:auto;cursor:pointer}
+#field textarea{width:100%;height:74px;resize:vertical;cursor:text}
+#field input[type=range]{width:44%;margin-left:auto;padding:0}
+#field output{text-align:right;min-width:47px;color:#f1cf8f}
+#field input[type=checkbox]{width:21px;height:21px}
+#field nav button{background:none;text-align:left;border-color:transparent;font-size:16px;padding:11px 14px}
+#field section>button{margin:15px 10px 0 0}
+#field nav button[aria-current=true],#field button:hover,#field button:focus-visible{background:#37473b;border-color:#cdb57d;color:#ffe4ae}
+#field nav button[aria-current=true]::before{content:'◆  ';font-size:12px;color:#eec785}
+#field button.gold{background:#e4c58c;color:#19241d;font-weight:bold}
+#field nav .gold{margin-top:auto}
+#field button:disabled{color:#deba7b;border-color:#deba7b;cursor:default}
+@media(max-width:780px){#field[open]{grid-template-columns:175px minmax(0,1fr)}#field>section{padding:15px}#field article{flex-wrap:wrap}#field article span{min-width:100px}}
+#field nav button:focus-visible{outline:1px solid #ebcc94;outline-offset:1px}
+#field h2::after{content:'◇';float:right;color:#c0a879;font-size:24px;margin-top:6px}
+#field nav button[aria-current=true]:focus{outline:none}

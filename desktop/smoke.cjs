@@ -36,6 +36,19 @@ app.on('browser-window-created',(_,win)=>{
      await run("document.dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',key:'Escape'}));true");
      assert.equal(await run("document.getElementById('gamePanel').hidden"),true);
     }
+    if(page===4){
+     // The pause dialog blocks local commands but does not stop the authoritative LAN world.
+     assert.equal(await run('typeof Field.open'),'function');
+     await run("document.getElementById('pauseBtn').click();true");
+     assert.equal(await run('Field.active()&&online'),true);
+     const t=await run('state.time');
+     for(let i=0;i<30&&await run('state.time')<=t;i++)await new Promise(r=>setTimeout(r,150));
+     assert.ok(await run('state.time')>t,'LAN server time must keep progressing in the menu');
+     assert.equal(await run("document.querySelector('#field nav small').textContent.includes('LAN')"),true);
+     await run("document.dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',key:'Escape'}));true");
+     assert.equal(await run('Field.active()'),false);
+     console.log('PASS LAN menu keeps server simulation active');
+    }
     console.log('PASS',page===2?'solo':'LAN host',await run('view.backend'));
     if(page===2)await run("document.dispatchEvent(new KeyboardEvent('keydown',{code:'F10',key:'F10'}));true");
     else{clearTimeout(guard);win.close();}
