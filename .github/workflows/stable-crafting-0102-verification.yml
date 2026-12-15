@@ -55,8 +55,7 @@ jobs:
           git archive 4b751a600b6ff6bfc5e507dab60d9b901a83a0f2 | tar -x -C "$RUNNER_TEMP/current-source"
           python "$RUNNER_TEMP/current-source/desktop/pack.py" --stage "$RUNNER_TEMP/current-app"
           mkdir -p "$RUNNER_TEMP/hud-source"
-          git archive b3245df7d70a428f3441ab7be8dc60db1d3fdc35 | tar -x -C "$RUNNER_TEMP/hud-source"
-          (cd "$RUNNER_TEMP/hud-source" && node build.js)
+          git archive d33cdc1366a7e78559f2fba6d9da1fd0ea13bfdc | tar -x -C "$RUNNER_TEMP/hud-source"
           python "$RUNNER_TEMP/hud-source/desktop/pack.py" --stage "$RUNNER_TEMP/hud-app"
           python desktop/pack.py --stage "$RUNNER_TEMP/new-app"
       - name: Verify Electron solo and LAN host
@@ -72,7 +71,7 @@ jobs:
           for phase in install updated restored; do
             xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/release_smoke.cjs "$RUNNER_TEMP/current-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-current-release" "$phase"
           done
-      - name: Verify update from 0.10.1 HUD sources and rollback
+      - name: Verify update from published 0.10.1 and rollback
         run: |
           for phase in install updated restored; do
             xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/release_smoke.cjs "$RUNNER_TEMP/hud-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-hud-release" "$phase"

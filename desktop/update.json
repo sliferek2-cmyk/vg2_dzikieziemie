@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "version": "0.10.0",
-  "game": "22cdfd89ae153b3fb2a33b9166c46c085e2a505c9e41d822ef1710e6732d3644",
+  "version": "0.10.1",
+  "game": "dc6e4a6db2a30eaed07f189856d8d76980002f99a87b1495b2c96e905239df2f",
   "files": {
-    "Dzikie_Ziemie_Native.html": "8dbcf9e5742949d8e374f7466d55318f456ca67abac9c795d7a7d69c8758b2a1",
+    "Dzikie_Ziemie_Native.html": "cc0f640741917bfcc9fd0ac72cb1b6718c07469e5189885180abd8ef4eb9c15b",
     "character.js": "b49a0432ed9e35681c864c9e063a662ad84de4633b9a0edf43a9104fb092676c",
-    "client.js": "a2070b216793e9d5a957a9af0b7bb6a6d124ac751e3236293d3be66bfdb9eca8",
-    "desktop/controls.js": "4aba56fd05636ee3642a44cfad7c6fb49a948ef48f95ab3aff6f89de151819e4",
+    "client.js": "87d672015ddff3e7bcef7a8b2d158a65487c2eca0fe72f36f9d5b6c594b6ead8",
+    "desktop/controls.js": "8e4d09cf996903efa1dc17fe6e86f02a926ebc0db8ba93bc352f59e1be0722ad",
     "desktop/lan.cjs": "34afb763f95800a0e54d51c86331bbca5db26f5530acab6ec97c86d29484e768",
     "desktop/menu.html": "cd510723c03dfa87834e4b5e92c6697dea4cbbbfe5913b892182822fe18b3353",
     "desktop/menu.js": "44adbcca370bc4899de4b37a9946ab96b11c11370128277083de6029650bad32",
@@ -22,8 +22,9 @@
     "processing.js": "143fd862f71495579a14da66984026b145671a9be9ee21e26aa9df108c48ada7",
     "processing_ui.js": "e7a079379111c425c7ead8798ecfeef8bee3192a1f54f549553dbf3f7d41dadf",
     "quest.js": "f26efc22828b220323a96f8b8996c9e52d5f8c57bb8f3c6f321c5dea1a841b46",
-    "renderer.js": "1dcc2cbf6e7b4327bde5788f752124cc335663d53900204e3d6a3deac21495ba",
+    "renderer.js": "62ed57d5dc8af8169b803fffb19f37acc8e88cca4f68a251a6dba0f7033a4be2",
     "server.js": "3415537b45b0010c9fb0b6d90afd03cc412334710e64b712d2d4dbc3dd1f6ed2",
+    "survival_hud.js": "5766e344dfe8cfaa42650d92485c3a5a6b879c1962ebfa2bbb17fff2d4857e78",
     "tree_physics.js": "ad432b1cfbd1fb8501acee8f432b69097ec60e4fb359ba15f34ed47a31179f68",
     "vendor/maps.js": "af15a878073e263a6ad63088feca6e7d968441c1d29badb991a09e18b78d3d32",
     "visuals.js": "b75981e0732afb223c425b9483eb1f383d9a51214bb7a3cd996428375cf6a7b2"
