@@ -18,7 +18,7 @@ function desktopControls(){
  back.onclick=()=>{release();if(joined&&!online)save(true);shell.home();};
  document.addEventListener('keydown',e=>{
   if(e.code==='F10'){e.preventDefault();back.click();return;}
-  if(!$('joinModal').hidden||!$('help').hidden||['INPUT','SELECT'].includes(e.target.tagName))return;
+  if(!$('joinModal').hidden||!$('help').hidden||!$('processingModal').hidden||['INPUT','SELECT'].includes(e.target.tagName))return;
   const tabId=({KeyB:'build',KeyI:'storage',KeyJ:'quest'})[e.code];
   if(e.code==='Tab'||tabId){
    e.preventDefault();release();

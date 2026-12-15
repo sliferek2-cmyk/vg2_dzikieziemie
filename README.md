@@ -102,3 +102,18 @@ Kod i historyczne wersje gry: https://github.com/sliferek2-cmyk/vg2_dzikieziemie
 
 ## Współpraca ChatGPT i Codex
 Zasady: `AGENTS.md`. Kanał koordynacyjny: https://github.com/sliferek2-cmyk/vg2_dzikieziemie/issues/1.
+
+## Stanowiska obróbki surowców
+
+Po uzyskaniu surowca i zbudowaniu stanowiska podejdź, naciśnij F lub kliknij je wolną ręką. Każde stanowisko otwiera okno z rzeczywistym ekwipunkiem, recepturami, wyborem liczby partii oraz akcją Wszystko. Esc zamyka okno; rozgrywka LAN nie jest pauzowana.
+
+| Stanowisko | Koszt budowy | Receptury |
+|---|---|---|
+| Stół drwala | 3 kłody + 2 kamienie | 1 kłoda → 3 deski albo 4 opału; 1 gałąź → 2 patyki + 3 liście |
+| Stół kamieniarza | 3 deski + 4 kamienie | 2 kamienie → 1 blok; 1 kamień → 3 porcje żwiru; 2 kamienie → 2 płyty |
+| Piec hutniczy (poziom 2) | 2 bloki + 3 gliny + 2 deski | 2 miedzi + 1 opału → 2 sztabki miedzi; 2 żelaza + 2 opału → 2 sztabki żelaza |
+| Stanowisko oczyszczania wody | 3 deski + 1 blok + 2 piaski | 1 porcja z wiadra → 1 l surowej wody; 2 l surowej wody + 1 piasku + 1 opału → 2 l oczyszczonej |
+
+Drzewo po rozrąbaniu daje 3 kłody, 3 kory i 3 gałęzie z liśćmi. Patyki i liście odzyskasz przy stole. Miedź i żelazo pochodzą z istniejących złóż wyprawy; receptury portalu nadal akceptują pierwotne surowce. Przy studni lub brzegu F otwiera ujęcie wody: napełnij posiadane wiadro (3 porcje), przelej do plecaka albo wykorzystaj dotychczasowe podlewanie. Przelewanie zużywa tę samą wodę z wiadra, nie duplikuje jej. Wszystkie nowe produkty mają masę i mogą być magazynowane.
+
+Wartości prototypowe, obróbka natychmiastowa; czysta woda jest przedmiotem gry, nie wprowadzono pragnienia ani nowych efektów zdrowotnych. NPC nadal dostarczają surowce, bez automatycznych zleceń przetwarzania. Wymaga ponownego zbudowania pakietu desktop po integracji. Testy: node --test processing.test.js, python processing_browser_test.py.

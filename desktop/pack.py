@@ -16,7 +16,7 @@ def stage(target):
     """Prepare an isolated application with local controls and the LAN simulation."""
     for name in ['desktop/package.json', 'desktop/main.cjs', 'desktop/lan.cjs',
                  'desktop/preload.cjs', 'desktop/menu.html', 'desktop/menu.js',
-                 'vendor/maps.js', 'tree_physics.js', 'logistics.js', 'engine.js',
+                 'vendor/maps.js', 'tree_physics.js', 'processing.js', 'logistics.js', 'engine.js',
                  'expedition.js', 'server.js', 'Dzikie_Ziemie_Native.html']:
         file = target / ('package.json' if name == 'desktop/package.json' else name)
         file.parent.mkdir(parents=True, exist_ok=True)
