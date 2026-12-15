@@ -18,7 +18,7 @@ def run():
         page.on('request', lambda r: requests.append(r.url))
         try:
             page.goto((ROOT / 'Dzikie_Ziemie_Native.html').as_uri()+'?lite=1',wait_until='domcontentloaded',timeout=120000)
-            page.wait_for_function('typeof view!=="undefined" && view && !!me() && document.getElementById("loading").hidden',timeout=120000)
+            page.wait_for_function('typeof view!=="undefined" && view && !!me() && document.getElementById("loading").hidden',polling=100,timeout=120000)
             info = page.evaluate("""()=>({backend:view.backend,ready:view.villagers?.ready,error:view.villagers?.error,
                 triangles:view.villagers?.triangles,skins:view.villagers?.skins,textures:view.villagers?.textures,
                 portrait:!!view.villagers?.portraitEntry})""")

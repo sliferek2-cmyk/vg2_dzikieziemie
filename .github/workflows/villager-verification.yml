@@ -1,5 +1,5 @@
-# Verify the actual CC0 model, then commit only tested game files to the candidate branch.
-name: Medieval Villager stable candidate
+# Verify the actual CC0 model and publish only its opt-in test snapshot after owner approval.
+name: Medieval Villager test MOD
 on:
   push:
     branches: [chatgpt/medieval-villager-glb]
@@ -35,6 +35,7 @@ jobs:
             curl --fail --location --retry 2 --max-time 180 --max-filesize 41943040 --proto '=https' \
               https://grab3d.com/dl/medieval-villager-rigged/medieval-villager-rigged.glb \
               -o "$RUNNER_TEMP/villager-original.glb"
+            echo "c7e547bdf9da3e770f8b89b25ef78ff241601678f08ba487ce374f02aac57c2d  $RUNNER_TEMP/villager-original.glb" | sha256sum -c -
             node tools/villager-build.cjs --inspect-original "$RUNNER_TEMP/villager-original.glb"
             CLI="$RUNNER_TEMP/villager-deps/node_modules/.bin/gltf-transform"
             "$CLI" weld "$RUNNER_TEMP/villager-original.glb" "$RUNNER_TEMP/villager-welded.glb"
@@ -118,6 +119,8 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    outputs:
+      snapshot: ${{ steps.snapshot.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -126,11 +129,107 @@ jobs:
         with:
           name: villager-verified-release
       - name: Commit only the verified generated assets to the integration branch
+        id: snapshot
         run: |
           cmp Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
           git add vendor/villager-rigged.glb vendor/three-villager.js vendor/villager-provenance.json Dzikie_Ziemie.html Dzikie_Ziemie_Native.html desktop/update.json desktop/Dzikie-Ziemie-Start.zip villager-portrait.png villager-in-game.png
-          if git diff --cached --quiet; then exit 0; fi
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "build: verified rigged villager, offline games, manifest and starter"
+            git push origin HEAD:refs/heads/chatgpt/medieval-villager-glb
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  test-and-publish-catalogue:
+    # Owner explicitly approved testing in the conversation, recorded in issue #1.
+    # Only add a new catalogue entry, never merge the model or alter stable binaries.
+    needs: publish-build
+    if: github.ref == 'refs/heads/chatgpt/medieval-villager-glb'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    env:
+      SNAPSHOT_SHA: ${{ needs.publish-build.outputs.snapshot }}
+      CATALOG_BRANCH: chatgpt/katalog-mod-villager
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Construct catalogue from current stable main and exact immutable snapshot
+        id: catalog
+        run: |
+          set -euo pipefail
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git fetch origin refs/heads/chatgpt/medieval-villager-glb
+          [[ "$SNAPSHOT_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$SNAPSHOT_SHA" FETCH_HEAD
+          git show "$SNAPSHOT_SHA:Dzikie_Ziemie_Native.html" > "$RUNNER_TEMP/villager-snapshot.html"
+          git show "$SNAPSHOT_SHA:Dzikie_Ziemie.html" > "$RUNNER_TEMP/villager-snapshot-alt.html"
+          cmp "$RUNNER_TEMP/villager-snapshot.html" "$RUNNER_TEMP/villager-snapshot-alt.html"
+          git show "$SNAPSHOT_SHA:desktop/villager_mod_smoke.cjs" > "$RUNNER_TEMP/villager_mod_smoke.cjs"
+          node - <<'NODE'
+          const fs=require('node:fs'),crypto=require('node:crypto'),cp=require('node:child_process'),path=require('node:path');
+          const file='desktop/mods.json',catalog=JSON.parse(fs.readFileSync(file,'utf8')),id='medieval-villager-test';
+          if(catalog.mods.some(m=>m.id===id))throw Error('MOD already published; do not overwrite or auto-publish subsequent revisions');
+          const snapshot=fs.readFileSync(path.join(process.env.RUNNER_TEMP,'villager-snapshot.html'));
+          if(snapshot.length>=33554432||!snapshot.includes('const VillagerPack=')||!snapshot.includes('const VillagerVisual=class'))throw Error('Invalid candidate snapshot');
+          const digest=b=>crypto.createHash('sha256').update(b).digest('hex');
+          const entry={id,title:'Medieval Villager — model postaci 3D (test r1)',
+            description:'Gotowa postać Grab3D CC0: tekstury, szkielet, chód, obrotowy kreator i widok TPP. Wybierz Głusza · Auto lub Lekka. Jeden wygląd; NPC, ręce FPP i klasyczne renderery pozostają stare. Samodzielna migawka solo offline z osobnym zapisem, na bazie 0.10.4. Nie aktualizuje stabilnej gry.',
+            commit:process.env.SNAPSHOT_SHA,sha256:digest(snapshot),revision:1,testOnly:true,promotable:false};
+          catalog.mods.push(entry);
+          require('./desktop/mods.cjs').validateCatalog(catalog);
+          for(const m of catalog.mods){
+            const bytes=cp.execFileSync('git',['show',m.commit+':Dzikie_Ziemie_Native.html'],{maxBuffer:33554432});
+            if(digest(bytes)!==m.sha256)throw Error('MOD hash mismatch: '+m.id);
+          }
+          fs.writeFileSync(file,JSON.stringify(catalog,null,2)+'\n');
+          console.log('Verified catalogue entry',entry);
+          NODE
+          test "$(git diff --name-only)" = "desktop/mods.json"
+      - name: Install Electron and software WebGL dependencies
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          command -v xvfb-run || sudo apt-get install -y xvfb
+          npm install --prefix "$RUNNER_TEMP/electron" electron@45.7.0 --no-audit --no-fund
+      - name: Verify the exact catalogue entry through the real stable desktop app
+        run: |
+          python desktop/pack.py --stage "$RUNNER_TEMP/stable-app"
+          xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader "$RUNNER_TEMP/villager_mod_smoke.cjs" "$RUNNER_TEMP/stable-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-villager-mod" "$RUNNER_TEMP/villager-snapshot.html"
+          test "$(git diff --name-only)" = "desktop/mods.json"
+      - name: Create and merge catalogue-only PR after all tests and base check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED_BASE: ${{ steps.catalog.outputs.base }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$TESTED_BASE"
+          test "$(git diff --name-only)" = "desktop/mods.json"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "build: verified rigged villager, offline games, manifest and starter"
-          git push origin HEAD:refs/heads/chatgpt/medieval-villager-glb
+          git switch -c "$CATALOG_BRANCH"
+          git add desktop/mods.json
+          git commit -m "catalog: owner-approved tested Medieval Villager snapshot"
+          head=$(git rev-parse HEAD)
+          git push origin "HEAD:refs/heads/$CATALOG_BRANCH"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$TESTED_BASE"
+          pr=$(gh pr create --base main --head "$CATALOG_BRANCH" --title "MOD testowy: Medieval Villager CC0 r1" --body "Owner approved testing in issue #1. Pinned verified snapshot: $SNAPSHOT_SHA. Full build, Node, Chromium and real Electron MOD install/offline reopen/delete/isolation/corrupt digest passed. Changes only desktop/mods.json; stable release and saves untouched.")
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$TESTED_BASE"
+          gh pr merge "$pr" --merge --match-head-commit "$head"
+          git fetch origin main
+          git show origin/main:desktop/mods.json > "$RUNNER_TEMP/published-catalog.json"
+          node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/published-catalog.json'));if(!c.mods.some(m=>m.id==='medieval-villager-test'&&m.commit===process.env.SNAPSHOT_SHA))throw Error('Catalogue not published');console.log('PUBLISHED',process.env.SNAPSHOT_SHA)"
+          echo "Catalogue PR: $pr"
+          gh issue comment 1 --body "OPUBLIKOWANO MOD testowy Medieval Villager r1: $pr, migawka $SNAPSHOT_SHA. Build, Node, Chromium i Electron (instalacja, offline, oddzielny zapis, usunięcie, błędna suma) zaliczone. Main zmieniony wyłącznie w katalogu MOD; stabilny manifest bez zmian." || echo "Issue status comment unavailable"
