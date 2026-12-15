@@ -33,3 +33,53 @@ for(const mode of ['solo','host','join'])get(mode).onclick=async()=>{
  get('info').textContent=await desktopGame.play(mode,get('ip').value.trim(),get('quality').value)||'';
 };
 get('quit').onclick=()=>desktopGame.quit();
+/** Keep LAN messages and update messages independent. */
+async function refreshUpdates(action='status',value){
+ const api=desktopGame.updates;
+ try{
+  const s=await api(action,value);
+  get('version').textContent='GITHUB　/　'+s.version+' · '+s.revision;
+  get('auto').checked=s.auto;
+  get('auto').disabled=s.busy;
+  get('check').disabled=s.busy||s.pending;
+  get('check').textContent=s.busy?'Sprawdzanie…':'Sprawdź i pobierz';
+  get('restart').hidden=!s.pending;
+  get('back').hidden=!s.back||s.pending;
+  get('back').disabled=s.busy;
+  get('syncStatus').textContent=s.message||(s.auto?'Automatyczne aktualizacje włączone.':'Sprawdzanie automatyczne wyłączone.');
+ }catch{get('syncStatus').textContent='Aktualizacje niedostępne. Możesz grać offline.';}
+}
+get('check').onclick=()=>refreshUpdates('check');
+get('auto').onchange=()=>refreshUpdates('auto',get('auto').checked);
+get('restart').onclick=()=>refreshUpdates('restart');
+get('back').onclick=()=>refreshUpdates('back');
+refreshUpdates('ready');
+setInterval(()=>refreshUpdates(),1200);
+
+/** Build controls from data using text nodes, never remote HTML. */
+function renderMods(s){
+ get('modsStatus').textContent=s.message||(s.items.length?'Wybierz MOD.':'Brak modów w katalogu.');
+ get('refreshMods').disabled=s.busy;
+ const list=get('modsList');list.replaceChildren();
+ for(const m of s.items){
+  const card=document.createElement('article'),title=document.createElement('h3'),revision=document.createElement('small'),desc=document.createElement('p'),buttons=document.createElement('div');
+  title.textContent=m.title;revision.textContent='TEST · '+m.commit.slice(0,8)+' · '+(m.installed?'Zainstalowany':'Do pobrania');desc.textContent=m.description;buttons.className='mod-actions';
+  /** Create one action using the immutable snapshot key. */
+  const button=(label,action,disabled)=>{
+   const el=document.createElement('button');el.textContent=label;el.dataset.modAction=action;el.dataset.modKey=m.key;el.disabled=disabled;
+   el.onclick=()=>refreshMods(action,m.key);buttons.append(el);
+  };
+  if(m.installed){button('Uruchom MOD','launch',s.busy||!!s.running||!!m.broken);button('Usuń MOD','remove',s.busy||!!s.running);}
+  else button('Pobierz MOD','install',s.busy||!!s.running);
+  card.append(title,revision,desc,buttons);list.append(card);
+ }
+}
+/** Request a catalog or action only through the menu's narrow IPC bridge. */
+async function refreshMods(action='status',key){
+ try{renderMods(await desktopGame.mods(action,key,get('quality').value));}
+ catch{get('modsStatus').textContent='MOD-y niedostępne. Stabilna gra pozostaje bez zmian.';}
+}
+get('openMods').onclick=()=>{get('modsDialog').showModal();refreshMods('refresh');};
+get('closeMods').onclick=()=>get('modsDialog').close();
+get('refreshMods').onclick=()=>refreshMods('refresh');
+setInterval(()=>{if(get('modsDialog').open)refreshMods();},1200);

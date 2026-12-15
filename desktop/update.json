@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "version": "0.9.1",
+  "game": "8562827efb6c34d678354b932c17519b03ad09648e987e2d2806a3f286bdbf3b",
+  "files": {
+    "Dzikie_Ziemie_Native.html": "b5728e161e528d1d73b2706dee73c6646d4377d187580d7571b4c4e5b55550d6",
+    "character.js": "b49a0432ed9e35681c864c9e063a662ad84de4633b9a0edf43a9104fb092676c",
+    "client.js": "e3e1ea026d8ccccd66e41762f32258d172b2f227fec48e44060d5afb2eebc470",
+    "desktop/controls.js": "30d83d4bcb6acd76477d678ca0a74f11097b9a5cda1fc22b1bbdc1707c554a30",
+    "desktop/lan.cjs": "34afb763f95800a0e54d51c86331bbca5db26f5530acab6ec97c86d29484e768",
+    "desktop/menu.html": "c6ceab0484a4d61c381184c7f0d4ed592978fc55823058f474ed0e4bd534bef4",
+    "desktop/menu.js": "2dd6801af7cf3cc376e216f6c7f29651fadee4007bd213ba2f4dd36be49593ea",
+    "desktop/preload.cjs": "986e456fcf03b20ec0a7dec39225564e361e2ee243e5c1cc71c579ddf437336b",
+    "desktop/window.cjs": "6ef1f102f9c5309c338d3f1f12397f69e6ed70eef3f1dbf97039394909f261cb",
+    "engine.js": "e23018816f5dc28a0a415c61a8c7e3342fbb466741730c678604a0166ef7d25c",
+    "expedition.js": "5a3f62f4321d3177ffebcf7129f6b7bf071bd13fbd1ad2a5a738b93d4a12b36a",
+    "glusza.js": "d08fe069e3b7392bce0dcd4ac86dfb85c32e475ab2358b766ced611b7cdf543f",
+    "logistics.js": "3d3cca62401e9b2f05d992055c0d0c22cf74c06a01d978e1e5fc96d4722d8cda",
+    "native_renderer.js": "efd2c99760dc470a955b6f8a6c2a7bb89da51ec753f0b2adf5f233b84a84d832",
+    "quest.js": "f26efc22828b220323a96f8b8996c9e52d5f8c57bb8f3c6f321c5dea1a841b46",
+    "renderer.js": "d768f51b391a45d5f1749fab3a1d693144d77379c47970ab36ed556ea8d00f78",
+    "server.js": "3415537b45b0010c9fb0b6d90afd03cc412334710e64b712d2d4dbc3dd1f6ed2",
+    "tree_physics.js": "ad432b1cfbd1fb8501acee8f432b69097ec60e4fb359ba15f34ed47a31179f68",
+    "vendor/maps.js": "af15a878073e263a6ad63088feca6e7d968441c1d29badb991a09e18b78d3d32",
+    "visuals.js": "b75981e0732afb223c425b9483eb1f383d9a51214bb7a3cd996428375cf6a7b2"
+  }
+}

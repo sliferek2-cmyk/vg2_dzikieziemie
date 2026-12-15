@@ -1,6 +1,42 @@
 # Dzikie Ziemie • Głusza i zapomniane przejście
 
-## Gra na Windows 10/11 x64
+## Aktualizacje z GitHuba • 0.10.0
+
+**Jeżeli masz już 0.9**, zamknij grę i rozpakuj nowy ZIP do tego samego katalogu nadrzędnego. Połącz foldery Dzikie-Ziemie i zezwól na zastąpienie plików gry. Folder `resources` ma leżeć obok dotychczasowego `DzikieZiemie.exe`. Uruchom ten EXE. Nie musisz drugi raz pobierać Electron. W menu pojawi się panel GitHub z numerem wersji i identyfikatorem kompilacji.
+
+Przy starcie gra w tle sprawdza `desktop/update.json` w gałęzi **main** repozytorium sliferek2-cmyk/vg2_dzikieziemie. Pobiera tylko potrzebne zmiany. Nowy projekt trafi do gry po opublikowaniu kompletnej, przetestowanej wersji na main. Otwarte PR i prace z innych gałęzi nie instalują się graczom. Wersja 0.10.0 integruje aktualizator z PR #13 i produkcję czasową z PR #16.
+
+- **Sprawdź i pobierz** pozwala ręcznie sprawdzić dostępność zmian. Automatyczne pobieranie możesz wyłączyć w menu. Gra działa również offline.
+- **Uruchom ponownie** włącza gotową wersję. Możesz też zaczekać do następnego uruchomienia gry. Aktualizacja nie przerywa rozgrywki ani nie restartuje hosta LAN. Wszyscy gracze LAN powinni mieć zgodne identyfikatory kompilacji.
+- **Przywróć poprzednią wersję** cofa ostatnią aktualizację po restarcie i wyłącza automatyczne pobieranie. Jeżeli nowy klient nie potwierdzi startu menu, przy kolejnym uruchomieniu aplikacja podejmie próbę powrotu do poprzedniej wersji.
+- Aktualizacje znajdują się w podfolderze `game-updates` profilu aplikacji. Zapis solo pozostaje lokalny i nie jest wysyłany do repozytorium. Przywracanie kodu nie cofa zapisu gry. Przy zmianach formatu zapisu autorzy muszą zadbać o zgodność odczytu.
+- Aplikacja korzysta z publicznych plików HTTPS, bez logowania lub tokenu gracza. Repozytorium main jest zaufanym źródłem kodu wykonywanego w grze. SHA-256 w manifeście chroni przed niekompletnym lub niespójnym pobraniem. Nie jest to osobny podpis wydawcy. Zalecana jest ochrona gałęzi main i przegląd zmian przed scaleniem.
+
+### Publikowanie kolejnego projektu
+
+1. Połącz zmiany projektu ze źródłami gry, zaktualizuj zależności w `build.js` i w razie potrzeby numer w `desktop/package.json`. Numery mają trzy części. Wersja o niższym numerze nie zostanie przyjęta. Identyfikator kompilacji wykrywa również zmiany w tym samym numerze.
+2. Uruchom `node build.js`. Powstaną oba HTML oraz `desktop/update.json` z sumami plików. Automatycznie uwzględniane są główne moduły JS gry, pliki interfejsu desktopowego i tekstury. Nowe rodzaje zasobów trzeba uwzględnić w regułach manifestu i programu startowego.
+3. Uruchom `node --test *.test.js`, testy projektu i testy Electron. Aby odświeżyć paczkę nowych instalacji, wykonaj `python desktop/starter.py` oraz `python desktop/starter_test.py`. Test aktualizacji wymaga trzech osobnych uruchomień `electron desktop/update_smoke.cjs KATALOG_APLIKACJI PROFIL FAZA`, w kolejności install, updated, restored. Użyj świeżego katalogu profilu z prefiksem test-sync-. Test symuluje odpowiedzi serwera.
+4. Przekaż komplet źródeł, oba HTML, manifest i odświeżoną paczkę razem w PR do main. Po zatwierdzeniu publikacji klient odczyta nowe pliki przy kolejnym sprawdzeniu. Pamięć podręczna GitHuba może opóźnić propagację. Jeśli pliki nie odpowiadają manifestowi, aktualizacja zostanie odrzucona i można ponowić próbę później.
+5. Electron oraz mechanizm rozruchowy `desktop/main.cjs` i `desktop/updates.cjs` pozostają w instalacji bazowej. Zmiana tych elementów wymaga nowej paczki instalacyjnej.
+
+## Pobieranie na Windows 10/11 x64
+
+[Pobierz Dzikie-Ziemie-Start.zip](https://raw.githubusercontent.com/sliferek2-cmyk/vg2_dzikieziemie/main/desktop/Dzikie-Ziemie-Start.zip)
+
+1. Rozpakuj cały ZIP do folderu z prawem zapisu.
+2. Uruchom **Start.bat**. Przy pierwszym uruchomieniu potrzebny jest internet. Skrypt pobierze z GitHuba oficjalny Electron 45.7.0 (około 152 MB), sprawdzi SHA-256 i rozpakuje środowisko obok gry. Używa narzędzi curl.exe, PowerShell oraz tar.exe z aktualnego Windows.
+3. Kolejne uruchomienia działają offline przez **DzikieZiemie.exe**. Po pierwszym udanym uruchomieniu można usunąć ZIP z Electron.
+
+Archiwum startowe powstaje przez `python desktop/starter.py`. Po zmianach kodu gry najpierw uruchom `node build.js`, a na końcu `python desktop/starter_test.py`.
+
+## MOD-y testowe
+
+W menu **MOD-y testowe** wybierz **Odśwież katalog**, **Pobierz MOD**, a następnie **Uruchom MOD**. Migawki są przypięte do pełnego SHA commitu i weryfikowane SHA-256. Działają offline w oddzielnym oknie solo bez dostępu do IPC stabilnej gry ani LAN; każdy MOD ma osobną partycję zapisu. Nie instalują się automatycznie. Zamknij okno MOD, aby wrócić do stabilnej gry. **Usuń MOD** po potwierdzeniu usuwa wyłącznie jego pliki i osobny zapis testowy. Stable save nie jest kopiowany do MOD. Obecnie mody są pełnymi migawkami gry, nie łączonymi wtyczkami.
+
+Pierwsza migawka udostępnia przetestowany PR #16 do niezależnego eksperymentowania, również gdy te mechaniki są już dostępne w stabilnej grze. Kolejne próbne aktualizacje publikuj zgodnie z AGENTS.md tylko w katalogu MOD; katalog nie jest częścią automatycznej aktualizacji stabilnej gry. Właściciel osobno zatwierdza promocję na main.
+
+## Pełna paczka offline na Windows 10/11 x64
 
 Rozpakuj całą paczkę aplikacji i uruchom **DzikieZiemie.exe**. Pozostaw przy nim katalogi resources, locales i dołączone biblioteki DLL. Wersja przenośna działa bez instalowania przeglądarki, Pythona i Node.js. Jest to niepodpisana kompilacja demonstracyjna. Electron 45.7.0 zawiera Chromium i uruchamia lokalny kod Three.js we własnym oknie gry.
 

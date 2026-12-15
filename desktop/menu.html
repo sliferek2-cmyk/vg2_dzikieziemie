@@ -9,6 +9,14 @@ button,input,select{font:inherit;color:inherit;padding:12px 16px;border:1px soli
 button{cursor:pointer}button:focus-visible,button:hover{border-color:#e3ba70;background:#344337}
 #solo{background:#e8c588;color:#1b281d;font-weight:650}#solo:hover{background:#ffdfaa}
 label,footer,#info{font-size:13px;color:#d9cfba}label,div{display:flex;align-items:center;justify-content:space-between;gap:10px}input{min-width:0;width:100%}select{font-size:14px;padding:8px}#info{margin:0;min-height:36px;max-width:365px}footer{position:absolute;bottom:24px;right:4vw}
+#sync{position:absolute;bottom:8vh;right:5vw;width:320px;background:#10201cf0;border:1px solid #caaf745c;border-radius:6px;padding:18px;gap:12px;box-shadow:0 10px 40px #07131255}
+#sync small{color:#d9bd8f;letter-spacing:1.6px}#sync p{font-size:14px;min-height:40px;margin:0;color:#e3ddcf;line-height:1.45}
+#sync button{font-size:14px;padding:9px 12px;text-align:center}#sync button:disabled{opacity:.55;cursor:default}
+#sync label{justify-content:flex-start;cursor:pointer}#sync input{width:auto;accent-color:#e8c588}
+#restart{background:#e8c588;color:#1b281d}
+#modsDialog{color:#f9edda;background:#10201c;border:1px solid #caaf7480;border-radius:8px;width:min(620px,90vw);max-height:85vh;padding:24px;overflow:auto}
+#modsDialog::backdrop{background:#071312b8}#modsDialog h2{margin:0 0 12px;color:#edc584}#modsDialog p{font-size:14px;line-height:1.5;color:#e3ddcf}#modsDialog button{font-size:14px;padding:9px 12px}#modsDialog button:disabled{opacity:.5;cursor:default}
+#modsList{display:grid;gap:12px;margin:12px 0}#modsList article{border:1px solid #caaf745c;border-radius:6px;padding:12px}#modsList h3{margin:0;font:600 16px system-ui}#modsList small{color:#d9bd8f}#modsList .mod-actions{display:flex;justify-content:flex-start;flex-wrap:wrap}
 </style></head>
 <body><canvas></canvas><div class="veil"></div><main>
 <em>GŁUSZA　 /　 WYPRAWA</em><h1>Dzikie Ziemie</h1><h2>Zapomniane przejście</h2>
@@ -16,5 +24,17 @@ label,footer,#info{font-size:13px;color:#d9cfba}label,div{display:flex;align-ite
 <div><input aria-label="Adres IPv4 gospodarza" id="ip" placeholder="Adres IPv4 gospodarza"><button id="join">Dołącz</button></div>
 <label>Grafika<select id="quality"><option value="auto">Głusza · Auto</option><option value="lite">Głusza · Lekka</option><option value="native">Klasyczna · WebGL</option><option value="cpu">Klasyczna · CPU</option></select></label>
 <button id="quit">Wyjdź z gry</button><p id="info"></p></section></main>
-<footer>F11　Pełny ekran　　 •　　 Windows　 /　 0.9</footer>
+<section id="sync" aria-label="Aktualizacje gry">
+<small id="version">GITHUB　/　AKTUALIZACJE</small>
+<p role="status" id="syncStatus">Sprawdzam dostępne wersje…</p>
+<label><input id="auto" type="checkbox" checked> Pobieraj aktualizacje przy starcie</label>
+<button id="check">Sprawdź aktualizacje</button>
+<button id="back" hidden>Przywróć poprzednią wersję</button>
+<button id="restart" hidden>Uruchom ponownie</button>
+<button id="openMods">MOD-y testowe</button>
+</section><footer>F11　Pełny ekran　　 •　　 Windows x64</footer>
+<dialog id="modsDialog" aria-labelledby="modsTitle"><h2 id="modsTitle">MOD-y testowe</h2>
+<p>Dobrowolne migawki gry do wypróbowania. Każdy MOD działa solo, w osobnym oknie i z własnym zapisem. Nie zmienia stabilnej gry. Usunięcie MOD usuwa także jego testowy zapis.</p>
+<div><button id="refreshMods">Odśwież katalog</button><button id="closeMods">Zamknij</button></div>
+<p role="status" id="modsStatus"></p><section id="modsList" style="width:100%" aria-label="Dostępne i zainstalowane MOD-y"></section></dialog>
 <script src="../vendor/maps.js"></script><script src="menu.js"></script></body></html>
