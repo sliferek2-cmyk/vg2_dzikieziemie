@@ -19,7 +19,7 @@ const successor=actual?fullCatalog.mods.find(m=>m.id===mod.id&&m.revision===2&&m
 const nextKey=successor.id+'--'+successor.commit;
 assert.equal(digest(nextBytes),successor.sha256);assert.equal(successor.testOnly,true);assert.equal(successor.promotable,false);
 let offersUpdate=false,activeKey=key;
-assert.equal(digest(bytes),mod.sha256);assert.equal(meta.version,'0.10.0');
+assert.equal(digest(bytes),mod.sha256);
 assert.equal(mod.testOnly,true);assert.equal(mod.promotable,false);
 let connected=true,tamper=false,downloads=0,stable,child,pages=0,confirmCount=0;
 const guard=setTimeout(()=>{console.error('Weather MOD smoke timeout',pages);app.exit(1);},150000);
@@ -104,7 +104,7 @@ async function enterStable(){await run("document.querySelector('#quality').value
 async function stablePage(){
  try{
   pages++;
-  if(pages===1){assert.equal((await run('desktopGame.updates("status")')).version,'0.10.0');await enterStable();}
+  if(pages===1){assert.equal((await run('desktopGame.updates("status")')).version,meta.version);await enterStable();}
   else if(pages===2||pages===4){
    await run("if(!document.getElementById('joinModal').hidden)document.getElementById('joinBtn').click();true");
    await until(()=>run('!!me()&&joined&&frameCount>0'),'stable world');

@@ -75,7 +75,114 @@
 @media(max-width:570px){#processingContent{padding:7px;border-width:4px;max-height:calc(100dvh - 16px)}.proc-grid{grid-template-columns:1fr}.proc-inventory{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.proc-inventory>h3,.proc-weight{grid-column:1/-1}.proc-item{margin:0}.proc-intro .proc-icon{width:44px;height:44px}.proc-location{display:none}.proc-footer{gap:7px}.proc-recipe{min-height:0}}
 
 .proc-queue{margin-top:12px;padding:12px;border:1px solid #98703e;background:#2e1e17;border-radius:6px}.proc-job{display:flex;justify-content:space-between;align-items:center;margin:5px 0}.proc-work{display:flex;align-items:center;gap:12px}.proc-work svg{width:48px;height:48px}.proc-work span{font-size:30px}.proc-work.working span{animation:proc-hit .24s infinite alternate}@keyframes proc-hit{from{transform:rotate(-25deg)}to{transform:rotate(25deg) translateY(5px)}}.proc-queue progress{width:75%;accent-color:#b3b76d}@media(prefers-reduced-motion:reduce){.proc-work.working span{animation:none}}
-</style></head><body><div id="app"><header><div id="brand"><strong>DZIKIE ZIEMIE</strong><small>GŁUSZA · WYPRAWA</small></div><div id="resources"></div><div class="headerBtns"><button id="panelBtn" title="Panel osady">Osada</button><button id="saveBtn">Zapisz</button><button id="helpBtn">Pomoc</button></div></header><main id="play"><section id="view"><canvas id="game" tabindex="0" aria-label="Trójwymiarowy świat gry"></canvas><div id="loading">Generowanie świata 3D…<br>Ładowanie lokalnych zasobów.</div><div id="backendNote" hidden></div><div id="shade"></div><div id="rain"></div><div id="labels"></div><div class="cross"></div><div id="worldinfo"><span id="poseInfo"></span></div><div id="compass">N</div><div id="cameraModes" aria-label="Widok kamery"><button data-camera="first" class="active" aria-pressed="true" title="Pierwsza osoba (C)">1. FPP</button><button data-camera="front" aria-pressed="false" title="Widok z przodu (C)">2. Przód</button><button data-camera="third" aria-pressed="false" title="Widok zza pleców (C)">3. TPP</button></div><div id="miniWrap"><canvas id="mini" width="144" height="104"></canvas><small>MAPA ŚWIATA</small></div><div id="hint"></div><div id="status"></div><div id="notice">Witaj w osadzie. Wybierz narzędzie i kliknij obiekt.</div></section><aside><nav id="tabs"><button id="questTab" data-tab="quest" hidden>Wyprawa</button><button data-tab="storage">Plecak</button><button data-tab="settle" class="active">Osada</button><button data-tab="build">Budowa</button><button data-tab="farm">Uprawy</button><button data-tab="player">Postać</button><button data-tab="forestry">Las</button></nav><div id="side"></div></aside></main><footer><div id="toolinfo"></div><div id="hotbar"></div><div id="controls"><div><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> Poruszanie</div><div><kbd>PPM</kbd> Obrót kamery</div><div><kbd>LPM</kbd> Użyj / wybierz cel</div><div><kbd>F</kbd> Interakcja · <kbd>R</kbd> Obrót</div></div></footer></div><div id="help" class="modal" hidden><div class="dialog"><h2>Jak grać</h2><p>C — przełącz trzy widoki: FPP, z przodu, zza pleców. W FPP celuj środkiem ekranu. WASD lub strzałki — ruch. Przytrzymaj prawy przycisk myszy i przeciągnij, aby obracać kamerę; kółko przybliża. LPM wybiera cel i wykonuje akcję, gracz podchodzi sam. F — zbierz plony, przyjmij wędrowca lub użyj stanowiska. 1–6 — narzędzia; 0/Esc — ręce. R — obrót elementu budowlanego. Spacja — skok. Q — kucanie i wstawanie. F przy wędrowcu rozpoczyna eskortę. Przy posłaniu użyj F, mając w pobliskim magazynie 4 żywności.</p><p>Motyką przygotuj wolną ziemię, grabiami popraw glebę, posadź nasiona w zakładce Uprawy. Wiadro napełnij przy studni i podlewaj rośliny. Siekierą ścinaj drzewa, kilofem rozbijaj skały (3 uderzenia, potem poczekaj i zbierz odłamki F), łopatą kop glinę. Mieszkańcy pracują autonomicznie. Pełna doba trwa 48 minut rzeczywistej gry.</p><p class="muted">Prototyp proceduralny. Tryb Głusza korzysta z lokalnej biblioteki Three.js i WebGL 2. Tryb CPU jest dostępny bez WebGL. Tryb LAN wymaga uruchomienia dołączonego serwera.</p><button id="closeHelp">Wróć do gry</button><button id="resetBtn">Nowy świat</button></div></div><section class="modal" id="processingModal" role="dialog" aria-modal="true" aria-labelledby="processingTitle" hidden><div id="processingContent"></div></section><section class="modal" id="joinModal" hidden>
+
+/* Exploration HUD: overlays never change the canvas size. */
+:root{--hud-text:#f2efe5;--hud-sub:#e0e0d5;--hud-accent:#d9bd82;--hud-surface:#101714e8;--hud-edge:#ffffff20}
+#app{position:relative;display:block;isolation:isolate}
+#play,#view{position:absolute;inset:0;width:100%;height:100%;min-width:0;min-height:0}
+#game{cursor:none}
+body:not(.firstPerson) #game{cursor:crosshair}
+#shade{box-shadow:inset 0 0 90px #10171035}
+header{position:absolute;right:14px;top:12px;min-height:0;max-width:calc(100% - 28px);width:auto;padding:0;border:0;background:none;z-index:7;pointer-events:none}
+#brand,#controls,#backendNote{display:none!important}
+.headerBtns{pointer-events:auto;gap:4px;justify-content:flex-end;flex-wrap:wrap}
+.headerBtns button{background:#121b17bb;border:1px solid #ffffff24;border-radius:4px;color:var(--hud-text);font-size:12px;padding:7px 10px}
+.headerBtns button:hover,.headerBtns button[aria-expanded=true]{border-color:var(--hud-accent);background:#263129e8}
+#worldinfo,#compass,#status,#questSummary{border:0;background:none;padding:0;border-radius:0;color:var(--hud-text);text-shadow:0 1px 3px #000,0 1px 9px #000;pointer-events:none}
+#worldinfo{left:18px;top:15px;min-width:0}
+#worldinfo .region{font:600 16px system-ui;color:var(--hud-text);margin:0 0 3px}
+#worldinfo .weather{color:var(--hud-sub);font-size:12px}
+#worldinfo small{display:none}
+#poseInfo{font-size:11px;margin:0 0 3px;color:var(--hud-accent)}
+#poseInfo:empty{display:none}
+#compass{top:17px;font-size:13px;font-weight:650;letter-spacing:3px;white-space:nowrap}
+#miniWrap{right:18px;top:59px;background:#101914b5;border:1px solid var(--hud-edge);padding:3px;border-radius:5px}
+#mini{width:104px;height:76px}
+#miniWrap small{display:none}
+#questSummary{position:absolute;left:18px;top:69px;font-size:12px;line-height:1.55}
+#questSummary small{display:block;color:var(--hud-sub);font-size:11px;letter-spacing:0}
+.cross{width:5px;height:5px;background:#fff9e8;border:1px solid #272b23;border-radius:50%;box-shadow:0 0 4px #000a;opacity:.92}
+.cross:before,.cross:after{display:none}
+body:not(.firstPerson) .cross,body.hud-panel-open .cross{display:none}
+#hint{top:calc(50% + 17px);bottom:auto;max-width:min(420px,76%);font-size:12px;padding:4px 8px;background:#111a16bd;text-shadow:0 1px 2px #000;border-radius:4px}
+#hint:empty,body.hud-panel-open #hint{display:none}
+.tag{background:none;border:0;text-shadow:0 1px 3px #000,0 1px 7px #000;font-weight:600}
+.tag i{display:none}
+#status{bottom:19px;left:18px;max-width:220px;min-width:155px}
+#status strong{font:600 12px system-ui;color:var(--hud-text)}
+#status .line{padding:3px 0;font-size:12px;color:var(--hud-sub)}
+#status .bar{background:#111914b5;height:5px;margin:2px 0 4px;box-shadow:0 0 0 1px #ffffff20}
+#status .bar>i{background:#b3c18d}
+#status small{font-size:10px;color:var(--hud-sub);letter-spacing:0}
+footer{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:5;display:flex;flex-direction:column;align-items:center;gap:4px;min-height:0;padding:0;width:max-content;max-width:calc(100% - 16px);border:0;background:none;pointer-events:none}
+#hotbar{flex:none;display:flex;flex-wrap:nowrap;gap:4px;pointer-events:auto}
+#hotbar button{height:54px;width:54px;min-width:0;padding:4px;border-radius:5px;background:#111914aa;border:1px solid #ffffff35;box-shadow:none;gap:0}
+#hotbar button svg{width:30px;height:30px}
+#hotbar button span:not(.k){display:none}
+#hotbar button .k{top:3px;left:5px;font-size:10px;color:#e8e5d7}
+#hotbar button:disabled{opacity:.7;background:#11191478;border-color:#ffffff20}
+#hotbar button.active{border:1px solid var(--hud-accent);background:#26291ed9;box-shadow:inset 0 -2px var(--hud-accent)}
+#toolinfo{display:block;width:auto;min-width:0;max-width:min(360px,90vw);font-size:0;text-align:center;color:var(--hud-sub);text-shadow:0 1px 3px #000}
+#toolinfo b{font:600 12px system-ui;color:var(--hud-text);margin-bottom:2px}
+#toolinfo.context{font-size:11px;background:#111a16bf;padding:4px 9px;border-radius:4px}
+#notice{left:50%;right:auto;bottom:115px;transform:translateX(-50%);min-height:0;width:max-content;max-width:min(460px,85vw);padding:7px 11px;background:#111a16da;border:1px solid var(--hud-edge);border-radius:4px;font-size:12px;text-align:center;pointer-events:none;z-index:4}
+#notice.error{border-color:#e6a492;color:#ffd2bc}
+#gamePanel{position:absolute;z-index:6;top:54px;right:14px;bottom:16px;width:min(380px,calc(100vw - 28px));display:flex;flex-direction:column;border:1px solid var(--hud-edge);border-radius:7px;background:var(--hud-surface);box-shadow:0 8px 36px #0007;overflow:hidden}
+#gamePanel[hidden],#notice[hidden],#questSummary[hidden],#questTab[hidden]{display:none!important}
+#panelTools{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--hud-edge)}
+#panelTools button{font-size:11px;padding:5px 8px;background:#ffffff0b;border-color:var(--hud-edge)}
+#cameraModes{position:static;transform:none;padding:0;background:none;border:0;display:flex;gap:3px}
+#cameraModes button{padding:5px 7px}
+#tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:8px 10px;border-color:var(--hud-edge)}
+#tabs button{border-color:transparent;background:transparent;color:var(--hud-sub);padding:7px 2px;font-size:12px}
+#tabs button:hover,#tabs button.active{background:#ffffff0c;border-color:#ffffff25;color:var(--hud-accent)}
+#resources{flex:none;display:flex;flex-wrap:wrap;gap:5px;padding:6px 10px;border-bottom:1px solid var(--hud-edge)}
+#resources:empty{display:none}
+#resources .res{border:0;min-width:0;padding:4px 7px;background:#ffffff09;border-radius:3px}
+#resources .res span{font-size:9px;letter-spacing:0}
+#resources .res b{font-size:13px}
+#side{min-height:0;padding:12px 14px;overscroll-behavior:contain}
+#side h2{font:600 18px system-ui;color:var(--hud-text)}
+#side h3{color:var(--hud-sub)}
+#side .section{border-color:var(--hud-edge);background:#ffffff05}
+#side button{background:#ffffff09;border-color:var(--hud-edge)}
+#side button:hover,#side button.active{border-color:var(--hud-accent);background:#ffffff12}
+body.hud-panel-open #labels{visibility:hidden}
+body.hud-panel-open #notice{z-index:8;left:18px;bottom:110px;transform:none;max-width:calc(100% - 420px);text-align:left}
+@media(max-width:900px){
+ #status{bottom:91px}
+ #notice{bottom:160px}
+ #compass{top:57px}
+ #worldinfo{top:56px}
+ #questSummary{top:111px}
+ #miniWrap{top:86px}
+}
+@media(max-width:600px){
+ header{top:8px;right:8px;max-width:calc(100% - 16px)}
+ .headerBtns button{padding:6px 8px;font-size:11px}
+ #worldinfo{left:10px;top:72px}
+ #worldinfo .region{font-size:14px}
+ #worldinfo .weather{font-size:11px}
+ #compass{top:47px;font-size:12px}
+ #questSummary{left:10px;top:116px;font-size:11px}
+ #miniWrap{display:block;top:72px;right:10px}
+ #mini{width:76px;height:55px}
+ #status{left:10px;bottom:83px;min-width:120px}
+ footer{bottom:10px}
+ #hotbar{gap:3px}
+ #hotbar button{width:clamp(28px,calc((100vw - 40px)/7),44px);height:44px}
+ #hotbar button svg{width:25px;height:25px}
+ #notice{bottom:151px}
+ #gamePanel{top:44px;right:8px;bottom:8px;width:min(380px,calc(100vw - 16px))}
+ body.hud-panel-open #notice{left:50%;bottom:145px;transform:translateX(-50%);max-width:85vw;text-align:center}
+}
+@media(max-height:500px){
+ #questSummary,#miniWrap{display:none}
+ #status{bottom:12px}
+ #notice{bottom:98px}
+ #gamePanel{bottom:6px}
+}
+</style></head><body><div id="app"><header><div id="brand"><strong>DZIKIE ZIEMIE</strong><small>GŁUSZA · WYPRAWA</small></div><div class="headerBtns"><button id="panelBtn" title="Plecak i dziennik (Tab)" aria-controls="gamePanel" aria-expanded="false">Panel · Tab</button><button id="saveBtn">Zapisz</button><button id="helpBtn">Pomoc</button></div></header><main id="play"><section id="view"><canvas id="game" tabindex="0" aria-label="Trójwymiarowy świat gry"></canvas><div id="loading">Generowanie świata 3D…<br>Ładowanie lokalnych zasobów.</div><div id="backendNote" hidden></div><div id="shade"></div><div id="rain"></div><div id="labels"></div><div class="cross"></div><div id="worldinfo"><span id="poseInfo"></span></div><div id="compass">N</div><div id="questSummary" hidden></div><div id="miniWrap"><canvas id="mini" width="144" height="104"></canvas><small>MAPA ŚWIATA</small></div><div id="hint"></div><div id="status"></div><div id="notice" role="status" hidden></div></section><aside id="gamePanel" aria-label="Panel gry" hidden><div id="panelTools"><div id="cameraModes" aria-label="Widok kamery"><button data-camera="first" class="active" aria-pressed="true" title="Pierwsza osoba (C)">FPP</button><button data-camera="front" aria-pressed="false" title="Widok z przodu (C)">Przód</button><button data-camera="third" aria-pressed="false" title="Widok zza pleców (C)">TPP</button></div><button id="closePanel" title="Zamknij panel (Esc)">Zamknij · Esc</button></div><nav id="tabs" aria-label="Zakładki gry"><button id="questTab" data-tab="quest" hidden>Wyprawa</button><button data-tab="storage">Plecak</button><button data-tab="settle" class="active">Osada</button><button data-tab="build">Budowa</button><button data-tab="farm">Uprawy</button><button data-tab="player">Postać</button><button data-tab="forestry">Las</button></nav><div id="resources"></div><div id="side"></div></aside></main><footer><div id="toolinfo"></div><div id="hotbar"></div><div id="controls"><div><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> Poruszanie</div><div><kbd>PPM</kbd> Obrót kamery</div><div><kbd>LPM</kbd> Użyj / wybierz cel</div><div><kbd>F</kbd> Interakcja · <kbd>R</kbd> Obrót</div></div></footer></div><div id="help" class="modal" hidden><div class="dialog"><h2>Jak grać</h2><p>C — przełącz trzy widoki: FPP, z przodu, zza pleców. W FPP celuj środkiem ekranu. WASD lub strzałki — ruch. Przytrzymaj prawy przycisk myszy i przeciągnij, aby obracać kamerę; kółko przybliża. LPM wybiera cel i wykonuje akcję, gracz podchodzi sam. F — zbierz plony, przyjmij wędrowca lub użyj stanowiska. 1–6 — narzędzia; 0 — ręce. Tab / I — plecak, J — wyprawa, B — budowa, O — osada, U — uprawy, K — postać, L — las. Esc — zamknij panel lub wybierz ręce. R — obrót elementu budowlanego. Spacja — skok. Q — kucanie i wstawanie. F przy wędrowcu rozpoczyna eskortę. Przy posłaniu użyj F, mając w pobliskim magazynie 4 żywności.</p><p>Motyką przygotuj wolną ziemię, grabiami popraw glebę, posadź nasiona w zakładce Uprawy. Wiadro napełnij przy studni i podlewaj rośliny. Siekierą ścinaj drzewa, kilofem rozbijaj skały (3 uderzenia, potem poczekaj i zbierz odłamki F), łopatą kop glinę. Mieszkańcy pracują autonomicznie. Pełna doba trwa 48 minut rzeczywistej gry.</p><p class="muted">Prototyp proceduralny. Tryb Głusza korzysta z lokalnej biblioteki Three.js i WebGL 2. Tryb CPU jest dostępny bez WebGL. Tryb LAN wymaga uruchomienia dołączonego serwera.</p><button id="closeHelp">Wróć do gry</button><button id="resetBtn">Nowy świat</button></div></div><section class="modal" id="processingModal" role="dialog" aria-modal="true" aria-labelledby="processingTitle" hidden><div id="processingContent"></div></section><section class="modal" id="joinModal" hidden>
  <div class="studio">
   <div class="portrait">
    <canvas id="portrait" width="520" height="600" aria-label="Obracany podgląd postaci"></canvas>
@@ -888,8 +995,8 @@ function toolMesh(m,x,y,z,id,angle){const pos=(a,b,c)=>[x+a*Math.cos(angle)+c*Ma
 /** Articulated actor with walking animation, equipment and visible cargo. */
 function human(m,a,angle,time,tool,player=false){const x=a.x,z=a.y,y=height(x,z),moving=a.path?.length>0,phase=moving?Math.sin(time*12)*.15:0;const coat=player?rgb('70583e'):a.name==='Mira'?rgb('8b694a'):rgb('687557'),skin=rgb('bf9472'),pants=rgb('49443a'),hair=rgb('382b23');const p=(xx,yy,zz)=>[x+xx*Math.cos(angle)+zz*Math.sin(angle),y+yy,z-xx*Math.sin(angle)+zz*Math.cos(angle)];const link=(a,b,r,c)=>m.rod(p(...a),p(...b),r,r*.87,c,7);m.shadow(x,z,.22,.18);for(const i of [-1,1]){link([i*.074,.40,0],[i*.085,.13,i*phase],.058,pants);m.box(...p(i*.085,.06,i*phase+.035),.13,.11,.19,rgb('45352b'),angle);}
  m.box(...p(0,.54,0),.28,.29,.18,coat,angle);m.box(...p(0,.415,0),.29,.06,.19,rgb('503721'),angle);m.blob(...p(0,.79,0),.105,.13,.10,skin,8,4,4);m.blob(...p(0,.85,-.016),.108,.073,.105,hair,8,3,8);for(const i of [-1,1]){const d=i===1&&tool?.length?.valueOf()?-.02:i*phase;link([i*.16,.63,0],[i*.205,.47,d],.045,coat);link([i*.205,.47,d],[i*.205,.32,d+.055],.037,skin);}if(player){m.box(...p(0,.59,-.14),.25,.25,.13,rgb('6e4b31'),angle);m.rod(p(-.11,.71,-.19),p(.11,.47,-.19),.018,.018,rgb('bc9b61'),5);}if(tool){const q=p(.25,.36,.06);toolMesh(m,...q,tool,angle);}if(a.carry)m.box(...p(0,.47,.21),.24,.17,.18,BOARD,angle);}
-/** Animal and target mesh, updated each frame. */
-function animated(s,local,tool,heading,time,target,hideLocal=false){const m=new Mesh();for(const a of [...Object.values(s.players),...Object.values(s.npcs)]){if(hideLocal&&a.id===local)continue;const next=a.path?.[0],swing=a.swing&&s.time<a.swing.end?a.swing:null,facing=next?Math.atan2(next.x-a.x,next.y-a.y):swing?Math.atan2(swing.x-a.x,swing.y-a.y):a.task?Math.atan2(a.task.x-a.x,a.task.y-a.y):a.id===local?heading:0,held=swing?(swing.tool||'axe'):a.id===local?tool:({gather:'axe',section:'axe',mine:'pick',plant:'hoe',water:'bucket',harvest:'rake'})[a.task?.type]||(!a.npc?a.equipped:null);human(m,swing?{...a,swingPhase:G.clamp((s.time-swing.start)/(swing.end-swing.start),0,1)}:a,facing,time,held,a.id===local);}for(const a of Object.values(s.players)){if(a.escort){const next=a.path?.[0],angle=next?Math.atan2(next.x-a.x,next.y-a.y):a.id===local?heading:0,xx=G.clamp(a.x-Math.sin(angle)*.72,0,G.W-1),zz=G.clamp(a.y-Math.cos(angle)*.72,0,G.H-1);human(m,{x:xx,y:zz,name:a.escort.name,path:a.path,npc:true},angle,time,null);}}for(const [k,c] of Object.entries(s.cells)){const [x,z]=k.split(',').map(Number);if(c.wanderer)human(m,{x,y:z,name:c.wanderer.name||'Wędrowiec',path:[]},1,time,null);if(c.trainee)human(m,{x:x+.27,y:z+.18,name:c.trainee.name,path:[],npc:true},1,time,null);if(c.pen){for(let i=0;i<3;i++){const xx=x+Math.sin(time*.7+i*2)*.25,zz=z+Math.cos(time*.5+i*2)*.25,y=height(xx,zz);m.blob(xx,y+.15,zz,.11,.11,.14,rgb('d8c6a5'),7,3,i);m.blob(xx,y+.23,zz+.09,.07,.08,.07,rgb('e6d6ba'),6,3,i);m.blob(xx,y+.30,zz+.09,.025,.04,.025,rgb('b44035'),5,2,i);}}}if(target&&G.inside(target.x,target.y)){const x=target.x,z=target.y,c=rgb('e9d39b');for(let i=0;i<4;i++){const a=i*Math.PI/2,xx=x+Math.sin(a)*.47,zz=z+Math.cos(a)*.47;m.box(xx,height(xx,zz)+.055,zz,i%2?.035:.91,.035,i%2?.91:.035,c);}}return m;}
+/** Animal and character mesh; aiming is rendered only by the screen-space HUD. */
+function animated(s,local,tool,heading,time,target,hideLocal=false){const m=new Mesh();for(const a of [...Object.values(s.players),...Object.values(s.npcs)]){if(hideLocal&&a.id===local)continue;const next=a.path?.[0],swing=a.swing&&s.time<a.swing.end?a.swing:null,facing=next?Math.atan2(next.x-a.x,next.y-a.y):swing?Math.atan2(swing.x-a.x,swing.y-a.y):a.task?Math.atan2(a.task.x-a.x,a.task.y-a.y):a.id===local?heading:0,held=swing?(swing.tool||'axe'):a.id===local?tool:({gather:'axe',section:'axe',mine:'pick',plant:'hoe',water:'bucket',harvest:'rake'})[a.task?.type]||(!a.npc?a.equipped:null);human(m,swing?{...a,swingPhase:G.clamp((s.time-swing.start)/(swing.end-swing.start),0,1)}:a,facing,time,held,a.id===local);}for(const a of Object.values(s.players)){if(a.escort){const next=a.path?.[0],angle=next?Math.atan2(next.x-a.x,next.y-a.y):a.id===local?heading:0,xx=G.clamp(a.x-Math.sin(angle)*.72,0,G.W-1),zz=G.clamp(a.y-Math.cos(angle)*.72,0,G.H-1);human(m,{x:xx,y:zz,name:a.escort.name,path:a.path,npc:true},angle,time,null);}}for(const [k,c] of Object.entries(s.cells)){const [x,z]=k.split(',').map(Number);if(c.wanderer)human(m,{x,y:z,name:c.wanderer.name||'Wędrowiec',path:[]},1,time,null);if(c.trainee)human(m,{x:x+.27,y:z+.18,name:c.trainee.name,path:[],npc:true},1,time,null);if(c.pen){for(let i=0;i<3;i++){const xx=x+Math.sin(time*.7+i*2)*.25,zz=z+Math.cos(time*.5+i*2)*.25,y=height(xx,zz);m.blob(xx,y+.15,zz,.11,.11,.14,rgb('d8c6a5'),7,3,i);m.blob(xx,y+.23,zz+.09,.07,.08,.07,rgb('e6d6ba'),6,3,i);m.blob(xx,y+.30,zz+.09,.025,.04,.025,rgb('b44035'),5,2,i);}}}return m;}
 /** Link shader sources and report useful errors rather than silently failing. */
 function program(gl,vert,frag){const make=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};const p=gl.createProgram();gl.attachShader(p,make(gl.VERTEX_SHADER,vert));gl.attachShader(p,make(gl.FRAGMENT_SHADER,frag));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));return p;}
 /** Perspective renderer with CPU-generated geometry and GPU lighting/fog. */
@@ -5970,6 +6077,41 @@ function wireProcessing(){
  document.addEventListener('keydown',e=>{if(modal.hidden)return;if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closeProcessing();return;}if(e.key==='Tab'){const buttons=Array.from(modal.querySelectorAll('button:not(:disabled)'));if(buttons.length){const i=buttons.indexOf(document.activeElement);buttons[i<0?(e.shiftKey?buttons.length-1:0):(i+(e.shiftKey?-1:1)+buttons.length)%buttons.length].focus();e.preventDefault();}e.stopImmediatePropagation();return;}e.stopPropagation();},true);
 }
 
+/* Pure presentation helpers; never mutate the authoritative world. */
+(function(root){
+'use strict';
+const TAB_KEYS=Object.freeze({tab:'storage',i:'storage',b:'build',j:'quest',o:'settle',u:'farm',k:'player',l:'forestry'});
+/** Resolve a panel shortcut, falling back to settlement in a non-expedition world. */
+function shortcut(key,questAvailable=true){
+ const tab=Object.hasOwn(TAB_KEYS,String(key).toLowerCase())?TAB_KEYS[String(key).toLowerCase()]:null;
+ return tab==='quest'&&!questAvailable?'settle':tab;
+}
+/** Suppress repetitive ground names in ordinary exploration, not in work modes. */
+function targetLabel(text,mode,item){
+ if(!text)return '';
+ const groundMode=['build','gate','demolish','plant'].includes(mode)||(mode==='tool'&&['hoe','shovel'].includes(item));
+ return text.startsWith('Ziemia ·')&&!groundMode?'':text;
+}
+/** Describe real hotbar tools; empty slots can never be active. */
+function toolSlots(tools,owned,mode,item){
+ return tools.map(([id,name,description],index)=>{
+  const available=Array.isArray(owned)&&owned.includes(id);
+  return {id,name,description,key:index+1,available,active:available&&mode==='tool'&&item===id};
+ });
+}
+/** List positive, named resource stacks for the optional panel. */
+function resources(ledger,names){
+ return Object.entries(ledger||{}).filter(([key,count])=>Object.hasOwn(names,key)&&Number.isFinite(count)&&count>0)
+  .map(([key,count])=>({name:names[key],count}));
+}
+/** Compact quest progress without duplicating journal rules. */
+function questProgress(expedition){
+ return expedition?'Zwoje '+expedition.pages.length+'/3 · Portal '+expedition.stage+'/3':'';
+}
+const api={shortcut,targetLabel,toolSlots,resources,questProgress};
+if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SurvivalHUD=api;
+})(typeof globalThis!=='undefined'?globalThis:this);
+
 /* Browser client: tool selection, authoritative game commands, 3D navigation and HUD. */
 'use strict';
 const $=id=>document.getElementById(id),mini=$('mini');
@@ -5983,23 +6125,23 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 /** Get the local player's authoritative actor. */
 function me(){return state?.players[playerId];}
 /** Show a nonblocking action result. */
-function notice(text,error=false){$('notice').textContent=text;$('notice').classList.toggle('error',error);noticeUntil=performance.now()+4000;}
+function notice(text,error=false){$('notice').hidden=false;$('notice').textContent=text;$('notice').classList.toggle('error',error);noticeUntil=performance.now()+4000;}
 /** Use embedded SVG silhouettes for all real tool types. */
 function toolIcon(id){const handle='<path d="M18 45 L37 9" stroke="#b68d59" stroke-width="6" stroke-linecap="round"/><path d="M17 44 L35 10" stroke="#e1b987" stroke-width="1.3"/>';const shapes={axe:'<path d="M28 10 L42 5 Q50 10 51 24 L34 25 L29 19 Z" fill="#aab7b5" stroke="#596767" stroke-width="2"/><path d="M42 6 Q48 12 49 23" stroke="#e2d9bf" stroke-width="2" fill="none"/>',pick:'<path d="M14 13 Q33 -1 52 16 L46 19 Q33 10 19 20 Z" fill="#a6b0ae" stroke="#556366" stroke-width="2"/>',shovel:'<path d="M11 33 L25 39 L21 51 Q10 55 5 44 Z" fill="#aeb5b1" stroke="#566568" stroke-width="2"/><path d="M32 9 Q37 0 44 5 L39 13Z" fill="#d0a76b"/>',hoe:'<path d="M13 34 L34 46 L28 51 L9 42Z" fill="#aab8b7" stroke="#586466" stroke-width="2"/>',rake:'<path d="M4 35 L31 49" stroke="#aeb9b6" stroke-width="5"/><path d="M5 36 L1 43 M11 39 L7 46 M17 42 L13 49 M23 45 L19 52 M29 48 L25 55" stroke="#bdc7be" stroke-width="3"/>',bucket:'<path d="M14 22 Q14 3 29 3 Q44 3 44 22" fill="none" stroke="#b6c1ba" stroke-width="4"/><path d="M10 22 L48 22 L42 49 L16 49Z" fill="#9a7247" stroke="#d5b17b" stroke-width="2"/><path d="M13 30 L45 30 M15 43 L43 43" stroke="#727d7b" stroke-width="4"/><ellipse cx="29" cy="22" rx="19" ry="6" fill="#536e71" stroke="#d5b17b" stroke-width="2"/>',hand:'<path d="M14 44 L10 23 Q10 18 15 18 L21 27 L19 8 Q19 4 24 6 L28 23 L29 5 Q34 1 36 7 L36 23 L40 11 Q44 8 46 13 L45 33 Q44 45 34 49Z" fill="#c49d79" stroke="#765a40" stroke-width="2"/>'};return `<svg viewBox="0 0 58 57" aria-hidden="true">${id==='bucket'||id==='hand'?'':handle}${shapes[id]||''}</svg>`;}
 /** Create or restore a standalone world; online mode always uses the server. */
-function startLocal(reset=false){state=null;if(!reset){try{const raw=localStorage.getItem(SAVE)||localStorage.getItem('dzikie-ziemie-survival-v5')||localStorage.getItem('dzikie-ziemie-native-v4');if(raw){const saved=JSON.parse(raw);if(saved.players?.local?.tools&&saved.cells&&saved.stock)state=G.upgradeWorld(saved);}}catch(e){notice('Zapis przeglądarkowy niedostępny.',true);}}if(!state){state=G.newExpedition();G.join(state,'local','Wędrowiec');}joined=true;beginQuest();view.dirty=true;refresh(true);}
+function startLocal(reset=false){state=null;if(!reset){try{const raw=localStorage.getItem(SAVE)||localStorage.getItem('dzikie-ziemie-survival-v5')||localStorage.getItem('dzikie-ziemie-native-v4');if(raw){const saved=JSON.parse(raw);if(saved.players?.local?.tools&&saved.cells&&saved.stock)state=G.upgradeWorld(saved);}}catch(e){notice('Zapis przeglądarkowy niedostępny.',true);}}if(!state){state=G.newExpedition();G.join(state,'local','Wędrowiec');}joined=true;beginQuest();setPanel(false);view.dirty=true;refresh(true);}
 /** Persist offline worlds. */
 function save(silent=false){if(online){if(!silent)notice('Świat LAN znajduje się w pamięci serwera.');return;}try{localStorage.setItem(SAVE,JSON.stringify(state));if(!silent)notice('Zapisano świat.');}catch(e){if(!silent)notice('Przeglądarka zablokowała zapis.',true);}}
 /** Send a server request; HTTP status and game-level validation are distinguished. */
 async function api(path,body){const r=await fetch(path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'Błąd połączenia');return d;}
 /** Establish a LAN session. */
-async function joinOnline(){try{const d=await api('/api/join',{name:$('name').value||'Wędrowiec',look:chosenLook()});token=d.token;playerId=d.id;state=d.state;joined=true;beginQuest();$('joinModal').hidden=true;view.dirty=true;refresh(true);notice('Dołączono do wspólnego świata.');}catch(e){$('joinError').textContent=e.message;}}
+async function joinOnline(){try{const d=await api('/api/join',{name:$('name').value||'Wędrowiec',look:chosenLook()});token=d.token;playerId=d.id;state=d.state;joined=true;beginQuest();setPanel(false);$('joinModal').hidden=true;view.dirty=true;refresh(true);notice('Dołączono do wspólnego świata.');}catch(e){$('joinError').textContent=e.message;}}
 /** Poll server state; don't advance a duplicate client simulation. */
 async function poll(){if(!joined||!online||requestBusy||processingBusy)return;requestBusy=true;try{const snapshot=await api('/api/state');if(!processingBusy)state=snapshot;}catch(e){notice(e.message,true);}finally{requestBusy=false;}}
 /** Dispatch an action to the same authority in local and multiplayer modes. */
 async function send(cmd){if(!me())return;try{if(online){await api('/api/action',cmd);if(['make','transfer','process-resource','wood-process','production-add','production-cancel','production-pause','harvest-meat'].includes(cmd.type))state=await api('/api/state');}else {const err=G.command(state,playerId,cmd);if(err)throw Error(err);view.dirty=true;}if(cmd.type==='act')notice('Cel wybrany — podejdź i wykonaj czynność.');else if(cmd.type!=='move')refresh(true);return '';}catch(e){notice(e.message,true);return e.message;}}
 /** Select a tool or building mode and update the hotbar. */
-function selectMode(m,id=''){if(m==='tool'&&me()&&!me().tools.includes(id)){notice('Wykonaj narzędzie w zakładce Wyprawa.',true);return;}mode=m;item=id;if(me()){const tool=m==='tool'?id:null;if(online)send({type:'equip',tool});else G.command(state,playerId,{type:'equip',tool});}refresh(true);const desc=TOOLS.find(t=>t[0]===id);if(m==='tool'&&desc)notice(desc[2]);if(m==='build')notice('Budowanie: '+G.BUILD[id].name+' · kliknij ziemię.');if(m==='plant')notice('Sadzenie: '+G.CROPS[id].name+' · kliknij pole.');}
+function selectMode(m,id=''){if(m==='tool'&&me()&&!me().tools.includes(id)){notice('Wykonaj narzędzie w zakładce Wyprawa.',true);return;}mode=m;item=id;hover=null;setPanel(false);if(me()){const tool=m==='tool'?id:null;if(online)send({type:'equip',tool});else G.command(state,playerId,{type:'equip',tool});}refresh(true);const desc=TOOLS.find(t=>t[0]===id);if(m==='tool'&&desc)notice(desc[2]);if(m==='build')notice('Budowanie: '+G.BUILD[id].name+' · kliknij ziemię.');if(m==='plant')notice('Sadzenie: '+G.CROPS[id].name+' · kliknij pole.');}
 /** Describe the selected action without guessing the hovered object. */
 function toolInfo(){if(mode==='gate')return '<b>Portal</b>Wskaż teren obok magazynu.';if(mode==='tool'){const t=TOOLS.find(t=>t[0]===item);return `<b>${t[1]}</b>${t[2]}${item==='bucket'?`<br>Woda: ${me()?.bucket||0}/3`:''}`;}if(mode==='build')return `<b>${esc(G.BUILD[item].name)}</b>Wybierz miejsce. R: obrót.`;if(mode==='plant')return `<b>${esc(G.CROPS[item].name)}</b>Wybierz przygotowane pole.`;if(mode==='demolish')return '<b>Rozbiórka</b>Wybierz element.';return '<b>Wolne ręce</b>Kliknij ziemię lub obiekt.';}
 /** Human-readable target name and contextual action. */
@@ -6024,14 +6166,56 @@ ${talentButtons(a)}
 <h3>Uzbrojenie · ${G.QUAL[a.gear||0]}</h3>
 ${gearButton(a)}
 <h3>Własne narzędzia</h3><p class="muted">${a.tools.map(t=>G.TOOLS[t].name).join(' · ')}<br>Woda w wiadrze: ${a.bucket}/3</p>`;}
+/** Open a requested panel without resizing the world, or return focus to play. */
+function setPanel(open,nextTab=tab){
+ const panel=$('gamePanel'),wasOpen=!panel.hidden;
+ if(nextTab==='quest'&&$('questTab').hidden)nextTab='settle';
+ if([...$('tabs').children].some(b=>b.dataset.tab===nextTab&&!b.hidden))tab=nextTab;
+ panel.hidden=!open;document.body.classList.toggle('hud-panel-open',open);
+ $('panelBtn').setAttribute('aria-expanded',String(open));
+ for(const b of $('tabs').children){const active=b.dataset.tab===tab;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));}
+ if(open){pressed.clear();hover=null;drag=null;if(document.pointerLockElement===canvas)document.exitPointerLock();refresh(true);}
+ else if(wasOpen){pressed.clear();canvas.focus();}
+}
+/** Route only menu shortcuts and Escape; return true when consumed. */
+function panelKey(e){
+ if(e.ctrlKey||e.altKey||e.metaKey)return false;
+ const k=e.key.toLowerCase(),open=!$('gamePanel').hidden,next=SurvivalHUD.shortcut(k,!$('questTab').hidden);
+ if(k==='escape'&&open){e.preventDefault();setPanel(false);return true;}
+ if(!next)return false;
+ e.preventDefault();
+ if(e.repeat)return true;
+ setPanel(!(open&&(k==='tab'||tab===next)),k==='tab'&&open?tab:next);
+ return true;
+}
+/** Render real hotbar tools; empty slots have no misleading silhouette. */
+function renderHotbar(a){
+ $('hotbar').innerHTML=SurvivalHUD.toolSlots(TOOLS,a.tools,mode,item).map(t=>`<button data-mode="tool" data-item="${t.id}" title="${esc(t.available?t.name+' · '+t.description:'Puste miejsce · '+t.name)}" aria-label="${esc(t.available?t.name:'Puste miejsce '+t.key+' · '+t.name)}" aria-pressed="${t.active}" class="${t.active?'active':''}" ${t.available?'':'disabled'}><span class="k">${t.key}</span>${t.available?toolIcon(t.id):''}<span>${esc(t.name)}</span></button>`).join('')+`<button data-mode="interact" aria-label="Wolne ręce (0)" aria-pressed="${mode==='interact'}" class="${mode==='interact'?'active':''}"><span class="k">0</span>${toolIcon('hand')}<span>Ręce</span></button>`;
+}
 /** Synchronize the HUD at low frequency; live movement stays in WebGL. */
 function refresh(full=false){if(!me())return;refreshProcessing();
-const poseText=me().lift>0?'W powietrzu':me().crouching?'Kucasz · Q, aby wstać':'Spacja · skok   Q · kucanie';
-const s=state,a=me(),x=G.clamp(Math.round(a.x),0,G.W-1),y=G.clamp(Math.round(a.y),0,G.H-1),b=G.BIOMES[G.biome(x,y)],w=G.WEATHER[s.weather];$('resources').innerHTML=(a.pack?['wood','stone','clay','sand','copper','iron','food','seed','coin']:['wood','bark','stick','leaf','stone','clay','fiber','seed','food','coin']).map(k=>`<div class="res"><span>${G.RES[k]}</span><b>${(a.pack||s.stock)[k]}</b></div>`).join('');$('worldinfo').innerHTML=`<span id="poseInfo">${poseText}</span><div class="region">${s.expedition&&Expedition.valley(x,y)?"Dolina Echa":b.name}</div><div class="weather">${w.name} · ${b.temp+w.heat}°C · ${G.clock(s)}</div><small>${online?'LAN · wspólny świat':'TRYB OFFLINE'} · ${x}, ${y} · ${view.backend}</small>`;$('rain').classList.toggle('on',s.weather==='rain');$('status').innerHTML=`<strong>${esc(a.name)} · poziom ${G.level(a.xp)}</strong><div class="line muted"><span>Sytość</span><span>${Math.round(a.hunger)}%</span></div><div class="bar"><i style="width:${a.hunger}%"></i></div><small>${a.pending?'W drodze do celu':a.path.length?'W ruchu':'Gotowy'} · ${a.xp} XP</small>`;$('toolinfo').innerHTML=toolInfo();if(full||!$('hotbar').children.length){$('hotbar').innerHTML=TOOLS.map((t,i)=>`<button data-mode="tool" data-item="${t[0]}" title="${t[2]}" class="${mode==='tool'&&item===t[0]?'active':''}"><span class="k">${i+1}</span>${toolIcon(t[0])}<span>${t[1]}</span></button>`).join('')+`<button data-mode="interact" class="${mode==='interact'?'active':''}"><span class="k">0</span>${toolIcon('hand')}<span>Ręce</span></button>`;}$('hint').textContent=hover?targetInfo(hover):'WASD · PPM obraca kamerę · C: widok · 1–6: narzędzia';if(a.pack)for(const btn of $('hotbar').querySelectorAll('[data-item]'))btn.disabled=!a.tools.includes(btn.dataset.item);if(full||tab==='quest'||(performance.now()-lastSideRefresh>2000&&!$('side').contains(document.activeElement)&&!$('side').matches(':hover'))){lastSideRefresh=performance.now();const html=sideHTML();if($('side').dataset.last!==html){$('side').innerHTML=html;$('side').dataset.last=html;}}minimap();}
+const poseText=me().lift>0?'W powietrzu':me().crouching?'Kucasz · Q, aby wstać':'';
+const s=state,a=me(),x=G.clamp(Math.round(a.x),0,G.W-1),y=G.clamp(Math.round(a.y),0,G.H-1),b=G.BIOMES[G.biome(x,y)],w=G.WEATHER[s.weather];
+ const panelOpen=!$('gamePanel').hidden;
+ if(panelOpen)$('resources').innerHTML=SurvivalHUD.resources(a.pack||s.stock,G.RES).map(r=>`<div class="res"><span>${esc(r.name)}</span><b>${r.count}</b></div>`).join('');
+ $('worldinfo').innerHTML=`<span id="poseInfo">${poseText}</span><div class="region">${s.expedition&&Expedition.valley(x,y)?"Dolina Echa":b.name}</div><div class="weather">${w.name} · ${b.temp+w.heat}°C · ${G.clock(s)}</div>`;
+ $('rain').classList.toggle('on',s.weather==='rain');
+ $('status').innerHTML=`<strong>${esc(a.name)} · poziom ${G.level(a.xp)}</strong><div class="line"><span>Sytość</span><span>${Math.round(a.hunger)}%</span></div><div class="bar"><i style="width:${G.clamp(a.hunger,0,100)}%"></i></div><small>${a.pack?'Plecak '+(G.L.weight(a.pack)/10).toFixed(1)+' / '+(G.L.PACK_LIMIT/10)+' kg':a.xp+' XP'}</small>`;
+ const progress=SurvivalHUD.questProgress(s.expedition);
+ $('questSummary').hidden=!progress;
+ if(progress)$('questSummary').innerHTML=esc(progress)+'<small>J · Wyprawa</small>';
+ $('toolinfo').innerHTML=toolInfo();$('toolinfo').classList.toggle('context',['build','gate','plant','demolish'].includes(mode)||mode==='tool'&&item==='bucket');
+ const hotbarKey=JSON.stringify([a.tools,mode,item]);if($('hotbar').dataset.last!==hotbarKey){renderHotbar(a);$('hotbar').dataset.last=hotbarKey;}
+ $('hint').textContent=SurvivalHUD.targetLabel(hover?targetInfo(hover):'',mode,item);
+ if(panelOpen&&(full||tab==='quest'||(performance.now()-lastSideRefresh>2000&&!$('side').contains(document.activeElement)&&!$('side').matches(':hover')))){
+  lastSideRefresh=performance.now();const html=sideHTML();if($('side').dataset.last!==html){$('side').innerHTML=html;$('side').dataset.last=html;}
+ }
+ minimap();
+}
 /** Build a projected label for a nearby visible entity. */
-function labels(){const a=me(),list=[];if(!a)return;for(const n of [...Object.values(state.npcs),...Object.values(state.players).filter(p=>p.id!==playerId)]){if(G.dist(a,n)>8)continue;const p=view.project([n.x,height(n.x,n.y)+1.08+(n.lift||0)-.225*(n.bend||0),n.y]);if(p&&p.x>0&&p.x<canvas.clientWidth&&p.y>0&&p.y<canvas.clientHeight)list.push(`<div class="tag" style="left:${p.x}px;top:${p.y}px">${esc(n.name)}${n.npc?`<i>${esc(n.status)}</i>`:''}</div>`);}if(hover){const p=view.project([hover.x,height(hover.x,hover.y)+.65,hover.y]);if(p&&p.x>=0&&p.y>40&&p.x<canvas.clientWidth&&p.y<canvas.clientHeight)list.push(`<div class="tag target" style="left:${p.x}px;top:${p.y}px">${esc(targetInfo(hover))}</div>`);}$('labels').innerHTML=list.join('');}
+function labels(){const a=me(),list=[];if(!a)return;for(const n of [...Object.values(state.npcs),...Object.values(state.players).filter(p=>p.id!==playerId)]){if(G.dist(a,n)>8)continue;const p=view.project([n.x,height(n.x,n.y)+1.08+(n.lift||0)-.225*(n.bend||0),n.y]);if(p&&p.x>0&&p.x<canvas.clientWidth&&p.y>0&&p.y<canvas.clientHeight)list.push(`<div class="tag" style="left:${p.x}px;top:${p.y}px">${esc(n.name)}${n.npc?`<i>${esc(n.status)}</i>`:''}</div>`);}$('labels').innerHTML=list.join('');}
 /** Convert WASD to nearest camera-relative grid step; throttle commands. */
-function moveKeys(now){if(processingTarget||now-lastMove<220||!pressed.size||!me())return;const a=me(),f=(pressed.has('w')||pressed.has('arrowup')?1:0)-(pressed.has('s')||pressed.has('arrowdown')?1:0),r=(pressed.has('d')||pressed.has('arrowright')?1:0)-(pressed.has('a')||pressed.has('arrowleft')?1:0);if(!f&&!r)return;if(a.path.length&&G.dist(a,a.path[a.path.length-1])>.85)return;const dx=Math.sin(view.yaw)*f+Math.cos(view.yaw)*r,dy=-Math.cos(view.yaw)*f+Math.sin(view.yaw)*r;const step=Math.abs(dx)>Math.abs(dy)?[Math.sign(dx),0]:[0,Math.sign(dy)];const end=a.path.length?a.path[a.path.length-1]:a,x=Math.round(end.x)+step[0],y=Math.round(end.y)+step[1];lastMove=now;heading=Math.atan2(step[0],step[1]);if(G.walkable(state,x,y))send({type:'move',x,y});}
+function moveKeys(now){if(processingTarget||!$('gamePanel').hidden||now-lastMove<220||!pressed.size||!me())return;const a=me(),f=(pressed.has('w')||pressed.has('arrowup')?1:0)-(pressed.has('s')||pressed.has('arrowdown')?1:0),r=(pressed.has('d')||pressed.has('arrowright')?1:0)-(pressed.has('a')||pressed.has('arrowleft')?1:0);if(!f&&!r)return;if(a.path.length&&G.dist(a,a.path[a.path.length-1])>.85)return;const dx=Math.sin(view.yaw)*f+Math.cos(view.yaw)*r,dy=-Math.cos(view.yaw)*f+Math.sin(view.yaw)*r;const step=Math.abs(dx)>Math.abs(dy)?[Math.sign(dx),0]:[0,Math.sign(dy)];const end=a.path.length?a.path[a.path.length-1]:a,x=Math.round(end.x)+step[0],y=Math.round(end.y)+step[1];lastMove=now;heading=Math.atan2(step[0],step[1]);if(G.walkable(state,x,y))send({type:'move',x,y});}
 /** Resolve clicks into a world action. Right drag is exclusively camera rotation. */
 function clickAt(t,forceInteract=false){if(!t||!me())return;const a=me(),c=G.cell(state,t.x,t.y);heading=Math.atan2(t.x-a.x,t.y-a.y);if(forceInteract||mode==='interact'){if(G.Processing.stationAt(G,state,t.x,t.y)&&openProcessing(t))return;if(c.site||c.node?.amount||G.treeOccupied(c)||G.rockOccupied(c)||c.crop||c.pen||c.wanderer||['bed','storage','workshop'].includes(c.structure))send({type:'act',mode:'interact',...t});else if(G.walkable(state,t.x,t.y))send({type:'move',...t});return;}send({type:'act',mode,item,rot,...t});}
 /** Switch cameras without recreating the world or losing the selected tool. */
@@ -6040,12 +6224,12 @@ function setCamera(mode){if(!CAMERA_MODES.includes(mode)||!view)return;view.came
 /** Get the actual target for the selected camera, with crosshair aiming in FPP. */
 function aimAt(x,y,ground=false){if(!view||!state)return null;if(view.cameraMode==='first'){x=canvas.clientWidth/2;y=canvas.clientHeight/2;}return view.pick(x,y,state,ground);}
 /** Keep inputs responsive while continuously updating the offline simulation. */
-function frame(now){requestAnimationFrame(frame);const dt=lastFrame?Math.min(.5,(now-lastFrame)/1000):0;lastFrame=now;if(!me()||!$('joinModal').hidden)return;if(!online)G.tick(state,dt);moveKeys(now);view.draw(state,playerId,mode==='tool'?item:null,heading,now/1000,hover);frameCount++;if((mouse||view.cameraMode==='first')&&!drag){hover=aimAt(mouse?.x||0,mouse?.y||0,mode==='build'||mode==='demolish'||item==='hoe'||item==='shovel');}if(frameCount%5===0)labels();if(now-lastHUD>500){const e=me().lastError;if(e&&e!==lastError)notice(e,true);lastError=e;refresh(false);const dirs=['N','NE','E','SE','S','SW','W','NW'];$('compass').textContent=dirs[((Math.round(view.yaw/(Math.PI/4))%8)+8)%8]+'  ·  '+Math.round(((view.yaw/TAU%1+1)%1)*360)+'°';lastHUD=now;}if(!online&&now-lastSave>12000){save(true);lastSave=now;}if(noticeUntil&&now>noticeUntil){$('notice').textContent='Wybierz narzędzie lub zadanie. NPC pracują samodzielnie.';$('notice').classList.remove('error');noticeUntil=0;}}
+function frame(now){requestAnimationFrame(frame);const dt=lastFrame?Math.min(.5,(now-lastFrame)/1000):0;lastFrame=now;if(!me()||!$('joinModal').hidden)return;if(!online)G.tick(state,dt);moveKeys(now);view.draw(state,playerId,mode==='tool'?item:null,heading,now/1000,hover);frameCount++;if($('gamePanel').hidden&&(mouse||view.cameraMode==='first')&&!drag){hover=aimAt(mouse?.x||0,mouse?.y||0,mode==='build'||mode==='demolish'||item==='hoe'||item==='shovel');}if(frameCount%5===0)labels();if(now-lastHUD>500){const e=me().lastError;if(e&&e!==lastError)notice(e,true);lastError=e;refresh(false);const dirs=['N','NE','E','SE','S','SW','W','NW'];$('compass').textContent=dirs[((Math.round(view.yaw/(Math.PI/4))%8)+8)%8]+'  ·  '+Math.round(((view.yaw/TAU%1+1)%1)*360)+'°';lastHUD=now;}if(!online&&now-lastSave>12000){save(true);lastSave=now;}if(noticeUntil&&now>noticeUntil){$('notice').hidden=true;$('notice').textContent='';$('notice').classList.remove('error');noticeUntil=0;}}
 /** Register input, UI commands and camera drag handling. */
-function wire(){wireProcessing();canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('pointerdown',e=>{canvas.focus();const r=canvas.getBoundingClientRect();mouse={x:e.clientX-r.left,y:e.clientY-r.top};if(e.button===2){drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);return;}if(e.button===0)clickAt(aimAt(mouse.x,mouse.y,mode==='build'||mode==='demolish'||item==='hoe'||item==='shovel'));});canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();mouse={x:e.clientX-r.left,y:e.clientY-r.top};if(drag){view.yaw+=(e.clientX-drag.x)*.006;if(view.cameraMode==='first')view.firstPitch=G.clamp(view.firstPitch-(e.clientY-drag.y)*.004,-1.15,1.15);else view.pitch=G.clamp(view.pitch+(e.clientY-drag.y)*.002,-.10,.75);heading=Math.PI-view.yaw;view.dirty=true;drag={x:e.clientX,y:e.clientY};}});canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);canvas.addEventListener('pointerleave',()=>{if(!drag){mouse=null;hover=null;}});canvas.addEventListener('wheel',e=>{e.preventDefault();if(view.cameraMode!=='first'){view.distance=G.clamp(view.distance+e.deltaY*.002,1.8,6.4);view.dirty=true;}},{passive:false});document.addEventListener('keydown',e=>{if(processingTarget||['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||!$('help').hidden||!$('joinModal').hidden)return;const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){e.preventDefault();pressed.add(k);}if(e.repeat)return;
+function wire(){wireProcessing();canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('pointerdown',e=>{if(!$('gamePanel').hidden){setPanel(false);return;}canvas.focus();const r=canvas.getBoundingClientRect();mouse={x:e.clientX-r.left,y:e.clientY-r.top};if(e.button===2){drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);return;}if(e.button===0)clickAt(aimAt(mouse.x,mouse.y,mode==='build'||mode==='demolish'||item==='hoe'||item==='shovel'));});canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();mouse={x:e.clientX-r.left,y:e.clientY-r.top};if(drag){view.yaw+=(e.clientX-drag.x)*.006;if(view.cameraMode==='first')view.firstPitch=G.clamp(view.firstPitch-(e.clientY-drag.y)*.004,-1.15,1.15);else view.pitch=G.clamp(view.pitch+(e.clientY-drag.y)*.002,-.10,.75);heading=Math.PI-view.yaw;view.dirty=true;drag={x:e.clientX,y:e.clientY};}});canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);canvas.addEventListener('pointerleave',()=>{if(!drag){mouse=null;hover=null;}});canvas.addEventListener('wheel',e=>{e.preventDefault();if($('gamePanel').hidden&&view.cameraMode!=='first'){view.distance=G.clamp(view.distance+e.deltaY*.002,1.8,6.4);view.dirty=true;}},{passive:false});document.addEventListener('keydown',e=>{if(processingTarget||!$('help').hidden||!$('joinModal').hidden)return;const k=e.key.toLowerCase();if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)&&k!=='escape')return;if(e.defaultPrevented&&k!=='tab')return;if(panelKey(e))return;if(!$('gamePanel').hidden||e.ctrlKey||e.altKey||e.metaKey)return;if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){e.preventDefault();pressed.add(k);}if(e.repeat)return;
 if(e.code==='Space'){e.preventDefault();send({type:'jump'});return;}
 if(k==='q'&&me()){send({type:'crouch',active:!me().crouching});return;}
-if(/^[1-6]$/.test(k))selectMode('tool',TOOLS[Number(k)-1][0]);if(k==='0'||k==='escape')selectMode('interact');if(k==='c'){setCamera(CAMERA_MODES[(CAMERA_MODES.indexOf(view.cameraMode)+1)%CAMERA_MODES.length]);}if(k==='r'){rot=1-rot;notice('Obrót elementu: '+(rot*90)+'°');}if(k==='f'&&me()){const target=view.cameraMode==='first'?aimAt(0,0):hover||aimAt(canvas.clientWidth/2,canvas.clientHeight/2);clickAt(target,true);}});document.addEventListener('keyup',e=>pressed.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>pressed.clear());$('cameraModes').addEventListener('click',e=>{const b=e.target.closest('button[data-camera]');if(b)setCamera(b.dataset.camera);});$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;for(const t of $('tabs').children)t.classList.toggle('active',t===b);refresh(true);});const handle=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.dataset.quest)return handleQuest(b.dataset);if(b.dataset.mode)selectMode(b.dataset.mode,b.dataset.item||'');if(b.dataset.action){const act=b.dataset.action;if(act==='rotate'){rot=1-rot;notice('Obrót: '+rot*90+'°');}else if(act==='sell')send({type:'sell',grade:Number(b.dataset.grade)});else if(act==='buy')send({type:'buy',item:b.dataset.item});else if(act==='transfer')send({type:'transfer',x:Number(b.dataset.x),y:Number(b.dataset.y),kind:b.dataset.kind,direction:b.dataset.direction,amount:Number(b.dataset.amount)});else if(act==='approach-storage')send({type:'act',mode:'interact',x:Number(b.dataset.x),y:Number(b.dataset.y)});else if(act==='talent')send({type:'talent',skill:b.dataset.skill});else send({type:act});}};$('side').addEventListener('click',handle);$('hotbar').addEventListener('click',handle);$('side').addEventListener('change',e=>{const d=e.target.dataset;if(d.job)send({type:'priority',npc:d.npc,job:d.job,value:Number(e.target.value)});});$('panelBtn').onclick=()=>{document.body.classList.toggle('mobilePanel');if(innerWidth>780){tab='settle';for(const t of $('tabs').children)t.classList.toggle('active',t.dataset.tab===tab);refresh(true);}};$('saveBtn').onclick=()=>save();$('helpBtn').onclick=()=>{$('help').hidden=false;pressed.clear();};$('closeHelp').onclick=()=>$('help').hidden=true;$('resetBtn').onclick=()=>{if(online){notice('Reset nie jest dostępny w LAN.',true);return;}if(confirm('Usunąć poprzedni świat?')){startLocal(true);$('help').hidden=true;openCreator();}};$('joinBtn').onclick=enterWorld;window.addEventListener('pagehide',()=>save(true));}
+if(/^[1-6]$/.test(k))selectMode('tool',TOOLS[Number(k)-1][0]);if(k==='0'||k==='escape')selectMode('interact');if(k==='c'){setCamera(CAMERA_MODES[(CAMERA_MODES.indexOf(view.cameraMode)+1)%CAMERA_MODES.length]);}if(k==='r'){rot=1-rot;notice('Obrót elementu: '+(rot*90)+'°');}if(k==='f'&&me()){const target=view.cameraMode==='first'?aimAt(0,0):hover||aimAt(canvas.clientWidth/2,canvas.clientHeight/2);clickAt(target,true);}});document.addEventListener('keyup',e=>pressed.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>pressed.clear());$('cameraModes').addEventListener('click',e=>{const b=e.target.closest('button[data-camera]');if(b)setCamera(b.dataset.camera);});$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;setPanel(true,b.dataset.tab);});const handle=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.dataset.quest)return handleQuest(b.dataset);if(b.dataset.mode)selectMode(b.dataset.mode,b.dataset.item||'');if(b.dataset.action){const act=b.dataset.action;if(act==='rotate'){rot=1-rot;notice('Obrót: '+rot*90+'°');}else if(act==='sell')send({type:'sell',grade:Number(b.dataset.grade)});else if(act==='buy')send({type:'buy',item:b.dataset.item});else if(act==='transfer')send({type:'transfer',x:Number(b.dataset.x),y:Number(b.dataset.y),kind:b.dataset.kind,direction:b.dataset.direction,amount:Number(b.dataset.amount)});else if(act==='approach-storage')send({type:'act',mode:'interact',x:Number(b.dataset.x),y:Number(b.dataset.y)});else if(act==='talent')send({type:'talent',skill:b.dataset.skill});else send({type:act});}};$('side').addEventListener('click',handle);$('hotbar').addEventListener('click',handle);$('side').addEventListener('change',e=>{const d=e.target.dataset;if(d.job)send({type:'priority',npc:d.npc,job:d.job,value:Number(e.target.value)});});$('panelBtn').onclick=()=>setPanel($('gamePanel').hidden);$('closePanel').onclick=()=>setPanel(false);$('saveBtn').onclick=()=>save();$('helpBtn').onclick=()=>{setPanel(false);$('help').hidden=false;pressed.clear();if(document.pointerLockElement===canvas)document.exitPointerLock();};$('closeHelp').onclick=()=>$('help').hidden=true;$('resetBtn').onclick=()=>{if(online){notice('Reset nie jest dostępny w LAN.',true);return;}if(confirm('Usunąć poprzedni świat?')){startLocal(true);$('help').hidden=true;openCreator();}};$('joinBtn').onclick=enterWorld;window.addEventListener('pagehide',()=>save(true));}
 /** Initialize the renderer asynchronously before wiring input to its active canvas. */
 async function boot(){try{const result=await initializeRenderer(canvas);view=result.view;canvas=result.canvas;$('loading').hidden=true;wire();if(online)setInterval(poll,150);
 else startLocal();

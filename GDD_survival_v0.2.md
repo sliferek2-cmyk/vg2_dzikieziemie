@@ -210,3 +210,7 @@ Wszystkie stanowiska są fizyczne, nie są dostępne zdalnie. Wyprawa zachowuje 
 
 ### Produkcja czasowa
 Kolejka FIFO gracza, maksymalnie 20 zleceń, jedna aktywna partia, pauza poza stanowiskiem, anulowanie bez zużycia nieukończonych partii. Produkty spożywcze: ryba, mięso, filety, porcje, suszone rośliny, mąka i żywność. Połów 8 s, odnowienie mięsa z zagrody 45 s. Parametry prototypowe.
+
+## HUD survivalowy — wydanie 0.10.1
+
+Świat 3D zajmuje całe okno. Zawsze dostępne są niewielkie wskaźniki miejsca, pogody, kompasu, sytości i udźwigu, minimapa, skrócony postęp wyprawy oraz hotbar z faktycznie posiadanymi narzędziami. Panel na żądanie zawiera istniejące mechaniki plecaka, wyprawy, budowy, osady, upraw, postaci i lasu; nie zmienia projekcji świata. W FPP mały punkt zastępuje przestrzenną ramkę wyboru pola; ray picking i autorytatywne akcje bez zmian. Otwarcie panelu zwalnia pointer lock i zatrzymuje nowe komendy ruchu, nie symulację. Zamknięcie lub wybór narzędzia/elementu wraca do gry. Brak zmian modelu zapisów, grafiki świata i zasad LAN. Zatwierdzony snapshot #28; inne eksperymenty pozostają MOD-ami.

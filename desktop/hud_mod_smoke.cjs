@@ -9,7 +9,7 @@ const meta=JSON.parse(fs.readFileSync(path.join(source,'desktop/update.json')));
 const catalog=JSON.parse(fs.readFileSync(path.join(source,'desktop/mods.json')));
 const mod=catalog.mods.find(m=>m.id==='survival-hud-pr28'),key=mod.id+'--'+mod.commit;
 const bytes=fs.readFileSync(snapshot),{digest}=require(path.join(source,'desktop/mods.cjs'));
-assert.equal(digest(bytes),mod.sha256);assert.equal(meta.version,'0.10.0');
+assert.equal(digest(bytes),mod.sha256);
 assert.equal(mod.id,'survival-hud-pr28');
 let connected=true,tamper=false,downloads=0,stable,child,pages=0,confirmCount=0;
 const guard=setTimeout(()=>{console.error('Survival HUD MOD smoke timeout',pages);app.exit(1);},150000);
@@ -81,12 +81,12 @@ async function enterStable(){await run("document.querySelector('#quality').value
 async function stablePage(){
  try{
   pages++;
-  if(pages===1){assert.equal((await run('desktopGame.updates("status")')).version,'0.10.0');await enterStable();}
+  if(pages===1){assert.equal((await run('desktopGame.updates("status")')).version,meta.version);await enterStable();}
   else if(pages===2||pages===4){
    await run("if(!document.getElementById('joinModal').hidden)document.getElementById('joinBtn').click();true");
    await until(()=>run('!!me()&&joined&&frameCount>0'),'stable world');
    if(pages===2){await run('me().pack.wood=9;save(true);true');stable.webContents.session.flushStorageData();await run("document.dispatchEvent(new KeyboardEvent('keydown',{code:'F10',key:'F10'}));true");}
-   else{assert.equal(await run('me().pack.wood'),9);assert.equal(await run('typeof G.Processing.enqueue'),'function');assert.equal(await run('!!document.getElementById("gamePanel")'),false);clearTimeout(guard);console.log('PASS stable version, save and production unchanged');stable.close();}
+   else{assert.equal(await run('me().pack.wood'),9);assert.equal(await run('typeof G.Processing.enqueue'),'function');assert.equal(await run('!!document.getElementById("gamePanel")'),fs.readFileSync(path.join(source,'Dzikie_Ziemie_Native.html'),'utf8').includes('id="gamePanel"'));clearTimeout(guard);console.log('PASS stable version, save and production unchanged');stable.close();}
   }else if(pages===3){await exercise();await enterStable();}
  }catch(e){console.error(e);clearTimeout(guard);app.exit(1);}
 }

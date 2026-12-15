@@ -25,6 +25,12 @@ app.on('browser-window-created',(_,win)=>{
     assert.equal(await run('online'),page===4);
     await run("document.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyI',key:'i'}));true");
     assert.equal(await run('tab'),'storage');
+    if(await run("!!document.getElementById('gamePanel')")){
+     assert.equal(await run("!document.getElementById('gamePanel').hidden"),true);
+     assert.equal(await run("(()=>{const r=canvas.getBoundingClientRect();return Math.abs(r.width-innerWidth)<2&&Math.abs(r.height-innerHeight)<2})()"),true);
+     await run("document.dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',key:'Escape'}));true");
+     assert.equal(await run("document.getElementById('gamePanel').hidden"),true);
+    }
     console.log('PASS',page===2?'solo':'LAN host',await run('view.backend'));
     if(page===2)await run("document.dispatchEvent(new KeyboardEvent('keydown',{code:'F10',key:'F10'}));true");
     else{clearTimeout(guard);win.close();}

@@ -19,6 +19,7 @@ def run():
         p.set_content(html.replace('<head>', '<head>'+shim))
         p.locator('#joinBtn').click()
         assert p.evaluate("view.backend.includes('Three.js') && !me().tools.length && mode==='interact'")
+        p.keyboard.press('j')
         for key in ['17,12', '18,12']:
             p.locator('[data-quest=visit][data-key="'+key+'"]').click()
             p.evaluate('for(let i=0;i<20;i++)G.tick(state,.1);refresh(true)')

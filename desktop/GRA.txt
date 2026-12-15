@@ -11,17 +11,17 @@ Dołącz — wpisz adres gospodarza, np. 192.168.1.15. Używaj zaufanej sieci
 lokalnej. Port TCP 8080. Nie udostępniaj portu w internecie. Zamknięcie
 gry gospodarza lub powrót gospodarza do menu kończy świat LAN.
 
-Kliknij teren, żeby przejąć mysz w widoku z oczu. Tab uwalnia kursor.
+Kliknij teren, żeby przejąć mysz w widoku z oczu. Tab otwiera/zamyka plecak i uwalnia kursor.
 WASD — ruch, spacja — skok, Q — kucanie, C — kamera, F — interakcja.
 W pozostałych kamerach przeciągaj prawym przyciskiem, aby się rozglądać.
-J — wyprawa, I — plecak, B — budowa. Klawisze 1–6 wybierają wykonane
+J — wyprawa, I — plecak, B — budowa. Esc zamyka panel. Klawisze 1–6 wybierają wykonane
 narzędzia. 0 — wolne ręce. F11 — pełny ekran. F10 — menu gry.
 Zacznij od suchych gałęzi i otoczaków. W panelu Wyprawa wykonaj narzędzia.
 
 Grafika Three.js i dłonie WebXR są dołączone na licencjach MIT.
 Tekstury CC0 z Poly Haven. Licencje Electron i Chromium są w katalogu gry.
 
-Aktualizacje 0.10.0
+Aktualizacje 0.10.1
 Gra w tle sprawdza opublikowane zmiany na GitHubie (gałąź main).
 Nowa wersja włączy się po ponownym uruchomieniu. W menu możesz wyłączyć
 automatyczne pobieranie, sprawdzić zmiany lub wrócić do poprzedniej wersji.

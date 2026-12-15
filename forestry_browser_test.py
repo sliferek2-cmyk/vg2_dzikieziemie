@@ -24,7 +24,8 @@ def run():
         page.evaluate("setCamera('third')")
         page.evaluate("state.npcs={};me().x=17;me().y=10;me().path=[];view.yaw=0;view.dirty=true")
         page.locator('#hotbar button[data-item="axe"]').click()
-        page.locator('[data-tab="forestry"]').click()
+        page.keyboard.press('l')
+        page.keyboard.press('Escape')
         baseline=page.evaluate('({...state.stock})')
 
         def advance(seconds):

@@ -38,7 +38,7 @@ def run():
         assert page.evaluate('view.cameraMode') == 'front'
         advance()
         capture('v07-front-person.png')
-        page.locator('[data-camera="third"]').click()
+        page.keyboard.press('c')
         assert page.evaluate('view.cameraMode') == 'third'
         advance()
         capture('v07-third-person.png')
@@ -46,7 +46,7 @@ def run():
             page.keyboard.press(str(number))
             assert page.evaluate('item') == name
             assert page.evaluate('me().equipped') == name
-        page.locator('[data-camera="first"]').click()
+        page.keyboard.press('c')
         page.evaluate("state.npcs={};me().x=20;me().y=15;me().path=[];view.yaw=Math.PI/2;heading=Math.PI/2;view.firstPitch=Math.atan2(height(21,15)+.30-(height(20,15)+.85),1)")
         page.keyboard.press('2')
         advance()
