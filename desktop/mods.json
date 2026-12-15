@@ -56,16 +56,6 @@
       ],
       "testOnly": true,
       "promotable": false
-    },
-    {
-      "id": "medieval-villager-test",
-      "title": "Medieval Villager — model postaci 3D (test r1)",
-      "description": "Gotowa postać Grab3D CC0: tekstury, szkielet, chód, obrotowy kreator i widok TPP. Wybierz Głusza · Auto lub Lekka. Jeden wygląd; NPC, ręce FPP i klasyczne renderery pozostają stare. Samodzielna migawka solo offline z osobnym zapisem, na bazie 0.10.4. Nie aktualizuje stabilnej gry.",
-      "commit": "a2f7d784fd9027c8b2db7d017a8a0eb3533d539c",
-      "sha256": "e258e00057e53ed94454ab3767addd28d9f88ca53031f7ca09e9913afb58a76c",
-      "revision": 1,
-      "testOnly": true,
-      "promotable": false
     }
   ]
 }
