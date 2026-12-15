@@ -51,3 +51,12 @@
 #stationAmount::backdrop{background:#0009}
 #stationAmount input{width:8em}
 @media(max-width:850px){#stationAction{bottom:119px;font-size:12px;padding:6px 10px}}
+
+.proc-output{margin:10px 0;padding:10px;background:#121b1bdd;border:1px solid #736143;border-radius:8px}
+.proc-output>button{float:right}
+.proc-output h3{margin:0 0 8px;line-height:32px;color:#edcc90}
+.proc-output>div{clear:both;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
+.proc-output>div>*{display:grid;place-content:center;min-height:50px;text-align:center;border:1px solid #66583d;border-radius:5px;color:#988d76;background:#111917}
+.proc-output>div button{font-size:11px;padding:3px;white-space:normal;overflow-wrap:anywhere;color:#fce6bd;background:#35463b}
+.proc-output b{color:#c6ebbd}.proc-output small{display:block;margin-top:6px;color:#cabda4}
+@media(max-width:850px){.proc-output>div{grid-template-columns:repeat(5,minmax(0,1fr))}}

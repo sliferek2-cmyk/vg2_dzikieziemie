@@ -76,6 +76,7 @@ test('E2E: unlocked construction and real FIFO consume resources, keep obstacles
  assert.equal(G.command(s,'local',{type:'production-add',x:17,y:14,recipe:'boards',count:2}),'');
  G.tick(s,.5);assert.equal(a.pack.wood,before);assert.equal(a.pack.plank,plank);
  for(let i=0;i<7;i++)G.tick(s,.5);
+ assert.equal(G.command(s,a.id,{type:'production-take',x:17,y:14}),'');
  assert.equal(a.pack.wood,before-2);assert.equal(a.pack.plank,plank+6);assert.equal(R.orders(a).length,0);
  act(s,a,'build','stonewall',18,13);
  assert.equal(G.cell(s,18,13).structure,'stonewall');
@@ -105,6 +106,7 @@ test('Admin unlimited carrying is consistent for withdrawals, collection, trade 
  assert.equal(R.queueMax(G,s,a,t.x,t.y,'pour'),3);
  assert.equal(G.command(s,'local',{type:'production-add',...t,recipe:'pour',count:1}),'');
  const water=a.pack.raw_water;G.tick(s,.5);G.tick(s,.5);
+ assert.equal(G.command(s,a.id,{type:'production-take',...t}),'');
  assert.equal(a.pack.raw_water,water+1);assert.equal(a.bucket,2);
  const normal=G.newExpedition(),n=G.join(normal,'local');n.pack.coin=L.PACK_LIMIT;
  assert.equal(G.canCarry(normal,n,{kind:'wood',amount:1}),false);
@@ -151,7 +153,8 @@ test('all nineteen new crafting recipes accept Admin stock, use real input/outpu
   const old=copy(a.pack);
   assert.equal(G.command(s,'local',{type:'production-add',x:17,y:14,recipe:id,count:1}),'',id);
   for(let i=0;i<500&&R.orders(a).length;i++)G.tick(s,.5);
-  assert.equal(R.orders(a).length,0,id);
+  assert.equal(G.command(s,a.id,{type:'production-take',x:17,y:14}),'');
+ assert.equal(R.orders(a).length,0,id);
   for(const [k,n] of Object.entries(r.input))assert.equal(a.pack[k],old[k]-n+(r.output[k]||0),id+' input '+k);
   for(const [k,n] of Object.entries(r.output))assert.equal(a.pack[k],old[k]+n-(r.input[k]||0),id+' output '+k);
   assert.equal(a.practice[r.discipline],1,id);

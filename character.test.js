@@ -58,6 +58,7 @@ test('workshop requires proximity, talent and gear do not alter crop prices',()=
  const wood=s.stock.wood;
  assert.equal(G.command(s,'a',{type:'craftNearby'}),'');
  assert.equal(s.stock.wood,wood-2);
+ assert.equal(G.command(s,'a',{type:'production-take',x:18,y:11}),'');
  assert.equal(s.stock.tool,1);
  assert.equal(G.command(s,'a',{type:'gear'}),'');
  assert.equal(p.gear,1);

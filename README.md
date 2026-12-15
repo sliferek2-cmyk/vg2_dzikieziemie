@@ -1,15 +1,18 @@
 # Dzikie Ziemie • Głusza i zapomniane przejście
 
+## 0.13.0 • Swobodny ruch i produkcja w tle
 
+WASD i strzałki prowadzą postać zgodnie z kierunkiem kamery. Możesz iść po skosie, zmieniać kierunek w trakcie biegu i zatrzymać się pomiędzy środkami pól. Q spowalnia ruch. Zasięg interakcji gracza jest liczony po linii prostej (1,01 jednostki). Budowa i uprawy nadal korzystają z pól.
 
+Aby wskoczyć na głaz, wyprostuj się, skieruj kamerę w stronę skały, naciśnij spację i rusz do przodu. Puść ruch nad kamieniem. Możesz na nim stać, kucać, ponownie skoczyć lub zejść. Po rozbiciu głazu postać spada na ziemię. W LAN serwer oblicza prędkość, kolizje i lądowanie. Po zaniku sygnału ruch ustaje najpóźniej po 0,4 s symulacji. Wszyscy uczestnicy powinni używać tej samej wersji.
 
-## 0.12.2 • Budowanie i stanowiska
+### Budowanie i stanowiska
 
 **Esc** odwołuje budowę lub rozbiórkę, a kolejne naciśnięcie otwiera menu. Po postawieniu stanowiska w terenie gra kończy stawianie. Siatka admina pozostaje otwarta do wyjścia przez Esc lub użycia stanowiska.
 
-Stań na sąsiednim polu, bez skosu. **E** otwiera pobliskie stanowisko, **F** wskazane celownikiem. Jeśli w zasięgu jest kilka obiektów, przełączaj je w panelu. Stół drwala przetwarza drewno i włókna, stół kamieniarza kamień i glinę, piec wytapia metale i wypala ceramikę, filtr uzdatnia wodę, a stół żywności służy do przygotowania posiłków. Studnia napełnia wiadro, zagroda pozwala karmić zwierzęta i odbierać produkty. Warsztat wytwarza narzędzia dla osady i przyjmuje zlecenia dla mieszkańców.
+Podejdź do stanowiska. **E** otwiera pobliskie stanowisko, **F** wskazane celownikiem. Jeśli w zasięgu jest kilka obiektów, przełączaj je w panelu. Stół drwala przetwarza drewno i włókna, stół kamieniarza kamień i glinę, piec wytapia metale i wypala ceramikę, filtr uzdatnia wodę, a stół żywności służy do przygotowania posiłków. Studnia napełnia wiadro, zagroda pozwala karmić zwierzęta i odbierać produkty. Warsztat wytwarza narzędzia dla osady i przyjmuje zlecenia dla mieszkańców.
 
-Składniki trzymaj w plecaku. Produkcja w kolejce wymaga obecności przy właściwym stanowisku. Po oddaleniu wróć na miejsce wskazane przy pierwszym zleceniu. Gotowe produkty trafiają do ekwipunku. Proste narzędzia osobiste nadal można wykonać na początku wyprawy.
+Składniki trzymaj w plecaku. Po odejściu produkcja trwa, dopóki działa symulacja. Każde stanowisko ma 10 miejsc po 100 sztuk. Typy i klasy jakości zajmują osobne stosy. Brak miejsca wstrzymuje partię bez pobierania składników. Przy stanowisku naciśnij E i kliknij stos lub „Odbierz wszystko”. Nadwyżka zostaje na miejscu. W LAN odbierać może każdy gracz w zasięgu. Proste narzędzia osobiste nadal można wykonać na początku wyprawy.
 
 ## 0.12.1 • Okno i mysz
 
@@ -23,7 +26,7 @@ Kliknij teren, aby przejąć mysz. W pierwszej osobie rozglądaj się swobodnie.
 - **Admin → Włącz admina** w solo zachowuje postać i świat. Plecak i narzędzia testowe są tymczasowe. Budowa, postępy, przeniesione przedmioty i zmiany w świecie pozostają w zapisie. W panelu Admin ustaw godzinę, tempo doby (pauza, ×1, ×10, ×60) oraz pogodę. Zatwierdź przyciskiem **Zastosuj czas i pogodę**. Zmiana godziny nie przewija symulacji. Blokada pogody i tempo wygasają po wyłączeniu admina lub wczytaniu świata. Starsze zapisy Admin/Test otwiera **Postać i zapisy → Osobna piaskownica**.
 - **Esc → Grafika → Zastosuj zmiany** przełącza renderer bez ponownego wchodzenia do świata. **Głusza · Wysoka** używa cieni 2048 i podwyższonej rozdzielczości do 8,3 mln pikseli. Obciąża GPU mocniej od Auto. **Lekka** wyłącza dynamiczne cienie i ogranicza szerokość obrazu do 720 pikseli.
 
-## Aktualizacje z GitHuba • 0.12.2
+## Aktualizacje z GitHuba • 0.13.0
 
 **Płynność gry.** Gra przechowuje geometrię nieruchomych złóż i roślin, ponownie wykorzystuje bufory animacji i upraszcza odległe drzewa, krzewy i postacie. Głusza preferuje wydajny układ graficzny i w trybie Auto ogranicza liczbę pikseli sceny do odpowiednika 2560 × 1440. Przy spadkach płynności wybierz w menu **Głusza · Lekka** i zastosuj zmiany. Ten tryb wyłącza wielopróbkowanie i cienie dynamiczne. Tryb CPU automatycznie dostosowuje skalę obrazu. HUD, zasięg działań, fizyka i zapisy pozostają niezależne od poziomu szczegółów.
 
@@ -191,7 +194,7 @@ Drzewo po rozrąbaniu daje 3 kłody, 3 kory i 3 gałęzie z liśćmi. Patyki i l
 Wartości prototypowe, obróbka natychmiastowa; czysta woda jest przedmiotem gry, nie wprowadzono pragnienia ani nowych efektów zdrowotnych. NPC nadal dostarczają surowce, bez automatycznych zleceń przetwarzania. Wymaga ponownego zbudowania pakietu desktop po integracji. Testy: node --test processing.test.js, python processing_browser_test.py.
 
 ### Kolejka produkcji
-W oknie stanowiska wybierz partię (Min/Max), dodaj zlecenie, wyprodukuj maksimum lub uzupełnij do docelowego zapasu. FIFO gracza działa w czasie symulacji i wstrzymuje się poza zasięgiem. Surowce są rozliczane po każdej partii; anulowanie nie zużywa pozostałych. Stół żywności obrabia ryby, mięso, liście i zboże. Połów przy brzegu, mięso z nakarmionej zagrody (F, osobny przycisk, 45 s odnowienia). Gotowanie daje istniejącą żywność. Dotychczasowe komendy natychmiastowe pozostają kompatybilne.
+W oknie stanowiska wybierz partię (Min/Max), dodaj zlecenie, wyprodukuj maksimum lub uzupełnij do docelowego zapasu. FIFO gracza działa w czasie symulacji również po odejściu od stanowiska. Surowce są rozliczane po każdej partii; anulowanie nie zużywa pozostałych. Stół żywności obrabia ryby, mięso, liście i zboże. Połów przy brzegu, mięso z nakarmionej zagrody (F, osobny przycisk, 45 s odnowienia). Gotowanie daje istniejącą żywność. Dotychczasowe komendy natychmiastowe pozostają kompatybilne.
 
 ## Rzemiosło i potrzeby postaci — wydanie 0.10.2
 

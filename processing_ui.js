@@ -4,7 +4,7 @@ let preferredStation=null;
 // Only adjacent tiles can be used. A direct aim wins, followed by the last construction.
 function nearbyStations(s,a){
  const found=[],cx=Math.round(a.x),cy=Math.round(a.y);
- for(const [dx,dy] of [[0,0],[0,-1],[1,0],[0,1],[-1,0]]){
+ for(const [dx,dy] of [[0,0],[0,-1],[1,0],[0,1],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]]){
   const x=cx+dx,y=cy+dy,station=G.Processing.stationAt(G,s,x,y);
   if(station&&!G.actionRangeError(s,a,x,y)&&!G.Processing.access(G,s,a,x,y,station))found.push({x,y,station});
  }
@@ -18,7 +18,10 @@ function currentStation(){
 function refreshStationAction(){
  const button=$('stationAction'),t=!processingTarget&&$('gamePanel').hidden&&currentStation();
  button.hidden=!t;
- if(t)button.textContent=Field.binding('e')+'  ·  '+(G.cell(state,t.x,t.y).structure==='well'?'Studnia':G.Processing.STATIONS[t.station].name)+'  ·  Użyj';
+ if(t){
+  const c=G.cell(state,t.x,t.y),R=G.Processing,used=R.slots(c.products).length;
+  button.textContent=Field.binding('e')+'  ·  '+(c.structure==='well'?'Studnia':R.STATIONS[t.station].name)+'  ·  '+(used?'Odbierz ('+used+'/'+R.SLOT_COUNT+')':'Użyj');
+ }
 }
 function useNearbyStation(){
  const t=currentStation();
@@ -60,17 +63,29 @@ function processingBundleLabel(items){return Object.entries(items).map(([k,v])=>
 function processingCard(s,a,t,id){
  const R=G.Processing,r=R.RECIPES[id],max=R.stationAt(G,s,t.x,t.y)===t.station?R.queueMax(G,s,a,t.x,t.y,id):0,n=Math.max(1,Math.min(processingAmounts[id]||1,max||1));
  const formula=r.bucketFill?'Źródło → pełne wiadro (3/3)':r.bucketUse?'1 porcja z wiadra → 1 l wody surowej':processingBundleLabel(r.input)+' → '+processingBundleLabel(R.outputBundle(a,r,1));
- const why=R.validate(G,s,a,t.x,t.y,id,n,t.station),disabled=max===0||processingBusy||!!why;
+ const why=R.validate(G,s,a,t.x,t.y,id,n,t.station,true),disabled=max===0||processingBusy||!!why;
  return '<article class="proc-recipe"><div class="proc-recipe-art">'+processingIcon(r.icon)+'</div><div class="proc-recipe-text"><h3>'+esc(r.name)+'</h3><p>'+formula+'</p><small>'+(max?'Dostępne partie: '+max:esc(why))+(r.discipline?' · '+esc(R.DISCIPLINES[r.discipline])+' · '+R.duration(id)+' s':'')+'</small></div><div class="proc-controls"><div class="proc-stepper"><span>Liczba partii:</span><button data-p-action="min" data-recipe="'+id+'">Min</button><button aria-label="Zmniejsz '+esc(r.name)+'" data-p-action="minus" data-recipe="'+id+'" '+(n<=1||processingBusy?'disabled':'')+'>−</button><output aria-label="Liczba partii">'+n+'</output><button data-p-action="max" data-recipe="'+id+'">Max</button><button aria-label="Zwiększ '+esc(r.name)+'" data-p-action="plus" data-recipe="'+id+'" '+(n>=max||processingBusy?'disabled':'')+'>+</button></div><div class="proc-buttons"><button data-p-action="make" data-recipe="'+id+'" data-count="'+n+'" '+(disabled?'disabled':'')+'>'+(r.bucketFill?'Napełnij':r.bucketUse?'Przelej '+n:'Dodaj do kolejki × '+n)+'</button><button data-p-action="make-max" data-recipe="'+id+'" data-count="'+max+'" '+(max===0||processingBusy||r.bucketFill?'disabled':'')+'>Wyprodukuj max'+(max?' ('+max+')':'')+'</button>'+(Object.keys(r.output).length?'<button data-p-action="target" data-recipe="'+id+'" '+(max===0||processingBusy?'disabled':'')+'>Uzupełnij do…</button>':'')+'</div></div></article>';
 }
-/** Render current quantities, exact target, batch controls and status from authoritative state. */
+/** Render collection controls without creating inventory during a preview. */
+function productSlots(s,a,t,near){
+ const c=G.cell(s,t.x,t.y),R=G.Processing,items=R.slots(c.products);
+ if(!c.structure)return '';
+ const boxes=Array.from({length:R.SLOT_COUNT},(_,i)=>{
+  const slot=items[i];
+  if(!slot)return '<span aria-label="Puste miejsce">'+(i+1)+'</span>';
+  const {item,count}=slot,label=esc(G.RES[item]||item);
+  return '<button data-p-action="take" data-count="'+count+'" data-item="'+esc(item)+'" '+(near&&!processingBusy?'':'disabled')+' title="Odbierz · '+label+'">'+label+'<b>'+count+' / '+R.STACK_SIZE+'</b></button>';
+ });
+ return '<section class="proc-output"><button data-p-action="take" '+(items.length&&near&&!processingBusy?'':'disabled')+'>Odbierz wszystko</button><h3>Gotowe do odbioru · '+items.length+' / '+R.SLOT_COUNT+'</h3><div>'+boxes.join('')+'</div><small>Produkcja trwa po odejściu. Kliknij stos, aby zabrać tyle, ile uniesiesz.</small></section>';
+}
+/** Render current quantities, batch controls and status from authoritative state. */
 function processingHTML(s,a,t){
  const R=G.Processing,station=R.STATIONS[t.station],ledger=G.carried(s,a),valid=R.stationAt(G,s,t.x,t.y)===t.station,near=!R.access(G,s,a,t.x,t.y,t.station);
  const water=t.station==='source'||t.station==='waterfilter';
- return '<div class="proc-title"><span class="proc-kicker">DZIKIE ZIEMIE · RZEMIOSŁO</span><h2 id="processingTitle">'+esc(station.name)+'</h2><p>'+esc(station.subtitle)+'</p><button class="proc-close" data-p-action="close" aria-label="Zamknij okno">×</button></div><div class="proc-intro">'+processingIcon(station.icon)+'<div><h3>'+esc(station.name)+(station.level?' · poziom '+station.level:'')+'</h3><p>'+esc(station.description)+'</p></div><span class="proc-location">'+t.x+', '+t.y+'</span></div>'+stationTabs(s,a,t)+'<div class="proc-grid"><section class="proc-inventory"><h3>Materiały w ekwipunku</h3>'+station.items.map(k=>'<div class="proc-item">'+processingIcon(k)+'<span>'+esc(G.RES[k]||({'grain0':'Zboże · niska','grain1':'Zboże · zwykła','grain2':'Zboże · dobra','grain3':'Zboże · doskonała'})[k]||k)+'</span><b>'+Number(ledger[k]||0)+freshLabel(s,R.freshnessOwner(G,s,a),k,ledger[k])+'</b></div>').join('')+(water?'<div class="proc-item">'+processingIcon('raw_water')+'<span>Woda w wiadrze</span><b>'+Number(a.bucket||0)+'/3</b></div>':'')+(G.survival(s)?'<p class="proc-weight">Udźwig '+(G.L.weight(ledger)/10).toFixed(1)+' / '+G.packLimitLabel(s,a)+'</p>':'')+'</section><section class="proc-recipes"><h3>Przepisy</h3>'+(t.station==='workshop'?workshopActions(s,a,near):t.station==='pen'?'<div class="proc-buttons"><button data-p-action="pen-interact">Zbierz jaja / nakarm</button><button data-p-action="meat">Pozyskaj mięso</button></div>':station.recipes.map(id=>processingCard(s,a,t,id)).join(''))+'</section></div>'+processingQueue(s,a)+'<div class="proc-footer"><span>'+(t.station==='workshop'?'Narzędzia trafiają do ekwipunku':t.station==='source'?'Pobranie wody nie daje XP':'+2 XP rzemiosła za partię obróbki')+'</span><span class="proc-status" role="status">'+esc(processingMessage||(!valid?'Stanowisko już nie istnieje.':near?'Stanowisko w zasięgu.':'Podejdź do stanowiska.'))+'</span>'+(!near&&valid?'<button data-p-action="close">Zamknij i podejdź (WASD)</button>':'')+'<button data-p-action="close">Zamknij</button></div>';
+ return '<div class="proc-title"><span class="proc-kicker">DZIKIE ZIEMIE · RZEMIOSŁO</span><h2 id="processingTitle">'+esc(station.name)+'</h2><p>'+esc(station.subtitle)+'</p><button class="proc-close" data-p-action="close" aria-label="Zamknij okno">×</button></div><div class="proc-intro">'+processingIcon(station.icon)+'<div><h3>'+esc(station.name)+(station.level?' · poziom '+station.level:'')+'</h3><p>'+esc(station.description)+'</p></div><span class="proc-location">'+t.x+', '+t.y+'</span></div>'+stationTabs(s,a,t)+productSlots(s,a,t,near)+'<div class="proc-grid"><section class="proc-inventory"><h3>Materiały w ekwipunku</h3>'+station.items.map(k=>'<div class="proc-item">'+processingIcon(k)+'<span>'+esc(G.RES[k]||({'grain0':'Zboże · niska','grain1':'Zboże · zwykła','grain2':'Zboże · dobra','grain3':'Zboże · doskonała'})[k]||k)+'</span><b>'+Number(ledger[k]||0)+freshLabel(s,R.freshnessOwner(G,s,a),k,ledger[k])+'</b></div>').join('')+(water?'<div class="proc-item">'+processingIcon('raw_water')+'<span>Woda w wiadrze</span><b>'+Number(a.bucket||0)+'/3</b></div>':'')+(G.survival(s)?'<p class="proc-weight">Udźwig '+(G.L.weight(ledger)/10).toFixed(1)+' / '+G.packLimitLabel(s,a)+'</p>':'')+'</section><section class="proc-recipes"><h3>Przepisy</h3>'+(t.station==='workshop'?workshopActions(s,a,near):t.station==='pen'?'<div class="proc-buttons"><button data-p-action="pen-interact">Zbierz jaja / nakarm</button><button data-p-action="meat">Pozyskaj mięso</button></div>':station.recipes.map(id=>processingCard(s,a,t,id)).join(''))+'</section></div>'+processingQueue(s,a)+'<div class="proc-footer"><span>'+(t.station==='workshop'?'Odbierz narzędzia w warsztacie':t.station==='source'?'Pobranie wody nie daje XP':'+2 XP rzemiosła za partię obróbki')+'</span><span class="proc-status" role="status">'+esc(processingMessage||(!valid?'Stanowisko już nie istnieje.':near?'Stanowisko w zasięgu.':'Podejdź do stanowiska.'))+'</span>'+(!near&&valid?'<button data-p-action="close">Zamknij i podejdź (WASD)</button>':'')+'<button data-p-action="close">Zamknij</button></div>';
 }
 /** Render saved jobs and real simulation progress. */
-function processingQueue(s,a){const R=G.Processing,j=R.orders(a)[0],p=j?Math.min(100,Math.floor(100*j.elapsed/R.duration(j.recipe))):0;return '<section class="proc-queue"><h3>Kolejka produkcji</h3>'+(j?'<div class="proc-work '+(j.status==='running'&&!a.productionPaused?'working':'')+'">'+processingIcon(R.RECIPES[j.recipe].icon)+'<span>⚒</span></div><progress max="100" value="'+p+'"></progress> '+p+'% · '+esc(j.status==='running'?'W toku':j.status):'Brak zleceń')+R.orders(a).map(q=>'<div class="proc-job">'+esc(R.RECIPES[q.recipe].name)+' · '+esc(R.STATIONS[q.station]?.name||'')+' ('+q.x+', '+q.y+') · '+(q.total-q.left)+'/'+q.total+' <button data-p-action="cancel" data-count="'+q.id+'">Anuluj</button></div>').join('')+'<button data-p-action="pause">'+(a.productionPaused?'Wznów':'Wstrzymaj')+'</button></section>';}
+function processingQueue(s,a){const R=G.Processing,j=R.orders(a)[0],p=j?Math.min(100,Math.floor(100*j.elapsed/R.duration(j.recipe))):0;return '<section class="proc-queue"><h3>Kolejka produkcji</h3>'+(j?'<div class="proc-work '+(j.status==='running'&&!a.productionPaused?'working':'')+'">'+processingIcon(R.RECIPES[j.recipe].icon)+'<span>⚒</span></div><progress max="100" value="'+p+'"></progress> '+p+'% · '+esc(({running:'W toku',waiting:'Oczekuje',paused:'Wstrzymano'})[j.status]||j.status):'Brak zleceń')+R.orders(a).map(q=>'<div class="proc-job">'+esc(R.RECIPES[q.recipe].name)+' · '+esc(R.STATIONS[q.station]?.name||'')+' ('+q.x+', '+q.y+') · '+(q.total-q.left)+'/'+q.total+' <button data-p-action="cancel" data-count="'+q.id+'">Anuluj</button></div>').join('')+'<button data-p-action="pause">'+(a.productionPaused?'Wznów':'Wstrzymaj')+'</button></section>';}
 /** Keep the modal live while avoiding needless replacement of focused controls. */
 function refreshProcessing(){
  if(!processingTarget||!me())return;
@@ -78,7 +93,7 @@ function refreshProcessing(){
  if(html===processingLast)return;
  const active=document.activeElement,recipe=active?.dataset?.recipe,action=active?.dataset?.pAction,count=active?.dataset?.count;
  root.innerHTML=html;processingLast=html;
- if(action){const target=Array.from(root.querySelectorAll('button')).find(b=>b.dataset.pAction===action&&b.dataset.recipe===recipe&&(action!=='make'||b.dataset.count===count));if(target&&!target.disabled)target.focus({preventScroll:true});}
+ if(action){const target=Array.from(root.querySelectorAll('button')).find(b=>b.dataset.pAction===action&&b.dataset.recipe===recipe&&(action!=='take'||b.dataset.item===active.dataset.item)&&(action!=='make'||b.dataset.count===count));if(target&&!target.disabled)target.focus({preventScroll:true});}
 }
 /** Open a real station only in reach; never route the player to it. */
 function openProcessing(t){
@@ -97,6 +112,12 @@ async function processingAction(b){
  const t=processingTarget,id=b.dataset.recipe,act=b.dataset.pAction;
  if(act==='close'){closeProcessing();return;}
  if(processingBusy)return;
+ if(act==='take'){
+  processingBusy=true;
+  try{processingMessage=await send({type:'production-take',x:t.x,y:t.y,item:b.dataset.item,count:b.dataset.count?Number(b.dataset.count):undefined})||'Przeniesiono produkty do ekwipunku.';}
+  finally{processingBusy=false;refreshProcessing();}
+  return;
+ }
  if(act==='station'){openProcessing({x:Number(b.dataset.x),y:Number(b.dataset.y)});return;}
  if(act==='workshop'||act==='order'){
   if(t.station!=='workshop')return;
@@ -111,7 +132,7 @@ async function processingAction(b){
  if(act==='cancel'||act==='pause'){processingMessage=await send(act==='cancel'?{type:'production-cancel',id:Number(b.dataset.count)}:{type:'production-pause',paused:!me().productionPaused})||'';refreshProcessing();return;}
  if(act==='target'){const value=window.desktopGame?await stationAmount():prompt('Docelowy zapas produktu:','10');if(value===null||processingTarget!==t)return;processingMessage=await send({type:'production-add',x:t.x,y:t.y,recipe:id,mode:'target',target:Number(value)})||'Dodano zlecenie.';refreshProcessing();return;}
  if(act!=='make'&&act!=='make-max')return;
- const count=Number(b.dataset.count),err=G.Processing.validate(G,state,me(),t.x,t.y,id,count,t.station);
+ const count=Number(b.dataset.count),err=G.Processing.validate(G,state,me(),t.x,t.y,id,count,t.station,true);
  if(err){processingMessage=err;refreshProcessing();return;}
  processingBusy=true;processingMessage='Obróbka…';refreshProcessing();
  try{const error=await send({type:'production-add',x:t.x,y:t.y,recipe:id,count,mode:act==='make-max'?'max':'exact'});if(processingTarget===t)processingMessage=error||'Dodano do kolejki: '+G.Processing.RECIPES[id].name+' × '+count+'.';}

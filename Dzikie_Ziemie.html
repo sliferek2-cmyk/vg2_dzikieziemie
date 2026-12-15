@@ -83,6 +83,15 @@
 #stationAmount input{width:8em}
 @media(max-width:850px){#stationAction{bottom:119px;font-size:12px;padding:6px 10px}}
 
+.proc-output{margin:10px 0;padding:10px;background:#121b1bdd;border:1px solid #736143;border-radius:8px}
+.proc-output>button{float:right}
+.proc-output h3{margin:0 0 8px;line-height:32px;color:#edcc90}
+.proc-output>div{clear:both;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
+.proc-output>div>*{display:grid;place-content:center;min-height:50px;text-align:center;border:1px solid #66583d;border-radius:5px;color:#988d76;background:#111917}
+.proc-output>div button{font-size:11px;padding:3px;white-space:normal;overflow-wrap:anywhere;color:#fce6bd;background:#35463b}
+.proc-output b{color:#c6ebbd}.proc-output small{display:block;margin-top:6px;color:#cabda4}
+@media(max-width:850px){.proc-output>div{grid-template-columns:repeat(5,minmax(0,1fr))}}
+
 /* Exploration HUD: overlays never change the canvas size. */
 :root{--hud-text:#f2efe5;--hud-sub:#e0e0d5;--hud-accent:#d9bd82;--hud-surface:#101714e8;--hud-edge:#ffffff20}
 #app{position:relative;display:block;isolation:isolate}
@@ -454,6 +463,10 @@ function transferFresh(G,s,source,sourceOwner,dest,destOwner,kind,count,limit){
 }
 /** Track all saved food stocks, including warehouse food while nobody stands nearby. */
 function ageWorld(G,s){
+ for(const k in s.cells){
+  const c=s.cells[k];
+  if(c.products&&c.freshUntil)syncFreshness(s,c.products,c);
+ }
  if(!G.survival(s)){syncFreshness(s,s.stock,s);return;}
  for(const a of Object.values(s.players))syncFreshness(s,a.pack,a);
  let changed=false;
@@ -568,13 +581,48 @@ function buildings(){return Object.fromEntries(Object.entries(STATIONS).filter((
 function bundle(items,n){return Object.fromEntries(Object.entries(items).map(([k,v])=>[k,v*n]));}
 /** Check station, distance, region and actor before a resource transaction. */
 function access(G,s,a,x,y,station){
- if(!a||a.npc||!G.inside(x,y)||!Number.isFinite(a.x)||!Number.isFinite(a.y)||Math.abs(a.x-x)+Math.abs(a.y-y)>1.01)return 'Podejdź do stanowiska.';
+ if(!a||a.npc||!G.inside(x,y)||!Number.isFinite(a.x)||!Number.isFinite(a.y)||Math.hypot(a.x-x,a.y-y)>1.01)return 'Podejdź do stanowiska.';
  if(!station||stationAt(G,s,x,y)!==station)return 'Stanowisko nie istnieje lub zostało zmienione.';
  if(s.expedition&&G.pathfind(s,a,x,y,true)===null)return 'Stanowisko jest niedostępne.';
  return '';
 }
+const SLOT_COUNT=10, STACK_SIZE=100, BACKGROUND=Symbol('queued');
+const FULL='Brak miejsca. Odbierz produkty ze stanowiska.';
+/** Stacks are derived from item counts so grades never mix. */
+function slots(items={}){
+ const result=[];
+ for(const [item,n] of Object.entries(items)){
+  for(let left=n;left>0&&result.length<=SLOT_COUNT;left-=STACK_SIZE)
+   result.push({item,count:Math.min(left,STACK_SIZE)});
+ }
+ return result;
+}
+/** Check every output together before charging any input. */
+function canDeposit(c,output){
+ const next={...c.products};
+ for(const [k,n] of Object.entries(output))next[k]=(next[k]||0)+n;
+ return slots(next).length<=SLOT_COUNT;
+}
+/** Claim one stack or all available products up to the actor’s carrying limit. */
+function take(G,s,a,x,y,item,amount=STACK_SIZE){
+ if(!Number.isSafeInteger(amount)||amount<1||amount>STACK_SIZE)return 'Niepoprawna liczba sztuk.';
+ const err=access(G,s,a,x,y,stationAt(G,s,x,y));if(err)return err;
+ const c=G.cell(s,x,y),ledger=G.carried(s,a),owner=freshnessOwner(G,s,a);
+ if(!c.products||!c.structure)return 'Brak produktów.';
+ syncFreshness(s,c.products,c);syncFreshness(s,ledger,owner);
+ const limit=G.survival(s)?G.packLimit(s,a):Infinity;
+ let moved=0;
+ for(const stack of slots(c.products)){
+  if(item!==undefined&&item!==stack.item)continue;
+  const weight=G.L.WEIGHTS[stack.item];
+  const count=Math.min(stack.count,amount,weight?Math.floor((limit-G.L.weight(ledger))/weight):stack.count);
+  if(count>0&&transferFresh(G,s,c.products,c,ledger,owner,stack.item,count,limit))moved+=count;
+  if(item!==undefined)break;
+ }
+ return moved?'':'Brak produktu lub miejsca w plecaku.';
+}
 /** Resolve the maximum safe number of batches from input, bucket and net weight. */
-function maxBatches(G,s,a,x,y,id){
+function maxBatches(G,s,a,x,y,id,queued=false){
  const station=stationAt(G,s,x,y),r=typeof id==='string'&&Object.hasOwn(RECIPES,id)?RECIPES[id]:null;
  if(!r||!station||!STATIONS[station].recipes.includes(id)||access(G,s,a,x,y,station))return 0;
  if(r.shore&&!G.water(x,y))return 0;
@@ -585,7 +633,7 @@ function maxBatches(G,s,a,x,y,id){
  let max=r.shore?1:LIMIT;
  for(const [k,v] of Object.entries(r.input))max=Math.min(max,Math.floor((ledger[k]||0)/v));
  if(r.bucketUse)max=Math.min(max,Math.floor(bucket/r.bucketUse));
- if(G.survival(s)){
+ if(G.survival(s)&&!(queued&&G.cell(s,x,y).structure)){
   const delta=G.L.weight(r.output)-G.L.weight(r.input),weight=G.L.weight(ledger),capacity=G.packLimit(s,a);
   if(delta>0)max=Math.min(max,Math.floor((capacity-weight)/delta));
   else if(weight+max*delta>capacity)return 0;
@@ -593,8 +641,10 @@ function maxBatches(G,s,a,x,y,id){
  return Math.max(0,max);
 }
 /** Validate the exact requested batch, independently of client button state. */
-function validate(G,s,a,x,y,id,count=1,expected=null){
- const station=stationAt(G,s,x,y),err=access(G,s,a,x,y,expected||station);if(err)return err;
+function validate(G,s,a,x,y,id,count=1,expected=null,mode=null){
+ const station=stationAt(G,s,x,y);
+ if(mode!==BACKGROUND){const err=access(G,s,a,x,y,expected||station);if(err)return err;}
+ else if(!station||station!==expected)return 'Brak stanowiska.';
  if(typeof id!=='string'||!Object.hasOwn(RECIPES,id)||!STATIONS[station].recipes.includes(id)||!Number.isSafeInteger(count)||count<1||count>LIMIT)return 'Nieprawidłowa receptura lub liczba partii.';
  const r=RECIPES[id],ledger=G.carried(s,a);
  if(r.shore&&(!G.water(x,y)||count!==1))return 'Połów pojedynczej ryby tylko przy brzegu.';
@@ -603,23 +653,29 @@ function validate(G,s,a,x,y,id,count=1,expected=null){
  if(r.bucketUse&&(!Number.isInteger(a.bucket)||a.bucket>3||a.bucket<r.bucketUse*count))return 'Brak wody w wiadrze.';
  const input=bundle(r.input,count),output=bundle(r.output,count);
  if(!ledger||!G.L.has(ledger,input))return 'Brak surowców w ekwipunku.';
+ if(mode&&G.cell(s,x,y).structure)return mode===BACKGROUND&&!canDeposit(G.cell(s,x,y),outputBundle(a,r,count))?FULL:'';
  if(G.survival(s)&&G.L.weight(ledger)-G.L.weight(input)+G.L.weight(output)>G.packLimit(s,a))return 'Za mało miejsca w plecaku.';
  return '';
 }
 /** Commit a validated exchange atomically; bucket charges and inventory cannot duplicate. */
-function process(G,s,a,x,y,id,count=1,expected=null){
- const denied=access(G,s,a,x,y,expected||stationAt(G,s,x,y));if(denied)return denied;
+function process(G,s,a,x,y,id,count=1,expected=null,mode=null){
+ if(mode!==BACKGROUND){const denied=access(G,s,a,x,y,expected||stationAt(G,s,x,y));if(denied)return denied;}
  const ledger=G.carried(s,a),owner=freshnessOwner(G,s,a);
  syncFreshness(s,ledger,owner);
- const error=validate(G,s,a,x,y,id,count,expected);if(error)return error;
+ const error=validate(G,s,a,x,y,id,count,expected,mode);if(error)return error;
  const r=RECIPES[id];
  if(r.bucketFill)return G.useTool(s,a,x,y,'bucket');
  const next={...ledger},output=outputBundle(a,r,count),ceilings={};
  if(id==='fillet')ceilings.fillet=owner.freshUntil.fish;
  if(id==='butcher')ceilings.cut_meat=owner.freshUntil.meat;
- if(!G.L.remove(next,bundle(r.input,count))||!G.L.add(next,output,G.survival(s)?G.packLimit(s,a):Infinity))return 'Nie można ukończyć obróbki.';
+ const c=G.cell(s,x,y),store=mode===BACKGROUND&&c.structure;
+ if(!G.L.remove(next,bundle(r.input,count)))return 'Brak składników.';
+ if(store){
+  if(!G.L.add(c.products??={},output,Infinity))return 'Nie można odłożyć produktów.';
+  syncFreshness(s,c.products,c,ceilings);
+ }else if(!G.L.add(next,output,G.survival(s)?G.packLimit(s,a):Infinity))return 'Nie można ukończyć obróbki.';
  Object.assign(ledger,next);
- syncFreshness(s,ledger,owner,ceilings);recordPractice(a,r,count);
+ syncFreshness(s,ledger,owner,store?{}:ceilings);recordPractice(a,r,count);
  if(r.bucketUse)a.bucket-=r.bucketUse*count;
  if(id!=='pour')G.gain(a,'craft',2*count);
  G.log(s,a.name+': '+r.name+' × '+count+'.');
@@ -650,7 +706,8 @@ function queueMax(G,s,a,x,y,id){
  const p=projected(G,s,a),shadow={...a,bucket:p.bucket},proxy={...G,carried:()=>p.ledger,packLimit:()=>G.packLimit(s,a)};
  if((r.bucketFill||r.shore)&&orders(a).some(j=>j.recipe===id))return 0;
  if(r.bucketUse&&orders(a).some(j=>RECIPES[j.recipe]?.bucketFill))return 0;
- let n=maxBatches(proxy,s,shadow,x,y,id);
+ let n=maxBatches(proxy,s,shadow,x,y,id,true);
+ if(n&&G.cell(s,x,y).structure)return n;
  // Respect current real carrying weight, including all pending output growth.
  if(G.survival(s)){const growth=G.L.weight(r.output)-G.L.weight(r.input);
  const pending=orders(a).reduce((sum,j)=>{const t=RECIPES[j.recipe];return sum+(t?Math.max(0,G.L.weight(t.output)-G.L.weight(t.input))*j.left:0)},0);
@@ -658,11 +715,11 @@ function queueMax(G,s,a,x,y,id){
  return n;
 }
 /** Count batches needed for the primary product, including pending production. */
-function targetBatches(G,s,a,id,target){
+function targetBatches(G,s,a,id,target,x,y){
  const r=Object.hasOwn(RECIPES,id)?RECIPES[id]:null,k=r&&Object.keys(r.output)[0];
  if(!k||!Number.isSafeInteger(target)||target<1||target>1000000)return 0;
  const pending=orders(a).reduce((n,j)=>n+((RECIPES[j.recipe]?.output[k]||0)-(RECIPES[j.recipe]?.input[k]||0))*j.left,0);
- const ledger=G.carried(s,a),stock=familyKeys(k).reduce((n,id)=>n+(ledger[id]||0),0);
+ const ledger=G.carried(s,a),ready=G.cell(s,x,y).products||{},stock=familyKeys(k).reduce((n,id)=>n+(ledger[id]||0)+(ready[id]||0),0);
  return Math.max(0,Math.ceil((target-stock-pending)/r.output[k]));
 }
 /** Queue a bounded authoritative order; no materials are consumed before completion. */
@@ -671,7 +728,7 @@ function enqueue(G,s,a,x,y,id,count,mode='exact',target=0){
  if(orders(a).length>=20)return 'Kolejka pełna.';
  const max=queueMax(G,s,a,x,y,id);
  if(mode==='max')count=max;
- if(mode==='target'){count=Math.min(max,targetBatches(G,s,a,id,target));}
+ if(mode==='target'){count=Math.min(max,targetBatches(G,s,a,id,target,x,y));}
  if(!Number.isSafeInteger(count)||count<1||count>max)return 'Brak dostępnych surowców lub miejsca.';
  a.production=orders(a);a.productionSeq=(a.productionSeq||0)+1;
  a.production.push({id:a.productionSeq,x,y,station:stationAt(G,s,x,y),recipe:id,left:count,total:count,elapsed:0,status:'waiting'});
@@ -679,21 +736,22 @@ function enqueue(G,s,a,x,y,id,count,mode='exact',target=0){
 }
 /** Cancel an outstanding order owned by the requesting actor. */
 function cancel(a,id){const i=orders(a).findIndex(j=>j.id===id);if(i<0)return 'Nie ma takiego zlecenia.';a.production.splice(i,1);return '';}
-/** Advance FIFO, pausing away from a station or when materials become unavailable. */
+/** Advance FIFO, while the world runs, even after leaving a built station. */
 function advanceQueue(G,s,a,dt){
  const j=orders(a)[0];if(!j)return;
  if(a.productionPaused){j.status='paused';return;}
  if(stationAt(G,s,j.x,j.y)!==j.station){cancel(a,j.id);return;}
- const error=validate(G,s,a,j.x,j.y,j.recipe,1,j.station);
+ const mode=G.cell(s,j.x,j.y).structure?BACKGROUND:null;
+ const error=validate(G,s,a,j.x,j.y,j.recipe,1,j.station,mode);
  if(error){j.status=error;return;}
  j.status='running';j.elapsed=Math.min(duration(j.recipe),j.elapsed+dt*workRate(a));
  if(j.elapsed+1e-8<duration(j.recipe))return;
- const result=process(G,s,a,j.x,j.y,j.recipe,1,j.station);
+ const result=process(G,s,a,j.x,j.y,j.recipe,1,j.station,mode);
  if(result){j.status=result;return;}
  j.left--;j.elapsed=0;if(!j.left)cancel(a,j.id);
 }
 
-const api={DISCIPLINES,GRADES,MEALS,CRAFT_PRICES,PERISHABLE,MOD_RECIPES,gradeKey,productInfo,familyKeys,itemCatalog,modRecipe,extendStation,initNeeds,specialize,qualityFor,outputBundle,recordPractice,freshnessOwner,syncFreshness,transferFresh,ageWorld,tickNeeds,workRate,drink,nourish,eatMeal,sellCraft,discardWaste,orders,duration,projected,queueMax,targetBatches,enqueue,cancel,advanceQueue,ITEMS,WEIGHTS,STATIONS,RECIPES,WOOD_RECIPES,LIMIT,stationAt,buildings,bundle,access,maxBatches,validate,process,woodError,woodProcess};
+const api={SLOT_COUNT,STACK_SIZE,slots,canDeposit,take,DISCIPLINES,GRADES,MEALS,CRAFT_PRICES,PERISHABLE,MOD_RECIPES,gradeKey,productInfo,familyKeys,itemCatalog,modRecipe,extendStation,initNeeds,specialize,qualityFor,outputBundle,recordPractice,freshnessOwner,syncFreshness,transferFresh,ageWorld,tickNeeds,workRate,drink,nourish,eatMeal,sellCraft,discardWaste,orders,duration,projected,queueMax,targetBatches,enqueue,cancel,advanceQueue,ITEMS,WEIGHTS,STATIONS,RECIPES,WOOD_RECIPES,LIMIT,stationAt,buildings,bundle,access,maxBatches,validate,process,woodError,woodProcess};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Processing=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
 </script><script>/* Dependency-free inventory and container rules shared by browser and LAN authority. */
@@ -866,7 +924,7 @@ function interact(G,s,a,cmd,c){
   if(e.stage<3)return assemble(G,s,a,x,y);
   const out=site.type==='gate';
   const destination=out?{x:33,y:3}:e.gate;
-  a.x=destination.x;a.y=destination.y;a.path=[];a.pending=null;
+  a.x=destination.x;a.y=destination.y;a.path=[];a.pending=null;a.lift=0;a.vy=0;a.onRock=false;
   if(out&&!e.visits.includes(a.id)){e.visits.push(a.id);G.log(s,a.name+' odkrywa Dolinę Echa.');}
   explore(G,s,a);return '';
  }
@@ -1033,15 +1091,15 @@ function canCarry(s,a,p){return !survival(s)||a.npc||L.fits(a.pack,L.cargo(p),pa
 /** Credit collected goods to a personal pack; legacy fixtures retain their original semantics. */
 function receive(s,a,p){if(!p)return false;const ledger=carried(s,a),owner=R.freshnessOwner(api,s,a);R.syncFreshness(s,ledger,owner);if(survival(s)&&!a.npc){if(!L.add(a.pack,L.cargo(p),packLimit(s,a)))return false;}else deposit(s,p);R.syncFreshness(s,ledger,owner);return true;}
 /** All material movements require a real, nearby storage building. */
-function transferStock(s,a,x,y,direction,kind,amount){if(!survival(s)||!inside(x,y)||Math.abs(a.x-x)+Math.abs(a.y-y)>1.01)return 'Podejdź do magazynu.';const c=cell(s,x,y);if(c.structure!=='storage'||!c.inventory)return 'Najpierw wybuduj magazyn.';if(!Object.hasOwn(L.WEIGHTS,kind)||!Number.isSafeInteger(amount)||amount<1||amount>1000000||!['deposit','withdraw'].includes(direction))return 'Nieprawidłowy transfer.';const out=direction==='deposit';if(!R.transferFresh(api,s,out?a.pack:c.inventory,out?a:c,out?c.inventory:a.pack,out?c:a,kind,amount,out?L.STORE_LIMIT:packLimit(s,a))){syncStock(s);return 'Brak materiałów lub wolnego miejsca.';}syncStock(s);return '';}
+function transferStock(s,a,x,y,direction,kind,amount){if(!survival(s)||!inside(x,y)||Math.hypot(a.x-x,a.y-y)>1.01)return 'Podejdź do magazynu.';const c=cell(s,x,y);if(c.structure!=='storage'||!c.inventory)return 'Najpierw wybuduj magazyn.';if(!Object.hasOwn(L.WEIGHTS,kind)||!Number.isSafeInteger(amount)||amount<1||amount>1000000||!['deposit','withdraw'].includes(direction))return 'Nieprawidłowy transfer.';const out=direction==='deposit';if(!R.transferFresh(api,s,out?a.pack:c.inventory,out?a:c,out?c.inventory:a.pack,out?c:a,kind,amount,out?L.STORE_LIMIT:packLimit(s,a))){syncStock(s);return 'Brak materiałów lub wolnego miejsca.';}syncStock(s);return '';}
 /** Deposit NPC cargo only into its actual destination, retaining cargo when full. */
 function deliverCargo(s,c,p){if(c.structure!=='storage')return false;if(!survival(s)){deposit(s,p);return true;}if(!L.add(c.inventory,L.cargo(p),L.STORE_LIMIT))return false;syncStock(s);return true;}
 /** Capture a remote encounter once, keeping it outside the active worker roster. */
-function capture(s,a,c,x,y){if(Math.abs(a.x-x)+Math.abs(a.y-y)>1.01)return 'Podejdź do NPC.';if(!c.wanderer||typeof c.wanderer!=='object'||dist({x,y},START)<7)return 'NPC trzeba schwytać poza obozem.';if(a.escort)return 'Możesz prowadzić tylko jednego jeńca.';if(Object.keys(s.npcs).length+Object.values(s.cells).filter(v=>v.trainee).length+Object.values(s.players).filter(v=>v.escort).length>=12)return 'Limit 12 mieszkańców i jeńców.';a.escort={...c.wanderer};delete c.wanderer;log(s,`${a.name}: schwytano ${a.escort.name}. Sprowadź do przygotowanego posłania.`);return '';}
+function capture(s,a,c,x,y){if(Math.hypot(a.x-x,a.y-y)>1.01)return 'Podejdź do NPC.';if(!c.wanderer||typeof c.wanderer!=='object'||dist({x,y},START)<7)return 'NPC trzeba schwytać poza obozem.';if(a.escort)return 'Możesz prowadzić tylko jednego jeńca.';if(Object.keys(s.npcs).length+Object.values(s.cells).filter(v=>v.trainee).length+Object.values(s.players).filter(v=>v.escort).length>=12)return 'Limit 12 mieszkańców i jeńców.';a.escort={...c.wanderer};delete c.wanderer;log(s,`${a.name}: schwytano ${a.escort.name}. Sprowadź do przygotowanego posłania.`);return '';}
 /** Return an escorted encounter to its origin when a LAN player disconnects. */
 function releaseEscort(s,a){if(!a?.escort)return;const e=a.escort;editCell(s,e.x,e.y).wanderer={...e};delete a.escort;}
 /** Start a timed training process at an unoccupied bed close to a built warehouse. */
-function beginTraining(s,a,c,x,y){if(Math.abs(a.x-x)+Math.abs(a.y-y)>1.01)return 'Podejdź do posłania.';if(!a.escort)return 'Najpierw schwyć NPC poza osadą.';if(c.structure!=='bed'||c.trainee||Object.values(s.npcs).some(n=>n.home?.x===x&&n.home?.y===y))return 'Potrzebne wolne, wybudowane posłanie.';const t=stores(s).find(t=>dist(t,{x,y})<=5&&L.has(t.c.inventory,{food:4}));if(!t)return 'Potrzebujesz magazynu w promieniu 5 pól z 4 żywności.';L.remove(t.c.inventory,{food:4});syncStock(s);c.trainee={...a.escort,remaining:30};delete a.escort;log(s,`${c.trainee.name}: rozpoczęto przyuczenie (30 s).`);return '';}
+function beginTraining(s,a,c,x,y){if(Math.hypot(a.x-x,a.y-y)>1.01)return 'Podejdź do posłania.';if(!a.escort)return 'Najpierw schwyć NPC poza osadą.';if(c.structure!=='bed'||c.trainee||Object.values(s.npcs).some(n=>n.home?.x===x&&n.home?.y===y))return 'Potrzebne wolne, wybudowane posłanie.';const t=stores(s).find(t=>dist(t,{x,y})<=5&&L.has(t.c.inventory,{food:4}));if(!t)return 'Potrzebujesz magazynu w promieniu 5 pól z 4 żywności.';L.remove(t.c.inventory,{food:4});syncStock(s);c.trainee={...a.escort,remaining:30};delete a.escort;log(s,`${c.trainee.name}: rozpoczęto przyuczenie (30 s).`);return '';}
 /** Only a completed training process creates an autonomous, skill-capable worker. */
 function updateTraining(s,c,x,y,dt){if(!c.trainee||!stores(s).some(t=>dist(t,{x,y})<=5))return;c.trainee.remaining=Math.max(0,c.trainee.remaining-dt);if(c.trainee.remaining>1e-8)return;const e=c.trainee,id='n'+s.nextNpc++;delete editCell(s,e.x,e.y).encounter;const n=actor(id,e.name,x,y,true);n.home={x,y};n.origin=e.id;n.skills[e.job]=35;n.priorities[e.job]=1;s.npcs[id]=n;delete c.trainee;log(s,`${n.name} jest gotów do pracy.`);}
 /** Check that all requested stock is available. */
@@ -1098,7 +1156,7 @@ function chopTree(s,a,x,y){const n=cell(s,x,y).node,stage=treeStage(n);if(!stage
 /** Collect the actual pile; clearing it prevents duplicate pickup by other players. */
 function takeTreeLoot(s,a,c){const n=c.node;if(!n||!Object.values(n.loot||{}).some(v=>v>0))return null;const cargo={items:{...n.loot}};n.loot={};if(treeStage(n)==='debris'){n.stage='stump';n.regen=s.time+TREE.regrowSeconds;delete n.dir;delete n.fallStart;delete n.physics;}gain(a,'gather',2);touchTree(s);return cargo;}
 /** Complete falling and regrowth as authoritative state transitions. */
-function updateTree(s,c,x,y,dt){const n=c.node,stage=treeStage(n);if(stage==='falling'){if(!n.physics)migrateTree(s,x,y,n);P.advance(n.physics,dt);if(n.physics.phase==='rest'){n.stage='fallen';touchTree(s);}}else if(stage==='stump'&&n.regen<=s.time&&!c.structure&&!c.floor&&!c.roof){c.node={type:'tree',amount:TREE.hits,regen:0};touchTree(s);}}
+function updateTree(s,c,x,y,dt){const n=c.node,stage=treeStage(n);if(stage==='falling'){if(!n.physics)migrateTree(s,x,y,n);P.advance(n.physics,dt);if(n.physics.phase==='rest'){n.stage='fallen';touchTree(s);}}else if(stage==='stump'&&n.regen<=s.time&&!c.structure&&!c.floor&&!c.roof&&!Object.values(s.players).some(a=>dist(a,{x,y})<.32)){c.node={type:'tree',amount:TREE.hits,regen:0};touchTree(s);}}
 /** Rock lifecycle, compatible with intact and exhausted nodes from older saves. */
 function rockStage(n){return n?.type==='rock'?(n.stage||(n.amount>0?'solid':'depleted')):null;}
 /** Prevent construction while uncollected stone remains at the mining site. */
@@ -1112,7 +1170,7 @@ function strikeRock(s,a,x,y){const n=cell(s,x,y).node;if(rockStage(n)!=='solid')
 /** Atomically collect settled debris; a second player cannot collect it again. */
 function takeRockLoot(s,a,c){const n=c.node;if(rockStage(n)!=='rubble')return null;const amount=n.fragments.length+Number(!!a.talents.mine);n.fragments=[];n.stage='depleted';n.regen=s.time+ROCK.regrowSeconds;gain(a,'mine',2);touchTree(s);return {kind:'stone',amount};}
 /** Keep fragment motion authoritative and regenerate the site only after collection. */
-function updateRock(s,c,x,y,dt){const n=c.node,stage=rockStage(n);if(stage==='breaking'){for(const f of n.fragments)advanceRockFragment(f,dt);if(n.fragments.every(f=>f.rest)){n.stage='rubble';touchTree(s);}}else if(stage==='depleted'&&n.regen<=s.time&&!c.structure&&!c.floor&&!c.roof){c.node={type:'rock',amount:ROCK.hits,regen:0};touchTree(s);}}
+function updateRock(s,c,x,y,dt){const n=c.node,stage=rockStage(n);if(stage==='breaking'){for(const f of n.fragments)advanceRockFragment(f,dt);if(n.fragments.every(f=>f.rest)){n.stage='rubble';touchTree(s);}}else if(stage==='depleted'&&n.regen<=s.time&&!c.structure&&!c.floor&&!c.roof&&!Object.values(s.players).some(a=>dist(a,{x,y})<.65)){c.node={type:'rock',amount:ROCK.hits,regen:0};touchTree(s);}}
 /** The visual sun and HUD use exactly the same 48-minute day clock. */
 function dayHour(s){return ((7+(s.dayOffset||0)+s.time*24/DAY_SECONDS)%24+24)%24;}
 /** Preserve old inventories and initialise the new schema when loading a previous world. */
@@ -1121,7 +1179,7 @@ function upgradeWorld(s){
   a.look=appearance(a.look);R.initNeeds(a);
   // Old saves may contain an automatically routed action; never resume it.
   a.path=[];a.pending=null;
-  a.gear??=0;a.lift??=0;a.vy??=0;a.bend??=0;a.crouching??=false;
+  a.walking=false;a.gear??=0;a.lift??=0;a.vy??=0;a.bend??=0;a.crouching??=false;
  }
 s.scenario=s.scenario||'demo';if((s.version||0)<4)s.dayOffset=((s.time/10-s.time*24/DAY_SECONDS)%24+24)%24;for(const a of Object.values(s.players||{}))if(!Object.hasOwn(a,'equipped'))a.equipped='axe';for(const k of ['bark','stick','leaf',...Object.keys(R.ITEMS)])s.stock[k]=s.stock[k]||0;for(const [k,c] of Object.entries(s.cells)){if(c.node?.type==='tree'){const [x,y]=k.split(',').map(Number);migrateTree(s,x,y,c.node);}}s.version=survival(s)?5:4;s.treeRevision=s.treeRevision||0;if(survival(s)){for(const a of Object.values(s.players))a.pack={...L.empty(),...(a.pack||{})};for(const t of stores(s))t.c.inventory={...L.empty(),...(t.c.inventory||{})};syncStock(s);}R.ageWorld(api,s);return s;}
 /** Validate and place a single modular construction component. */
@@ -1133,7 +1191,7 @@ function buildError(s,a,x,y,id){
  if(c.site||c.node?.amount||treeOccupied(c)||rockOccupied(c)||c.wanderer||c.encounter)return 'Najpierw usuń przeszkodę.';
  if(c[def.layer])return 'To miejsce jest już zajęte.';
  if(id==='roof'&&!c.floor&&!c.structure)return 'Dach wymaga elementu podparcia.';
- if(def.solid&&[...Object.values(s.players),...Object.values(s.npcs)].some(p=>dist(p,{x,y})<.65))return 'Ktoś stoi w miejscu budowy.';
+ if(def.solid&&[...Object.values(s.players),...Object.values(s.npcs)].some(p=>dist(p,{x,y})<.65||(Math.round(p.x)===x&&Math.round(p.y)===y)))return 'Ktoś stoi w miejscu budowy.';
  const cost=E.cost(s,id,def.cost);
  if(survival(s)&&!a.npc?!L.has(a.pack,cost):!afford(s,cost))return 'Brak surowców w ekwipunku.';
  return '';
@@ -1144,7 +1202,7 @@ function build(s,a,x,y,id,rot=0){
  const def=BUILD[id];if(!actorSpend(s,a,E.cost(s,id,def.cost)))return 'Brak surowców w ekwipunku.';
  const e=editCell(s,x,y);e[def.layer]=def.layer==='structure'?id:true;if(def.layer==='structure')e.rot=rot%2;if(id==='storage'&&survival(s)){e.inventory=L.empty();syncStock(s);}if(id==='pen')e.pen={feed:survival(s)?0:55,progress:0,eggs:0};gain(a,'build',5);log(s,`${a.name}: ${def.name} — zbudowano.`);return '';}
 /** Remove the topmost built layer and refund part of its material cost. */
-function demolish(s,a,x,y){const c=cell(s,x,y);const id=c.roof?'roof':c.structure|| (c.floor?'floor':null);if(!id)return 'Brak konstrukcji.';const d=BUILD[id];const refund=Object.fromEntries(Object.entries(E.cost(s,id,d.cost)).map(([k,v])=>[k,a.talents.build?Math.ceil(v/2):Math.floor(v/2)]));if(survival(s)){if(id==='storage'&&L.weight(c.inventory)>0)return 'Opróżnij magazyn przed rozbiórką.';if(id==='bed'&&(c.trainee||Object.values(s.npcs).some(n=>n.home?.x===x&&n.home?.y===y)))return 'To posłanie jest zajęte.';if(!canCarry(s,a,{items:refund}))return 'Za mało miejsca na odzyskane materiały.';}delete c[d.layer];if(d.layer==='structure'){delete c.crop;delete c.pen;delete c.rot;delete c.soilBonus;}if(survival(s)){if(id==='storage')delete c.inventory;receive(s,a,{items:refund});syncStock(s);}else for(const [k,v] of Object.entries(E.cost(s,id,d.cost)))s.stock[k]+=Math.floor(v/2);log(s,`${a.name}: rozebrano ${d.name.toLowerCase()}.`);return '';}
+function demolish(s,a,x,y){const c=cell(s,x,y);const id=c.roof?'roof':c.structure|| (c.floor?'floor':null);if(!id)return 'Brak konstrukcji.';if(id===c.structure&&R.slots(c.products).length)return 'Odbierz produkty przed rozbiórką.';const d=BUILD[id];const refund=Object.fromEntries(Object.entries(E.cost(s,id,d.cost)).map(([k,v])=>[k,a.talents.build?Math.ceil(v/2):Math.floor(v/2)]));if(survival(s)){if(id==='storage'&&L.weight(c.inventory)>0)return 'Opróżnij magazyn przed rozbiórką.';if(id==='bed'&&(c.trainee||Object.values(s.npcs).some(n=>n.home?.x===x&&n.home?.y===y)))return 'To posłanie jest zajęte.';if(!canCarry(s,a,{items:refund}))return 'Za mało miejsca na odzyskane materiały.';}delete c[d.layer];if(d.layer==='structure'){delete c.crop;delete c.pen;delete c.rot;delete c.soilBonus;}if(survival(s)){if(id==='storage')delete c.inventory;receive(s,a,{items:refund});syncStock(s);}else for(const [k,v] of Object.entries(E.cost(s,id,d.cost)))s.stock[k]+=Math.floor(v/2);log(s,`${a.name}: rozebrano ${d.name.toLowerCase()}.`);return '';}
 /** Plant a selected species in a prepared field. */
 function plant(s,a,c,x,y,type){if(c.structure!=='field'||c.crop)return 'Wybierz puste pole.';if(!Object.hasOwn(CROPS,type))return 'Nieznana roślina.';if(!actorSpend(s,a,{seed:1}))return 'Brak nasion.';c.crop=makeCrop(type,x,y);c.crop.soil=clamp(c.crop.soil+(c.soilBonus||0),0,100);gain(a,'farm',3);return '';}
 /** Irrigate using water drawn from a nearby constructed well. */
@@ -1174,7 +1232,7 @@ function chooseTask(s,a){const reserved=new Set(Object.values(s.npcs).filter(n=>
 /** Complete one reserved NPC task; real stock changes happen here, not on assignment. */
 function finishTask(s,a){const t=a.task,c=cell(s,t.x,t.y);let cargo=null;switch(t.type){case'gather':case'section':chopTree(s,a,t.x,t.y);break;case'collectTree':cargo=takeTreeLoot(s,a,c);break;case'mine':strikeRock(s,a,t.x,t.y);break;case'collectRock':cargo=takeRockLoot(s,a,c);break;case'harvest':cargo=reap(s,a,c);break;case'plant':plant(s,a,c,t.x,t.y,biome(t.x,t.y)==='desert'?'date':biome(t.x,t.y)==='jungle'?'taro':'wheat');break;case'water':irrigate(s,a,c,t.x,t.y);break;case'feed':if(c.pen&&spend(s,{food:1})){c.pen.feed=clamp(c.pen.feed+(a.talents.herd?60:50),0,100);gain(a,'herd',3);}break;case'eggs':if(c.pen?.eggs){cargo={kind:'egg',amount:c.pen.eggs};c.pen.eggs=0;gain(a,'herd',4);}break;case'craft':if(c.structure==='workshop'&&s.orders>0&&spend(s,{wood:3,stone:2})){s.orders--;cargo={kind:'tool',amount:1};gain(a,'craft',5);}break;case'deliver':if(c.structure==='storage'&&a.carry&&deliverCargo(s,c,a.carry))a.carry=null;break;case'eat':if(c.structure==='storage'){if(survival(s)){if(L.remove(c.inventory,{food:1})){a.hunger=100;syncStock(s);}}else if(spend(s,{food:1}))a.hunger=100;}break;case'rest':if(c.structure==='bed')a.energy=100;break;}if(cargo)a.carry=cargo;a.task=null;a.status='Wybiera zadanie';}
  /** Is the actor beside a constructed trade stand? */
-function nearMarket(s,a){return targets(s,c=>c.structure==='market').some(t=>Math.abs(a.x-t.x)+Math.abs(a.y-t.y)<=1.01);}
+function nearMarket(s,a){return targets(s,c=>c.structure==='market').some(t=>Math.hypot(a.x-t.x,a.y-t.y)<=1.01);}
 /** Buy or sell against a quality-only price schedule. */
 function market(s,mode,grade){if(!Number.isInteger(grade)||grade<0||grade>3)return 'Niepoprawna jakość.';if(mode==='sell'){if(s.grain[grade]<1)return 'Brak plonów tej jakości.';s.grain[grade]--;s.stock.coin+=PRICES[grade];return '';}return 'Nieznana transakcja.';}
 /** Perform a tool-specific action; each successful action changes authoritative world state. */
@@ -1215,7 +1273,67 @@ function actionRangeError(s,a,x,y){
  if(!inside(x,y))return 'Poza mapą.';
  if(!a||!Number.isFinite(a.x)||!Number.isFinite(a.y))return 'Brak gracza.';
  if(s.expedition&&E.valley(Math.round(a.x),Math.round(a.y))!==E.valley(x,y))return 'Dolinę oddziela urwisko.';
- return Math.abs(a.x-x)+Math.abs(a.y-y)>1.01?'Podejdź do celu klawiszami WASD.':'';
+ return Math.hypot(a.x-x,a.y-y)>1.01?'Podejdź do celu klawiszami WASD.':'';
+}
+// Only the authority holds live input. Saves and reconnects never replay a held key.
+const controls=new WeakMap();
+const WALK_SPEED=2.5,INPUT_TIMEOUT=.4;
+/** Accept a direction, never a client distance or elapsed time. */
+function steer(a,dx,dy){
+ if(!Number.isFinite(dx)||!Number.isFinite(dy)||Math.abs(dx)>1||Math.abs(dy)>1)return 'Nieprawidłowy kierunek.';
+ const length=Math.hypot(dx,dy);
+ a.path=[];a.pending=null;
+ if(length<1e-6){controls.delete(a);a.walking=false;}
+ else controls.set(a,{x:dx/length,y:dy/length,left:INPUT_TIMEOUT});
+ return '';
+}
+/** Height above terrain of the main rounded stone and the lower side stone. */
+function rockSupport(s,x,y){
+ let top=0;
+ for(let i=Math.floor(x);i<=Math.ceil(x);i++)for(let j=Math.floor(y);j<=Math.ceil(y);j++){
+  const n=cell(s,i,j).node;
+  if(rockStage(n)!=='solid')continue;
+  const split=(ROCK.hits-n.amount)*.035;
+  const main=((x-i+split)/.45)**2+((y-j)/.42)**2;
+  const side=((x-i-.27-split)/.23)**2+((y-j-.14)/.24)**2;
+  const rise=Math.max(main<=1 ? .521-.17*main : 0,side<=1 ? .279-.10*side : 0);
+  if(rise)top=Math.max(top,rise+P.terrainHeight(i,j)-P.terrainHeight(x,y));
+ }
+ return top;
+}
+/** Use finite rock surfaces and narrow trunks. Walls, water and the locked basin stay impassable. */
+function canStand(s,a,x,y){
+ if(x<0||y<0||x>W-1||y>H-1)return false;
+ const i=Math.round(x),j=Math.round(y),c=cell(s,i,j);
+ if(s.expedition&&E.valley(i,j)!==E.valley(Math.round(a.x),Math.round(a.y)))return false;
+ if(water(i,j)||BUILD[c.structure]?.solid)return false;
+ if(['standing','falling'].includes(treeStage(c.node))&&Math.hypot(x-i,y-j)<.32)return false;
+ const top=rockSupport(s,x,y);
+ return top<=(a.lift||0)+(a.onRock ? .055 : 0);
+}
+/** Sweep in short steps so a slow frame cannot cross an obstacle or miss a landing. */
+function movePlayer(s,a,dt){
+ if(!(dt>0))return;
+ const control=controls.get(a),startX=a.x,startY=a.y;
+ const steps=Math.max(1,Math.ceil(dt*100)),h=dt/steps;
+ for(let k=0;k<steps;k++){
+  if(control&&control.left>0){
+   const distance=Math.min(h,control.left)*(a.crouching?1.25:WALK_SPEED);
+   control.left-=h;
+   const x=a.x+distance*control.x,y=a.y+distance*control.y;
+   const corner=Math.round(x)!==Math.round(a.x)&&Math.round(y)!==Math.round(a.y);
+   if(canStand(s,a,x,y)&&(!corner||canStand(s,a,x,a.y)||canStand(s,a,a.x,y))){a.x=x;a.y=y;}
+   else if(control.x&&canStand(s,a,x,a.y))a.x=x;
+   else if(control.y&&canStand(s,a,a.x,y))a.y=y;
+  }
+  const floor=rockSupport(s,a.x,a.y);
+  if(a.onRock&&floor&&a.vy===0)a.lift=floor;
+  updatePose(a,h,floor);
+  a.onRock=floor>0&&a.lift===floor&&a.vy===0;
+ }
+ if(control&&control.left<=1e-8)controls.delete(a);
+ a.walking=Math.hypot(a.x-startX,a.y-startY)>1e-8;
+ if(a.walking)a.facing=Math.atan2(a.x-startX,a.y-startY);
 }
 /** Accept one explicit orthogonal keyboard step; never search for a detour or queue a destination. */
 function manualStep(s,a,x,y){
@@ -1225,7 +1343,7 @@ function manualStep(s,a,x,y){
  if(Math.abs(x-ox)+Math.abs(y-oy)!==1)return 'Ruch tylko do sąsiedniego pola.';
  if(s.expedition&&E.valley(ox,oy)!==E.valley(x,y))return 'Dolinę oddziela urwisko.';
  if(!walkable(s,x,y))return 'Przeszkoda na drodze.';
- a.path=[{x,y}];a.pending=null;return '';
+ controls.delete(a);a.path=[{x,y}];a.pending=null;return '';
 }
 /** Resolve an explicit player action now, without creating a walking path. */
 function manualAction(s,a,cmd){
@@ -1241,23 +1359,27 @@ function perform(s,a,cmd){
  }
  const {x,y}=cmd,c=cell(s,x,y);switch(cmd.mode){case'tool':{const err=useTool(s,a,x,y,cmd.item);if(!err&&!['axe','pick'].includes(cmd.item))markSwing(s,a,x,y,cmd.item);return err;}case'build':return build(s,a,x,y,cmd.item,cmd.rot);case'demolish':return demolish(s,a,x,y);case'plant':return plant(s,a,c,x,y,cmd.item);case'water':return useTool(s,a,x,y,'bucket');case'interact':{let p;if(survival(s)){if(c.wanderer)return capture(s,a,c,x,y);if(c.structure==='bed'&&a.escort)return beginTraining(s,a,c,x,y);if(c.structure==='storage')return ''; }if(rockOccupied(c)){if(rockStage(c.node)==='rubble'&&!canCarry(s,a,{kind:'stone',amount:c.node.fragments.length+Number(!!a.talents.mine)}))return 'Ekwipunek pełny — odłamki pozostają na ziemi.';p=takeRockLoot(s,a,c);if(!p)return rockStage(c.node)==='breaking'?'Odłamki jeszcze spadają.':'Użyj kilofa, aby rozbić skałę.';receive(s,a,p);log(s,`${a.name}: zebrano ${p.amount} kamienia.`);return '';}if(treeOccupied(c)){if(!canCarry(s,a,{items:c.node.loot||{}}))return 'Ekwipunek pełny — materiały pozostają na ziemi.';p=takeTreeLoot(s,a,c);if(!p)return treeStage(c.node)==='falling'?'Drzewo jeszcze upada.':'Użyj siekiery, aby pozyskać surowce.';receive(s,a,p);log(s,`${a.name}: zebrano ${Object.entries(p.items).map(([k,v])=>v+' '+RES[k].toLowerCase()).join(', ')}.`);return '';}if(c.node?.amount>0){if(c.node.type==='tree'||c.node.type==='rock')return 'Użyj odpowiedniego narzędzia: siekiery lub kilofa.';if(survival(s)){const nextSkill=clamp(Math.floor(Math.sqrt((a.skills.gather||0)+4)*6),0,100),items={fiber:3+Number(!!a.talents.gather)+Math.floor(nextSkill/35),food:2,seed:1};if(!canCarry(s,a,{items}))return 'Ekwipunek pełny.';gather(s,a,c);receive(s,a,{items});return '';}p=gather(s,a,c);deposit(s,p);return '';}if(c.crop){p=reap(s,a,c);if(!p)return c.crop?.progress>=.99999?'Ekwipunek pełny.':'Roślina jeszcze rośnie.';receive(s,a,p);log(s,`${a.name}: zbiory ${p.amount} (${QUAL[p.grade].toLowerCase()}).`);return '';}if(c.pen){if(c.pen.eggs){if(!receive(s,a,{kind:'egg',amount:c.pen.eggs}))return 'Ekwipunek pełny.';c.pen.eggs=0;gain(a,'herd',4);return '';}if(actorSpend(s,a,{food:1})){c.pen.feed=clamp(c.pen.feed+(a.talents.herd?60:50),0,100);gain(a,'herd',3);return '';}return 'Brak karmy.';}if(c.wanderer)return enlist(s,c);if(c.structure==='workshop'){if(s.orders>=20)return 'Kolejka pełna.';s.orders++;return '';}return '';}default:return 'Nieznana czynność.';}}
 /** Validate commands at the authority boundary, including roles and resource amounts. */
-function craftNearby(s,a){
- if(!targets(s,c=>c.structure==='workshop').some(t=>dist(a,t)<=1.05))return 'Podejdź do warsztatu.';
+function craftNearby(s,a,cmd){
+ const t=cmd.x===undefined?targets(s,c=>c.structure==='workshop').find(t=>dist(a,t)<=1.01):cmd;
+ if(!t)return 'Podejdź do warsztatu.';
+ const c=cell(s,t.x,t.y);
+ if(!R.canDeposit(c,{tool:1}))return 'Odbierz produkty z warsztatu.';
  if(!actorSpend(s,a,{wood:a.talents.craft?2:3,stone:2}))return 'Brak drewna lub kamienia.';
- carried(s,a).tool++;gain(a,'craft',5);
+ L.add(c.products??={},{tool:1},Infinity);gain(a,'craft',5);
 
  log(s,a.name+' wykonuje narzędzie.');return '';
 }
 /** Validate costs and actions on the authority. */
 function command(s,id,cmd){const a=s.players[id];if(!a||!cmd||typeof cmd!=='object')return 'Brak gracza.';let error='';switch(cmd.type){
  case 'admin-restock':error=restockAdmin(s,a);break;
- case 'harvest-meat':{const c=inside(cmd.x,cmd.y)?cell(s,cmd.x,cmd.y):null;if(!c?.pen||c.structure!=='pen'||R.access(api,s,a,cmd.x,cmd.y,'pen')||Math.abs(a.x-cmd.x)+Math.abs(a.y-cmd.y)>1.01||c.pen.feed<30||(c.pen.meatReady||0)>s.time){error='Potrzebna nakarmiona zagroda w zasięgu; odczekaj odnowienie.';break;}if(!receive(s,a,{kind:'meat',amount:1})){error='Ekwipunek pełny.';break;}c.pen.feed-=30;c.pen.meatReady=s.time+45;break;}
+ case 'harvest-meat':{const c=inside(cmd.x,cmd.y)?cell(s,cmd.x,cmd.y):null;if(!c?.pen||c.structure!=='pen'||R.access(api,s,a,cmd.x,cmd.y,'pen')||Math.hypot(a.x-cmd.x,a.y-cmd.y)>1.01||c.pen.feed<30||(c.pen.meatReady||0)>s.time){error='Potrzebna nakarmiona zagroda w zasięgu; odczekaj odnowienie.';break;}if(!receive(s,a,{kind:'meat',amount:1})){error='Ekwipunek pełny.';break;}c.pen.feed-=30;c.pen.meatReady=s.time+45;break;}
  case 'specialize':error=R.specialize(a,cmd.item);break;
   case 'drink':error=R.drink(api,s,a,cmd.item);break;
   case 'eat-item':error=R.eatMeal(api,s,a,cmd.item);break;
   case 'sell-crafted':error=R.sellCraft(api,s,a,cmd.item);break;
   case 'discard-spoiled':error=R.discardWaste(api,s,a);break;
-  case 'production-add':error=R.enqueue(api,s,a,cmd.x,cmd.y,cmd.recipe,cmd.count,cmd.mode,cmd.target);break;
+  case 'production-take':error=R.take(api,s,a,cmd.x,cmd.y,cmd.item,cmd.count);break;
+ case 'production-add':error=R.enqueue(api,s,a,cmd.x,cmd.y,cmd.recipe,cmd.count,cmd.mode,cmd.target);break;
  case 'production-cancel':error=R.cancel(a,cmd.id);break;
  case 'production-pause':if(typeof cmd.paused!=='boolean')error='Nieprawidłowy stan.';else a.productionPaused=cmd.paused;break;
  case 'process-resource':if(cmd.recipe==='catch-fish'||Object.hasOwn(R.MOD_RECIPES,cmd.recipe)){error='Ta receptura wymaga kolejki produkcji.';break;}error=R.process(api,s,a,cmd.x,cmd.y,cmd.recipe,cmd.count);break;
@@ -1268,7 +1390,7 @@ function command(s,id,cmd){const a=s.players[id];if(!a||!cmd||typeof cmd!=='obje
    const denied=R.access(api,s,a,cmd.x,cmd.y,'workshop');
    if(denied)return denied;
   }
-  return craftNearby(s,a);
+  return craftNearby(s,a,cmd);
  case 'gear':{
   const next=(a.gear||0)+1;
   if(next>3||level(a.xp)<next*2)return 'Zbyt niski poziom lub osiągnięto najwyższą jakość.';
@@ -1276,8 +1398,9 @@ function command(s,id,cmd){const a=s.players[id];if(!a||!cmd||typeof cmd!=='obje
   a.gear=next;
   return '';
  }
+ case 'steer':return steer(a,cmd.dx,cmd.dy);
  case 'jump':
-  if(!a.crouching&&!a.lift&&!a.vy)a.vy=3.65;
+  if(!a.crouching&&(!a.lift||a.onRock)&&!a.vy){a.onRock=false;a.vy=3.65;}
   break;
  case 'crouch':
   if(typeof cmd.active!=='boolean')return 'Nieprawidłowa pozycja.';
@@ -1291,7 +1414,7 @@ function tick(s,dt){dt=clamp(dt,0,.5);s.time+=dt;
  const test=climates.get(s);
  if(test)s.dayOffset+=(test.speed-1)*dt*24/DAY_SECONDS;
  R.ageWorld(api,s);for(const a of Object.values(s.players)){R.tickNeeds(a,s,dt);R.advanceQueue(api,s,a,dt);}const wi=Math.floor(s.time/38);if(wi!==s.weatherIndex){s.weatherIndex=wi;s.weather=test&&test.weather!=='auto'?test.weather:['sun','rain','cloud','heat'][wi%4];log(s,`Pogoda: ${WEATHER[s.weather].name.toLowerCase()}.`);}for(const [k,c] of Object.entries(s.cells)){const [x,y]=k.split(',').map(Number);if(c.node?.type==='tree')updateTree(s,c,x,y,dt);else if(c.node?.type==='rock')updateRock(s,c,x,y,dt);else if(c.node&&!c.node.amount&&c.node.regen<=s.time&&!c.structure&&!c.floor){c.node.amount=c.node.type==='bush'?2:3;}if(c.wanderer&&c.trustUntil<=s.time)settle(s,c,x,y);if(c.crop)grow(c.crop,BIOMES[biome(x,y)],WEATHER[s.weather],dt);if(c.trainee)updateTraining(s,c,x,y,dt);if(c.pen){c.pen.feed=clamp(c.pen.feed-dt*.42,0,100);if(c.pen.feed>0&&c.pen.eggs<5){c.pen.progress+=dt/18;if(c.pen.progress>=1){c.pen.progress-=1;c.pen.eggs++;}}}}
- for(const a of Object.values(s.players)){updatePose(a,dt);a.hunger=clamp(a.hunger-dt*.035,0,100);advance(s,a,dt);E.explore(api,s,a);a.pending=null;}
+ for(const a of Object.values(s.players)){movePlayer(s,a,dt);a.hunger=clamp(a.hunger-dt*.035,0,100);advance(s,a,dt);E.explore(api,s,a);a.pending=null;}
  for(const a of Object.values(s.npcs)){updatePose(a,dt);a.hunger=clamp(a.hunger-dt*.16,0,100);a.energy=clamp(a.energy-dt*(a.task?.type==='rest'?0:.22),0,100);advance(s,a,dt);if(a.path.length)continue;if(a.task){if(Math.abs(a.x-a.task.x)+Math.abs(a.y-a.task.y)>1.01){a.task=null;continue;}a.task.remaining-=dt;if(a.task.remaining<=0)finishTask(s,a);}else chooseTask(s,a);}}
 /** A compact time-of-day display; game starts at 07:00. */
 function clock(s){const m=Math.floor(dayHour(s)*60+1e-8)%1440;return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;}
@@ -1321,11 +1444,11 @@ function appearance(raw){
  return look;
 }
 /** Integrate one airborne trajectory and ease the crouch over 200 ms. */
-function updatePose(a,dt){
+function updatePose(a,dt,floor=0){
  const h=(a.lift||0)+(a.vy||0)*dt-4.9*dt*dt;
- a.lift=Math.max(0,h);
- a.vy=h>0?a.vy-9.8*dt:0;
- const target=a.crouching&&!a.lift?1:0;
+ a.lift=Math.max(floor,h);
+ a.vy=h>floor?a.vy-9.8*dt:0;
+ const target=a.crouching&&a.lift===floor?1:0;
  a.bend=(a.bend||0)+clamp(target-(a.bend||0),-dt*5,dt*5);
 }
 /** Reserve food once while several players can target the same wanderer. */
@@ -1357,7 +1480,7 @@ function newExpedition(seed=0){return E.create(api,createWorld({seed}));}
 function woodProcessingError(s,a,x,y,id,count=1){return R.woodError(api,s,a,x,y,id,count);}
 /** Compatibility adapter for existing wood processing integrations. */
 function processWood(s,a,x,y,id,count=1){return R.woodProcess(api,s,a,x,y,id,count);}
-const api={toggleAdmin,snapshot,setClimate,climate,ADMIN_STOCK,admin,packLimit,packLimitLabel,restockAdmin,newAdminWorld,resumeAdminWorld,Processing:R,WOOD_RECIPES:R.WOOD_RECIPES,WOOD_BATCH_LIMIT:R.LIMIT,woodBundle:R.bundle,woodProcessingError,processWood,newExpedition,LOOK,PERKS,appearance,L,nearMarket,survival,stores,syncStock,carried,actorSpend,canCarry,receive,transferStock,deliverCargo,capture,releaseEscort,beginTraining,updateTraining,W,H,START,RES,TREE,ROCK,DAY_SECONDS,dayHour,rockStage,rockOccupied,makeRockFragments,advanceRockFragment,strikeRock,takeRockLoot,updateRock,treeStage,treeOccupied,forestryTarget,touchTree,fallDirection,treeLength,treePose,treeLootOrigin,beginTreeFall,migrateTree,terrainHeight:P.terrainHeight,markSwing,chopTree,takeTreeLoot,updateTree,upgradeWorld,TOOLS,SKILLS,JOBS,BIOMES,WEATHER,CROPS,QUAL,PRICES,BUILD,clamp,key,hash,inside,biome,water,cell,editCell,dist,level,skill,gain,log,actor,createWorld,join,afford,spend,walkable,pathfind,advance,route,makeCrop,suitability,grow,harvestResult,deposit,gather,buildError,build,demolish,plant,irrigate,reap,targets,closest,assign,chooseTask,finishTask,market,useTool,actionRangeError,manualStep,manualAction,perform,command,tick,clock};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Game=api;
+const api={rockSupport,movePlayer,toggleAdmin,snapshot,setClimate,climate,ADMIN_STOCK,admin,packLimit,packLimitLabel,restockAdmin,newAdminWorld,resumeAdminWorld,Processing:R,WOOD_RECIPES:R.WOOD_RECIPES,WOOD_BATCH_LIMIT:R.LIMIT,woodBundle:R.bundle,woodProcessingError,processWood,newExpedition,LOOK,PERKS,appearance,L,nearMarket,survival,stores,syncStock,carried,actorSpend,canCarry,receive,transferStock,deliverCargo,capture,releaseEscort,beginTraining,updateTraining,W,H,START,RES,TREE,ROCK,DAY_SECONDS,dayHour,rockStage,rockOccupied,makeRockFragments,advanceRockFragment,strikeRock,takeRockLoot,updateRock,treeStage,treeOccupied,forestryTarget,touchTree,fallDirection,treeLength,treePose,treeLootOrigin,beginTreeFall,migrateTree,terrainHeight:P.terrainHeight,markSwing,chopTree,takeTreeLoot,updateTree,upgradeWorld,TOOLS,SKILLS,JOBS,BIOMES,WEATHER,CROPS,QUAL,PRICES,BUILD,clamp,key,hash,inside,biome,water,cell,editCell,dist,level,skill,gain,log,actor,createWorld,join,afford,spend,walkable,pathfind,advance,route,makeCrop,suitability,grow,harvestResult,deposit,gather,buildError,build,demolish,plant,irrigate,reap,targets,closest,assign,chooseTask,finishTask,market,useTool,actionRangeError,manualStep,manualAction,perform,command,tick,clock};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Game=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
 </script><script>/* Dependency-free WebGL renderer: procedural terrain, meshes, lighting and third-person camera. */
 'use strict';
@@ -1434,10 +1557,10 @@ function scene(s){const m=new Mesh();for(const [k,c] of Object.entries(s.cells))
 /** Position and orient a visible tool. Geometry is different for all six tools. */
 function toolMesh(m,x,y,z,id,angle){const pos=(a,b,c)=>[x+a*Math.cos(angle)+c*Math.sin(angle),y+b,z-a*Math.sin(angle)+c*Math.cos(angle)];const rod=(a,b,r,col)=>m.rod(pos(...a),pos(...b),r,r,col,6);if(id==='bucket'){m.rod(pos(0,-.17,0),pos(0,.02,0),.09,.115,BOARD,9);m.rod(pos(0,.015,0),pos(0,.025,0),.10,.10,rgb('64777e'),10);rod([-.09,.02,0],[0,.14,0],.01,IRON);rod([0,.14,0],[.09,.02,0],.01,IRON);return;}rod([0,-.29,0],[0,.40,0],.025,BOARD);if(id==='axe'){m.box(...pos(.09,.30,0),.22,.21,.067,IRON,angle);m.box(...pos(.17,.30,0),.055,.23,.035,rgb('bec7c6'),angle);}if(id==='pick'){rod([-.24,.26,0],[0,.39,0],.032,IRON);rod([0,.39,0],[.24,.26,0],.032,IRON);}if(id==='shovel'){m.box(...pos(0,-.34,0),.20,.22,.045,IRON,angle);rod([-.08,.44,0],[.08,.44,0],.025,WOOD);}if(id==='hoe'){m.box(...pos(.10,-.27,0),.22,.06,.11,IRON,angle);}if(id==='rake'){m.box(...pos(0,-.30,0),.28,.05,.04,IRON,angle);for(let i=-3;i<=3;i++)rod([i*.04,-.30,0],[i*.04,-.39,0],.01,IRON);}}
 /** Articulated actor with walking animation, equipment and visible cargo. */
-function human(m,a,angle,time,tool,player=false){const x=a.x,z=a.y,y=height(x,z),moving=a.path?.length>0,phase=moving?Math.sin(time*12)*.15:0;const coat=player?rgb('70583e'):a.name==='Mira'?rgb('8b694a'):rgb('687557'),skin=rgb('bf9472'),pants=rgb('49443a'),hair=rgb('382b23');const p=(xx,yy,zz)=>[x+xx*Math.cos(angle)+zz*Math.sin(angle),y+yy,z-xx*Math.sin(angle)+zz*Math.cos(angle)];const link=(a,b,r,c)=>m.rod(p(...a),p(...b),r,r*.87,c,7);m.shadow(x,z,.22,.18);for(const i of [-1,1]){link([i*.074,.40,0],[i*.085,.13,i*phase],.058,pants);m.box(...p(i*.085,.06,i*phase+.035),.13,.11,.19,rgb('45352b'),angle);}
+function human(m,a,angle,time,tool,player=false){const x=a.x,z=a.y,y=height(x,z)+(a.lift||0),moving=a.walking||a.path?.length>0,phase=moving?Math.sin(time*12)*.15:0;const coat=player?rgb('70583e'):a.name==='Mira'?rgb('8b694a'):rgb('687557'),skin=rgb('bf9472'),pants=rgb('49443a'),hair=rgb('382b23');const p=(xx,yy,zz)=>[x+xx*Math.cos(angle)+zz*Math.sin(angle),y+yy,z-xx*Math.sin(angle)+zz*Math.cos(angle)];const link=(a,b,r,c)=>m.rod(p(...a),p(...b),r,r*.87,c,7);m.shadow(x,z,.22,.18);for(const i of [-1,1]){link([i*.074,.40,0],[i*.085,.13,i*phase],.058,pants);m.box(...p(i*.085,.06,i*phase+.035),.13,.11,.19,rgb('45352b'),angle);}
  m.box(...p(0,.54,0),.28,.29,.18,coat,angle);m.box(...p(0,.415,0),.29,.06,.19,rgb('503721'),angle);m.blob(...p(0,.79,0),.105,.13,.10,skin,8,4,4);m.blob(...p(0,.85,-.016),.108,.073,.105,hair,8,3,8);for(const i of [-1,1]){const d=i===1&&tool?.length?.valueOf()?-.02:i*phase;link([i*.16,.63,0],[i*.205,.47,d],.045,coat);link([i*.205,.47,d],[i*.205,.32,d+.055],.037,skin);}if(player){m.box(...p(0,.59,-.14),.25,.25,.13,rgb('6e4b31'),angle);m.rod(p(-.11,.71,-.19),p(.11,.47,-.19),.018,.018,rgb('bc9b61'),5);}if(tool){const q=p(.25,.36,.06);toolMesh(m,...q,tool,angle);}if(a.carry)m.box(...p(0,.47,.21),.24,.17,.18,BOARD,angle);}
 /** Animal and character mesh; aiming is rendered only by the screen-space HUD. */
-function animated(s,local,tool,heading,time,target,hideLocal=false){const m=new Mesh();for(const a of [...Object.values(s.players),...Object.values(s.npcs)]){if(hideLocal&&a.id===local)continue;const next=a.path?.[0],swing=a.swing&&s.time<a.swing.end?a.swing:null,facing=next?Math.atan2(next.x-a.x,next.y-a.y):swing?Math.atan2(swing.x-a.x,swing.y-a.y):a.task?Math.atan2(a.task.x-a.x,a.task.y-a.y):a.id===local?heading:0,held=swing?(swing.tool||'axe'):a.id===local?tool:({gather:'axe',section:'axe',mine:'pick',plant:'hoe',water:'bucket',harvest:'rake'})[a.task?.type]||(!a.npc?a.equipped:null);human(m,swing?{...a,swingPhase:G.clamp((s.time-swing.start)/(swing.end-swing.start),0,1)}:a,facing,time,held,a.id===local);}for(const a of Object.values(s.players)){if(a.escort){const next=a.path?.[0],angle=next?Math.atan2(next.x-a.x,next.y-a.y):a.id===local?heading:0,xx=G.clamp(a.x-Math.sin(angle)*.72,0,G.W-1),zz=G.clamp(a.y-Math.cos(angle)*.72,0,G.H-1);human(m,{x:xx,y:zz,name:a.escort.name,path:a.path,npc:true},angle,time,null);}}for(const [k,c] of Object.entries(s.cells)){const [x,z]=k.split(',').map(Number);if(c.wanderer)human(m,{x,y:z,name:c.wanderer.name||'Wędrowiec',path:[]},1,time,null);if(c.trainee)human(m,{x:x+.27,y:z+.18,name:c.trainee.name,path:[],npc:true},1,time,null);if(c.pen){for(let i=0;i<3;i++){const xx=x+Math.sin(time*.7+i*2)*.25,zz=z+Math.cos(time*.5+i*2)*.25,y=height(xx,zz);m.blob(xx,y+.15,zz,.11,.11,.14,rgb('d8c6a5'),7,3,i);m.blob(xx,y+.23,zz+.09,.07,.08,.07,rgb('e6d6ba'),6,3,i);m.blob(xx,y+.30,zz+.09,.025,.04,.025,rgb('b44035'),5,2,i);}}}return m;}
+function animated(s,local,tool,heading,time,target,hideLocal=false){const m=new Mesh();for(const a of [...Object.values(s.players),...Object.values(s.npcs)]){if(hideLocal&&a.id===local)continue;const next=a.path?.[0],swing=a.swing&&s.time<a.swing.end?a.swing:null,facing=next?Math.atan2(next.x-a.x,next.y-a.y):swing?Math.atan2(swing.x-a.x,swing.y-a.y):a.task?Math.atan2(a.task.x-a.x,a.task.y-a.y):a.id===local?heading:a.facing||0,held=swing?(swing.tool||'axe'):a.id===local?tool:({gather:'axe',section:'axe',mine:'pick',plant:'hoe',water:'bucket',harvest:'rake'})[a.task?.type]||(!a.npc?a.equipped:null);human(m,swing?{...a,swingPhase:G.clamp((s.time-swing.start)/(swing.end-swing.start),0,1)}:a,facing,time,held,a.id===local);}for(const a of Object.values(s.players)){if(a.escort){const next=a.path?.[0],angle=next?Math.atan2(next.x-a.x,next.y-a.y):a.id===local?heading:0,xx=G.clamp(a.x-Math.sin(angle)*.72,0,G.W-1),zz=G.clamp(a.y-Math.cos(angle)*.72,0,G.H-1);human(m,{x:xx,y:zz,name:a.escort.name,path:a.path,npc:true},angle,time,null);}}for(const [k,c] of Object.entries(s.cells)){const [x,z]=k.split(',').map(Number);if(c.wanderer)human(m,{x,y:z,name:c.wanderer.name||'Wędrowiec',path:[]},1,time,null);if(c.trainee)human(m,{x:x+.27,y:z+.18,name:c.trainee.name,path:[],npc:true},1,time,null);if(c.pen){for(let i=0;i<3;i++){const xx=x+Math.sin(time*.7+i*2)*.25,zz=z+Math.cos(time*.5+i*2)*.25,y=height(xx,zz);m.blob(xx,y+.15,zz,.11,.11,.14,rgb('d8c6a5'),7,3,i);m.blob(xx,y+.23,zz+.09,.07,.08,.07,rgb('e6d6ba'),6,3,i);m.blob(xx,y+.30,zz+.09,.025,.04,.025,rgb('b44035'),5,2,i);}}}return m;}
 /** Link shader sources and report useful errors rather than silently failing. */
 function program(gl,vert,frag){const make=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};const p=gl.createProgram();gl.attachShader(p,make(gl.VERTEX_SHADER,vert));gl.attachShader(p,make(gl.FRAGMENT_SHADER,frag));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));return p;}
 /** Perspective renderer with CPU-generated geometry and GPU lighting/fog. */
@@ -1674,8 +1797,8 @@ class NativeChunks{
 function nativeVisible(mesh,cam){if(!mesh.center)return true;const d=V.sub(mesh.center,cam.eye),f=V.dot(d,cam.forward),r=mesh.radius;if(f < -r||f>85+r)return false;const hor=Math.abs(V.dot(d,cam.right)),vert=Math.abs(V.dot(d,cam.up));return hor*cam.lens[0] <= f+r*Math.hypot(1,cam.lens[0])&&vert*cam.lens[1] <= f+r*Math.hypot(1,cam.lens[1]);}
 /** More rounded, articulated human proportions and separate leather and cloth surfaces. */
 function nativeHuman(m,a,angle,time,tool,player=false,cam=null){
- const look=G.appearance(a.look),bend=a.bend||0,air=Math.min(1,(a.lift||0)*4);
- const x=a.x,z=a.y,y=height(x,z)+(a.lift||0)-.225*bend,moving=a.path?.length>0,step=moving?Math.sin(time*10)*.13:0,coat=a.look?rgb(G.LOOK.coat[look.coat]):player?rgb('746048'):a.name==='Mira'?rgb('93684a'):rgb('64774d'),skin=a.look?rgb(G.LOOK.skin[look.skin]):rgb('be9576'),pants=rgb('4e493d'),leather=rgb('453326'),hair=a.look?rgb(G.LOOK.hair[look.hair]):rgb('3e2d24'),metal=rgb('a69d87');
+ const look=G.appearance(a.look),bend=a.bend||0,air=a.onRock?0:Math.min(1,(a.lift||0)*4);
+ const x=a.x,z=a.y,y=height(x,z)+(a.lift||0)-.225*bend,moving=a.walking||a.path?.length>0,step=moving?Math.sin(time*10)*.13:0,coat=a.look?rgb(G.LOOK.coat[look.coat]):player?rgb('746048'):a.name==='Mira'?rgb('93684a'):rgb('64774d'),skin=a.look?rgb(G.LOOK.skin[look.skin]):rgb('be9576'),pants=rgb('4e493d'),leather=rgb('453326'),hair=a.look?rgb(G.LOOK.hair[look.hair]):rgb('3e2d24'),metal=rgb('a69d87');
  const p=(xx,yy,zz)=>[x+xx*Math.cos(angle)+zz*Math.sin(angle),y+yy,z-xx*Math.sin(angle)+zz*Math.cos(angle)];
  const distance=cam?Math.hypot(x-cam.eye[0],z-cam.eye[2]):0;
  if(distance>5&&!player){
@@ -1743,7 +1866,7 @@ function nativeTool(m,x,y,z,id){const tmp=new NativeMesh(),wood=rgb('86603b'),ir
  appendBasis(m,tmp,[x,y,z],[1,0,0],[0,1,0],[0,0,1]);m.material=0;
 }
 /** Camera-space 3D arms and visible equipped tool; no local head occlusion in first person. */
-function nativeViewModel(cam,a,tool,time,s){const local=new NativeMesh(),world=new NativeMesh(),skin=rgb(G.LOOK.skin[G.appearance(a.look).skin]),coat=rgb(G.LOOK.coat[G.appearance(a.look).coat]),leather=rgb('544032'),swing=a.swing&&s.time<a.swing.end?a.swing:null,held=swing?(swing.tool||'axe'):tool,bob=a.path?.length?Math.sin(time*9)*.018:0,phase=swing?Math.sin(Math.PI*G.clamp((s.time-swing.start)/(swing.end-swing.start),0,1)):0;const hand=[.24-.08*phase,(held==='bucket'?-.10:-.22)+.14*phase+bob,.64+.10*phase];local.material=6;
+function nativeViewModel(cam,a,tool,time,s){const local=new NativeMesh(),world=new NativeMesh(),skin=rgb(G.LOOK.skin[G.appearance(a.look).skin]),coat=rgb(G.LOOK.coat[G.appearance(a.look).coat]),leather=rgb('544032'),swing=a.swing&&s.time<a.swing.end?a.swing:null,held=swing?(swing.tool||'axe'):tool,bob=(a.walking||a.path?.length)?Math.sin(time*9)*.018:0,phase=swing?Math.sin(Math.PI*G.clamp((s.time-swing.start)/(swing.end-swing.start),0,1)):0;const hand=[.24-.08*phase,(held==='bucket'?-.10:-.22)+.14*phase+bob,.64+.10*phase];local.material=6;
  // Arm lengths, cuff, separate thumb and curved fingers around the handle.
  local.rod([.51,-.47,.22],[.36,-.35+bob,.40],.087,.065,coat,14);local.material=9;local.rod([.36,-.35+bob,.40],hand,.058,.040,skin,18);local.material=6;local.rod([.30,-.29+bob,.48],[.27,-.255+bob,.56],.061,.049,leather,14);for(let i=0;i<3;i++){const t=i/3,p=[.30-.03*t,-.29+.035*t+bob,.48+.08*t];local.rod(p,V.add(p,[-.008,.006,.014]),.059-.008*t,.057-.008*t,rgb('907456'),10);}local.material=9;local.blob(...hand,.045,.058,.039,skin,20,12,7);for(let i=0;i<4;i++){const yy=hand[1]-.035+i*.021;local.blob(hand[0]-.028,yy,hand[2]+.025,.027,.015,.029,shade(skin,.94+i*.025),10,6,9+i);}local.blob(hand[0]+.034,hand[1]+.016,hand[2]+.027,.023,.042,.022,skin,12,7,5);
  if(held){const temp=new NativeMesh();nativeTool(temp,0,0,0,held);const a0=(['shovel','hoe','rake'].includes(held)?Math.PI-.25:-.22)+phase*.85,c=Math.cos(a0),q=Math.sin(a0);appendBasis(local,temp,hand,[c,q,0],[-q,c,0],[0,0,1]);}else{local.material=6;local.rod([-.46,-.46,.25],[-.23,-.27+bob,.55],.066,.042,coat,12);local.material=9;local.blob(-.23,-.25+bob,.58,.047,.061,.041,skin,12,8,8);}
@@ -6763,7 +6886,7 @@ class Wilderness{
   this.visibleTriangles=r.info.render.triangles;
   if(this.cameraMode==='first'){
    const swing=a.swing?.end>s.time?Math.sin(Math.PI*(a.swing.end-s.time)/.48):0;
-   this.hands({skin:G.appearance(a.look).skin,tool:({axe:3,pick:4,shovel:5,hoe:6,rake:7,bucket:8})[swing?a.swing.tool:tool]||0,swing,bob:a.path.length?.02*Math.sin(t*10):0},t,1-day,0);
+   this.hands({skin:G.appearance(a.look).skin,tool:({axe:3,pick:4,shovel:5,hoe:6,rake:7,bucket:8})[swing?a.swing.tool:tool]||0,swing,bob:(a.walking||a.path.length)?.02*Math.sin(t*10):0},t,1-day,0);
   }
   this.lastRenderMs=performance.now()-start;
  }
@@ -7102,7 +7225,7 @@ let preferredStation=null;
 // Only adjacent tiles can be used. A direct aim wins, followed by the last construction.
 function nearbyStations(s,a){
  const found=[],cx=Math.round(a.x),cy=Math.round(a.y);
- for(const [dx,dy] of [[0,0],[0,-1],[1,0],[0,1],[-1,0]]){
+ for(const [dx,dy] of [[0,0],[0,-1],[1,0],[0,1],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]]){
   const x=cx+dx,y=cy+dy,station=G.Processing.stationAt(G,s,x,y);
   if(station&&!G.actionRangeError(s,a,x,y)&&!G.Processing.access(G,s,a,x,y,station))found.push({x,y,station});
  }
@@ -7116,7 +7239,10 @@ function currentStation(){
 function refreshStationAction(){
  const button=$('stationAction'),t=!processingTarget&&$('gamePanel').hidden&&currentStation();
  button.hidden=!t;
- if(t)button.textContent=Field.binding('e')+'  ·  '+(G.cell(state,t.x,t.y).structure==='well'?'Studnia':G.Processing.STATIONS[t.station].name)+'  ·  Użyj';
+ if(t){
+  const c=G.cell(state,t.x,t.y),R=G.Processing,used=R.slots(c.products).length;
+  button.textContent=Field.binding('e')+'  ·  '+(c.structure==='well'?'Studnia':R.STATIONS[t.station].name)+'  ·  '+(used?'Odbierz ('+used+'/'+R.SLOT_COUNT+')':'Użyj');
+ }
 }
 function useNearbyStation(){
  const t=currentStation();
@@ -7158,17 +7284,29 @@ function processingBundleLabel(items){return Object.entries(items).map(([k,v])=>
 function processingCard(s,a,t,id){
  const R=G.Processing,r=R.RECIPES[id],max=R.stationAt(G,s,t.x,t.y)===t.station?R.queueMax(G,s,a,t.x,t.y,id):0,n=Math.max(1,Math.min(processingAmounts[id]||1,max||1));
  const formula=r.bucketFill?'Źródło → pełne wiadro (3/3)':r.bucketUse?'1 porcja z wiadra → 1 l wody surowej':processingBundleLabel(r.input)+' → '+processingBundleLabel(R.outputBundle(a,r,1));
- const why=R.validate(G,s,a,t.x,t.y,id,n,t.station),disabled=max===0||processingBusy||!!why;
+ const why=R.validate(G,s,a,t.x,t.y,id,n,t.station,true),disabled=max===0||processingBusy||!!why;
  return '<article class="proc-recipe"><div class="proc-recipe-art">'+processingIcon(r.icon)+'</div><div class="proc-recipe-text"><h3>'+esc(r.name)+'</h3><p>'+formula+'</p><small>'+(max?'Dostępne partie: '+max:esc(why))+(r.discipline?' · '+esc(R.DISCIPLINES[r.discipline])+' · '+R.duration(id)+' s':'')+'</small></div><div class="proc-controls"><div class="proc-stepper"><span>Liczba partii:</span><button data-p-action="min" data-recipe="'+id+'">Min</button><button aria-label="Zmniejsz '+esc(r.name)+'" data-p-action="minus" data-recipe="'+id+'" '+(n<=1||processingBusy?'disabled':'')+'>−</button><output aria-label="Liczba partii">'+n+'</output><button data-p-action="max" data-recipe="'+id+'">Max</button><button aria-label="Zwiększ '+esc(r.name)+'" data-p-action="plus" data-recipe="'+id+'" '+(n>=max||processingBusy?'disabled':'')+'>+</button></div><div class="proc-buttons"><button data-p-action="make" data-recipe="'+id+'" data-count="'+n+'" '+(disabled?'disabled':'')+'>'+(r.bucketFill?'Napełnij':r.bucketUse?'Przelej '+n:'Dodaj do kolejki × '+n)+'</button><button data-p-action="make-max" data-recipe="'+id+'" data-count="'+max+'" '+(max===0||processingBusy||r.bucketFill?'disabled':'')+'>Wyprodukuj max'+(max?' ('+max+')':'')+'</button>'+(Object.keys(r.output).length?'<button data-p-action="target" data-recipe="'+id+'" '+(max===0||processingBusy?'disabled':'')+'>Uzupełnij do…</button>':'')+'</div></div></article>';
 }
-/** Render current quantities, exact target, batch controls and status from authoritative state. */
+/** Render collection controls without creating inventory during a preview. */
+function productSlots(s,a,t,near){
+ const c=G.cell(s,t.x,t.y),R=G.Processing,items=R.slots(c.products);
+ if(!c.structure)return '';
+ const boxes=Array.from({length:R.SLOT_COUNT},(_,i)=>{
+  const slot=items[i];
+  if(!slot)return '<span aria-label="Puste miejsce">'+(i+1)+'</span>';
+  const {item,count}=slot,label=esc(G.RES[item]||item);
+  return '<button data-p-action="take" data-count="'+count+'" data-item="'+esc(item)+'" '+(near&&!processingBusy?'':'disabled')+' title="Odbierz · '+label+'">'+label+'<b>'+count+' / '+R.STACK_SIZE+'</b></button>';
+ });
+ return '<section class="proc-output"><button data-p-action="take" '+(items.length&&near&&!processingBusy?'':'disabled')+'>Odbierz wszystko</button><h3>Gotowe do odbioru · '+items.length+' / '+R.SLOT_COUNT+'</h3><div>'+boxes.join('')+'</div><small>Produkcja trwa po odejściu. Kliknij stos, aby zabrać tyle, ile uniesiesz.</small></section>';
+}
+/** Render current quantities, batch controls and status from authoritative state. */
 function processingHTML(s,a,t){
  const R=G.Processing,station=R.STATIONS[t.station],ledger=G.carried(s,a),valid=R.stationAt(G,s,t.x,t.y)===t.station,near=!R.access(G,s,a,t.x,t.y,t.station);
  const water=t.station==='source'||t.station==='waterfilter';
- return '<div class="proc-title"><span class="proc-kicker">DZIKIE ZIEMIE · RZEMIOSŁO</span><h2 id="processingTitle">'+esc(station.name)+'</h2><p>'+esc(station.subtitle)+'</p><button class="proc-close" data-p-action="close" aria-label="Zamknij okno">×</button></div><div class="proc-intro">'+processingIcon(station.icon)+'<div><h3>'+esc(station.name)+(station.level?' · poziom '+station.level:'')+'</h3><p>'+esc(station.description)+'</p></div><span class="proc-location">'+t.x+', '+t.y+'</span></div>'+stationTabs(s,a,t)+'<div class="proc-grid"><section class="proc-inventory"><h3>Materiały w ekwipunku</h3>'+station.items.map(k=>'<div class="proc-item">'+processingIcon(k)+'<span>'+esc(G.RES[k]||({'grain0':'Zboże · niska','grain1':'Zboże · zwykła','grain2':'Zboże · dobra','grain3':'Zboże · doskonała'})[k]||k)+'</span><b>'+Number(ledger[k]||0)+freshLabel(s,R.freshnessOwner(G,s,a),k,ledger[k])+'</b></div>').join('')+(water?'<div class="proc-item">'+processingIcon('raw_water')+'<span>Woda w wiadrze</span><b>'+Number(a.bucket||0)+'/3</b></div>':'')+(G.survival(s)?'<p class="proc-weight">Udźwig '+(G.L.weight(ledger)/10).toFixed(1)+' / '+G.packLimitLabel(s,a)+'</p>':'')+'</section><section class="proc-recipes"><h3>Przepisy</h3>'+(t.station==='workshop'?workshopActions(s,a,near):t.station==='pen'?'<div class="proc-buttons"><button data-p-action="pen-interact">Zbierz jaja / nakarm</button><button data-p-action="meat">Pozyskaj mięso</button></div>':station.recipes.map(id=>processingCard(s,a,t,id)).join(''))+'</section></div>'+processingQueue(s,a)+'<div class="proc-footer"><span>'+(t.station==='workshop'?'Narzędzia trafiają do ekwipunku':t.station==='source'?'Pobranie wody nie daje XP':'+2 XP rzemiosła za partię obróbki')+'</span><span class="proc-status" role="status">'+esc(processingMessage||(!valid?'Stanowisko już nie istnieje.':near?'Stanowisko w zasięgu.':'Podejdź do stanowiska.'))+'</span>'+(!near&&valid?'<button data-p-action="close">Zamknij i podejdź (WASD)</button>':'')+'<button data-p-action="close">Zamknij</button></div>';
+ return '<div class="proc-title"><span class="proc-kicker">DZIKIE ZIEMIE · RZEMIOSŁO</span><h2 id="processingTitle">'+esc(station.name)+'</h2><p>'+esc(station.subtitle)+'</p><button class="proc-close" data-p-action="close" aria-label="Zamknij okno">×</button></div><div class="proc-intro">'+processingIcon(station.icon)+'<div><h3>'+esc(station.name)+(station.level?' · poziom '+station.level:'')+'</h3><p>'+esc(station.description)+'</p></div><span class="proc-location">'+t.x+', '+t.y+'</span></div>'+stationTabs(s,a,t)+productSlots(s,a,t,near)+'<div class="proc-grid"><section class="proc-inventory"><h3>Materiały w ekwipunku</h3>'+station.items.map(k=>'<div class="proc-item">'+processingIcon(k)+'<span>'+esc(G.RES[k]||({'grain0':'Zboże · niska','grain1':'Zboże · zwykła','grain2':'Zboże · dobra','grain3':'Zboże · doskonała'})[k]||k)+'</span><b>'+Number(ledger[k]||0)+freshLabel(s,R.freshnessOwner(G,s,a),k,ledger[k])+'</b></div>').join('')+(water?'<div class="proc-item">'+processingIcon('raw_water')+'<span>Woda w wiadrze</span><b>'+Number(a.bucket||0)+'/3</b></div>':'')+(G.survival(s)?'<p class="proc-weight">Udźwig '+(G.L.weight(ledger)/10).toFixed(1)+' / '+G.packLimitLabel(s,a)+'</p>':'')+'</section><section class="proc-recipes"><h3>Przepisy</h3>'+(t.station==='workshop'?workshopActions(s,a,near):t.station==='pen'?'<div class="proc-buttons"><button data-p-action="pen-interact">Zbierz jaja / nakarm</button><button data-p-action="meat">Pozyskaj mięso</button></div>':station.recipes.map(id=>processingCard(s,a,t,id)).join(''))+'</section></div>'+processingQueue(s,a)+'<div class="proc-footer"><span>'+(t.station==='workshop'?'Odbierz narzędzia w warsztacie':t.station==='source'?'Pobranie wody nie daje XP':'+2 XP rzemiosła za partię obróbki')+'</span><span class="proc-status" role="status">'+esc(processingMessage||(!valid?'Stanowisko już nie istnieje.':near?'Stanowisko w zasięgu.':'Podejdź do stanowiska.'))+'</span>'+(!near&&valid?'<button data-p-action="close">Zamknij i podejdź (WASD)</button>':'')+'<button data-p-action="close">Zamknij</button></div>';
 }
 /** Render saved jobs and real simulation progress. */
-function processingQueue(s,a){const R=G.Processing,j=R.orders(a)[0],p=j?Math.min(100,Math.floor(100*j.elapsed/R.duration(j.recipe))):0;return '<section class="proc-queue"><h3>Kolejka produkcji</h3>'+(j?'<div class="proc-work '+(j.status==='running'&&!a.productionPaused?'working':'')+'">'+processingIcon(R.RECIPES[j.recipe].icon)+'<span>⚒</span></div><progress max="100" value="'+p+'"></progress> '+p+'% · '+esc(j.status==='running'?'W toku':j.status):'Brak zleceń')+R.orders(a).map(q=>'<div class="proc-job">'+esc(R.RECIPES[q.recipe].name)+' · '+esc(R.STATIONS[q.station]?.name||'')+' ('+q.x+', '+q.y+') · '+(q.total-q.left)+'/'+q.total+' <button data-p-action="cancel" data-count="'+q.id+'">Anuluj</button></div>').join('')+'<button data-p-action="pause">'+(a.productionPaused?'Wznów':'Wstrzymaj')+'</button></section>';}
+function processingQueue(s,a){const R=G.Processing,j=R.orders(a)[0],p=j?Math.min(100,Math.floor(100*j.elapsed/R.duration(j.recipe))):0;return '<section class="proc-queue"><h3>Kolejka produkcji</h3>'+(j?'<div class="proc-work '+(j.status==='running'&&!a.productionPaused?'working':'')+'">'+processingIcon(R.RECIPES[j.recipe].icon)+'<span>⚒</span></div><progress max="100" value="'+p+'"></progress> '+p+'% · '+esc(({running:'W toku',waiting:'Oczekuje',paused:'Wstrzymano'})[j.status]||j.status):'Brak zleceń')+R.orders(a).map(q=>'<div class="proc-job">'+esc(R.RECIPES[q.recipe].name)+' · '+esc(R.STATIONS[q.station]?.name||'')+' ('+q.x+', '+q.y+') · '+(q.total-q.left)+'/'+q.total+' <button data-p-action="cancel" data-count="'+q.id+'">Anuluj</button></div>').join('')+'<button data-p-action="pause">'+(a.productionPaused?'Wznów':'Wstrzymaj')+'</button></section>';}
 /** Keep the modal live while avoiding needless replacement of focused controls. */
 function refreshProcessing(){
  if(!processingTarget||!me())return;
@@ -7176,7 +7314,7 @@ function refreshProcessing(){
  if(html===processingLast)return;
  const active=document.activeElement,recipe=active?.dataset?.recipe,action=active?.dataset?.pAction,count=active?.dataset?.count;
  root.innerHTML=html;processingLast=html;
- if(action){const target=Array.from(root.querySelectorAll('button')).find(b=>b.dataset.pAction===action&&b.dataset.recipe===recipe&&(action!=='make'||b.dataset.count===count));if(target&&!target.disabled)target.focus({preventScroll:true});}
+ if(action){const target=Array.from(root.querySelectorAll('button')).find(b=>b.dataset.pAction===action&&b.dataset.recipe===recipe&&(action!=='take'||b.dataset.item===active.dataset.item)&&(action!=='make'||b.dataset.count===count));if(target&&!target.disabled)target.focus({preventScroll:true});}
 }
 /** Open a real station only in reach; never route the player to it. */
 function openProcessing(t){
@@ -7195,6 +7333,12 @@ async function processingAction(b){
  const t=processingTarget,id=b.dataset.recipe,act=b.dataset.pAction;
  if(act==='close'){closeProcessing();return;}
  if(processingBusy)return;
+ if(act==='take'){
+  processingBusy=true;
+  try{processingMessage=await send({type:'production-take',x:t.x,y:t.y,item:b.dataset.item,count:b.dataset.count?Number(b.dataset.count):undefined})||'Przeniesiono produkty do ekwipunku.';}
+  finally{processingBusy=false;refreshProcessing();}
+  return;
+ }
  if(act==='station'){openProcessing({x:Number(b.dataset.x),y:Number(b.dataset.y)});return;}
  if(act==='workshop'||act==='order'){
   if(t.station!=='workshop')return;
@@ -7209,7 +7353,7 @@ async function processingAction(b){
  if(act==='cancel'||act==='pause'){processingMessage=await send(act==='cancel'?{type:'production-cancel',id:Number(b.dataset.count)}:{type:'production-pause',paused:!me().productionPaused})||'';refreshProcessing();return;}
  if(act==='target'){const value=window.desktopGame?await stationAmount():prompt('Docelowy zapas produktu:','10');if(value===null||processingTarget!==t)return;processingMessage=await send({type:'production-add',x:t.x,y:t.y,recipe:id,mode:'target',target:Number(value)})||'Dodano zlecenie.';refreshProcessing();return;}
  if(act!=='make'&&act!=='make-max')return;
- const count=Number(b.dataset.count),err=G.Processing.validate(G,state,me(),t.x,t.y,id,count,t.station);
+ const count=Number(b.dataset.count),err=G.Processing.validate(G,state,me(),t.x,t.y,id,count,t.station,true);
  if(err){processingMessage=err;refreshProcessing();return;}
  processingBusy=true;processingMessage='Obróbka…';refreshProcessing();
  try{const error=await send({type:'production-add',x:t.x,y:t.y,recipe:id,count,mode:act==='make-max'?'max':'exact'});if(processingTarget===t)processingMessage=error||'Dodano do kolejki: '+G.Processing.RECIPES[id].name+' × '+count+'.';}
@@ -7759,14 +7903,14 @@ async function joinOnline(){try{const d=await api('/api/join',{name:$('name').va
 /** Poll server state; don't advance a duplicate client simulation. */
 async function poll(){if(!joined||!online||requestBusy||processingBusy)return;requestBusy=true;try{const snapshot=await api('/api/state');if(!processingBusy)state=snapshot;}catch(e){notice(e.message,true);}finally{requestBusy=false;}}
 /** Dispatch an action to the same authority in local and multiplayer modes. */
-async function send(cmd){if(!me())return;try{if(online){await api('/api/action',cmd);if(['act','move','make','craftNearby','transfer','process-resource','wood-process','production-add','production-cancel','production-pause','harvest-meat','specialize','drink','eat-item','sell-crafted','discard-spoiled'].includes(cmd.type))state=await api('/api/state');}else {const err=G.command(state,playerId,cmd);if(err)throw Error(err);if(cmd.type!=='move')view.dirty=true;}if(cmd.type==='act'&&cmd.mode==='build'){
+async function send(cmd){if(!me())return;try{if(online){await api('/api/action',cmd);if(['act','move','make','craftNearby','transfer','process-resource','wood-process','production-take','production-add','production-cancel','production-pause','harvest-meat','specialize','drink','eat-item','sell-crafted','discard-spoiled'].includes(cmd.type))state=await api('/api/state');}else {const err=G.command(state,playerId,cmd);if(err)throw Error(err);if(cmd.type!=='move')view.dirty=true;}if(cmd.type==='act'&&cmd.mode==='build'){
   const station=G.Processing.stationAt(G,state,cmd.x,cmd.y);
   if(station&&cmd.item===G.cell(state,cmd.x,cmd.y).structure){
    preferredStation={x:cmd.x,y:cmd.y};
    if(mode==='build'&&item===cmd.item&&$('gamePanel').hidden)cancelBuilding(false);
    notice(G.BUILD[cmd.item].name+' · '+Field.binding('e')+' — użyj stanowiska');
   }else notice('Zbudowano. Esc kończy budowanie.');
- }if(cmd.type!=='move')refresh(true);return '';}catch(e){notice(e.message,true);return e.message;}}
+ }if(cmd.type!=='move'&&cmd.type!=='steer')refresh(true);return '';}catch(e){notice(e.message,true);return e.message;}}
 /** The construction aid is available only in the explicitly selected local Admin world. */
 function adminPlacement(){return !online&&!!me()&&G.admin(state,me())&&mode==='build'&&Object.hasOwn(G.BUILD,item);}
 /** Return a read-only placement assessment shared by the map, hover and click. */
@@ -7805,7 +7949,7 @@ function targetInfo(t){if(!t||!state)return '';if(mode==='build'){const error=pl
 function minimap(){const ctx=mini.getContext('2d'),sx=mini.width/G.W,sy=mini.height/G.H;for(let y=0;y<G.H;y++)for(let x=0;x<G.W;x++){const c=G.cell(state,x,y);ctx.fillStyle=G.water(x,y)?'#4f8d94':({desert:'#bc9b61',forest:'#637d4d',jungle:'#365a3e'})[G.biome(x,y)];if(G.treeStage(c.node)==='standing')ctx.fillStyle='#283e2c';else if(G.treeOccupied(c))ctx.fillStyle='#d0a474';if(c.structure||c.floor)ctx.fillStyle='#b79869';if(c.wanderer)ctx.fillStyle="#ffd755";if(c.site)ctx.fillStyle=c.site.type==='cave'?'#ffda79':'#83d3d5';if(me().seen&&!me().seen[G.key(x,y)])ctx.fillStyle='#192320';ctx.fillRect(x*sx,y*sy,sx+.3,sy+.3);}for(const a of Object.values(state.npcs)){ctx.fillStyle='#e7c592';ctx.fillRect(a.x*sx-1,a.y*sy-1,3,3);}for(const a of Object.values(state.players)){ctx.fillStyle=a.id===playerId?'#fff5ce':'#6dc8de';ctx.beginPath();ctx.arc(a.x*sx,a.y*sy,3,0,TAU);ctx.fill();}}
 /** Generate status panels; never rebuild a select while the user is changing it. */
 /** Show a physical warehouse, personal ledger and validated transfer controls. */
-function logisticsHTML(s,a){const L=G.L,pack=a.pack||{},stores=G.stores(s),fmt=n=>(n/10).toFixed(1),title=k=>G.RES[k]||('Zboże · '+G.QUAL[Number(k.slice(5))]);const near=t=>Math.abs(a.x-t.x)+Math.abs(a.y-t.y)<=1.01;const btn=(t,k,d,n,label)=>`<button data-action="transfer" data-x="${t.x}" data-y="${t.y}" data-kind="${k}" data-direction="${d}" data-amount="${n}" ${n<1?'disabled':''}>${label}</button>`;
+function logisticsHTML(s,a){const L=G.L,pack=a.pack||{},stores=G.stores(s),fmt=n=>(n/10).toFixed(1),title=k=>G.RES[k]||('Zboże · '+G.QUAL[Number(k.slice(5))]);const near=t=>Math.hypot(a.x-t.x,a.y-t.y)<=1.01;const btn=(t,k,d,n,label)=>`<button data-action="transfer" data-x="${t.x}" data-y="${t.y}" data-kind="${k}" data-direction="${d}" data-amount="${n}" ${n<1?'disabled':''}>${label}</button>`;
  return `<h2>Ekwipunek i magazyny</h2><p>Udźwig ${fmt(L.weight(pack))} / ${G.packLimitLabel(s,a)}</p><div class="bar"><i style="width:${Math.min(100,100*L.weight(pack)/G.packLimit(s,a))}%"></i></div><p class="muted">Zbierasz do własnego plecaka. Budujesz z niesionych materiałów. Każdy magazyn ma własną zawartość.</p>${Object.entries(pack).filter(([,n])=>n>0).map(([k,n])=>`<div class="line"><span>${esc(title(k))}${freshLabel(s,a,k,n)}</span><b>${n}</b></div>`).join('')}<h3>Magazyny (${stores.length})</h3>${stores.length?'':'<p class="muted">Nie masz magazynu. W zakładce Budowa postaw pierwszy za 7 kłód i 2 kamienie.</p>'}${stores.map(t=>{const inv=t.c.inventory||{},w=L.weight(inv);return `<div class="section"><h3>Magazyn ${t.x}, ${t.y}</h3><div class="line"><span>${fmt(w)} / ${fmt(L.STORE_LIMIT)} kg</span><span>${near(t)?'W zasięgu':'Za daleko'}</span></div>${near(t)?Object.keys(L.WEIGHTS).filter(k=>pack[k]||inv[k]).map(k=>{const give=Math.min(pack[k]||0,Math.floor((L.STORE_LIMIT-w)/L.WEIGHTS[k])),take=Math.min(inv[k]||0,Math.floor((G.packLimit(s,a)-L.weight(pack))/L.WEIGHTS[k]));return `<div class="section"><div class="line"><b>${esc(title(k))}</b><small>Plecak ${pack[k]||0}${freshLabel(s,a,k,pack[k])} · magazyn ${inv[k]||0}${freshLabel(s,t.c,k,inv[k])}</small></div><div class="line">${btn(t,k,'deposit',give?1:0,'Odłóż 1')}${btn(t,k,'deposit',give,'Odłóż '+give)}${btn(t,k,'withdraw',take?1:0,'Weź 1')}${btn(t,k,'withdraw',take,'Weź '+take)}</div></div>`;}).join(''):`<button data-action="approach-storage" data-x="${t.x}" data-y="${t.y}">Podejdź (WASD)</button>`}</div>`;}).join('')}`;}
 /** Present the progression from remote encounter to an active settlement worker. */
 function captureHTML(s,a){const pending=Object.entries(s.cells).filter(([,c])=>c.trainee),wild=Object.values(s.cells).filter(c=>c.wanderer).length;return `<div class="section"><h3>Zdobywanie mieszkańców</h3><p class="muted">Żaden NPC nie jest dostępny na starcie. Złote punkty na mapie to osoby poza osadą. Podejdź, naciśnij F, odprowadź do wolnego posłania przy magazynie (do 5 pól), dostarcz 4 żywności do magazynu i naciśnij F przy posłaniu. Przyuczenie trwa 30 s.</p><div class="line"><span>NPC w świecie</span><b>${wild}</b></div><div class="line"><span>Eskorta</span><b>${a.escort?esc(a.escort.name):'Brak'}</b></div>${pending.map(([k,c])=>`<div class="line"><span>${esc(c.trainee.name)} · ${esc(k)}</span><b>${Math.ceil(c.trainee.remaining)} s</b></div>`).join('')}</div>`;}
@@ -7850,7 +7994,7 @@ function renderHotbar(a){
 /** Synchronize the HUD at low frequency; live movement stays in WebGL. */
 function refresh(full=false){if(!me())return;refreshProcessing();refreshStationAction();
  const isAdmin=!online&&G.admin(state,me());$('localModeBtn').hidden=online;$('localModeBtn').textContent='Postać i zapisy';$('adminBtn').hidden=online;$('adminBtn').textContent=isAdmin?'Admin • aktywny':'Admin';$('adminSupply').hidden=!isAdmin;
-const poseText=me().lift>0?'W powietrzu':me().crouching?'Kucasz · Q, aby wstać':'';
+const poseText=me().onRock?(me().crouching?'Kucasz na głazie':'Na głazie'):me().lift>0?'W powietrzu':me().crouching?'Kucasz · Q, aby wstać':'';
 const s=state,a=me(),x=G.clamp(Math.round(a.x),0,G.W-1),y=G.clamp(Math.round(a.y),0,G.H-1),b=G.BIOMES[G.biome(x,y)],w=G.WEATHER[s.weather];
  const panelOpen=!$('gamePanel').hidden;
  if(panelOpen){const resources=$('resources'),html=SurvivalHUD.resources(a.pack||s.stock,G.RES).map(r=>`<div class="res"><span>${esc(r.name)}</span><b>${r.count}</b></div>`).join('');
@@ -7872,8 +8016,40 @@ const s=state,a=me(),x=G.clamp(Math.round(a.x),0,G.W-1),y=G.clamp(Math.round(a.y
 }
 /** Build a projected label for a nearby visible entity. */
 function labels(){const a=me(),list=[];if(!a)return;for(const n of [...Object.values(state.npcs),...Object.values(state.players).filter(p=>p.id!==playerId)]){if(G.dist(a,n)>8)continue;const p=view.project([n.x,height(n.x,n.y)+1.08+(n.lift||0)-.225*(n.bend||0),n.y]);if(p&&p.x>0&&p.x<canvas.clientWidth&&p.y>0&&p.y<canvas.clientHeight)list.push(`<div class="tag" style="left:${p.x}px;top:${p.y}px">${esc(n.name)}${n.npc?`<i>${esc(n.status)}</i>`:''}</div>`);}$('labels').innerHTML=list.join('');}
-/** Convert WASD to nearest camera-relative grid step; throttle commands. */
-function moveKeys(now){if(processingTarget||!$('gamePanel').hidden||now-lastMove<220||!pressed.size||!me())return;const a=me(),f=(pressed.has('w')||pressed.has('arrowup')?1:0)-(pressed.has('s')||pressed.has('arrowdown')?1:0),r=(pressed.has('d')||pressed.has('arrowright')?1:0)-(pressed.has('a')||pressed.has('arrowleft')?1:0);if(!f&&!r)return;if(a.path.length)return;const dx=Math.sin(view.yaw)*f+Math.cos(view.yaw)*r,dy=-Math.cos(view.yaw)*f+Math.sin(view.yaw)*r;const step=Math.abs(dx)>Math.abs(dy)?[Math.sign(dx),0]:[0,Math.sign(dy)];const x=Math.round(a.x)+step[0],y=Math.round(a.y)+step[1];lastMove=now;heading=Math.atan2(step[0],step[1]);if(G.walkable(state,x,y))send({type:'move',x,y});}
+/** Send camera-relative direction changes, with a heartbeat and immediate stops in LAN. */
+let wasMoving=false;
+function moveKeys(now){
+ if(!me())return;
+ const active=!processingTarget&&$('gamePanel').hidden&&!Field.active()&&$('joinModal').hidden&&$('help').hidden;
+ const f=active?Number(pressed.has('w')||pressed.has('arrowup'))-Number(pressed.has('s')||pressed.has('arrowdown')):0;
+ const r=active?Number(pressed.has('d')||pressed.has('arrowright'))-Number(pressed.has('a')||pressed.has('arrowleft')):0;
+ const moving=!!(f||r);
+ if(!moving&&!wasMoving)return;
+ const length=Math.hypot(f,r)||1,angle=view.yaw;
+ const dx=G.clamp((Math.sin(angle)*f+Math.cos(angle)*r)/length,-1,1);
+ const dy=G.clamp((-Math.cos(angle)*f+Math.sin(angle)*r)/length,-1,1);
+ if(moving)heading=Math.atan2(dx,dy);
+ if(online&&moving&&wasMoving&&now-lastMove<100)return;
+ lastMove=now;wasMoving=moving;
+ const cmd={type:'steer',dx,dy};
+ if(online)send(cmd);
+ else G.command(state,playerId,cmd);
+}
+/** Smooth received LAN poses only for rendering. Commands always use the server snapshot. */
+const poses=new Map();
+function renderWorld(dt){
+ if(!online)return state;
+ const players={},blend=1-Math.exp(-dt*22);
+ for(const [id,a] of Object.entries(state.players)){
+  const prev=poses.get(id),pose={...a};
+  if(prev&&G.dist(prev,a)<1.5){
+   for(const k of ['x','y','lift'])pose[k]=prev[k]+(a[k]-prev[k])*blend;
+  }
+  players[id]=pose;poses.set(id,pose);
+ }
+ for(const id of poses.keys())if(!players[id])poses.delete(id);
+ return {...state,players};
+}
 /** Resolve clicks into a world action. Right drag is exclusively camera rotation. */
 function clickAt(t,forceInteract=false){
  if(!me())return;
@@ -7913,7 +8089,7 @@ function renderTarget(){
  return plan?{x:plan.x,y:plan.y,plan}:null;
 }
 /** Keep inputs responsive while continuously updating the offline simulation. */
-function frame(now){requestAnimationFrame(frame);const dt=lastFrame?Math.min(.5,(now-lastFrame)/1000):0;lastFrame=now;if(Field.active()||!me()||!$('joinModal').hidden)return;if(!online)G.tick(state,dt);moveKeys(now);if(Field.draw(now)){view.draw(state,playerId,mode==='tool'?item:null,heading,now/1000,renderTarget());frameCount++;if(mode!=='build'&&$('gamePanel').hidden&&(mouse||view.cameraMode==='first')&&!drag){hover=aimAt(mouse?.x||0,mouse?.y||0,mode==='build'||mode==='demolish'||item==='hoe'||item==='shovel');}if(frameCount%5===0)labels();}if(now-lastHUD>500){const e=me().lastError;if(e&&e!==lastError)notice(e,true);lastError=e;refresh(false);const dirs=['N','NE','E','SE','S','SW','W','NW'];$('compass').textContent=dirs[((Math.round(view.yaw/(Math.PI/4))%8)+8)%8]+'  ·  '+Math.round(((view.yaw/TAU%1+1)%1)*360)+'°';lastHUD=now;}if(!online&&now-lastSave>Field.interval()){save(true);lastSave=now;}if(noticeUntil&&now>noticeUntil){$('notice').hidden=true;$('notice').textContent='';$('notice').classList.remove('error');noticeUntil=0;}}
+function frame(now){requestAnimationFrame(frame);const dt=lastFrame?Math.min(.5,(now-lastFrame)/1000):0;lastFrame=now;moveKeys(now);if(Field.active()||!me()||!$('joinModal').hidden)return;if(!online)G.tick(state,dt);if(Field.draw(now)){view.draw(renderWorld(dt),playerId,mode==='tool'?item:null,heading,now/1000,renderTarget());frameCount++;if(mode!=='build'&&$('gamePanel').hidden&&(mouse||view.cameraMode==='first')&&!drag){hover=aimAt(mouse?.x||0,mouse?.y||0,mode==='build'||mode==='demolish'||item==='hoe'||item==='shovel');}if(frameCount%5===0)labels();}if(now-lastHUD>500){const e=me().lastError;if(e&&e!==lastError)notice(e,true);lastError=e;refresh(false);const dirs=['N','NE','E','SE','S','SW','W','NW'];$('compass').textContent=dirs[((Math.round(view.yaw/(Math.PI/4))%8)+8)%8]+'  ·  '+Math.round(((view.yaw/TAU%1+1)%1)*360)+'°';lastHUD=now;}if(!online&&now-lastSave>Field.interval()){save(true);lastSave=now;}if(noticeUntil&&now>noticeUntil){$('notice').hidden=true;$('notice').textContent='';$('notice').classList.remove('error');noticeUntil=0;}}
 // Rebind only the canvas. Document listeners, network session and simulation stay live.
 function wireCanvas(){
  canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('pointerdown',e=>{if(!$('gamePanel').hidden){setPanel(false);return;}canvas.focus();if(document.pointerLockElement!==canvas||!mouse){const r=canvas.getBoundingClientRect();mouse={x:e.clientX-r.left,y:e.clientY-r.top};}if(e.button===2){drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);return;}if(e.button===0){Field.cue(135);if(mode==='build'&&me())view.camera(me());clickAt(aimAt(mouse.x,mouse.y,mode==='build'||mode==='demolish'||item==='hoe'||item==='shovel'));}});canvas.addEventListener('pointermove',e=>{if(document.pointerLockElement===canvas)return;const r=canvas.getBoundingClientRect();mouse={x:e.clientX-r.left,y:e.clientY-r.top};if(drag){view.yaw+=(e.clientX-drag.x)*.006*Field.x();if(view.cameraMode==='first')view.firstPitch=G.clamp(view.firstPitch-(e.clientY-drag.y)*.004*Field.y(),-1.15,1.15);else view.pitch=G.clamp(view.pitch+(e.clientY-drag.y)*.002*Field.y(),-.10,.75);heading=Math.PI-view.yaw;drag={x:e.clientX,y:e.clientY};}});canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);canvas.addEventListener('pointerleave',()=>{if(!drag&&document.pointerLockElement!==canvas){mouse=null;hover=null;}});canvas.addEventListener('wheel',e=>{e.preventDefault();if($('gamePanel').hidden&&view.cameraMode!=='first'){view.distance=G.clamp(view.distance+e.deltaY*.002,1.8,6.4);}},{passive:false});
@@ -7943,9 +8119,9 @@ function wire(){
  wireProcessing();wireCanvas();document.addEventListener('keydown',e=>{if(processingTarget||!$('help').hidden||!$('joinModal').hidden)return;const k=Field.key(e);if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)&&k!=='escape')return;if(e.defaultPrevented&&k!=='tab')return;if(panelKey(e))return;if(k==='e'&&me()&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey){useNearbyStation();return;}if(!$('gamePanel').hidden||e.ctrlKey||e.altKey||e.metaKey)return;if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){e.preventDefault();pressed.add(k);}if(e.repeat)return;
 if(e.code==='Space'){e.preventDefault();send({type:'jump'});return;}
 if(k==='q'&&me()){send({type:'crouch',active:!me().crouching});return;}
-if(/^[1-6]$/.test(k))selectMode('tool',TOOLS[Number(k)-1][0]);if(k==='0'||k==='escape')selectMode('interact');if(k==='c'){setCamera(CAMERA_MODES[(CAMERA_MODES.indexOf(view.cameraMode)+1)%CAMERA_MODES.length]);}if(k==='r'){rot=1-rot;notice('Obrót elementu: '+(rot*90)+'°');}if(k==='f'&&me()){const target=view.cameraMode==='first'?aimAt(0,0):hover||aimAt(canvas.clientWidth/2,canvas.clientHeight/2);clickAt(target,true);}});document.addEventListener('keyup',e=>pressed.delete(Field.key(e)));window.addEventListener('blur',()=>pressed.clear());$('cameraModes').addEventListener('click',e=>{const b=e.target.closest('button[data-camera]');if(b)setCamera(b.dataset.camera);});$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;setPanel(true,b.dataset.tab);});const handle=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.dataset.placeX!==undefined){if(adminPlacement())clickAt({x:Number(b.dataset.placeX),y:Number(b.dataset.placeY)});return;}if(b.dataset.quest)return handleQuest(b.dataset);if(b.dataset.mode)selectMode(b.dataset.mode,b.dataset.item||'');if(b.dataset.action){const act=b.dataset.action;if(act==='rotate'){rot=1-rot;notice('Obrót: '+rot*90+'°');}else if(act==='sell')send({type:'sell',grade:Number(b.dataset.grade)});else if(['buy','drink','eat-item','specialize','sell-crafted','discard-spoiled'].includes(act))send({type:act,item:b.dataset.item});else if(act==='transfer')send({type:'transfer',x:Number(b.dataset.x),y:Number(b.dataset.y),kind:b.dataset.kind,direction:b.dataset.direction,amount:Number(b.dataset.amount)});else if(act==='approach-storage'){setPanel(false);notice('Podejdź klawiszami WASD do magazynu '+b.dataset.x+', '+b.dataset.y+'.');}else if(act==='talent')send({type:'talent',skill:b.dataset.skill});else send({type:act});}};$('side').addEventListener('click',handle);$('hotbar').addEventListener('click',handle);$('side').addEventListener('change',e=>{const d=e.target.dataset;if(d.job)send({type:'priority',npc:d.npc,job:d.job,value:Number(e.target.value)});});$('panelBtn').onclick=()=>setPanel($('gamePanel').hidden);$('closePanel').onclick=()=>setPanel(false);$('localModeBtn').onclick=()=>{if(!online){setPanel(false);pressed.clear();if(document.pointerLockElement)document.exitPointerLock();openCreator();}};$('localModeSelect').onchange=()=>{if(!switchLocalMode($('localModeSelect').value))$('localModeSelect').value=localMode;};$('adminBtn').onclick=()=>Field.open('admin');$('adminSupply').onclick=refillAdmin;$('saveBtn').onclick=()=>save();$('helpBtn').onclick=()=>{setPanel(false);$('help').hidden=false;pressed.clear();if(document.pointerLockElement===canvas)document.exitPointerLock();};$('closeHelp').onclick=()=>$('help').hidden=true;$('resetBtn').onclick=()=>{if(online){notice('Reset nie jest dostępny w LAN.',true);return;}if(confirm('Usunąć tylko bieżący świat ('+(localMode==='admin'?'Admin/Test':'Survival')+')?')){startLocal(true);$('help').hidden=true;openCreator();}};$('joinBtn').onclick=enterWorld;window.addEventListener('pagehide',()=>save(true));}
+if(/^[1-6]$/.test(k))selectMode('tool',TOOLS[Number(k)-1][0]);if(k==='0'||k==='escape')selectMode('interact');if(k==='c'){setCamera(CAMERA_MODES[(CAMERA_MODES.indexOf(view.cameraMode)+1)%CAMERA_MODES.length]);}if(k==='r'){rot=1-rot;notice('Obrót elementu: '+(rot*90)+'°');}if(k==='f'&&me()){const target=view.cameraMode==='first'?aimAt(0,0):hover||aimAt(canvas.clientWidth/2,canvas.clientHeight/2);clickAt(target,true);}});document.addEventListener('keyup',e=>{if(pressed.delete(Field.key(e)))moveKeys(performance.now());});window.addEventListener('blur',()=>{pressed.clear();moveKeys(performance.now());});$('cameraModes').addEventListener('click',e=>{const b=e.target.closest('button[data-camera]');if(b)setCamera(b.dataset.camera);});$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;setPanel(true,b.dataset.tab);});const handle=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.dataset.placeX!==undefined){if(adminPlacement())clickAt({x:Number(b.dataset.placeX),y:Number(b.dataset.placeY)});return;}if(b.dataset.quest)return handleQuest(b.dataset);if(b.dataset.mode)selectMode(b.dataset.mode,b.dataset.item||'');if(b.dataset.action){const act=b.dataset.action;if(act==='rotate'){rot=1-rot;notice('Obrót: '+rot*90+'°');}else if(act==='sell')send({type:'sell',grade:Number(b.dataset.grade)});else if(['buy','drink','eat-item','specialize','sell-crafted','discard-spoiled'].includes(act))send({type:act,item:b.dataset.item});else if(act==='transfer')send({type:'transfer',x:Number(b.dataset.x),y:Number(b.dataset.y),kind:b.dataset.kind,direction:b.dataset.direction,amount:Number(b.dataset.amount)});else if(act==='approach-storage'){setPanel(false);notice('Podejdź klawiszami WASD do magazynu '+b.dataset.x+', '+b.dataset.y+'.');}else if(act==='talent')send({type:'talent',skill:b.dataset.skill});else send({type:act});}};$('side').addEventListener('click',handle);$('hotbar').addEventListener('click',handle);$('side').addEventListener('change',e=>{const d=e.target.dataset;if(d.job)send({type:'priority',npc:d.npc,job:d.job,value:Number(e.target.value)});});$('panelBtn').onclick=()=>setPanel($('gamePanel').hidden);$('closePanel').onclick=()=>setPanel(false);$('localModeBtn').onclick=()=>{if(!online){setPanel(false);pressed.clear();if(document.pointerLockElement)document.exitPointerLock();openCreator();}};$('localModeSelect').onchange=()=>{if(!switchLocalMode($('localModeSelect').value))$('localModeSelect').value=localMode;};$('adminBtn').onclick=()=>Field.open('admin');$('adminSupply').onclick=refillAdmin;$('saveBtn').onclick=()=>save();$('helpBtn').onclick=()=>{setPanel(false);$('help').hidden=false;pressed.clear();if(document.pointerLockElement===canvas)document.exitPointerLock();};$('closeHelp').onclick=()=>$('help').hidden=true;$('resetBtn').onclick=()=>{if(online){notice('Reset nie jest dostępny w LAN.',true);return;}if(confirm('Usunąć tylko bieżący świat ('+(localMode==='admin'?'Admin/Test':'Survival')+')?')){startLocal(true);$('help').hidden=true;openCreator();}};$('joinBtn').onclick=enterWorld;window.addEventListener('pagehide',()=>save(true));}
 /** Initialize the renderer asynchronously before wiring input to its active canvas. */
-async function boot(){try{const result=await initializeRenderer(canvas);view=result.view;canvas=result.canvas;$('loading').hidden=true;wire();if(online)setInterval(poll,150);
+async function boot(){try{const result=await initializeRenderer(canvas);view=result.view;canvas=result.canvas;$('loading').hidden=true;wire();if(online)setInterval(poll,100);
 else startLocal();
 openCreator();
 Field.init();$('backendNote').textContent=view.backend+(online?' • LAN':' • OFFLINE');$('backendNote').hidden=false;requestAnimationFrame(frame);}catch(e){$('loading').textContent='Nie można uruchomić gry: '+e.message;console.error(e);}}
