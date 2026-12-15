@@ -1,1 +1,1 @@
-PASS: real browser clicks, tree picking, falling frames, sectioning, four resources, pickup, zero external requests.
+PASS: real browser clicks, physical hinge/free/rest poses, terrain contact, tree picking, sectioning, four resources, pickup, zero external requests.

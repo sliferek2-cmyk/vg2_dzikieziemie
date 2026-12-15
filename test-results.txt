@@ -2,201 +2,273 @@ TAP version 13
 # Subtest: clamp, key, hash, inside, biome, water, distance
 ok 1 - clamp, key, hash, inside, biome, water, distance
   ---
-  duration_ms: 3.538034
+  duration_ms: 2.387792
   type: 'test'
   ...
 # Subtest: cell reads do not mutate, editCell persists, actors gain independent skills
 ok 2 - cell reads do not mutate, editCell persists, actors gain independent skills
   ---
-  duration_ms: 2.512545
+  duration_ms: 2.597298
   type: 'test'
   ...
 # Subtest: world creation, join identity and ten-player cap
 ok 3 - world creation, join identity and ten-player cap
   ---
-  duration_ms: 3.146863
+  duration_ms: 4.259665
   type: 'test'
   ...
 # Subtest: afford and spend are atomic; deposit keeps quality lots separate
 ok 4 - afford and spend are atomic; deposit keeps quality lots separate
   ---
-  duration_ms: 2.121184
+  duration_ms: 1.931133
   type: 'test'
   ...
 # Subtest: walkable, pathfind, route and movement respect obstacles
 ok 5 - walkable, pathfind, route and movement respect obstacles
   ---
-  duration_ms: 4.411574
+  duration_ms: 4.608681
   type: 'test'
   ...
 # Subtest: modular construction, prerequisite, atomic material costs and demolition
 ok 6 - modular construction, prerequisite, atomic material costs and demolition
   ---
-  duration_ms: 1.086791
+  duration_ms: 1.128943
   type: 'test'
   ...
 # Subtest: crop planting, watering, growth history, environmental suitability and harvest
 ok 7 - crop planting, watering, growth history, environmental suitability and harvest
   ---
-  duration_ms: 1.818096
+  duration_ms: 1.88291
   type: 'test'
   ...
 # Subtest: gather finite rock resource, regeneration and reachable selection
 ok 8 - gather finite rock resource, regeneration and reachable selection
   ---
-  duration_ms: 111.559998
+  duration_ms: 88.326888
   type: 'test'
   ...
 # Subtest: NPC assignment and completion: actual cargo, then delivery
 ok 9 - NPC assignment and completion: actual cargo, then delivery
   ---
-  duration_ms: 3.305072
+  duration_ms: 2.825742
   type: 'test'
   ...
 # Subtest: perform and command: position validated; pending build executes only upon arrival
 ok 10 - perform and command: position validated; pending build executes only upon arrival
   ---
-  duration_ms: 19.715929
+  duration_ms: 12.159601
   type: 'test'
   ...
 # Subtest: market price depends only on quality; talent changes watering, not sale
 ok 11 - market price depends only on quality; talent changes watering, not sale
   ---
-  duration_ms: 0.919238
+  duration_ms: 0.589219
   type: 'test'
   ...
 # Subtest: E2E: autonomous settlement gathers wood, produces eggs and harvests crops
 ok 12 - E2E: autonomous settlement gathers wood, produces eggs and harvests crops
   ---
-  duration_ms: 345.591047
+  duration_ms: 326.037547
   type: 'test'
   ...
 # Subtest: E2E: recruit wanderer, prioritize jobs, and craft at workshop
 ok 13 - E2E: recruit wanderer, prioritize jobs, and craft at workshop
   ---
-  duration_ms: 97.013492
+  duration_ms: 138.81421
   type: 'test'
   ...
 # Subtest: tools: axe, pick, shovel, hoe, rake, bucket
 ok 14 - tools: axe, pick, shovel, hoe, rake, bucket
   ---
-  duration_ms: 1.626647
+  duration_ms: 1.283937
   type: 'test'
   ...
 # Subtest: legacy tree stages, occupancy and forestry target rules
 ok 15 - legacy tree stages, occupancy and forestry target rules
   ---
-  duration_ms: 1.229817
+  duration_ms: 1.446301
   type: 'test'
   ...
-# Subtest: swing, direction, length, fall progress and revision
-ok 16 - swing, direction, length, fall progress and revision
+# Subtest: swing, direction, length, physical pose and revision
+ok 16 - swing, direction, length, physical pose and revision
   ---
-  duration_ms: 4.088997
+  duration_ms: 21.096631
   type: 'test'
   ...
 # Subtest: axe checks, timed swings and falling transition without stock credit
 ok 17 - axe checks, timed swings and falling transition without stock credit
   ---
-  duration_ms: 12.987826
+  duration_ms: 16.309881
   type: 'test'
   ...
 # Subtest: E2E: player chops, sections, collects four resources, prevents duplicate pickup and regrows
 ok 18 - E2E: player chops, sections, collects four resources, prevents duplicate pickup and regrows
   ---
-  duration_ms: 282.078545
+  duration_ms: 250.728677
   type: 'test'
   ...
 # Subtest: partial pickup conserves resources while additional sections can be cut
 ok 19 - partial pickup conserves resources while additional sections can be cut
   ---
-  duration_ms: 29.054192
+  duration_ms: 10.802855
   type: 'test'
   ...
 # Subtest: migration preserves existing stock and is idempotent
 ok 20 - migration preserves existing stock and is idempotent
   ---
-  duration_ms: 1.749122
+  duration_ms: 0.887028
   type: 'test'
   ...
 # Subtest: E2E: forestry NPC physically brings all four materials back to storage
 ok 21 - E2E: forestry NPC physically brings all four materials back to storage
   ---
-  duration_ms: 49.811283
+  duration_ms: 61.068813
   type: 'test'
   ...
 # Subtest: material IDs and procedural texture are deterministic and tiled
 ok 22 - material IDs and procedural texture are deterministic and tiled
   ---
-  duration_ms: 1.569371
+  duration_ms: 1.351889
   type: 'test'
   ...
 # Subtest: near clipping retains visible polygons and interpolates attributes
 ok 23 - near clipping retains visible polygons and interpolates attributes
   ---
-  duration_ms: 1.175485
+  duration_ms: 0.933238
   type: 'test'
   ...
 # Subtest: smooth ellipsoid has complete material and normal data
 ok 24 - smooth ellipsoid has complete material and normal data
   ---
-  duration_ms: 6.62051
+  duration_ms: 3.26155
   type: 'test'
   ...
 # Subtest: shadow map distinguishes an occluded point from an illuminated one
 ok 25 - shadow map distinguishes an occluded point from an illuminated one
   ---
-  duration_ms: 1.095034
+  duration_ms: 0.94121
   type: 'test'
   ...
 # Subtest: world lighting changes between day, night and rain
 ok 26 - world lighting changes between day, night and rain
   ---
-  duration_ms: 0.445853
+  duration_ms: 0.620756
   type: 'test'
   ...
 # Subtest: chunk cache reuses unchanged geometry and rebuilds edited chunks only
 ok 27 - chunk cache reuses unchanged geometry and rebuilds edited chunks only
   ---
-  duration_ms: 7.820733
+  duration_ms: 2.975759
   type: 'test'
   ...
 # Subtest: frustum rejects a chunk behind the camera and keeps a visible chunk
 ok 28 - frustum rejects a chunk behind the camera and keeps a visible chunk
   ---
-  duration_ms: 0.269437
+  duration_ms: 0.348656
   type: 'test'
   ...
 # Subtest: WebGL interleaving duplicates each triangle material over its three vertices
 ok 29 - WebGL interleaving duplicates each triangle material over its three vertices
   ---
-  duration_ms: 0.252721
+  duration_ms: 0.525673
   type: 'test'
   ...
 # Subtest: actual actor geometry includes materials and does not change the game state
 ok 30 - actual actor geometry includes materials and does not change the game state
   ---
-  duration_ms: 59.381909
+  duration_ms: 46.299146
   type: 'test'
   ...
 # Subtest: forestry geometry, fall transforms, material piles and chunk invalidation
 ok 31 - forestry geometry, fall transforms, material piles and chunk invalidation
   ---
-  duration_ms: 58.26984
+  duration_ms: 70.137282
   type: 'test'
   ...
 # Subtest: E2E: ten players share one world, actions are synchronized and unauthorized requests rejected
 ok 32 - E2E: ten players share one world, actions are synchronized and unauthorized requests rejected
   ---
-  duration_ms: 184.411972
+  duration_ms: 169.371366
   type: 'test'
   ...
-1..32
-# tests 32
+# Subtest: E2E LAN: tree physics is authoritative and final pose is identical for two clients
+ok 33 - E2E LAN: tree physics is authoritative and final pose is identical for two clients
+  ---
+  duration_ms: 63.617037
+  type: 'test'
+  ...
+# Subtest: terrain height and ground sampling share world coordinates
+ok 34 - terrain height and ground sampling share world coordinates
+  ---
+  duration_ms: 1.704852
+  type: 'test'
+  ...
+# Subtest: initial hinge, pose and normalized fall direction preserve the cut point
+ok 35 - initial hinge, pose and normalized fall direction preserve the cut point
+  ---
+  duration_ms: 0.785215
+  type: 'test'
+  ...
+# Subtest: capsule contact geometry includes trunk and crown and uses terrain normal
+ok 36 - capsule contact geometry includes trunk and crown and uses terrain normal
+  ---
+  duration_ms: 0.602579
+  type: 'test'
+  ...
+# Subtest: gravity accelerates the hinged rotation; releasing conserves velocity
+ok 37 - gravity accelerates the hinged rotation; releasing conserves velocity
+  ---
+  duration_ms: 2.753553
+  type: 'test'
+  ...
+# Subtest: normal impact, restitution and friction reduce kinetic energy
+ok 38 - normal impact, restitution and friction reduce kinetic energy
+  ---
+  duration_ms: 0.300003
+  type: 'test'
+  ...
+# Subtest: position correction separates overlapping surfaces without adding velocity
+ok 39 - position correction separates overlapping surfaces without adding velocity
+  ---
+  duration_ms: 0.143606
+  type: 'test'
+  ...
+# Subtest: fixed-step integration is identical across frame rates and ignores invalid dt
+ok 40 - fixed-step integration is identical across frame rates and ignores invalid dt
+  ---
+  duration_ms: 16.323622
+  type: 'test'
+  ...
+# Subtest: terrain-dependent resting angles, translation, impact and sleep
+ok 41 - terrain-dependent resting angles, translation, impact and sleep
+  ---
+  duration_ms: 11.838507
+  type: 'test'
+  ...
+# Subtest: all generated trees settle on map terrain in all four directions
+ok 42 - all generated trees settle on map terrain in all four directions
+  ---
+  duration_ms: 814.310354
+  type: 'test'
+  ...
+# Subtest: serialized physics resumes identically and legacy saves preserve materials
+ok 43 - serialized physics resumes identically and legacy saves preserve materials
+  ---
+  duration_ms: 27.307539
+  type: 'test'
+  ...
+# Subtest: E2E: player commands fell a rigid body, prevent premature cutting, and preserve loot
+ok 44 - E2E: player commands fell a rigid body, prevent premature cutting, and preserve loot
+  ---
+  duration_ms: 7.992245
+  type: 'test'
+  ...
+1..44
+# tests 44
 # suites 0
-# pass 32
+# pass 44
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 672.174988
+# duration_ms 1421.620498

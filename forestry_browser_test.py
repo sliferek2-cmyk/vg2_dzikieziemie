@@ -1,4 +1,4 @@
-"""Deterministic browser E2E for real picking, axe controls and forestry rendering."""
+"""Browser E2E for real picking, axe controls and physical tree rendering."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).parent
@@ -42,22 +42,32 @@ def run():
             assert page.evaluate('G.cell(state,18,9).node.amount')==remaining
         click_tree();advance(.3)
         assert page.evaluate("G.treeStage(G.cell(state,18,9).node)")== 'falling'
-        page.screenshot(path=str(ROOT/'forestry-falling.png'),timeout=8000)
+        assert page.evaluate("G.cell(state,18,9).node.physics.phase") in ['hinge','free']
+        start_pose=page.evaluate('G.treePose(18,9,G.cell(state,18,9).node)')
+        page.screenshot(path=str(ROOT/'physics-tipping.png'),timeout=8000)
+        advance(.45)
+        assert page.evaluate("G.cell(state,18,9).node.physics.phase")== 'free'
+        mid_pose=page.evaluate('G.treePose(18,9,G.cell(state,18,9).node)')
+        assert mid_pose['angle']>start_pose['angle'] and mid_pose['base']!=start_pose['base']
+        page.screenshot(path=str(ROOT/'physics-falling.png'),timeout=8000)
         advance(2)
         assert page.evaluate("G.treeStage(G.cell(state,18,9).node)")=='fallen'
-        page.screenshot(path=str(ROOT/'forestry-fallen.png'),timeout=8000)
+        assert page.evaluate("G.cell(state,18,9).node.physics.phase")== 'rest'
+        assert page.evaluate("G.cell(state,18,9).node.physics.impacts")>0
+        assert page.evaluate('TreePhysics.penetration(G.cell(state,18,9).node.physics)')<.005
+        page.screenshot(path=str(ROOT/'physics-resting.png'),timeout=8000)
         for remaining in [2,1,0]:
             click_tree();advance(.7)
             assert page.evaluate('G.cell(state,18,9).node.amount')==remaining
         assert page.evaluate('state.stock.wood')==baseline['wood']
-        page.screenshot(path=str(ROOT/'forestry-materials.png'),timeout=8000)
+        page.screenshot(path=str(ROOT/'physics-materials.png'),timeout=8000)
         page.keyboard.press('0');click_tree();advance(.7)
         assert page.evaluate("G.treeStage(G.cell(state,18,9).node)")=='stump'
         for k,v in {'wood':3,'bark':3,'stick':6,'leaf':9}.items():
             assert page.evaluate('(k)=>state.stock[k]',k)==baseline[k]+v,k
         assert not errors,errors
         assert not [r for r in requests if r.startswith(('http://','https://'))],requests
-        print('PASS: real browser clicks, tree picking, falling frames, sectioning, four resources, pickup, zero external requests.',flush=True)
+        print('PASS: real browser clicks, physical hinge/free/rest poses, terrain contact, tree picking, sectioning, four resources, pickup, zero external requests.',flush=True)
         browser.close()
 
 

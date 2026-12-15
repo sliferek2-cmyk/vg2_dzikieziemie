@@ -1,0 +1,37 @@
+/* Deterministic planar rigid-body tree physics; no third-party dependencies. */
+(function(root){
+'use strict';
+const STEP=1/120, GRAVITY=9.81, RELEASE=.48, CUT=.17;
+/** Shared continuous terrain height, in world units. */
+function terrainHeight(x,z){const edge=Math.min(1,Math.max(0,(Math.hypot(x-17,z-13)-4.5)/6));const h=(Math.sin(x*.31)*Math.cos(z*.27)*.62+Math.sin(z*.45+x*.18)*.33+Math.cos(x*.17-z*.24)*.42);const lake=Math.max(0,1-((x-7)**2/18+(z-20)**2/11));return h*edge-lake*.55;}
+/** Clamp a scalar. */
+function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
+/** Elevation under a body in its chosen vertical fall plane. */
+function ground(b,u,terrain){return terrain(b.x+b.dx*u,b.z+b.dz*u);}
+/** Create a hinged rod with an initial cutting impulse; mass is normalized to one. */
+function create(x,z,dir,length,terrain=terrainHeight){const d=Math.hypot(...dir)||1,angle=.035,omega=.65,b={x,z,dx:dir[0]/d,dz:dir[1]/d,length,angle,omega,u:0,h:0,vu:0,vh:0,phase:'hinge',rest:0,accumulator:0,age:0,impacts:0,contact:false};hingePose(b,terrain);return b;}
+/** Conserve center-of-mass motion as the stump hinge rotates. */
+function hingePose(b,terrain){const r=b.length/2,s=Math.sin(b.angle),c=Math.cos(b.angle);b.u=r*s;b.h=ground(b,0,terrain)+CUT+r*c;b.vu=r*c*b.omega;b.vh=-r*s*b.omega;return b;}
+/** Calculate the detached tree's base position and axis in world coordinates. */
+function pose(b){const s=Math.sin(b.angle),c=Math.cos(b.angle),u=b.u-b.length*s/2;return {base:[b.x+b.dx*u,b.h-b.length*c/2,b.z+b.dz*u],axis:[b.dx*s,c,b.dz*s],dir:[b.dx,b.dz],angle:b.angle};}
+/** Build a capsule-chain approximation of trunk and crown. */
+function samples(b){return [[0,.12],[.23,.10],[.46,.08],[.68,.22],[.88,.33],[1.04,.32]].map(([f,r])=>({d:(f-.5)*b.length,r}));}
+/** Obtain contact geometry and angular Jacobians for a support sphere. */
+function contact(b,sample,terrain){const sn=Math.sin(b.angle),cs=Math.cos(b.angle),u=b.u+sample.d*sn,h=b.h+sample.d*cs,g=ground(b,u,terrain),e=.015,slope=(ground(b,u+e,terrain)-ground(b,u-e,terrain))/(2*e),norm=Math.hypot(slope,1),nx=-slope/norm,ny=1/norm;return {depth:sample.r-(h-g)*ny,nx,ny,ju:sample.d*cs,jh:-sample.d*sn};}
+/** Return maximum penetration of the collision proxy below the terrain. */
+function penetration(b,terrain=terrainHeight){return Math.max(0,...samples(b).map(s=>contact(b,s,terrain).depth));}
+/** Apply a normal or tangential impulse, with the appropriate rotational inertia. */
+function impulse(b,c,nx,ny,value,invI){const j=c.ju*nx+c.jh*ny;b.vu+=nx*value;b.vh+=ny*value;b.omega+=j*value*invI;}
+/** Resolve normal impact, restitution and Coulomb friction. */
+function resolveVelocity(b,c,invI){const j=c.ju*c.nx+c.jh*c.ny,vn=b.vu*c.nx+b.vh*c.ny+b.omega*j;if(vn>=0)return;const restitution=vn<-.85?.18:0,jn=-(1+restitution)*vn/(1+j*j*invI);if(vn<-.85)b.impacts++;impulse(b,c,c.nx,c.ny,jn,invI);const tx=c.ny,ty=-c.nx,jt=c.ju*tx+c.jh*ty,vt=b.vu*tx+b.vh*ty+b.omega*jt,jf=clamp(-vt/(1+jt*jt*invI),-.85*jn,.85*jn);impulse(b,c,tx,ty,jf,invI);}
+/** Remove small overlap without introducing artificial velocity. */
+function resolvePosition(b,c,invI){const depth=Math.max(0,c.depth-.001),j=c.ju*c.nx+c.jh*c.ny,k=depth*.82/(1+j*j*invI);b.u+=c.nx*k;b.h+=c.ny*k;b.angle+=j*k*invI;}
+/** Advance exactly one fixed step: gravity torque, then free rigid-body contacts. */
+function substep(b,terrain=terrainHeight){if(b.phase==='rest')return b;b.age+=STEP;if(b.phase==='hinge'){b.omega+=(1.5*GRAVITY/b.length*Math.sin(b.angle)-.08*b.omega)*STEP;b.angle+=b.omega*STEP;hingePose(b,terrain);if(b.angle>=RELEASE||penetration(b,terrain)>.025)b.phase='free';return b;}
+ const invI=12/(b.length*b.length);b.vh-=GRAVITY*STEP;b.vu*=1-.06*STEP;b.omega*=1-.06*STEP;b.u+=b.vu*STEP;b.h+=b.vh*STEP;b.angle+=b.omega*STEP;
+ const points=samples(b);b.contact=false;for(let i=0;i<5;i++){for(const s of points){const c=contact(b,s,terrain);if(c.depth>=-.002){b.contact=true;resolveVelocity(b,c,invI);if(c.depth>0)resolvePosition(b,c,invI);}}}
+ if(b.contact){b.vu*=.99;b.omega*=.985;}const speed=Math.hypot(b.vu,b.vh)+Math.abs(b.omega)*b.length/2;b.rest=b.contact&&speed<.13?b.rest+STEP:0;if(b.rest>=.24){b.phase='rest';b.vu=b.vh=b.omega=0;}return b;}
+/** Accumulate variable frame durations into identical fixed simulation steps. */
+function advance(b,dt,terrain=terrainHeight){if(b.phase==='rest'||!Number.isFinite(dt)||dt<=0)return b;b.accumulator+=Math.min(dt,.5);while(b.accumulator+1e-10>=STEP&&b.phase!=='rest'){b.accumulator=Math.max(0,b.accumulator-STEP);substep(b,terrain);}if(b.phase==='rest')b.accumulator=0;return b;}
+const api={STEP,GRAVITY,RELEASE,CUT,terrainHeight,ground,create,hingePose,pose,samples,contact,penetration,impulse,resolveVelocity,resolvePosition,substep,advance};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.TreePhysics=api;
+})(typeof globalThis!=='undefined'?globalThis:this);
