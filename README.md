@@ -162,3 +162,9 @@ Wartości prototypowe, obróbka natychmiastowa; czysta woda jest przedmiotem gry
 
 ### Kolejka produkcji
 W oknie stanowiska wybierz partię (Min/Max), dodaj zlecenie, wyprodukuj maksimum lub uzupełnij do docelowego zapasu. FIFO gracza działa w czasie symulacji i wstrzymuje się poza zasięgiem. Surowce są rozliczane po każdej partii; anulowanie nie zużywa pozostałych. Stół żywności obrabia ryby, mięso, liście i zboże. Połów przy brzegu, mięso z nakarmionej zagrody (F, osobny przycisk, 45 s odnowienia). Gotowanie daje istniejącą żywność. Dotychczasowe komendy natychmiastowe pozostają kompatybilne.
+
+## MOD testowy — Admin / Survival
+
+W kreatorze postaci wybierz **Survival** (standardowy świat) albo **Admin / Test (solo)**. W nagłówku gry przycisk **Tryb: ...** pozwala wrócić do wyboru. Przełączenie najpierw zapisuje bieżący świat, a następnie wczytuje osobny zapis drugiego trybu. Admin zaczyna z 1000 sztuk każdego zasobu z aktualnego katalogu (także półproduktów, żywności, wody, monet i wszystkich jakości zboża), kompletem narzędzi i poziomem pozwalającym budować wszystkie konstrukcje. Przycisk **Uzupełnij surowce** podnosi zapas każdego materiału do co najmniej 1000, nie zmniejszając większych ilości. Plecak Admin nie ma limitu wagi; magazyny, koszty, kolizje, zasięgi, czas produkcji, rolnictwo i NPC nadal działają normalnie. Tryb nie dodaje materiałów automatycznie po wykonaniu czynności, więc można sprawdzać rzeczywiste zużycie i wyniki receptur.
+
+Zapis `dzikie-ziemie-admin-test-v1` jest odrębny od zwykłego `dzikie-ziemie-expedition`. Flaga w JSON nie daje uprawnień, zwykłe dołączanie LAN i komendy sieciowe nie umożliwiają włączenia Admina. Jest to lokalna piaskownica w dobrowolnym MOD (testOnly/promotable:false), a nie uwierzytelniony administrator sieciowy. Stabilna aplikacja nie jest aktualizowana tym MOD-em.

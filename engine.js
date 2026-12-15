@@ -6,6 +6,8 @@ const E=typeof module!=='undefined'&&module.exports?require('./expedition.js'):r
 const R=typeof module!=='undefined'&&module.exports?require('./processing.js'):root.Processing;
 const L=typeof module!=='undefined'&&module.exports?require('./logistics.js'):root.Logistics;
 const W=36,H=26, START={x:17,y:13};
+// Only the explicit local test-world constructors can grant this runtime capability.
+const adminWorlds=new WeakSet(),ADMIN_STOCK=1000;
 const RES={...E.materials,...R.ITEMS,wood:'Kłody',bark:'Kora',stick:'Patyki',leaf:'Liście',stone:'Kamień',fiber:'Włókno',seed:'Nasiona',food:'Żywność',grain:'Zboże',egg:'Jaja',coin:'Monety',tool:'Narzędzia',clay:'Glina'};
 const DAY_SECONDS=2880, ROCK={hits:3,fragments:9,gravity:4.9,regrowSeconds:60};
 const TREE={hits:3,cuts:3,regrowSeconds:100,perCut:{wood:1,bark:1,branch:1}};
@@ -67,6 +69,34 @@ function createWorld({demo=false}={}){const s={version:4,treeRevision:0,time:0,w
 function join(s,id,name='Wędrowiec',look){if(!s.players[id]){if(Object.keys(s.players).length>=10)return null;const p=actor(id,String(name).slice(0,22),START.x,START.y);if(s.scenario==='survival'){p.pack=L.empty();Object.assign(p.pack,{food:6,seed:4,coin:5});}p.look=appearance(look);E.start(s,p);E.explore(api,s,p);s.players[id]=p;log(s,`${p.name} wkracza do świata.`);}return s.players[id];}
 /** Whether the world uses the survival inventory and capture contract. */
 function survival(s){return s.scenario==='survival';}
+/** Recognize only the actual local actor in an explicitly opened test world, never a saved flag or a LAN command. */
+function admin(s,a){return !!(s&&a&&adminWorlds.has(s)&&a.id==='local'&&!a.npc&&s.players.local===a&&Object.keys(s.players).length===1);}
+/** Test backpacks have no weight ceiling; every normal player retains the survival limit. */
+function packLimit(s,a){return admin(s,a)?Infinity:L.PACK_LIMIT;}
+/** Label the same capacity rule used by inventory, trade, and production. */
+function packLimitLabel(s,a){const limit=packLimit(s,a);return Number.isFinite(limit)?(limit/10).toFixed(1)+' kg':'bez limitu (Admin)';}
+/** Fill each registered material to the test stock floor, preserving higher quantities and real production costs. */
+function restockAdmin(s,a){
+ if(!admin(s,a))return 'Tryb Admin/Test jest dostępny wyłącznie w osobnym świecie solo.';
+ if(!L.valid(a.pack))return 'Nieprawidłowy ekwipunek testowy.';
+ for(const k of Object.keys(L.WEIGHTS))a.pack[k]=Math.max(a.pack[k]||0,ADMIN_STOCK);
+ log(s,'Admin/Test: uzupełniono wszystkie surowce.');return '';
+}
+/** Start the same survival expedition with a separate, local test capability and unlocked building tools. */
+function newAdminWorld(){
+ const s=newExpedition(),a=join(s,'local','Tester');
+ s.adminSandbox=true;adminWorlds.add(s);
+ const unlock=Math.max(6,...Object.values(BUILD).map(b=>b.level));
+ a.xp=Math.max(a.xp,12*(unlock-1)**2);a.tools=Object.keys(TOOLS);
+ restockAdmin(s,a);return s;
+}
+/** Reopen only an explicitly selected admin save; upgrading arbitrary JSON never grants admin privileges. */
+function resumeAdminWorld(saved){
+ if(!saved||saved.adminSandbox!==true||!survival(saved)||!saved.expedition||!saved.cells||!saved.stock||
+    !saved.players?.local||Object.keys(saved.players).length!==1||saved.players.local.id!=='local'||saved.players.local.npc||
+    !L.valid(saved.players.local.pack)||!Array.isArray(saved.players.local.tools))return null;
+ const s=upgradeWorld(saved);adminWorlds.add(s);return s;
+}
 /** List constructed storage containers with their physical coordinates. */
 function stores(s){return Object.entries(s.cells).filter(([,c])=>c.structure==='storage').map(([k,c])=>{const [x,y]=k.split(',').map(Number);return{x,y,c};});}
 /** Refresh shared settlement totals from real containers; never include player backpacks. */
@@ -76,11 +106,11 @@ function carried(s,a){return survival(s)&&!a.npc?a.pack:s.stock;}
 /** Consume the complete bill from the player's pack or actual settlement warehouses for workers. */
 function actorSpend(s,a,items){return survival(s)&&!a.npc?L.remove(a.pack,items):spend(s,items);}
 /** Check if a bundle fits a player before changing any world object. */
-function canCarry(s,a,p){return !survival(s)||a.npc||L.fits(a.pack,L.cargo(p),L.PACK_LIMIT);}
+function canCarry(s,a,p){return !survival(s)||a.npc||L.fits(a.pack,L.cargo(p),packLimit(s,a));}
 /** Credit collected goods to a personal pack; legacy fixtures retain their original semantics. */
-function receive(s,a,p){if(!p)return false;if(survival(s)&&!a.npc)return L.add(a.pack,L.cargo(p),L.PACK_LIMIT);deposit(s,p);return true;}
+function receive(s,a,p){if(!p)return false;if(survival(s)&&!a.npc)return L.add(a.pack,L.cargo(p),packLimit(s,a));deposit(s,p);return true;}
 /** All material movements require a real, nearby storage building. */
-function transferStock(s,a,x,y,direction,kind,amount){if(!survival(s)||!inside(x,y)||Math.abs(a.x-x)+Math.abs(a.y-y)>1.01)return 'Podejdź do magazynu.';const c=cell(s,x,y);if(c.structure!=='storage'||!c.inventory)return 'Najpierw wybuduj magazyn.';if(!Object.hasOwn(L.WEIGHTS,kind)||!Number.isSafeInteger(amount)||amount<1||amount>1000000||!['deposit','withdraw'].includes(direction))return 'Nieprawidłowy transfer.';const out=direction==='deposit';if(!L.transfer(out?a.pack:c.inventory,out?c.inventory:a.pack,{[kind]:amount},out?L.STORE_LIMIT:L.PACK_LIMIT))return 'Brak materiałów lub wolnego miejsca.';syncStock(s);return '';}
+function transferStock(s,a,x,y,direction,kind,amount){if(!survival(s)||!inside(x,y)||Math.abs(a.x-x)+Math.abs(a.y-y)>1.01)return 'Podejdź do magazynu.';const c=cell(s,x,y);if(c.structure!=='storage'||!c.inventory)return 'Najpierw wybuduj magazyn.';if(!Object.hasOwn(L.WEIGHTS,kind)||!Number.isSafeInteger(amount)||amount<1||amount>1000000||!['deposit','withdraw'].includes(direction))return 'Nieprawidłowy transfer.';const out=direction==='deposit';if(!L.transfer(out?a.pack:c.inventory,out?c.inventory:a.pack,{[kind]:amount},out?L.STORE_LIMIT:packLimit(s,a)))return 'Brak materiałów lub wolnego miejsca.';syncStock(s);return '';}
 /** Deposit NPC cargo only into its actual destination, retaining cargo when full. */
 function deliverCargo(s,c,p){if(c.structure!=='storage')return false;if(!survival(s)){deposit(s,p);return true;}if(!L.add(c.inventory,L.cargo(p),L.STORE_LIMIT))return false;syncStock(s);return true;}
 /** Capture a remote encounter once, keeping it outside the active worker roster. */
@@ -255,6 +285,7 @@ function craftNearby(s,a){
 }
 /** Validate costs and actions on the authority. */
 function command(s,id,cmd){const a=s.players[id];if(!a||!cmd||typeof cmd!=='object')return 'Brak gracza.';let error='';switch(cmd.type){
+ case 'admin-restock':error=restockAdmin(s,a);break;
  case 'harvest-meat':{const c=inside(cmd.x,cmd.y)?cell(s,cmd.x,cmd.y):null;if(!c?.pen||c.structure!=='pen'||R.access(api,s,a,cmd.x,cmd.y,'pen')||Math.abs(a.x-cmd.x)+Math.abs(a.y-cmd.y)>1.01||c.pen.feed<30||(c.pen.meatReady||0)>s.time){error='Potrzebna nakarmiona zagroda w zasięgu; odczekaj odnowienie.';break;}if(!receive(s,a,{kind:'meat',amount:1})){error='Ekwipunek pełny.';break;}c.pen.feed-=30;c.pen.meatReady=s.time+45;break;}
  case 'production-add':error=R.enqueue(api,s,a,cmd.x,cmd.y,cmd.recipe,cmd.count,cmd.mode,cmd.target);break;
  case 'production-cancel':error=R.cancel(a,cmd.id);break;
@@ -279,7 +310,7 @@ function command(s,id,cmd){const a=s.players[id];if(!a||!cmd||typeof cmd!=='obje
   break;
  case 'move':case'act':{if(!inside(cmd.x,cmd.y))return 'Poza mapą.';const near=cmd.type==='act';if(near&&!(s.expedition&&cmd.mode==='gate')&&!['build','demolish','plant','water','interact','tool'].includes(cmd.mode))return 'Nieznana akcja.';if(!route(s,a,cmd.x,cmd.y,near))return 'Brak dostępnej drogi.';a.pending=near?{mode:cmd.mode,item:cmd.item,x:cmd.x,y:cmd.y,rot:cmd.rot===1?1:0}:null;break;}case'equip':if(cmd.tool!==null&&(!Object.hasOwn(TOOLS,cmd.tool)||!a.tools.includes(cmd.tool)))return 'Nieprawidłowe narzędzie.';a.equipped=cmd.tool;break;case'priority':{const n=s.npcs[cmd.npc];if(!n||!Object.hasOwn(JOBS,cmd.job)||!Number.isInteger(cmd.value)||cmd.value<0||cmd.value>4)return 'Nieprawidłowy priorytet.';n.priorities[cmd.job]=cmd.value;break;}case'talent':
  if(!Object.hasOwn(PERKS,cmd.skill)||skill(a,cmd.skill)<15||a.talents[cmd.skill])return 'Wymagana biegłość 15 i nieaktywny talent.';
- a.talents[cmd.skill]=true;break;case'transfer':error=transferStock(s,a,cmd.x,cmd.y,cmd.direction,cmd.kind,cmd.amount);break;case'sell':if(survival(s)){if(!nearMarket(s,a)){error='Wybuduj kram handlowy i podejdź do niego.';break;}if(!Number.isInteger(cmd.grade)||cmd.grade<0||cmd.grade>3)error='Niepoprawna jakość.';else{const k='grain'+cmd.grade,coins={coin:PRICES[cmd.grade]};if(!L.has(a.pack,{[k]:1})||L.weight(a.pack)-L.WEIGHTS[k]+L.weight(coins)>L.PACK_LIMIT)error='Brak plonu lub miejsca.';else{L.remove(a.pack,{[k]:1});L.add(a.pack,coins,L.PACK_LIMIT);}}}else error=market(s,'sell',cmd.grade);break;case'buy':if(survival(s)){if(!nearMarket(s,a)){error='Wybuduj kram handlowy i podejdź do niego.';break;}const deal=cmd.item==='seed'?{coin:3,item:{seed:3}}:cmd.item==='food'?{coin:4,item:{food:4}}:null;if(!deal)error='Nieznany towar.';else if(!L.has(a.pack,{coin:deal.coin})||L.weight(a.pack)-deal.coin*L.WEIGHTS.coin+L.weight(deal.item)>L.PACK_LIMIT)error='Brak monet lub miejsca.';else{L.remove(a.pack,{coin:deal.coin});L.add(a.pack,deal.item,L.PACK_LIMIT);}break;}if(cmd.item==='seed'){if(spend(s,{coin:3}))s.stock.seed+=3;else error='Brak monet.';}else if(cmd.item==='food'){if(spend(s,{coin:4}))s.stock.food+=4;else error='Brak monet.';}else error='Nieznany towar.';break;case'eat':if(actorSpend(s,a,{food:1}))a.hunger=100;else error='Brak żywności.';break;case'order':if(survival(s)&&!targets(s,c=>c.structure==='workshop').length)error='Najpierw wybuduj warsztat.';else if(s.orders<20)s.orders++;else error='Kolejka pełna.';break;default:error='Nieznane polecenie.';}a.lastError=error;return error;}
+ a.talents[cmd.skill]=true;break;case'transfer':error=transferStock(s,a,cmd.x,cmd.y,cmd.direction,cmd.kind,cmd.amount);break;case'sell':if(survival(s)){if(!nearMarket(s,a)){error='Wybuduj kram handlowy i podejdź do niego.';break;}if(!Number.isInteger(cmd.grade)||cmd.grade<0||cmd.grade>3)error='Niepoprawna jakość.';else{const k='grain'+cmd.grade,coins={coin:PRICES[cmd.grade]};if(!L.has(a.pack,{[k]:1})||L.weight(a.pack)-L.WEIGHTS[k]+L.weight(coins)>packLimit(s,a))error='Brak plonu lub miejsca.';else{L.remove(a.pack,{[k]:1});L.add(a.pack,coins,packLimit(s,a));}}}else error=market(s,'sell',cmd.grade);break;case'buy':if(survival(s)){if(!nearMarket(s,a)){error='Wybuduj kram handlowy i podejdź do niego.';break;}const deal=cmd.item==='seed'?{coin:3,item:{seed:3}}:cmd.item==='food'?{coin:4,item:{food:4}}:null;if(!deal)error='Nieznany towar.';else if(!L.has(a.pack,{coin:deal.coin})||L.weight(a.pack)-deal.coin*L.WEIGHTS.coin+L.weight(deal.item)>packLimit(s,a))error='Brak monet lub miejsca.';else{L.remove(a.pack,{coin:deal.coin});L.add(a.pack,deal.item,packLimit(s,a));}break;}if(cmd.item==='seed'){if(spend(s,{coin:3}))s.stock.seed+=3;else error='Brak monet.';}else if(cmd.item==='food'){if(spend(s,{coin:4}))s.stock.food+=4;else error='Brak monet.';}else error='Nieznany towar.';break;case'eat':if(actorSpend(s,a,{food:1}))a.hunger=100;else error='Brak żywności.';break;case'order':if(survival(s)&&!targets(s,c=>c.structure==='workshop').length)error='Najpierw wybuduj warsztat.';else if(s.orders<20)s.orders++;else error='Kolejka pełna.';break;default:error='Nieznane polecenie.';}a.lastError=error;return error;}
 /** Advance the authoritative simulation by a bounded delta in seconds. */
 function tick(s,dt){dt=clamp(dt,0,.5);s.time+=dt;for(const a of Object.values(s.players))R.advanceQueue(api,s,a,dt);const wi=Math.floor(s.time/38);if(wi!==s.weatherIndex){s.weatherIndex=wi;s.weather=['sun','rain','cloud','heat'][wi%4];log(s,`Pogoda: ${WEATHER[s.weather].name.toLowerCase()}.`);}for(const [k,c] of Object.entries(s.cells)){const [x,y]=k.split(',').map(Number);if(c.node?.type==='tree')updateTree(s,c,x,y,dt);else if(c.node?.type==='rock')updateRock(s,c,x,y,dt);else if(c.node&&!c.node.amount&&c.node.regen<=s.time&&!c.structure&&!c.floor){c.node.amount=c.node.type==='bush'?2:3;}if(c.wanderer&&c.trustUntil<=s.time)settle(s,c,x,y);if(c.crop)grow(c.crop,BIOMES[biome(x,y)],WEATHER[s.weather],dt);if(c.trainee)updateTraining(s,c,x,y,dt);if(c.pen){c.pen.feed=clamp(c.pen.feed-dt*.42,0,100);if(c.pen.feed>0&&c.pen.eggs<5){c.pen.progress+=dt/18;if(c.pen.progress>=1){c.pen.progress-=1;c.pen.eggs++;}}}}
  for(const a of Object.values(s.players)){updatePose(a,dt);a.hunger=clamp(a.hunger-dt*.035,0,100);advance(s,a,dt);E.explore(api,s,a);if(!a.path.length&&a.pending){const p=a.pending;a.pending=null;if(Math.abs(a.x-p.x)+Math.abs(a.y-p.y)<=1.01)a.lastError=perform(s,a,p);}}
@@ -348,5 +379,5 @@ function newExpedition(){return E.create(api,createWorld());}
 function woodProcessingError(s,a,x,y,id,count=1){return R.woodError(api,s,a,x,y,id,count);}
 /** Compatibility adapter for existing wood processing integrations. */
 function processWood(s,a,x,y,id,count=1){return R.woodProcess(api,s,a,x,y,id,count);}
-const api={Processing:R,WOOD_RECIPES:R.WOOD_RECIPES,WOOD_BATCH_LIMIT:R.LIMIT,woodBundle:R.bundle,woodProcessingError,processWood,newExpedition,LOOK,PERKS,appearance,L,nearMarket,survival,stores,syncStock,carried,actorSpend,canCarry,receive,transferStock,deliverCargo,capture,releaseEscort,beginTraining,updateTraining,W,H,START,RES,TREE,ROCK,DAY_SECONDS,dayHour,rockStage,rockOccupied,makeRockFragments,advanceRockFragment,strikeRock,takeRockLoot,updateRock,treeStage,treeOccupied,forestryTarget,touchTree,fallDirection,treeLength,treePose,treeLootOrigin,beginTreeFall,migrateTree,terrainHeight:P.terrainHeight,markSwing,chopTree,takeTreeLoot,updateTree,upgradeWorld,TOOLS,SKILLS,JOBS,BIOMES,WEATHER,CROPS,QUAL,PRICES,BUILD,clamp,key,hash,inside,biome,water,cell,editCell,dist,level,skill,gain,log,actor,createWorld,join,afford,spend,walkable,pathfind,advance,route,makeCrop,suitability,grow,harvestResult,deposit,gather,build,demolish,plant,irrigate,reap,targets,closest,assign,chooseTask,finishTask,market,useTool,perform,command,tick,clock};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Game=api;
+const api={ADMIN_STOCK,admin,packLimit,packLimitLabel,restockAdmin,newAdminWorld,resumeAdminWorld,Processing:R,WOOD_RECIPES:R.WOOD_RECIPES,WOOD_BATCH_LIMIT:R.LIMIT,woodBundle:R.bundle,woodProcessingError,processWood,newExpedition,LOOK,PERKS,appearance,L,nearMarket,survival,stores,syncStock,carried,actorSpend,canCarry,receive,transferStock,deliverCargo,capture,releaseEscort,beginTraining,updateTraining,W,H,START,RES,TREE,ROCK,DAY_SECONDS,dayHour,rockStage,rockOccupied,makeRockFragments,advanceRockFragment,strikeRock,takeRockLoot,updateRock,treeStage,treeOccupied,forestryTarget,touchTree,fallDirection,treeLength,treePose,treeLootOrigin,beginTreeFall,migrateTree,terrainHeight:P.terrainHeight,markSwing,chopTree,takeTreeLoot,updateTree,upgradeWorld,TOOLS,SKILLS,JOBS,BIOMES,WEATHER,CROPS,QUAL,PRICES,BUILD,clamp,key,hash,inside,biome,water,cell,editCell,dist,level,skill,gain,log,actor,createWorld,join,afford,spend,walkable,pathfind,advance,route,makeCrop,suitability,grow,harvestResult,deposit,gather,build,demolish,plant,irrigate,reap,targets,closest,assign,chooseTask,finishTask,market,useTool,perform,command,tick,clock};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Game=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
