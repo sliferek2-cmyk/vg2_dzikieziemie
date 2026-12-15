@@ -123,7 +123,7 @@ function treeTube(m,points,radii,col,seed,sides=8){
 /** Deterministic curved trunk centreline in the same cut-plane coordinate system
  * as the authoritative falling rigid body. Length never depends on visual seed. */
 function treeLayout(x,z,seed){
- const h=G.treeLength(x,z),s=Math.floor(G.hash(x,z,seed+109)*2147483647),base=G.treePose(x,z,{type:"tree",stage:"standing",amount:G.TREE.hits}).base;
+ const h=G.treeLength(x,z),s=Math.floor(G.hash(x,z,seed+109)*2147483647),base=G.treePose(x,z,{type:'tree',stage:'standing',amount:G.TREE.hits}).base;
  const a=G.hash(s,4,91)*TAU,lean=.035+.045*G.hash(s,5,92);
  const points=Array.from({length:6},(_,i)=>{
   const f=i/5,curve=i<2?0:lean*f*f,bend=i<2?0:Math.sin(f*Math.PI*1.5)*lean*.32;
@@ -212,13 +212,13 @@ function treeBroadleaf(m,layout,bark,green){
  const s=layout.seed,h=layout.h;
  treeLeafClump(m,treeAxisPoint(layout,.77),.275,.245,.255,s+61,shade(green,.92));
  for(let i=0;i<5;i++){
-  const a=i*TAU/5+G.hash(s,i,3)*.65,r=.17+.055*G.hash(s,i,4),dx=Math.sin(a),dz=Math.cos(a),f=.66+.16*G.hash(s,i,5);
+  const a=i*TAU/5+G.hash(s,i,3)*.65,r=.19+.055*G.hash(s,i,4),dx=Math.sin(a),dz=Math.cos(a),f=.61+.21*G.hash(s,i,5);
   const from=treeAxisPoint(layout,.39+.16*G.hash(s,i,6)),mid=V.add(treeAxisPoint(layout,f-.10),[dx*r*.55,0,dz*r*.55]),tip=V.add(treeAxisPoint(layout,f),[dx*r,0,dz*r]);
   m.material=MATERIAL.wood;treeTube(m,[from,mid,tip],[.042,.024,.009],bark,s+i,5);
   for(const k of [-1,1]){
    const twig=V.add(tip,[dx*.04-dz*.08*k,h*(k===1?.085:.022),dz*.04+dx*.08*k]);
    m.material=MATERIAL.wood;treeTube(m,[tip,twig],[.009,.003],bark,s+i+k,4);
-   const col=shade(green,.88+.25*G.hash(s,i,k+22)),sz=.205+.035*G.hash(s,i,k+23);
+   const col=shade(green,.88+.25*G.hash(s,i,k+22)),sz=.215+.032*G.hash(s,i,k+23);
    treeLeafClump(m,V.add(twig,[0,.035,0]),sz,sz*(.80+.20*G.hash(s,i,k+24)),sz*.93,s+i*3+k,col);
   }
  }
