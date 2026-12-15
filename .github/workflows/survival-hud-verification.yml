@@ -1,0 +1,83 @@
+# Build and test only the isolated HUD candidate; never write to main.
+name: Survival HUD verification
+on:
+  push:
+    branches:
+      - chatgpt/minimalistyczny-hud-main
+permissions:
+  contents: read
+concurrency:
+  group: hud-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build offline HTML
+        run: |
+          node build.js
+          cmp Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
+          sha256sum Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
+      - name: Node unit, LAN and update regressions
+        run: node --test *.test.js
+      - name: Install Chromium
+        if: success() || failure()
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          if [ ! -x /usr/bin/chromium ]; then
+            sudo ln -s "$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" /usr/bin/chromium
+          fi
+      - name: Real browser HUD and existing gameplay regressions
+        if: success() || failure()
+        run: |
+          status=0
+          for script in survival_hud_browser_test.py processing_browser_test.py expedition_browser_test.py browser_test.py forestry_browser_test.py camera_mining_browser_test.py survival_browser_test.py; do
+            echo "::group::$script"
+            python "$script" || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
+      - name: Store rendered HUD screenshots and candidate HTML
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: survival-hud-candidate
+          path: |
+            Dzikie_Ziemie.html
+            Dzikie_Ziemie_Native.html
+            desktop/update.json
+            hud-*.png
+          if-no-files-found: error
+  publish-build:
+    needs: verify
+    if: github.ref == 'refs/heads/chatgpt/minimalistyczny-hud-main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: survival-hud-candidate
+      - name: Commit only verified generated HTML and candidate manifest
+        run: |
+          cmp Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
+          git add Dzikie_Ziemie.html Dzikie_Ziemie_Native.html desktop/update.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "build: regenerate verified survival HUD candidate"
+          git push origin HEAD:refs/heads/chatgpt/minimalistyczny-hud-main
