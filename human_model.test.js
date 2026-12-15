@@ -56,3 +56,9 @@ test('shared renderer integrates players, NPCs and all tool swings without state
  const r=run('(()=>{const s=G.createWorld({demo:true}),a=G.join(s,"local","Test",{style:2,beard:1}),before=JSON.stringify(s),mesh=nativeActors(s,"local","axe",0,.5,null),tools=["axe","pick","shovel","hoe","rake","bucket"].map(tool=>{const m=new NativeMesh();nativeHuman(m,{...a,swingPhase:.5,carry:{wood:1}},.7,.4,tool,true);return m.a.length===m.tags.length*27&&m.a.every(Number.isFinite)});return [mesh.a.length===mesh.tags.length*27,mesh.a.length>0,tools.every(Boolean),JSON.stringify(s)===before,Mesh!==NativeMesh]})()');
  assert.deepEqual(r,[true,true,true,true,true]);
 });
+
+/** A full beard is a connected jaw surface, not three disconnected blobs. */
+test('grooming and tunic ribbons are finite, surface-bound and independently testable',()=>{
+ const r=run('(()=>{const profile=humanHeadProfiles(0),c=humanColors({look:{beard:2}},true),m=new NativeMesh(),none=new NativeMesh(),ribbon=new NativeMesh();humanBeard(m,profile,c);humanBeard(none,profile,{...c,beard:0});ribbon.material=6;humanTunicRibbon(ribbon,[[0,.1,.1,.1],[1,.1,.1,.1]],[[0,0],[0,.5],[0,1]],.02,[.4,.3,.2]);return {full:m.tags.length,none:none.tags.length,finite:m.a.every(Number.isFinite)&&ribbon.a.every(Number.isFinite),ribbon:ribbon.tags.length,z:ribbon.a[2]}})()');
+ assert.ok(r.full>300&&r.none===0&&r.finite&&r.ribbon===4&&r.z>.1&&r.z<.11);
+});

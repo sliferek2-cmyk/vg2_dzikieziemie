@@ -102,7 +102,7 @@ function humanHeadProfiles(face){
   [.860,.061,.057,.055],[.868,.061,.058,.054],[.876,.060,.059,.053],
   [.884,.059,.060,.055],[.892,.059,.061,.053],[.902,.058,.062,.051],
   [.912,.054,.059,.046],[.922,.047,.052,.039],[.932,.036,.041,.030],
-  [.940,.022,.027,.018],[.946,.003,.004,.003]
+  [.940,.024,.029,.020],[.944,.014,.017,.012],[.946,.003,.004,.003]
  ].map(([y,x,b,f])=>[y,x*w,b,f]);
 }
 /** Interpolate the authored cross-sections. */
@@ -172,21 +172,33 @@ function humanLegs(m,pose,c){
   for(const yy of [.088,.111])m.rod([x,yy+footY,z],[x,yy+.010+footY,z],.043,.043,shade(c.leather,1.28),10);
  }
 }
+/** Stitch or strap strip lies directly on the tunic surface, following its ribcage. */
+function humanTunicRibbon(m,profile,route,width,color){
+ const edges=route.map(([x,y])=>{
+  const [,r,,front]=humanHeadProfileAt(profile,y);
+  return [-1,1].map(side=>{
+   const xx=x+side*width/2;
+   return [xx,y,front*Math.sqrt(Math.max(0,1-(xx/r)**2))+.0035];
+  });
+ });
+ for(let i=0;i<edges.length-1;i++)m.quad(edges[i][0],edges[i][1],edges[i+1][1],edges[i+1][0],color);
+}
 /** Tunic follows ribcage, shoulders and waist, with a coherent hem and equipment. */
 function humanOutfit(m,c,player,carrying){
  m.material=6;
- humanLoft(m,[[.367,.123,.082,.084],[.388,.132,.086,.090],[.435,.121,.083,.086],[.472,.108,.073,.077],
-  [.516,.111,.077,.081],[.57,.128,.081,.090],[.621,.143,.087,.095],[.659,.148,.080,.086],
-  [.686,.130,.069,.070],[.709,.081,.055,.056],[.723,.048,.046,.044]],c.coat,24);
+ const profile=[[.367,.123,.082,.084],[.388,.132,.086,.090],[.435,.121,.083,.086],[.472,.108,.073,.077],
+  [.516,.111,.077,.081],[.57,.128,.081,.090],[.621,.143,.087,.095],[.678,.148,.080,.086],
+  [.710,.130,.069,.070],[.730,.081,.055,.056],[.743,.048,.046,.044]];
+ humanLoft(m,profile,c.coat,24);
+ humanLoft(m,[[.724,.061,.055,.058],[.739,.052,.049,.051],[.752,.043,.042,.044]],shade(c.coat,.65),20);
  humanLoft(m,[[.378,.125,.084,.087],[.389,.134,.088,.092],[.401,.129,.087,.091]],shade(c.coat,.75),18);
  humanLoft(m,[[.444,.123,.085,.089],[.452,.121,.084,.089],[.479,.113,.079,.083],[.484,.112,.078,.082]],c.leather,18);
  m.material=10;m.box(0,.463,.092,.050,.034,.010,c.metal);
  m.material=6;m.box(0,.463,.099,.030,.018,.006,c.leather);
- m.rod([0,.693,.067],[0,.603,.098],.004,.003,shade(c.coat,.61),6);
- m.rod([0,.603,.098],[0,.49,.082],.003,.003,shade(c.coat,.61),6);
- for(const side of [-1,1]){
-  m.rod([side*.105,.688,.046],[side*.114,.618,.074],.012,.011,c.leather,8);
-  m.rod([side*.114,.618,.074],[side*.078,.486,.075],.011,.010,c.leather,8);
+ humanTunicRibbon(m,profile,[.49,.516,.57,.621,.678,.710,.730].map(y=>[0,y]),.005,shade(c.coat,.63));
+ if(player)for(const side of [-1,1]){
+  humanTunicRibbon(m,profile,[[side*.076,.486],[side*.084,.516],[side*.094,.57],[side*.104,.621],[side*.106,.678],[side*.093,.710]],.018,c.leather);
+  m.rod([side*.093,.710,.051],[side*.080,.728,-.042],.009,.009,c.leather,8);
  }
  if(player){
   humanLoft(m,[[.455,.082,.066,.029,0,-.106],[.475,.111,.084,.037,0,-.107],[.575,.115,.087,.039,0,-.107],
@@ -203,48 +215,66 @@ function humanHair(m,profile,c){
  const n=36,last=9,rows=Array.from({length:last+1},(_,j)=>Array.from({length:n},(_,i)=>{
   const t=i*TAU/n,front=Math.max(0,Math.cos(t));
   const line=.842+.059*front**1.45+.020*Math.abs(Math.sin(t))+(c.style===1?.006*Math.sin(t*2)*front:0);
-  const y=line+(.946-line)*j/last,thickness=.0045+(c.style===1?.005:.002)*Math.sin(Math.PI*j/last);
+  const tHeight=Math.sin(j/last*Math.PI/2),y=line+(.946-line)*tHeight,
+   thickness=.0025+(c.style===1?.005:.003)*Math.sin(Math.PI*j/last);
   const p=humanHeadPoint(profile,y,t,thickness);
-  if(j===last)p[1]+=.004;
+  if(j===last)p[1]+=.003;
   return p;
  }));
  // No bottom cap across the irregular hairline: it would cut through the face.
- humanGrid(m,rows,(j,i)=>shade(c.hair,.96+.055*Math.sin(i*1.7+j*.24)+.045*Math.sin(i*.68-j*.45)),false);
- for(let i=0;i<n;i++)m.tri([0,.951,0],rows[last][i],rows[last][(i+1)%n],c.hair,[0,1,0]);
- if(c.style===1)for(let j=1;j<last;j++)m.rod(rows[j][4],rows[j+1][4],.0014,.0014,shade(c.hair,.64),5);
+ humanGrid(m,rows,(j,i)=>shade(c.hair,.98+.023*Math.sin(i*1.7+j*.24)+.020*Math.sin(i*.68-j*.45)),false);
+ for(let i=0;i<n;i++)m.tri([0,.949,0],rows[last][i],rows[last][(i+1)%n],c.hair,[0,1,0]);
+ if(c.style===1)for(let j=1;j<last-1;j++)m.rod(rows[j][4],rows[j+1][4],.0008,.0008,shade(c.hair,.72),5);
  if(c.style===2){
   m.blob(0,.904,-.062,.034,.035,.032,c.hair,14,8,17);
   m.rod([0,.904,-.059],[0,.904,-.068],.022,.022,shade(c.leather,1.18),10);
  }
 }
+/** Continuous beard follows the chin and wraps the jaw toward the sideburns. */
+function humanBeard(m,profile,c){
+ if(!c.beard)return;
+ m.material=6;
+ const col=shade(c.hair,1.04);
+ for(const side of [-1,1])humanFacePatch(m,profile,side*.012,.838,.016,.0034,col,.0024,side*.10);
+ if(c.beard!==2)return;
+ const n=28,levels=5;
+ const points=Array.from({length:levels+1},(_,j)=>Array.from({length:n+1},(_,i)=>{
+  const t=-1.38+2.76*i/n,side=Math.abs(Math.sin(t));
+  const bottom=.791+.022*side**1.7,top=.817+.038*side**1.65;
+  const y=bottom+(top-bottom)*j/levels;
+  return humanHeadPoint(profile,y,t,.0027+.0013*Math.sin(j*Math.PI/levels));
+ }));
+ const normals=points.map((row,j)=>row.map((p,i)=>V.unit(V.cross(
+  V.sub(row[Math.min(n,i+1)],row[Math.max(0,i-1)]),
+  V.sub(points[Math.min(levels,j+1)][i],points[Math.max(0,j-1)][i])))));
+ for(let j=0;j<levels;j++)for(let i=0;i<n;i++){
+  const a=points[j][i],b=points[j][i+1],d=points[j+1][i+1],e=points[j+1][i];
+  const color=shade(col,.98+.035*Math.sin(i*2.7+j*.7));
+  m.smoothTri(a,b,e,color,normals[j][i],normals[j][i+1],normals[j+1][i]);
+  m.smoothTri(b,d,e,color,normals[j][i+1],normals[j+1][i+1],normals[j+1][i]);
+ }
+}
 /** One anatomical head mesh with surface eyes, ears, lips and distinct grooming choices. */
 function humanHead(m,c){
- const profile=humanHeadProfiles(c.face),n=40;
- m.material=9;m.rod([0,.704,0],[0,.805,-.006],.040,.033,c.skin,14);
+ const profile=humanHeadProfiles(c.face),n=44;
+ m.material=9;m.rod([0,.718,0],[0,.805,-.006],.041,.034,c.skin,14);
  humanGrid(m,profile.map(([y])=>Array.from({length:n},(_,i)=>humanHeadPoint(profile,y,i*TAU/n))),c.skin);
  for(const side of [-1,1]){
   const x=side*profile[9][1];
   m.blob(x,.861,-.006,.010,.019,.012,c.skin,10,6,20+side);
   m.blob(x+side*.004,.861,.001,.005,.012,.006,shade(c.skin,.80),8,5,30+side);
  }
- if(c.beard){
-  m.material=6;const beard=shade(c.hair,1.06);
-  for(const side of [-1,1]){
-   humanFacePatch(m,profile,side*.012,.838,.016,.004,beard,.0025,side*.10);
-   if(c.beard===2)humanFacePatch(m,profile,side*.031,.823,.010,.014,beard,.0022,side*.33);
-  }
-  if(c.beard===2)humanFacePatch(m,profile,0,.808,.033,.015,beard,.0028);
- }
+ humanBeard(m,profile,c);
  m.material=9;const lip=blend(c.skin,rgb('98594b'),.53);
  humanFacePatch(m,profile,0,.826,.018,.0038,lip,.0034);
  humanFacePatch(m,profile,0,.827,.016,.0012,shade(lip,.66),.0042);
  for(const side of [-1,1]){
   const x=side*profile[9][1]*.45,tilt=side*.09;
   humanFacePatch(m,profile,x,.874,.0125,.0052,shade(c.skin,.48),.0025,tilt);
-  humanFacePatch(m,profile,x,.874,.0107,.0038,rgb('d2c8b3'),.0035,tilt);
+  humanFacePatch(m,profile,x,.874,.0107,.0038,rgb('c5bcab'),.0035,tilt);
   humanFacePatch(m,profile,x-side*.001,.874,.0043,.0039,rgb('52604d'),.0045);
   humanFacePatch(m,profile,x-side*.001,.874,.0021,.0027,rgb('292923'),.0054);
-  humanFacePatch(m,profile,x-side*.002,.876,.0009,.0009,rgb('e3ded2'),.0062);
+  humanFacePatch(m,profile,x-side*.002,.876,.0007,.0007,rgb('ded7ca'),.0062);
   humanFacePatch(m,profile,x,.887,.014,.0028,shade(c.hair,1.05),.0028,-tilt);
   humanFacePatch(m,profile,side*.008,.845,.0034,.0019,shade(c.skin,.65),.0027,side*.25);
  }
@@ -255,7 +285,7 @@ function humanArms(m,pose,c,tool){
  for(const side of [-1,1]){
   const held=side===1&&!!tool,active=held&&pose.swing!==null,phase=active?Math.sin(Math.PI*pose.swing):0;
   const stride=held?-.018:-side*pose.stride*.089;
-  const shoulder=[side*.126,.663,0],elbow=[side*.176,.532+.085*phase,stride*.55+.070*phase],
+  const shoulder=[side*.126,.686,0],elbow=[side*.176,.547+.085*phase,stride*.55+.070*phase],
    wrist=[side*.187,.422+.166*phase,stride+.044+.18*phase],hand=V.add(wrist,[side*.004,-.028,.014]);
   m.material=6;m.blob(...shoulder,.056,.061,.053,c.coat,10,6,7+side);
   m.rod(shoulder,elbow,.052,.037,c.coat,10);
