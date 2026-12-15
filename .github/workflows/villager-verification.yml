@@ -1,0 +1,136 @@
+# Verify the actual CC0 model, then commit only tested game files to the candidate branch.
+name: Medieval Villager stable candidate
+on:
+  push:
+    branches: [chatgpt/medieval-villager-glb]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: villager-candidate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch and optimize the genuine CC0 rig once
+        run: |
+          set -euo pipefail
+          if [ -f vendor/villager-rigged.glb ] && [ -f vendor/three-villager.js ] && [ -f vendor/villager-provenance.json ]; then
+            node -e "const fs=require('fs'),c=require('crypto'),p=require('./vendor/villager-provenance.json');if(c.createHash('sha256').update(fs.readFileSync('vendor/villager-rigged.glb')).digest('hex')!==p.optimizedSha256)throw Error('Asset checksum mismatch');console.log(p)"
+          else
+            mkdir -p "$RUNNER_TEMP/villager-deps"
+            npm install --prefix "$RUNNER_TEMP/villager-deps" --no-save --no-package-lock three@0.183.2 esbuild@0.27.3 @gltf-transform/cli@4.2.0
+            curl --fail --location --retry 2 --max-time 180 --max-filesize 41943040 --proto '=https' \
+              https://grab3d.com/dl/medieval-villager-rigged/medieval-villager-rigged.glb \
+              -o "$RUNNER_TEMP/villager-original.glb"
+            node tools/villager-build.cjs --inspect-original "$RUNNER_TEMP/villager-original.glb"
+            CLI="$RUNNER_TEMP/villager-deps/node_modules/.bin/gltf-transform"
+            "$CLI" weld "$RUNNER_TEMP/villager-original.glb" "$RUNNER_TEMP/villager-welded.glb"
+            "$CLI" simplify "$RUNNER_TEMP/villager-welded.glb" "$RUNNER_TEMP/villager-simplified.glb" --ratio 0.22 --error 0.025
+            "$CLI" resize "$RUNNER_TEMP/villager-simplified.glb" "$RUNNER_TEMP/villager-final.glb" --width 2048 --height 2048
+            node tools/villager-build.cjs "$RUNNER_TEMP/villager-final.glb" "$RUNNER_TEMP/villager-deps"
+            node -e "const fs=require('fs'),c=require('crypto'),i=require('./tools/villager-build.cjs').inspectGLB;const orig=fs.readFileSync(process.env.RUNNER_TEMP+'/villager-original.glb'),final=fs.readFileSync('vendor/villager-rigged.glb'),sha=b=>c.createHash('sha256').update(b).digest('hex');fs.writeFileSync('vendor/villager-provenance.json',JSON.stringify({source:'https://grab3d.com/dl/medieval-villager-rigged/medieval-villager-rigged.glb',license:'CC0-1.0',origin:'AI-assisted, Grab3D',originalSha256:sha(orig),optimizedSha256:sha(final),original:i(orig,false),optimized:i(final)},null,2)+'\n');"
+            cat vendor/villager-provenance.json
+          fi
+      - name: Build identical games and validate package budget
+        run: |
+          node build.js
+          cmp Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
+          sha256sum Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
+          test "$(wc -c < Dzikie_Ziemie_Native.html)" -lt 33554432
+          node -e "const fs=require('fs'),cp=require('child_process'),crypto=require('crypto');for(const m of require('./desktop/mods.json').mods){const b=cp.execFileSync('git',['show',m.commit+':Dzikie_Ziemie_Native.html'],{maxBuffer:33554432});if(crypto.createHash('sha256').update(b).digest('hex')!==m.sha256)throw Error('MOD hash mismatch')}"
+      - name: Full Node and LAN regression
+        run: node --test *.test.js
+      - name: Build and verify Windows starter archive
+        run: |
+          python desktop/starter.py
+          python desktop/starter_test.py
+      - name: Install Chromium and Electron
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          if [ ! -x /usr/bin/chromium ]; then
+            sudo ln -s "$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" /usr/bin/chromium
+          fi
+          command -v xvfb-run || sudo apt-get install -y xvfb
+          npm install --prefix "$RUNNER_TEMP/electron" electron@45.7.0 --no-audit --no-fund
+      - name: Render the authentic model in the game and creator
+        run: python villager_browser_test.py
+      - name: Browser regressions including existing fallback backends
+        run: |
+          set -e
+          for script in browser_test.py forestry_browser_test.py camera_mining_browser_test.py processing_browser_test.py expedition_browser_test.py survival_browser_test.py craft_survival_browser_test.py survival_hud_browser_test.py admin_mode_browser_test.py; do
+            echo "::group::$script"
+            python "$script"
+            echo "::endgroup::"
+          done
+          python admin_mode_browser_test.py native
+          python admin_mode_browser_test.py lite
+      - name: Verify real Electron and stable updater from current released version
+        run: |
+          mkdir -p "$RUNNER_TEMP/base-source"
+          git archive 821e48a14e881d1f1a7896f4144712a124fe225f | tar -x -C "$RUNNER_TEMP/base-source"
+          python "$RUNNER_TEMP/base-source/desktop/pack.py" --stage "$RUNNER_TEMP/base-app"
+          python desktop/pack.py --stage "$RUNNER_TEMP/candidate-app"
+          xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/smoke.cjs "$RUNNER_TEMP/candidate-app"
+          for phase in install updated restored; do
+            xvfb-run -a "$RUNNER_TEMP/electron/node_modules/.bin/electron" --no-sandbox --disable-gpu desktop/release_smoke.cjs "$RUNNER_TEMP/base-app" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-sync-villager" "$phase"
+          done
+      - name: Save actual in-game renders
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: villager-render
+          path: |
+            villager-portrait.png
+            villager-in-game.png
+          if-no-files-found: warn
+      - name: Save verified candidate including the actual asset
+        uses: actions/upload-artifact@v4
+        with:
+          name: villager-verified-release
+          path: |
+            vendor/villager-rigged.glb
+            vendor/three-villager.js
+            vendor/villager-provenance.json
+            Dzikie_Ziemie.html
+            Dzikie_Ziemie_Native.html
+            desktop/update.json
+            desktop/Dzikie-Ziemie-Start.zip
+            villager-portrait.png
+            villager-in-game.png
+          if-no-files-found: error
+  publish-build:
+    needs: verify
+    if: github.ref == 'refs/heads/chatgpt/medieval-villager-glb'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: villager-verified-release
+      - name: Commit only the verified generated assets to the integration branch
+        run: |
+          cmp Dzikie_Ziemie.html Dzikie_Ziemie_Native.html
+          git add vendor/villager-rigged.glb vendor/three-villager.js vendor/villager-provenance.json Dzikie_Ziemie.html Dzikie_Ziemie_Native.html desktop/update.json desktop/Dzikie-Ziemie-Start.zip villager-portrait.png villager-in-game.png
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "build: verified rigged villager, offline games, manifest and starter"
+          git push origin HEAD:refs/heads/chatgpt/medieval-villager-glb
