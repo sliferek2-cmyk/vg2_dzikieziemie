@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "version": "0.10.3",
-  "game": "15ec887af2fa0916cc8138764bee6f3e0074bbd88964509cb8e850e6c93833c4",
+  "version": "0.10.4",
+  "game": "4682eb29f827816058ed38f4d2261776afd848493dd1afeea697f292e7ca0765",
   "files": {
-    "Dzikie_Ziemie_Native.html": "228bfd84446eb7661fc8c1a83450de81e43622ffc85ed1269b480be8edf23e8b",
+    "Dzikie_Ziemie_Native.html": "ddd9bd05810629bc4c7e1821e956f93f018b3d5af141ef7dd55becae0aa5de5b",
     "character.js": "55d9f9fe1cf2d48a49fa948c1fe7a680c10718f62ac6b07061789d913c88cc05",
-    "client.js": "844969ccf0ccc48835f7fc7c237e15c4e9fa5c3a95a64cde121d1aa43180f05e",
+    "client.js": "bf389e3aec0ef97e4dda7255c2a3644267e7f623129db79053c4eeac09d61314",
     "desktop/controls.js": "8e4d09cf996903efa1dc17fe6e86f02a926ebc0db8ba93bc352f59e1be0722ad",
     "desktop/lan.cjs": "34afb763f95800a0e54d51c86331bbca5db26f5530acab6ec97c86d29484e768",
     "desktop/menu.html": "cd510723c03dfa87834e4b5e92c6697dea4cbbbfe5913b892182822fe18b3353",
@@ -24,7 +24,7 @@
     "quest.js": "87e0c2d3e913ea3f884c49c49d16de7d5784f2b73b7c6f3cae04eaa0b0f02d63",
     "renderer.js": "62ed57d5dc8af8169b803fffb19f37acc8e88cca4f68a251a6dba0f7033a4be2",
     "server.js": "3415537b45b0010c9fb0b6d90afd03cc412334710e64b712d2d4dbc3dd1f6ed2",
-    "survival_hud.js": "5766e344dfe8cfaa42650d92485c3a5a6b879c1962ebfa2bbb17fff2d4857e78",
+    "survival_hud.js": "dc6b7100102ad59d1196c754ad6192d231fbb4a3f0ab854d7f8de8b174e190d4",
     "tree_physics.js": "ad432b1cfbd1fb8501acee8f432b69097ec60e4fb359ba15f34ed47a31179f68",
     "vendor/maps.js": "af15a878073e263a6ad63088feca6e7d968441c1d29badb991a09e18b78d3d32",
     "visuals.js": "b75981e0732afb223c425b9483eb1f383d9a51214bb7a3cd996428375cf6a7b2"
