@@ -45,7 +45,7 @@ test('dry summer drainage precedes terrain leveling; year boundary is continuous
  for(const key of ['snow','puddle','junglePool','desertPool','basinShape'])close(C.at(time(40)-.001)[key],C.at(time(40))[key],1e-5);
  for(let slot=1;slot<320;slot++){const a=C.calendarSurface(slot-1,1),b=C.calendarSurface(slot,0);for(const k of ['snow','puddle','junglePool','desertPool','basinShape'])close(a[k],b[k]);}
  for(let year=100;year>=1;year--){const a=C.calendarSurface(year*160-1,1),b=C.calendarSurface(year*160,0);for(const k of ['snow','puddle','junglePool','desertPool','basinShape'])close(a[k],b[k]);}
- const last=C.calendarSurface(3*160-1,1);const first=C.calendarSurface(3*160,0);close(last.basinShape,first.basinShape);
+ const yearEnd=C.calendarSurface(3*160-1,1);const yearStart=C.calendarSurface(3*160,0);close(yearEnd.basinShape,yearStart.basinShape);
 });
 test('migration preserves old season/hour and independent gameplay timers; visual profile matches the world',()=>{
  const old=G.createWorld({climateMode:'trial'});old.time=750;G.syncClimate(old,false);G.join(old,'p');old.players.p.swing={end:751};old.players.p.clothingWetness=37;delete old.climateMode;delete old.calendarOffset;
