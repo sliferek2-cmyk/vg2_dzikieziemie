@@ -1,6 +1,6 @@
 /* Integrate an explicitly approved, immutable game snapshot into a clean stable checkout. */
 'use strict';
-const fs=require('node:fs'),path=require('node:path');
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {execFileSync,spawnSync}=require('node:child_process');
 const {validateCatalog,modKey,digest}=require('../desktop/mods.cjs');
 const {validate:validateManifest,gamePage}=require('../desktop/updates.cjs');
@@ -179,7 +179,47 @@ function verifyCandidate(root,plan,base,id,commit){
  const pkg=JSON.parse(blob(root,base,PACKAGE));pkg.version=expected.version;
  if(JSON.stringify(JSON.parse(blob(root,candidate,PACKAGE)))!==JSON.stringify(pkg))throw Error('Niezgodna konfiguracja aplikacji.');
  verifyRelease(n=>blob(root,candidate,n),expected.version);
+ verifySourceTree(root,plan,candidate);
  return candidate;
+}
+/** Reproduce the approved source merge in a temporary worktree; do not execute candidate modules. */
+function verifySourceTree(root,plan,candidate){
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'dz-promotion-verify-')),dir=path.join(tmp,'work');
+ try{
+  git(root,['worktree','add','--detach',dir,plan.base]);
+  const reproduced=prepare(dir,plan.base,plan.id,plan.commit);
+  if(reproduced.status!=='ready'||reproduced.stagedTree!==plan.stagedTree)throw Error('Nie można odtworzyć zatwierdzonych źródeł.');
+  const difference=git(root,['diff','--name-only','-z',reproduced.stagedTree,candidate]).toString('utf8').split('\0').filter(Boolean);
+  if(difference.some(p=>!GENERATED.includes(p)))throw Error('Kandydat różni się od odtworzonej integracji źródeł.');
+ }finally{
+  if(fs.existsSync(dir))git(root,['worktree','remove','--force',dir]);
+  fs.rmSync(tmp,{recursive:true,force:true});
+ }
+}
+/** Confirm publication is an explicit manual dispatch by the repository owner, including reruns. */
+function authorized(env){
+ return env.GITHUB_ACTIONS==='true'&&env.GITHUB_REPOSITORY==='sliferek2-cmyk/vg2_dzikieziemie'&&
+  env.GITHUB_REF==='refs/heads/main'&&env.GITHUB_EVENT_NAME==='workflow_dispatch'&&
+  env.GITHUB_ACTOR==='sliferek2-cmyk'&&env.GITHUB_TRIGGERING_ACTOR==='sliferek2-cmyk'&&env.PROMOTION_APPROVED==='true';
+}
+/** Read the actual remote main ref, not a possibly stale tracking branch. */
+function remoteHead(root,remote){
+ const output=line(root,['ls-remote','--refs',remote,'refs/heads/main']);
+ const match=output.match(/^([a-f0-9]{40})\trefs\/heads\/main$/);
+ if(!match)throw Error('Brak jednoznacznego main na zdalnym repozytorium.');
+ return match[1];
+}
+/** Publish the exact tested commit using only non-force pushes; reject any intervening stable changes. */
+function pushCandidate(root,base,candidate,branch,remote='origin'){
+ exactSha(base);exactSha(candidate);
+ if(!/^chatgpt\/promote-mod-\d+-\d+$/.test(branch))throw Error('Niepoprawna gałąź publikacji.');
+ if(line(root,['show','-s','--format=%P',candidate])!==base||remoteHead(root,remote)!==base)throw Error('Main zmienił się. Uruchom ponowne testy.');
+ git(root,['push',remote,candidate+':refs/heads/'+branch]);
+ if(remoteHead(root,remote)!==base)throw Error('Main zmienił się podczas publikacji. Kandydat pozostał na gałęzi '+branch);
+ // The server rejects a non-fast-forward push if another writer moves main in this interval.
+ git(root,['push',remote,candidate+':refs/heads/main']);
+ if(remoteHead(root,remote)!==candidate)throw Error('Main zmienił się po publikacji; sprawdź stan repozytorium.');
+ return {candidate,branch};
 }
 /** Display catalog entries and integration status without making changes. */
 function list(root,base){
@@ -203,10 +243,15 @@ function main(args,root=process.cwd()){
  if(command==='verify'&&rest.length===4){
   const [file,base,id,commit]=rest;return {candidate:verifyCandidate(root,JSON.parse(fs.readFileSync(file)),base,id,commit)};
  }
- throw Error('Użycie: list | plan BASE ID SHA | prepare BASE ID SHA PLAN.json | seal PLAN.json BUNDLE | verify PLAN.json BASE ID SHA');
+ if(command==='publish'&&rest.length===5){
+  if(!authorized(process.env))throw Error('Publikacja wymaga jawnego zatwierdzenia przez właściciela w GitHub Actions.');
+  const [file,base,id,commit,branch]=rest,candidate=verifyCandidate(root,JSON.parse(fs.readFileSync(file)),base,id,commit);
+  return pushCandidate(root,base,candidate,branch);
+ }
+ throw Error('Użycie: list | plan BASE ID SHA | prepare BASE ID SHA PLAN.json | seal PLAN.json BUNDLE | verify PLAN.json BASE ID SHA | publish PLAN.json BASE ID SHA BRANCH (tylko zatwierdzony CI)');
 }
 if(require.main===module){
  try{console.log(JSON.stringify(main(process.argv.slice(2)),null,2));}
  catch(e){console.error(e.message);process.exitCode=1;}
 }
-module.exports={git,line,exactSha,blob,ancestor,nextVersion,history,classify,changes,sourceDelta,sourceBase,inspect,clean,applySource,writeJson,prepare,verifyRelease,seal,verifyCandidate,list,main,GENERATED};
+module.exports={git,line,exactSha,blob,ancestor,nextVersion,history,classify,changes,sourceDelta,sourceBase,inspect,clean,applySource,writeJson,prepare,verifyRelease,seal,verifyCandidate,verifySourceTree,authorized,remoteHead,pushCandidate,list,main,GENERATED};
