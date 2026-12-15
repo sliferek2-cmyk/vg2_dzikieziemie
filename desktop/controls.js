@@ -27,7 +27,7 @@ function desktopControls(){
   if(document.pointerLockElement!==canvas)return;
   view.yaw+=e.movementX*.0026*Field.x();
   view.firstPitch=G.clamp(view.firstPitch-e.movementY*.0026*Field.y(),-1.15,1.15);
-  heading=Math.PI-view.yaw;view.dirty=true;
+  heading=Math.PI-view.yaw;
  },true);
  document.addEventListener('pointerlockchange',()=>{
   drag=null;

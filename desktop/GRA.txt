@@ -61,3 +61,7 @@ B otwiera budowanie. Wybierz element i wskaż teren. Zielony model pozwala
 budować, czerwony oznacza blokadę. R obraca ściany, mur, drzwi i płot.
 LPM stawia element, 0 anuluje wybór. W lesie wypatruj zajęcy, na pustyni
 jaszczurek, a w dżungli motyli. Te zwierzęta i dzikie rośliny są dekoracją.
+
+0.11.3 • Płynność
+Jeśli obraz się zacina, wybierz Głusza · Lekka w menu głównym i ponownie
+wejdź do gry. Tryb CPU jest przeznaczony dla urządzeń bez WebGL 2.

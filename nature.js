@@ -117,17 +117,27 @@ const Nature=(()=>{
   }
  }
  /** Generate visual detail in the shared dynamic pass for all three renderers. */
- function draw(m,s,a,p){
+ function draw(m,s,a,p,cam=null,cachedPlants=false){
   const old=m.material;
   m.material=8;
   for(const patch of patches(G,s,a)){
    const {x,z,biome,seed}=patch;
-   if(patch.flower)flora(m,x-.27,z+.27,biome,seed);
+   if(cam&&!nativeVisible({center:[x+.35,height(x,z)+.45,z],radius:1.35},cam))continue;
+   if(!cachedPlants&&patch.flower)flora(m,x-.27,z+.27,biome,seed);
    if(patch.animal)animal(m,x,z,biome,s.time+seed*10);
   }
   m.material=old;
   if(p)ghost(m,p);
  }
- return {plan,clear,patches,motion,draw};
+ /** Reuse one plant buffer until the nearby patch selection changes. */
+ function plants(s,a,previous){
+  const list=patches(G,s,{x:Math.round(a.x),y:Math.round(a.y)}).filter(p=>p.flower);
+  const key=list.map(p=>p.x+','+p.z).join('|');
+  if(previous?.key===key)return previous;
+  const m=new NativeMesh();m.material=8;
+  for(const p of list)flora(m,p.x-.27,p.z+.27,p.biome,p.seed);
+  return {...compileNative(m),key};
+ }
+ return {plan,clear,patches,motion,draw,plants};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Nature;

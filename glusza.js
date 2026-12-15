@@ -38,7 +38,7 @@ function forest(scene,trees){
 function line(x,y,u,v,width,color){
     ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke();
   }
-  for(let i=0;i<190;i++){
+  for(let i=0;i<(lowPower?80:150);i++){
     const y=32+random()*755, side=random()<.5?1:-1;
     const length=side*(8+Math.pow(y/820,.72)*215)*(.28+random()*.72);
     const drop=Math.abs(length)*(.15+random()*.5);
@@ -50,7 +50,7 @@ function line(x,y,u,v,width,color){
       const dx=side*(4+random()*29)*taper,dy=(random()*61-34)*taper;
       const color='rgb('+shade+','+(shade+22)+','+(shade*.73)+')';
       line(x,v,x+dx,v+dy,2,color);
-      for(let k=0;k<11;k++){
+      for(let k=0;k<(lowPower?4:8);k++){
         const f=random();
         line(x+dx*f,v+dy*f,x+dx*f+side*(4+random()*11),v+dy*f+random()*24-14,2.3,color);
       }
@@ -255,6 +255,50 @@ function convert(source,materials){
  }
  return group;
 }
+/** Keep GPU buffers for animated meshes. Only upload the vertices used by this frame. */
+function streamActors(view,source){
+ const streams=view.streams??=new Map(),counts=new Map();
+ for(const tag of source.tags){
+  const id=view.materials[tag]?tag:0;
+  counts.set(id,(counts.get(id)||0)+3);
+ }
+ for(const [id,mesh] of streams)mesh.visible=counts.has(id);
+ for(const [id,count] of counts){
+  let mesh=streams.get(id);
+  if(!mesh||mesh.geometry.attributes.position.count<count){
+   const capacity=2**Math.ceil(Math.log2(count)),geo=new T.BufferGeometry();
+   for(const name of ['position','normal','color','uv']){
+    const size=name==='uv'?2:3;
+    geo.setAttribute(name,new T.Float32BufferAttribute(capacity*size,size));
+   }
+   if(mesh){mesh.geometry.dispose();mesh.geometry=geo;}
+   else{
+    mesh=new T.Mesh(geo,view.materials[id]);mesh.frustumCulled=false;
+    mesh.castShadow=id!==8&&id!==12;mesh.receiveShadow=true;
+    streams.set(id,mesh);view.scene.add(mesh);
+   }
+  }
+  mesh.geometry.setDrawRange(0,count);mesh.written=0;
+ }
+ const v=source.a;
+ for(let i=0;i<source.tags.length;i++){
+  const tag=source.tags[i],id=view.materials[tag]?tag:0,mesh=streams.get(id);
+  const {position,normal,color,uv}=mesh.geometry.attributes,base=i*27;
+  for(let j=base;j<base+27;j+=9){
+   const k=mesh.written++,x=v[j],y=v[j+1],z=v[j+2];
+   position.setXYZ(k,x,y,z);normal.setXYZ(k,v[j+3],v[j+4],v[j+5]);
+   const factor=id===4?6:id===5?3:1;
+   color.setXYZ(k,v[j+6]**1.9*factor,v[j+7]**1.9*factor,v[j+8]**1.9*factor);
+   if(id===5)uv.setXY(k,x*.9+z*.37,y*.95+z*.51);
+   else uv.setXY(k,Math.abs(v[base+3])>.65?z:x,Math.abs(v[base+4])>.65?z:y);
+  }
+ }
+ for(const [id,count] of counts){
+  for(const attr of Object.values(streams.get(id).geometry.attributes)){
+   attr.clearUpdateRanges();attr.addUpdateRange(0,count*attr.itemSize);attr.needsUpdate=true;
+  }
+ }
+}
 /** Remove replaced geometry without destroying shared materials. */
 function removeGroup(scene,group){
  if(!group)return;
@@ -313,6 +357,10 @@ class Wilderness{
   }
   forest(scene,this.horizon);
   this.grove=new TreeModels.Grove(T,scene,this.lite);
+  this.cache=new NativeChunks(4,true);
+  this.regions=new Map();
+  this.lastShadow=-Infinity;
+  r.shadowMap.autoUpdate=false;
  }
  /** Shared camera basis. */
  camera(a){return nativeCamera.call(this,a);}
@@ -321,19 +369,32 @@ class Wilderness{
  /** Pick from the actual camera. */
  pick(...args){return View3D.prototype.pick.apply(this,args);}
  /** Rebuild only when visible resource stages or structures change. */
- sync(s){
-  const cells=Object.entries(s.cells),key=cells.map(([k,c])=>k+cellVisualKey(c)).join('|');
+ sync(s,a){
+  const chunks=this.cache.refresh(s,a),active=new Set(chunks);
+  for(const [chunk,group] of this.regions){
+   if(active.has(chunk))continue;
+   removeGroup(this.scene,group);this.regions.delete(chunk);
+  }
+  for(const chunk of chunks){
+   if(this.regions.has(chunk))continue;
+   const group=convert(chunk,this.materials);
+   this.regions.set(chunk,group);this.scene.add(group);
+  }
+  const plants=Nature.plants(s,a,this.plantBuffer);
+  if(this.plantBuffer!==plants){
+   removeGroup(this.scene,this.plantGroup);
+   this.plantBuffer=plants;this.scene.add(this.plantGroup=convert(plants,this.materials));
+  }
+  const shadows=[];
+  for(const [k,c] of Object.entries(s.cells)){
+   if(c.structure||c.node?.amount||c.site?.type==='cave'){
+    const [x,z]=k.split(',').map(Number);
+    shadows.push([x,z,c.structure ? .64 : c.node?.type==='tree' ? .72 : .48]);
+   }
+  }
+  const key=shadows.join('|');
   if(key===this.signature)return;
   this.signature=key;
-  const m=new NativeMesh(),shadows=[];
-  // Ground contact remains visible under overcast light and without shadow mapping.
-  for(const [k,c] of cells){
-   const [x,z]=k.split(',').map(Number);
-   m.material=0;
-   if(c.structure||c.node?.amount||c.site?.type==='cave')shadows.push([x,z,c.structure ? .64 : c.node?.type==='tree' ? .72 : .48]);
-   const radius=c.node?.type==='tree'?TreeModels.dimensions(TreeModels.assetFor(x,z),G.treeLength(x,z)).rootRadius:null;
-   nativeCell(m,x,z,c,radius);
-  }
   if(!this.shadeMat){
    const pad=document.createElement('canvas');pad.width=pad.height=96;
    const ctx=pad.getContext('2d'),fade=ctx.createRadialGradient(48,48,0,48,48,48);
@@ -354,20 +415,22 @@ class Wilderness{
   geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   this.scene.add(this.shades=new T.Mesh(geo,this.shadeMat));
-  removeGroup(this.scene,this.staticMesh);
-  this.scene.add(this.staticMesh=convert(m,this.materials));
+
  }
  /** Render weather, moving characters and the separate near-camera hand pass. */
  draw(s,id,tool,heading,t,target){
   const start=performance.now(),a=s.players[id],r=this.renderer,w=this.canvas.clientWidth,h=this.canvas.clientHeight;
   if(!a||!w||!h)return;
-  const scale=this.lite?Math.min(1,720/w):1;
+  const scale=this.lite?Math.min(1,720/w):Math.min(1,Math.sqrt(2560*1440/(w*h)));
   if(this.canvas.width!==Math.floor(w*scale)||this.canvas.height!==Math.floor(h*scale))r.setSize(w*scale,h*scale,false);
   const cam=this.camera(a),lens=this.lens;
   lens.aspect=w/h;lens.fov=360/Math.PI*Math.atan(1/cam.lens[1]);lens.updateProjectionMatrix();
   lens.position.set(...cam.eye);lens.lookAt(...V.add(cam.eye,cam.forward));
-  if(this.dirty||s.treeRevision!==this.rev||t-this.lastScene>.6){this.sync(s);this.dirty=false;this.rev=s.treeRevision;this.lastScene=t;}
-  this.grove.update(s);
+  if(this.dirty||s.treeRevision!==this.rev||t-this.lastScene>.6){this.sync(s,a);this.dirty=false;this.rev=s.treeRevision;this.lastScene=t;}
+  this.grove.update(s,a);
+  if(!this.lite&&(t-this.lastShadow>=.08||this.grove.moving)){
+   r.shadowMap.needsUpdate=true;this.lastShadow=t;
+  }
   const light=nativeLight(s),day=.42+.58*light.day;
   this.dome.position.copy(lens.position);this.dome.material.color.setScalar(day*(light.wet?.47:.95));
   this.scene.fog.color.setRGB(...light.sky.map(c=>c*.66));this.scene.fog.density=light.wet?.082:.052;
@@ -379,8 +442,7 @@ class Wilderness{
    const {x,y}=s.expedition.gate;this.gateLight.position.set(x,height(x,y)+.75,y+.22);
    this.gateLight.intensity=1.2+.22*Math.sin(t*3);
   }else this.gateLight.intensity=0;
-  removeGroup(this.scene,this.moving);
-  this.scene.add(this.moving=convert(nativeActors(s,id,tool,heading,t,target,cam,this.cameraMode,true),this.materials));
+  streamActors(this,nativeActors(s,id,tool,heading,t,target,cam,this.cameraMode,true));
   r.clear();r.render(this.scene,lens);
   this.visibleTriangles=r.info.render.triangles;
   if(this.cameraMode==='first'){

@@ -242,3 +242,6 @@ Zakres 0.11.0 zachowuje autorytatywną symulację 0.10.6, modele drzew CC0 i rę
 ## Podgląd budowy i przyroda · 0.11.2
 
 Wybrany element jest rysowany tą samą funkcją co gotowa konstrukcja. Walidacja zasięgu, kosztu, terenu i przeszkód jest wykonywana przy wskazywaniu, a następnie ponownie przy faktycznym poleceniu. Podgląd jest prywatny dla gracza. Serwer zachowuje kontrolę nad budową. Przyroda w promieniu siedmiu pól korzysta z czasu świata, biomów i wolnych pól. Nie zmienia kolizji, zbiorów, gospodarki ani formatu zapisów.
+
+## Płynność 0.11.3
+Warstwa wizualna przechowuje stałe elementy świata w oddzielnych fragmentach mapy. Odległe obiekty używają uproszczonej geometrii. Ścinanie zachowuje fizyczną oś i pozycję pnia. Obniżenie jakości rysowania nie skraca zasięgu widzenia symulacji ani nie zmienia sterowania i kosztów budowy.

@@ -1,6 +1,8 @@
 # Dzikie Ziemie • Głusza i zapomniane przejście
 
-## Aktualizacje z GitHuba • 0.11.2
+## Aktualizacje z GitHuba • 0.11.3
+
+**Płynność gry.** Gra przechowuje geometrię nieruchomych złóż i roślin, ponownie wykorzystuje bufory animacji i upraszcza odległe drzewa, krzewy i postacie. Głusza preferuje wydajny układ graficzny i ogranicza liczbę pikseli sceny do odpowiednika 2560 × 1440. Przy spadkach płynności wybierz w menu **Głusza · Lekka** i wejdź ponownie do świata. Ten tryb wyłącza wielopróbkowanie i cienie dynamiczne. Tryb CPU automatycznie dostosowuje skalę obrazu. HUD, zasięg działań, fizyka i zapisy pozostają niezależne od poziomu szczegółów.
 
 **Budowa i przyroda** jest dostępna w grze głównej. W menu wybierz **Sprawdź i pobierz**, a po pobraniu **Uruchom ponownie**. Do gry LAN zaktualizuj wszystkie stanowiska.
 

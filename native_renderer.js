@@ -121,20 +121,77 @@ function nativeBush(m,x,z,n){
 function nativeCell(m,x,z,c,externalTreeRadius=null){if(c.node){if(c.node.type==='tree')nativeForestryCell(m,x,z,c,externalTreeRadius);else if(c.node.type==='rock')nativeRock(m,x,z,c.node);else if(c.node.type==='bush')nativeBush(m,x,z,c.node);else resource(m,x,z,c);}if(c.structure||c.floor||c.roof||c.dug)structure(m,x,z,c);if(c.crop)crops(m,x,z,c.crop);}
 /** Identify only visual changes, quantizing plant growth to avoid per-frame mesh rebuilds. */
 function cellVisualKey(c){return JSON.stringify([c.node?.type,!!c.node?.amount,G.treeStage(c.node),['tree','rock','bush'].includes(c.node?.type)?c.node.amount:null,G.rockStage(c.node),G.rockStage(c.node)==='rubble'?c.node.fragments:null,c.node?.dir,G.treeStage(c.node)==='fallen'?c.node?.physics:null,c.node?.loot,c.structure,c.floor,c.roof,c.rot,c.dug,c.raked,c.crop?.type,Math.floor((c.crop?.progress||0)*12)]);}
-/** Cache chunks and regenerate only those whose visual state changed. */
+/** Cache sites until their type, availability or portal stage changes. */
+function siteKey(s,c){
+ if(!s.expedition||!c.site||c.site.ready>s.time)return '';
+ const type=c.site.type;
+ return type==='gate'||type==='return'?(s.expedition.stage===3?'':type+s.expedition.stage):type;
+}
+/** Reuse terrain sections independently in the software, WebGL and Three.js paths. */
 class NativeChunks{
- constructor(size=5){this.size=size;this.chunks=new Map();}
- /** Return active mesh chunks; unchanged buffers retain their identity. */
- refresh(s){const groups=new Map();for(const [k,c] of Object.entries(s.cells)){const [x,z]=k.split(',').map(Number),gx=Math.floor(x/this.size),gz=Math.floor(z/this.size),key=gx+','+gz;let g=groups.get(key);if(!g){g={x:gx*this.size+(this.size-1)/2,z:gz*this.size+(this.size-1)/2,items:[],sig:[]};groups.set(key,g);}g.items.push([x,z,c]);g.sig.push(k+cellVisualKey(c));}for(const key of this.chunks.keys())if(!groups.has(key))this.chunks.delete(key);for(const [key,g] of groups){const sig=g.sig.join('|'),old=this.chunks.get(key);if(old?.sig===sig)continue;const m=new NativeMesh();for(const [x,z,c] of g.items)nativeCell(m,x,z,c);this.chunks.set(key,{...compileNative(m),sig,center:[g.x,1.3,g.z],radius:this.size*.81+4.0});}return [...this.chunks.values()];}
+ constructor(size=5,external=false){this.size=size;this.external=external;this.chunks=new Map();}
+ /** Only allocate geometry for changed regions. Falling trees and active portals animate separately. */
+ refresh(s,observer=null){
+  const groups=new Map();
+  for(const [k,c] of Object.entries(s.cells)){
+   const [x,z]=k.split(',').map(Number),gx=Math.floor(x/this.size),gz=Math.floor(z/this.size),key=gx+','+gz;
+   let g=groups.get(key);
+   if(!g){
+    g={x:gx*this.size+(this.size-1)/2,z:gz*this.size+(this.size-1)/2,items:[],sig:[]};
+    groups.set(key,g);
+   }
+   const site=siteKey(s,c);
+   const detailed= !observer||((x-Math.round(observer.x))**2+(z-Math.round(observer.y))**2<=49);
+   const distant=!detailed&&((c.node?.type==='bush'&&c.node.amount)||(!this.external&&G.treeStage(c.node)==='standing'));
+   g.items.push([x,z,c,k,site,distant]);g.sig.push(k+cellVisualKey(c)+site+(distant?'far':''));
+
+  }
+  for(const key of this.chunks.keys())if(!groups.has(key))this.chunks.delete(key);
+  for(const [key,g] of groups){
+   const sig=g.sig.join('|'),old=this.chunks.get(key);
+   if(old?.sig===sig)continue;
+   const m=new NativeMesh();
+   for(const [x,z,c,k,site,distant] of g.items){
+    m.material=0;
+    const radius=this.external&&c.node?.type==='tree'?TreeModels.dimensions(TreeModels.assetFor(x,z),G.treeLength(x,z)).rootRadius:null;
+    if(distant){
+     const y=height(x,z),green=rgb(G.biome(x,z)==='desert'?'838047':'476b33');
+     if(c.node.type==='bush')m.blob(x,y+.21,z,.35,.25,.36,green,7,3);
+     else{
+      const h=G.treeLength(x,z);
+      m.rod([x,y,z],[x,y+h*.8,z],.085,.04,rgb('715134'),5);
+      m.blob(x,y+h*.7,z,.63,h*.3,.63,green,7,4);
+     }
+     if(c.structure||c.floor||c.roof||c.dug)structure(m,x,z,c);
+     if(c.crop)crops(m,x,z,c.crop);
+    }else nativeCell(m,x,z,c,radius);
+    if(site&&typeof renderSite==='function'){m.material=0;renderSite(m,s,k,c.site,0);}
+   }
+   this.chunks.set(key,{...compileNative(m),sig,center:[g.x,1.3,g.z],radius:this.size*.81+4.0});
+  }
+  return [...this.chunks.values()];
+ }
 }
 /** Conservative sphere/frustum test; keep partially visible chunks. */
 function nativeVisible(mesh,cam){if(!mesh.center)return true;const d=V.sub(mesh.center,cam.eye),f=V.dot(d,cam.forward),r=mesh.radius;if(f < -r||f>85+r)return false;const hor=Math.abs(V.dot(d,cam.right)),vert=Math.abs(V.dot(d,cam.up));return hor*cam.lens[0] <= f+r*Math.hypot(1,cam.lens[0])&&vert*cam.lens[1] <= f+r*Math.hypot(1,cam.lens[1]);}
 /** More rounded, articulated human proportions and separate leather and cloth surfaces. */
-function nativeHuman(m,a,angle,time,tool,player=false){
+function nativeHuman(m,a,angle,time,tool,player=false,cam=null){
  const look=G.appearance(a.look),bend=a.bend||0,air=Math.min(1,(a.lift||0)*4);
  const x=a.x,z=a.y,y=height(x,z)+(a.lift||0)-.225*bend,moving=a.path?.length>0,step=moving?Math.sin(time*10)*.13:0,coat=a.look?rgb(G.LOOK.coat[look.coat]):player?rgb('746048'):a.name==='Mira'?rgb('93684a'):rgb('64774d'),skin=a.look?rgb(G.LOOK.skin[look.skin]):rgb('be9576'),pants=rgb('4e493d'),leather=rgb('453326'),hair=a.look?rgb(G.LOOK.hair[look.hair]):rgb('3e2d24'),metal=rgb('a69d87');
  const p=(xx,yy,zz)=>[x+xx*Math.cos(angle)+zz*Math.sin(angle),y+yy,z-xx*Math.sin(angle)+zz*Math.cos(angle)];
- const rod=(a,b,r1,r2,c,n=10)=>m.rod(p(...a),p(...b),r1,r2,c,n),blob=(a,rx,ry,rz,c,n=14,r=8,seed=5)=>m.blob(...p(...a),rx,ry,rz,c,n,r,seed),box=(a,w,h,d,c)=>m.box(...p(...a),w,h,d,c,angle);
+ const distance=cam?Math.hypot(x-cam.eye[0],z-cam.eye[2]):0;
+ if(distance>5&&!player){
+  m.rod(p(0,.39,0),p(0,.71,0),.115,.15,coat,6);
+  m.blob(...p(0,.838,0),.084,.111,.084,skin,6,3);
+  m.blob(...p(0,.901,-.015),.095,.06,.09,hair,6,3);
+  for(const side of [-1,1]){
+   m.rod(p(side*.07,.43,0),p(side*.08,.03,step*side),.068,.046,pants,5);
+   m.rod(p(side*.14,.66,0),p(side*.17,.38,-step*side),.052,.035,coat,5);
+  }
+  return;
+ }
+ const medium=distance>1.8;
+ const rod=(a,b,r1,r2,c,n=10)=>m.rod(p(...a),p(...b),r1,r2,c,medium?6:n),blob=(a,rx,ry,rz,c,n=14,r=8,seed=5)=>m.blob(...p(...a),rx,ry,rz,c,medium?7:n,medium?4:r,seed),box=(a,w,h,d,c)=>m.box(...p(...a),w,h,d,c,angle);
  m.material=6;
  // Shins, articulated knees, broad thighs, boots with sole and wrap detail.
  for(const i of [-1,1]){
@@ -194,7 +251,10 @@ function nativeViewModel(cam,a,tool,time,s){const local=new NativeMesh(),world=n
  if(held){const temp=new NativeMesh();nativeTool(temp,0,0,0,held);const a0=(['shovel','hoe','rake'].includes(held)?Math.PI-.25:-.22)+phase*.85,c=Math.cos(a0),q=Math.sin(a0);appendBasis(local,temp,hand,[c,q,0],[-q,c,0],[0,0,1]);}else{local.material=6;local.rod([-.46,-.46,.25],[-.23,-.27+bob,.55],.066,.042,coat,12);local.material=9;local.blob(-.23,-.25+bob,.58,.047,.061,.041,skin,12,8,8);}
  appendBasis(world,local,cam.eye,cam.right,cam.up,cam.forward);return world;}
 /** Build mutable actors and animals; gameplay is not modified. */
-function nativeActors(s,id,tool,heading,time,target,cam=null,cameraMode="third",externalTrees=false){const oldHuman=human,oldMesh=Mesh;human=nativeHuman;Mesh=NativeMesh;try{const m=animated(s,id,tool,heading,time,target,cameraMode==="first");for(const [k,c] of Object.entries(s.cells)){if(c.site&&s.expedition)renderSite(m,s,k,c.site,time);if(!externalTrees&&G.treeStage(c.node)==='falling'){const [x,z]=k.split(',').map(Number);nativeFallingTree(m,x,z,c.node);}if(G.rockStage(c.node)==='breaking')nativeRockDebris(m,c.node);}if(typeof Nature!=='undefined')Nature.draw(m,s,s.players[id],target?.plan);return m;}finally{human=oldHuman;Mesh=oldMesh;}}
+function nativeActors(s,id,tool,heading,time,target,cam=null,cameraMode="third",externalTrees=false){const oldHuman=human,oldMesh=Mesh;human=(m,a,angle,t,held,player)=>{
+ if(cam&&!player&&!nativeVisible({center:[a.x,height(a.x,a.y)+.5,a.y],radius:1.25},cam))return;
+ nativeHuman(m,a,angle,t,held,player,cam);
+};Mesh=NativeMesh;try{const m=animated(s,id,tool,heading,time,target,cameraMode==="first");for(const [k,c] of Object.entries(s.cells)){if(c.site&&s.expedition?.stage===3&&(c.site.type==='gate'||c.site.type==='return'))renderSite(m,s,k,c.site,time);if(!externalTrees&&G.treeStage(c.node)==='falling'){const [x,z]=k.split(',').map(Number);nativeFallingTree(m,x,z,c.node);}if(G.rockStage(c.node)==='breaking')nativeRockDebris(m,c.node);}if(typeof Nature!=='undefined')Nature.draw(m,s,s.players[id],target?.plan,cam,externalTrees);return m;}finally{human=oldHuman;Mesh=oldMesh;}}
 /** Build an efficient immutable typed-array representation. */
 function compileNative(mesh){return{a:new Float32Array(mesh.a),tags:new Uint8Array(mesh.tags)};}
 /** Light changes continuously with the authoritative game clock. */
@@ -230,7 +290,7 @@ class NativeCPU{
  /** Reuse accurate ray-based grid picking. */
  pick(px,py,s,ground=false){return View3D.prototype.pick.call(this,px,py,s,ground);}
  /** Render a frame into a real depth buffer, with material and shadow sampling. */
- draw(s,id,tool,heading,t,target){const start=performance.now(),a=s.players[id];if(!a)return;const w=Math.max(1,Math.min(850,Math.round(this.canvas.clientWidth*this.scale))),h=Math.max(1,Math.round(w*this.canvas.clientHeight/this.canvas.clientWidth));if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;this.zbuffer=new Float32Array(w*h);this.lastDraw=-999;}if(t-this.lastDraw<.10&&!this.dirty&&this.treeRevision===s.treeRevision)return;this.lastDraw=t;this.camera(a);let rebuild=!this.model||t-this.lastScene>1.3||this.dirty||this.treeRevision!==s.treeRevision;if(rebuild){this.treeRevision=s.treeRevision;this.model=this.cache.refresh(s);this.lastScene=t;this.dirty=false;}this.actors=compileNative(nativeActors(s,id,tool,heading,t,target,this.cam,this.cameraMode));const light=nativeLight(s);if(rebuild||t-this.lastShadow>1.1){this.shadowMap.build([this.terrain,...this.model,this.actors],light.dir);this.lastShadow=t;}nativeSky(this.ctx,w,h,light);const img=this.ctx.getImageData(0,0,w,h),pixels=img.data,zbuf=this.zbuffer;zbuf.fill(0);this.visibleTriangles=0;const cam=this.cam,lx=w*.5*cam.lens[0],ly=h*.5*cam.lens[1];const shadow=this.shadowMap;
+ draw(s,id,tool,heading,t,target){const start=performance.now(),a=s.players[id];if(!a)return;const w=Math.max(1,Math.min(850,Math.round(this.canvas.clientWidth*this.scale))),h=Math.max(1,Math.round(w*this.canvas.clientHeight/this.canvas.clientWidth));if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;this.zbuffer=new Float32Array(w*h);this.lastDraw=-999;}if(t-this.lastDraw<.045&&!this.dirty&&this.treeRevision===s.treeRevision)return;this.lastDraw=t;this.camera(a);let rebuild=!this.model||t-this.lastScene>1.3||this.dirty||this.treeRevision!==s.treeRevision;if(rebuild){this.treeRevision=s.treeRevision;this.model=this.cache.refresh(s,a);this.lastScene=t;this.dirty=false;}this.actors=compileNative(nativeActors(s,id,tool,heading,t,target,this.cam,this.cameraMode));const light=nativeLight(s);if(this.lastShadow<0||t-this.lastShadow>1.1){this.shadowMap.build([this.terrain,...this.model,this.actors],light.dir);this.lastShadow=t;}nativeSky(this.ctx,w,h,light);const img=this.ctx.getImageData(0,0,w,h),pixels=img.data,zbuf=this.zbuffer;zbuf.fill(0);this.visibleTriangles=0;const cam=this.cam,lx=w*.5*cam.lens[0],ly=h*.5*cam.lens[1];const shadow=this.shadowMap;
   /** Transform a vertex and its Lambert term into camera coordinates. */
   const eye=(arr,i)=>{const x=arr[i],y=arr[i+1],z=arr[i+2],dx=x-cam.eye[0],dy=y-cam.eye[1],dz=z-cam.eye[2],f=arr[i+3]*light.dir[0]+arr[i+4]*light.dir[1]+arr[i+5]*light.dir[2];return[dx*cam.right[0]+dy*cam.right[1]+dz*cam.right[2],dx*cam.up[0]+dy*cam.up[1]+dz*cam.up[2],dx*cam.forward[0]+dy*cam.forward[1]+dz*cam.forward[2],x,y,z,Math.max(0,f)];};
   /** Perspective divide while storing reciprocal depth and attributes divided by depth. */
@@ -240,6 +300,8 @@ class NativeCPU{
   /** Transform and clip all geometry. The z-buffer makes draw order irrelevant. */
   const collect=mesh=>{const ar=mesh.a;for(let i=0,j=0;i<ar.length;i+=27,j++){const p=eye(ar,i),q=eye(ar,i+9),r=eye(ar,i+18);if((p[2]<.07&&q[2]<.07&&r[2]<.07)||(p[2]>85&&q[2]>85&&r[2]>85))continue;if((p[0]*cam.lens[0]<-p[2]&&q[0]*cam.lens[0]<-q[2]&&r[0]*cam.lens[0]<-r[2])||(p[0]*cam.lens[0]>p[2]&&q[0]*cam.lens[0]>q[2]&&r[0]*cam.lens[0]>r[2]))continue;const pts=(p[2]<.07||q[2]<.07||r[2]<.07?nearClip([p,q,r]):[p,q,r]).map(screen);for(let k=1;k+1<pts.length;k++)raster(pts[0],pts[k],pts[k+1],mesh.tags[j],ar[i+6],ar[i+7],ar[i+8]);}};
   collect(this.terrain);for(const chunk of this.model)if(nativeVisible(chunk,cam))collect(chunk);collect(this.actors);if(this.cameraMode==="first"){zbuf.fill(0);collect(compileNative(nativeViewModel(cam,a,tool,t,s)));}this.ctx.putImageData(img,0,0);this.lastRenderMs=performance.now()-start;
+  if(this.lastRenderMs>75&&w>480)this.scale=Math.max(480/this.canvas.clientWidth,this.scale-.06);
+  else if(this.lastRenderMs<32&&this.scale<.70)this.scale=Math.min(.70,this.scale+.02);
  }
 }
 
@@ -284,10 +346,10 @@ class NativeGPU{
  /** Bind position, normal, color and material, and issue one triangle draw. */
  drawMesh(mesh,buf){const gl=this.gl;gl.bindBuffer(gl.ARRAY_BUFFER,buf);for(let i=0;i<4;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===3?1:3,gl.FLOAT,false,40,i*12);}gl.drawArrays(gl.TRIANGLES,0,mesh.a.length/9);this.visibleTriangles+=mesh.a.length/27;}
  /** Update authoritative geometry and render an accelerated frame. */
- draw(s,id,tool,heading,t,target){const gl=this.gl,a=s.players[id];if(!a)return;const start=performance.now(),w=Math.max(1,Math.round(this.canvas.clientWidth*Math.min(devicePixelRatio||1,1.5))),h=Math.max(1,Math.round(this.canvas.clientHeight*Math.min(devicePixelRatio||1,1.5)));if(w!==this.canvas.width||h!==this.canvas.height){this.canvas.width=w;this.canvas.height=h;}this.camera(a);const rebuild=!this.model||t-this.lastScene>.7||this.dirty||this.treeRevision!==s.treeRevision;if(rebuild){this.treeRevision=s.treeRevision;this.model=this.cache.refresh(s);this.syncBuffers();this.lastScene=t;this.dirty=false;}this.actors=compileNative(nativeActors(s,id,tool,heading,t,target,this.cam,this.cameraMode));gl.bindBuffer(gl.ARRAY_BUFFER,this.actorBuffer);gl.bufferData(gl.ARRAY_BUFFER,gpuVertices(this.actors),gl.DYNAMIC_DRAW);const light=nativeLight(s);if(rebuild||t-this.lastShadow>.8){this.shadowMap.build([this.terrain,...this.model,this.actors],light.dir);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.shadows);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,256,gl.RED,gl.FLOAT,this.shadowMap.map);this.lastShadow=t;}gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);gl.useProgram(this.sky);gl.uniform1f(this.skyU.day,light.day);gl.uniform1f(this.skyU.wet,light.wet?1:0);gl.uniform1f(this.skyU.aspect,w/h);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);gl.useProgram(this.p);for(const k of ['eye','right','up','forward'])gl.uniform3fv(this.u[k],this.cam[k]);gl.uniform2fv(this.u.lens,this.cam.lens);gl.uniform3fv(this.u.sunDir,light.dir);gl.uniform3fv(this.u.shadowDir,this.shadowMap.dir);gl.uniform3fv(this.u.fog,light.sky);for(const k of ['ambient','sun','day'])gl.uniform1f(this.u[k],light[k]);gl.uniform1f(this.u.time,t);this.visibleTriangles=0;this.drawMesh(this.terrain,this.buffers.get(this.terrain));for(const chunk of this.model)if(nativeVisible(chunk,this.cam))this.drawMesh(chunk,this.buffers.get(chunk));this.drawMesh(this.actors,this.actorBuffer);if(this.cameraMode==="first"){gl.clear(gl.DEPTH_BUFFER_BIT);const vm=compileNative(nativeViewModel(this.cam,a,tool,t,s));gl.bindBuffer(gl.ARRAY_BUFFER,this.actorBuffer);gl.bufferData(gl.ARRAY_BUFFER,gpuVertices(vm),gl.DYNAMIC_DRAW);this.drawMesh(vm,this.actorBuffer);}this.lastRenderMs=performance.now()-start;}
+ draw(s,id,tool,heading,t,target){const gl=this.gl,a=s.players[id];if(!a)return;const start=performance.now(),w=Math.max(1,Math.round(this.canvas.clientWidth*Math.min(devicePixelRatio||1,1.5))),h=Math.max(1,Math.round(this.canvas.clientHeight*Math.min(devicePixelRatio||1,1.5)));if(w!==this.canvas.width||h!==this.canvas.height){this.canvas.width=w;this.canvas.height=h;}this.camera(a);const rebuild=!this.model||t-this.lastScene>.7||this.dirty||this.treeRevision!==s.treeRevision;if(rebuild){this.treeRevision=s.treeRevision;this.model=this.cache.refresh(s,a);this.syncBuffers();this.lastScene=t;this.dirty=false;}this.actors=compileNative(nativeActors(s,id,tool,heading,t,target,this.cam,this.cameraMode));gl.bindBuffer(gl.ARRAY_BUFFER,this.actorBuffer);gl.bufferData(gl.ARRAY_BUFFER,gpuVertices(this.actors),gl.DYNAMIC_DRAW);const light=nativeLight(s);if(this.lastShadow<0||t-this.lastShadow>.8){this.shadowMap.build([this.terrain,...this.model,this.actors],light.dir);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.shadows);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,256,gl.RED,gl.FLOAT,this.shadowMap.map);this.lastShadow=t;}gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);gl.useProgram(this.sky);gl.uniform1f(this.skyU.day,light.day);gl.uniform1f(this.skyU.wet,light.wet?1:0);gl.uniform1f(this.skyU.aspect,w/h);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);gl.useProgram(this.p);for(const k of ['eye','right','up','forward'])gl.uniform3fv(this.u[k],this.cam[k]);gl.uniform2fv(this.u.lens,this.cam.lens);gl.uniform3fv(this.u.sunDir,light.dir);gl.uniform3fv(this.u.shadowDir,this.shadowMap.dir);gl.uniform3fv(this.u.fog,light.sky);for(const k of ['ambient','sun','day'])gl.uniform1f(this.u[k],light[k]);gl.uniform1f(this.u.time,t);this.visibleTriangles=0;this.drawMesh(this.terrain,this.buffers.get(this.terrain));for(const chunk of this.model)if(nativeVisible(chunk,this.cam))this.drawMesh(chunk,this.buffers.get(chunk));this.drawMesh(this.actors,this.actorBuffer);if(this.cameraMode==="first"){gl.clear(gl.DEPTH_BUFFER_BIT);const vm=compileNative(nativeViewModel(this.cam,a,tool,t,s));gl.bindBuffer(gl.ARRAY_BUFFER,this.actorBuffer);gl.bufferData(gl.ARRAY_BUFFER,gpuVertices(vm),gl.DYNAMIC_DRAW);this.drawMesh(vm,this.actorBuffer);}this.lastRenderMs=performance.now()-start;}
 }
 /** Prefer direct WebGL 2; CPU mode is explicit and uses the same native art, not the old renderer. */
-async function initializeRenderer(canvas){if(!new URLSearchParams(location.search).has('cpu')){try{const gl=canvas.getContext('webgl2',{alpha:false,antialias:true});if(gl){
+async function initializeRenderer(canvas){if(!new URLSearchParams(location.search).has('cpu')){try{const gl=canvas.getContext('webgl2',{alpha:false,antialias:!new URLSearchParams(location.search).has('lite'),powerPreference:'high-performance'});if(gl){
  if(typeof Glusza!=='undefined'&&!new URLSearchParams(location.search).has('native'))return {canvas,view:new Glusza(canvas,gl)};
  return{canvas,view:new NativeGPU(canvas,gl)};
 }}catch(e){console.warn('Native WebGL 2 unavailable:',e);const replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);canvas=replacement;}}return{canvas,view:new NativeCPU(canvas)};}
