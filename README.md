@@ -1,6 +1,16 @@
 # Dzikie Ziemie • Głusza i zapomniane przejście
 
-## Gra na Windows 10/11 x64
+## Pobieranie na Windows 10/11 x64
+
+[Pobierz Dzikie-Ziemie-Start.zip](https://raw.githubusercontent.com/sliferek2-cmyk/vg2_dzikieziemie/codex/pobieranie-windows/desktop/Dzikie-Ziemie-Start.zip)
+
+1. Rozpakuj cały ZIP do folderu z prawem zapisu.
+2. Uruchom **Start.bat**. Przy pierwszym uruchomieniu potrzebny jest internet. Skrypt pobierze z GitHuba oficjalny Electron 45.7.0 (około 152 MB), sprawdzi SHA-256 i rozpakuje środowisko obok gry. Używa narzędzi curl.exe, PowerShell oraz tar.exe z aktualnego Windows.
+3. Kolejne uruchomienia działają offline przez **DzikieZiemie.exe**. Po pierwszym udanym uruchomieniu można usunąć ZIP z Electron.
+
+Archiwum startowe powstaje przez `python desktop/starter.py`. Po zmianach kodu gry najpierw uruchom `node build.js`, a na końcu `python desktop/starter_test.py`.
+
+## Pełna paczka offline na Windows 10/11 x64
 
 Rozpakuj całą paczkę aplikacji i uruchom **DzikieZiemie.exe**. Pozostaw przy nim katalogi resources, locales i dołączone biblioteki DLL. Wersja przenośna działa bez instalowania przeglądarki, Pythona i Node.js. Jest to niepodpisana kompilacja demonstracyjna. Electron 45.7.0 zawiera Chromium i uruchamia lokalny kod Three.js we własnym oknie gry.
 
