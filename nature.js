@@ -34,7 +34,7 @@ const Nature=(()=>{
   for(let z=cz-7;z<=cz+7;z++)for(let x=cx-7;x<=cx+7;x++){
    if((x-a.x)**2+(z-a.y)**2>49||!clear(g,s,x,z))continue;
    const seed=g.hash(x,z,173+(s.seed||0)),biome=g.biome(x,z);
-   const flower=seed<.32;
+   const flower=seed<.32&&!(biome==='forest'&&g.climateProfile(s).snow>.05);
    const animal=(g.hash(x,z,87+(s.seed||0))<.045||!s.seed&&x===15&&z===10)&&clear(g,s,x+1,z)&&g.biome(x+1,z)===biome;
    if(flower||animal)out.push({x,z,seed,biome,flower,animal});
   }

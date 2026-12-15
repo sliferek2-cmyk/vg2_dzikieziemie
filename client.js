@@ -71,7 +71,7 @@ async function joinOnline(){try{const d=await api('/api/join',{name:$('name').va
 /** Poll server state; don't advance a duplicate client simulation. */
 async function poll(){if(!joined||!online||requestBusy||processingBusy)return;requestBusy=true;try{const snapshot=await api('/api/state');if(!processingBusy)state=snapshot;}catch(e){notice(e.message,true);}finally{requestBusy=false;}}
 /** Dispatch an action to the same authority in local and multiplayer modes. */
-async function send(cmd){if(!me())return;try{if(online){await api('/api/action',cmd);if(['act','move','make','craftNearby','transfer','process-resource','wood-process','production-take','production-add','production-cancel','production-pause','harvest-meat','specialize','drink','eat-item','sell-crafted','discard-spoiled'].includes(cmd.type))state=await api('/api/state');}else {const err=G.command(state,playerId,cmd);if(err)throw Error(err);if(cmd.type!=='move')view.dirty=true;}if(cmd.type==='act'&&cmd.mode==='build'){
+async function send(cmd){if(!me())return;try{if(online){await api('/api/action',cmd);if(['fire','act','move','make','craftNearby','transfer','process-resource','wood-process','production-take','production-add','production-cancel','production-pause','harvest-meat','specialize','drink','eat-item','sell-crafted','discard-spoiled'].includes(cmd.type))state=await api('/api/state');}else {const err=G.command(state,playerId,cmd);if(err)throw Error(err);if(cmd.type!=='move')view.dirty=true;}if(cmd.type==='act'&&cmd.mode==='build'){
   const station=G.Processing.stationAt(G,state,cmd.x,cmd.y);
   if(station&&cmd.item===G.cell(state,cmd.x,cmd.y).structure){
    preferredStation={x:cmd.x,y:cmd.y};
@@ -163,14 +163,14 @@ function renderHotbar(a){
 function refresh(full=false){if(!me())return;refreshProcessing();refreshStationAction();
  const isAdmin=!online&&G.admin(state,me());$('localModeBtn').hidden=online;$('localModeBtn').textContent='Postać i zapisy';$('adminBtn').hidden=online;$('adminBtn').textContent=isAdmin?'Admin • aktywny':'Admin';$('adminSupply').hidden=!isAdmin;
 const poseText=me().onRock?(me().crouching?'Kucasz na głazie':'Na głazie'):me().lift>0?'W powietrzu':me().crouching?'Kucasz · Q, aby wstać':'';
-const s=state,a=me(),x=G.clamp(Math.round(a.x),0,G.W-1),y=G.clamp(Math.round(a.y),0,G.H-1),b=G.BIOMES[G.biome(x,y)],w=G.WEATHER[s.weather];
+const s=state,a=me(),x=G.clamp(Math.round(a.x),0,G.W-1),y=G.clamp(Math.round(a.y),0,G.H-1),b=G.BIOMES[G.biome(x,y)],w=G.environment(s,x,y);
  const panelOpen=!$('gamePanel').hidden;
  if(panelOpen){const resources=$('resources'),html=SurvivalHUD.resources(a.pack||s.stock,G.RES).map(r=>`<div class="res"><span>${esc(r.name)}</span><b>${r.count}</b></div>`).join('');
   if(resources.dataset.last!==html){resources.innerHTML=html;resources.dataset.last=html;}
  }
- $('worldinfo').innerHTML=`<span id="poseInfo">${poseText}</span><div class="region">${s.expedition&&Expedition.valley(x,y)?"Dolina Echa":b.name}</div><div class="weather">${w.name} · ${b.temp+w.heat}°C · ${G.clock(s)}</div>${isAdmin?'<div class="mode-label">ADMIN / TEST · SOLO</div>':''}`;
- $('rain').classList.toggle('on',s.weather==='rain');
- $('status').innerHTML=`<strong>${esc(a.name)} · poziom ${G.level(a.xp)}</strong><div class="line"><span>Sytość</span><span>${Math.round(a.hunger)}%</span></div><div class="bar"><i style="width:${G.clamp(a.hunger,0,100)}%"></i></div><div class="line"><span>Nawodnienie</span><span>${Math.round(a.thirst??100)}%</span></div><div class="bar hydration"><i style="width:${G.clamp(a.thirst??100,0,100)}%"></i></div><small>${a.pack?'Plecak '+(G.L.weight(a.pack)/10).toFixed(1)+' / '+G.packLimitLabel(s,a):a.xp+' XP'}</small>`;
+ $('worldinfo').innerHTML=`<span id="poseInfo">${poseText}</span><div class="region">${s.expedition&&Expedition.valley(x,y)?"Dolina Echa":b.name}</div><div class="weather">${w.name} · ${Math.round(w.temperature)}°C · ${G.clock(s)}</div><div class="weather">${w.seasonName} · dzień ${w.seasonDay}/10${w.snow?' · śnieg '+Math.round(w.snow*100)+'%':''}</div>${isAdmin?'<div class="mode-label">ADMIN / TEST · SOLO</div>':''}`;
+ $('rain').classList.toggle('on',w.weather==='rain'&&!w.sheltered);
+ $('status').innerHTML=`<small>Ubranie · ${G.Climate.wetStatus(a.clothingWetness)} (${Math.round(a.clothingWetness||0)}%)</small><br><strong>${esc(a.name)} · poziom ${G.level(a.xp)}</strong><div class="line"><span>Sytość</span><span>${Math.round(a.hunger)}%</span></div><div class="bar"><i style="width:${G.clamp(a.hunger,0,100)}%"></i></div><div class="line"><span>Nawodnienie</span><span>${Math.round(a.thirst??100)}%</span></div><div class="bar hydration"><i style="width:${G.clamp(a.thirst??100,0,100)}%"></i></div><small>${a.pack?'Plecak '+(G.L.weight(a.pack)/10).toFixed(1)+' / '+G.packLimitLabel(s,a):a.xp+' XP'}</small>`;
  const progress=SurvivalHUD.questProgress(s.expedition);
  $('questSummary').hidden=!progress;
  if(progress)$('questSummary').innerHTML=esc(progress)+'<small>J · Wyprawa</small>';

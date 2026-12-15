@@ -120,7 +120,7 @@ function nativeBush(m,x,z,n){
 }
 function nativeCell(m,x,z,c,externalTreeRadius=null){if(c.node){if(c.node.type==='tree')nativeForestryCell(m,x,z,c,externalTreeRadius);else if(c.node.type==='rock')nativeRock(m,x,z,c.node);else if(c.node.type==='bush')nativeBush(m,x,z,c.node);else resource(m,x,z,c);}if(c.structure||c.floor||c.roof||c.dug)structure(m,x,z,c);if(c.crop)crops(m,x,z,c.crop);}
 /** Identify only visual changes, quantizing plant growth to avoid per-frame mesh rebuilds. */
-function cellVisualKey(c){return JSON.stringify([c.node?.type,!!c.node?.amount,G.treeStage(c.node),['tree','rock','bush'].includes(c.node?.type)?c.node.amount:null,G.rockStage(c.node),G.rockStage(c.node)==='rubble'?c.node.fragments:null,c.node?.dir,G.treeStage(c.node)==='fallen'?c.node?.physics:null,c.node?.loot,c.structure,c.floor,c.roof,c.rot,c.dug,c.raked,c.crop?.type,Math.floor((c.crop?.progress||0)*12)]);}
+function cellVisualKey(c){return JSON.stringify([c.node?.type,!!c.node?.amount,G.treeStage(c.node),['tree','rock','bush'].includes(c.node?.type)?c.node.amount:null,G.rockStage(c.node),G.rockStage(c.node)==='rubble'?c.node.fragments:null,c.node?.dir,G.treeStage(c.node)==='fallen'?c.node?.physics:null,c.node?.loot,c.structure,c.floor,c.roof,c.rot,c.dug,c.raked,c.fire&&[c.fire.lit,Math.ceil(c.fire.heat/20),c.fire.fuel,c.fire.moisture>15],c.crop?.type,Math.floor((c.crop?.progress||0)*12)]);}
 /** Cache sites until their type, availability or portal stage changes. */
 function siteKey(s,c){
  if(!s.expedition||!c.site||c.site.ready>s.time)return '';
@@ -250,15 +250,81 @@ function nativeViewModel(cam,a,tool,time,s){const local=new NativeMesh(),world=n
  local.rod([.51,-.47,.22],[.36,-.35+bob,.40],.087,.065,coat,14);local.material=9;local.rod([.36,-.35+bob,.40],hand,.058,.040,skin,18);local.material=6;local.rod([.30,-.29+bob,.48],[.27,-.255+bob,.56],.061,.049,leather,14);for(let i=0;i<3;i++){const t=i/3,p=[.30-.03*t,-.29+.035*t+bob,.48+.08*t];local.rod(p,V.add(p,[-.008,.006,.014]),.059-.008*t,.057-.008*t,rgb('907456'),10);}local.material=9;local.blob(...hand,.045,.058,.039,skin,20,12,7);for(let i=0;i<4;i++){const yy=hand[1]-.035+i*.021;local.blob(hand[0]-.028,yy,hand[2]+.025,.027,.015,.029,shade(skin,.94+i*.025),10,6,9+i);}local.blob(hand[0]+.034,hand[1]+.016,hand[2]+.027,.023,.042,.022,skin,12,7,5);
  if(held){const temp=new NativeMesh();nativeTool(temp,0,0,0,held);const a0=(['shovel','hoe','rake'].includes(held)?Math.PI-.25:-.22)+phase*.85,c=Math.cos(a0),q=Math.sin(a0);appendBasis(local,temp,hand,[c,q,0],[-q,c,0],[0,0,1]);}else{local.material=6;local.rod([-.46,-.46,.25],[-.23,-.27+bob,.55],.066,.042,coat,12);local.material=9;local.blob(-.23,-.25+bob,.58,.047,.061,.041,skin,12,8,8);}
  appendBasis(world,local,cam.eye,cam.right,cam.up,cam.forward);return world;}
-/** Build mutable actors and animals; gameplay is not modified. */
+/** Raised snow banks taper to terrain, with a wind-shaped ridge and a distinct snow material. */
+function nativeDrift(m,x,z,h){
+ const n=12,r=.42,top=[x+.10,height(x+.10,z)+h,z];
+ const ring=(i,f,y)=>{const a=i*TAU/n,xx=x+Math.cos(a)*r*f,zz=z+Math.sin(a)*r*f*.86;return [xx,height(xx,zz)+y,zz];};
+ m.material=6;for(let i=0;i<n;i++){const j=(i+1)%n,a=ring(i,.57,h*.62),b=ring(j,.57,h*.62),c=ring(j,1,.012),d=ring(i,1,.012);m.tri(top,b,a,rgb('f2f7fa'));m.quad(a,b,c,d,rgb('dce9f1'));}m.material=0;
+}
+/** Extra spring grasses and wildflowers are decorative, never harvestable resource nodes. */
+function nativeBloom(m,x,z,density){
+ const count=Math.ceil(density*6);for(let k=0;k<count;k++){const xx=x+(G.hash(x,z,k+302)-.5)*.8,zz=z+(G.hash(x,z,k+311)-.5)*.8,yy=height(xx,zz)+.014,h=.16+density*.22+G.hash(x,z,k+320)*.1;
+ m.material=8;for(let j=0;j<3;j++){const a=j*TAU/3+k,dx=Math.cos(a),dz=Math.sin(a);m.tri([xx-dz*.026,yy,zz+dx*.026],[xx+dz*.026,yy,zz-dx*.026],[xx+dx*.10,yy+h,zz+dz*.10],rgb('60a43b'),[0,1,0]);}
+ if(G.hash(x,z,k+330)<density*.65){m.material=8;m.tri([xx-.013,yy,zz],[xx+.013,yy,zz],[xx,yy+h+.08,zz],rgb('55943a'),[0,1,0]);m.material=6;const y=yy+h+.08,col=G.hash(x,z,k+340)<.5?rgb('f4d15d'):rgb('eeb6dc');for(let j=0;j<5;j++){const a=j*TAU/5,b=a+.66;m.tri([xx,y,zz],[xx+Math.cos(a)*.075,y+.015,zz+Math.sin(a)*.075],[xx+Math.cos(b)*.075,y+.015,zz+Math.sin(b)*.075],col,[0,1,0]);}}
+ }m.material=0;
+}
+/** Combine immutable static and seasonal geometry while preserving material tags. */
+function mergeWeatherMesh(base,extra){
+ if(!extra.a.length)return base;const a=new Float32Array(base.a.length+extra.a.length),tags=new Uint8Array(base.tags.length+extra.tags.length);
+ a.set(base.a);a.set(extra.a,base.a.length);tags.set(base.tags);tags.set(extra.tags,base.tags.length);return {a,tags};
+}
+/** Recolor a shared CPU/GPU mesh without changing vertices, normals, topology or the cached original. */
+function climateMesh(mesh,profile){if(profile.season==='summer'&&profile.snow===0&&!profile.bloom)return mesh;const a=new Float32Array(mesh.a);for(let i=0,t=0;i<a.length;i+=27,t++){const tag=mesh.tags[t];if(tag!==1&&tag!==3&&tag!==8)continue;const x=Math.round((a[i]+a[i+9]+a[i+18])/3),z=Math.round((a[i+2]+a[i+11]+a[i+20])/3),b=G.biome(x,z);if(b!=='forest')continue;for(let k=0;k<27;k+=9){const j=i+k+6,c=G.Climate.tint([a[j],a[j+1],a[j+2]],profile,b,tag);a.set(c,j);}}return {...mesh,a};}
+/** Build a small seasonal layer shared by all three backends. */
+function seasonalTerrain(view,s,base,t){
+ const p=G.Climate.visualProfile(G.climateProfile(s));
+ const key=[p.season,p.snow,p.bloom,p.puddle,p.junglePool,p.desertPool,(p.snow||p.bloom||p.puddle||p.junglePool||p.desertPool)?s.surfaceRevision||0:0].join(':');
+ if(key===view.terrainClimateKey||(!view.dirty&&t-view.lastClimate<.7))return null;
+ view.lastClimate=t;view.terrainClimateKey=key;
+ if(!view.land&&p.season==='summer'&&!p.snow&&!p.bloom&&!p.puddle&&!p.junglePool&&!p.desertPool)return base;
+ const m=new NativeMesh();
+ if(p.snow||p.bloom||p.puddle||p.junglePool||p.desertPool){
+  for(let z=0;z<G.H;z++)for(let x=0;x<G.W;x++){
+   const e=G.environment(s,x,z,p);
+   if(e.driftHeight>.12)nativeDrift(m,x,z,.45*e.driftHeight);
+   if(e.vegetation>.45)nativeBloom(m,x,z,e.vegetation*.65);
+   if(e.puddleDepth>.015){
+    const r=Math.min(.46,Math.sqrt(e.puddleDepth)*1.6);
+    m.material=2;
+    const point=i=>{const a=i*TAU/10,u=x+Math.sin(a)*r,v=z+Math.cos(a)*r*.72;return [u,height(u,v)+.016,v];};
+    for(let i=0;i<10;i++)m.tri([x,height(x,z)+.02,z],point(i),point(i+1),rgb('749aa7'),[0,1,0]);
+   }
+  }
+ }
+ return mergeWeatherMesh(climateMesh(base,p),m);
+}
+/** Replace buffers only at quantized surface transitions. */
+function updateSeason(view,s,t){
+ const mesh=seasonalTerrain(view,s,view.terrainBase??=view.terrain,t);
+ if(mesh){view.terrain=mesh;view.lastShadow=-Infinity;view.dirty=true;}
+}
+/** Depth-tested flakes follow fixed world paths across camera turns. */
+function snowfall(m,s,a,time,cam){
+ if(!cam||G.environment(s,a.x,a.y).weather!=='snow')return;
+ const prev=m.material;m.material=13;
+ for(let i=0;i<550;i++){
+  const wrap=(v,origin,n)=>v-n*Math.floor((v-origin)/n+.5);
+  const x=wrap(12*G.hash(i,73)+.35*time+.22*Math.sin(time+i),cam.eye[0],12);
+  const z=wrap(12*G.hash(i,83)+.19*Math.sin(time*.7+i),cam.eye[2],12);
+  const y=wrap(7*G.hash(i,93)-time*(.54+.55*G.hash(i,31)),cam.eye[1],7);
+  const u=Math.round(x),v=Math.round(z);
+  if(G.biome(u,v)!=='forest'||y<height(x,z)+(G.cell(s,u,v).roof?1.2:.02))continue;
+  const center=[x,y,z],depth=V.dot(V.sub(center,cam.eye),cam.forward);
+  if(depth<.42||depth>7)continue;
+  const r=.006+.012*G.hash(i,55),right=V.mul(cam.right,r),up=V.mul(cam.up,r);
+  m.quad(V.add(center,right),V.add(center,up),V.sub(center,right),V.sub(center,up),[1,1,1],[0,1,0]);
+ }
+ m.material=prev;
+}
+/** Collect dynamic actors, debris and precipitation. */
 function nativeActors(s,id,tool,heading,time,target,cam=null,cameraMode="third",externalTrees=false){const oldHuman=human,oldMesh=Mesh;human=(m,a,angle,t,held,player)=>{
  if(cam&&!player&&!nativeVisible({center:[a.x,height(a.x,a.y)+.5,a.y],radius:1.25},cam))return;
  nativeHuman(m,a,angle,t,held,player,cam);
-};Mesh=NativeMesh;try{const m=animated(s,id,tool,heading,time,target,cameraMode==="first");for(const [k,c] of Object.entries(s.cells)){if(c.site&&s.expedition?.stage===3&&(c.site.type==='gate'||c.site.type==='return'))renderSite(m,s,k,c.site,time);if(!externalTrees&&G.treeStage(c.node)==='falling'){const [x,z]=k.split(',').map(Number);nativeFallingTree(m,x,z,c.node);}if(G.rockStage(c.node)==='breaking')nativeRockDebris(m,c.node);}if(typeof Nature!=='undefined')Nature.draw(m,s,s.players[id],target?.plan,cam,externalTrees);return m;}finally{human=oldHuman;Mesh=oldMesh;}}
+};Mesh=NativeMesh;try{const m=animated(s,id,tool,heading,time,target,cameraMode==="first");for(const [k,c] of Object.entries(s.cells)){if(c.site&&s.expedition?.stage===3&&(c.site.type==='gate'||c.site.type==='return'))renderSite(m,s,k,c.site,time);if(!externalTrees&&G.treeStage(c.node)==='falling'){const [x,z]=k.split(',').map(Number);nativeFallingTree(m,x,z,c.node);}if(G.rockStage(c.node)==='breaking')nativeRockDebris(m,c.node);}snowfall(m,s,s.players[id],time,cam);if(typeof Nature!=='undefined')Nature.draw(m,s,s.players[id],target?.plan,cam,externalTrees);return m;}finally{human=oldHuman;Mesh=oldMesh;}}
 /** Build an efficient immutable typed-array representation. */
 function compileNative(mesh){return{a:new Float32Array(mesh.a),tags:new Uint8Array(mesh.tags)};}
 /** Light changes continuously with the authoritative game clock. */
-function nativeLight(s){const hours=G.dayHour(s),alt=Math.sin((hours-6)*Math.PI/12),day=Math.min(1,Math.max(0,(alt+.10)/.60)),az=(hours-6)*Math.PI/12,dir=V.unit([-.8*Math.cos(az)-.25,Math.max(.26,alt),.62*Math.sin(az)+.45]),wet=s.weather==='rain'||s.weather==='cloud';return{dir,day,wet,ambient:(.14+.43*day)*(wet?.87:1),sun:(.04+.95*day)*(wet?.52:1),sky:wet?[.10+.45*day,.13+.48*day,.18+.44*day]:[.13+.55*day,.16+.57*day,.23+.53*day]};}
+function nativeLight(s){const hours=G.dayHour(s),alt=Math.sin((hours-6)*Math.PI/12),day=Math.min(1,Math.max(0,(alt+.10)/.60)),az=(hours-6)*Math.PI/12,dir=V.unit([-.8*Math.cos(az)-.25,Math.max(.26,alt),.62*Math.sin(az)+.45]),wet=['snow','rain','cloud'].includes(s.weather);return{dir,day,wet,ambient:(.14+.43*day)*(wet?.87:1),sun:(.04+.95*day)*(wet?.52:1),sky:wet?[.10+.45*day,.13+.48*day,.18+.44*day]:[.13+.55*day,.16+.57*day,.23+.53*day]};}
 /** Shared camera, projection, and picking follow the simulation's coordinate system. */
 function nativeCamera(a){const offset=(a.lift||0)-.225*(a.bend||0);const forward=[Math.sin(this.yaw),0,-Math.cos(this.yaw)],center=[a.x,height(a.x,a.y)+offset+.65,a.y],mode=this.cameraMode||'third';let eye,look,fov=54;if(mode==='first'){const pitch=G.clamp(this.firstPitch??-.10,-1.15,1.15),f=[forward[0]*Math.cos(pitch),Math.sin(pitch),forward[2]*Math.cos(pitch)];eye=[a.x,height(a.x,a.y)+offset+.85,a.y];look=V.add(eye,f);fov=70;}else if(mode==='front'){eye=V.add(V.add(center,V.mul(forward,this.distance*.60)),[0,.10+this.distance*this.pitch*.50,0]);look=V.add(center,[0,-.12,0]);fov=47;}else{eye=V.add(V.sub(center,V.mul(forward,this.distance)),[0,.73+this.distance*this.pitch,0]);look=V.add(center,V.add(V.mul(forward,2.1),[0,.22,0]));}eye[1]=Math.max(eye[1],height(eye[0],eye[2])+.22);const f=V.unit(V.sub(look,eye)),r=V.unit(V.cross(f,[0,1,0])),u=V.cross(r,f),lens=1/Math.tan(fov*Math.PI/360);this.cam={eye,forward:f,right:r,up:u,lens:[lens/(this.canvas.width/this.canvas.height),lens]};return this.cam;}
 /** Periodic two-dimensional noise texture, generated once from a deterministic seed. */
@@ -290,7 +356,7 @@ class NativeCPU{
  /** Reuse accurate ray-based grid picking. */
  pick(px,py,s,ground=false){return View3D.prototype.pick.call(this,px,py,s,ground);}
  /** Render a frame into a real depth buffer, with material and shadow sampling. */
- draw(s,id,tool,heading,t,target){const start=performance.now(),a=s.players[id];if(!a)return;const w=Math.max(1,Math.min(850,Math.round(this.canvas.clientWidth*this.scale))),h=Math.max(1,Math.round(w*this.canvas.clientHeight/this.canvas.clientWidth));if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;this.zbuffer=new Float32Array(w*h);this.lastDraw=-999;}if(t-this.lastDraw<.045&&!this.dirty&&this.treeRevision===s.treeRevision)return;this.lastDraw=t;this.camera(a);let rebuild=!this.model||t-this.lastScene>1.3||this.dirty||this.treeRevision!==s.treeRevision;if(rebuild){this.treeRevision=s.treeRevision;this.model=this.cache.refresh(s,a);this.lastScene=t;this.dirty=false;}this.actors=compileNative(nativeActors(s,id,tool,heading,t,target,this.cam,this.cameraMode));const light=nativeLight(s);if(this.lastShadow<0||t-this.lastShadow>1.1){this.shadowMap.build([this.terrain,...this.model,this.actors],light.dir);this.lastShadow=t;}nativeSky(this.ctx,w,h,light);const img=this.ctx.getImageData(0,0,w,h),pixels=img.data,zbuf=this.zbuffer;zbuf.fill(0);this.visibleTriangles=0;const cam=this.cam,lx=w*.5*cam.lens[0],ly=h*.5*cam.lens[1];const shadow=this.shadowMap;
+ draw(s,id,tool,heading,t,target){const start=performance.now(),a=s.players[id];if(!a)return;const w=Math.max(1,Math.min(850,Math.round(this.canvas.clientWidth*this.scale))),h=Math.max(1,Math.round(w*this.canvas.clientHeight/this.canvas.clientWidth));if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;this.zbuffer=new Float32Array(w*h);this.lastDraw=-999;}if(t-this.lastDraw<.045&&!this.dirty&&this.treeRevision===s.treeRevision)return;this.lastDraw=t;this.camera(a);updateSeason(this,s,t);let rebuild=!this.model||t-this.lastScene>1.3||this.dirty||this.treeRevision!==s.treeRevision;if(rebuild){this.treeRevision=s.treeRevision;this.model=this.cache.refresh(s,a);this.lastScene=t;this.dirty=false;}this.actors=compileNative(nativeActors(s,id,tool,heading,t,target,this.cam,this.cameraMode));const light=nativeLight(s);if(this.lastShadow<0||t-this.lastShadow>1.1){this.shadowMap.build([this.terrain,...this.model,this.actors],light.dir);this.lastShadow=t;}nativeSky(this.ctx,w,h,light);const img=this.ctx.getImageData(0,0,w,h),pixels=img.data,zbuf=this.zbuffer;zbuf.fill(0);this.visibleTriangles=0;const cam=this.cam,lx=w*.5*cam.lens[0],ly=h*.5*cam.lens[1];const shadow=this.shadowMap;
   /** Transform a vertex and its Lambert term into camera coordinates. */
   const eye=(arr,i)=>{const x=arr[i],y=arr[i+1],z=arr[i+2],dx=x-cam.eye[0],dy=y-cam.eye[1],dz=z-cam.eye[2],f=arr[i+3]*light.dir[0]+arr[i+4]*light.dir[1]+arr[i+5]*light.dir[2];return[dx*cam.right[0]+dy*cam.right[1]+dz*cam.right[2],dx*cam.up[0]+dy*cam.up[1]+dz*cam.up[2],dx*cam.forward[0]+dy*cam.forward[1]+dz*cam.forward[2],x,y,z,Math.max(0,f)];};
   /** Perspective divide while storing reciprocal depth and attributes divided by depth. */
@@ -346,7 +412,7 @@ class NativeGPU{
  /** Bind position, normal, color and material, and issue one triangle draw. */
  drawMesh(mesh,buf){const gl=this.gl;gl.bindBuffer(gl.ARRAY_BUFFER,buf);for(let i=0;i<4;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===3?1:3,gl.FLOAT,false,40,i*12);}gl.drawArrays(gl.TRIANGLES,0,mesh.a.length/9);this.visibleTriangles+=mesh.a.length/27;}
  /** Update authoritative geometry and render an accelerated frame. */
- draw(s,id,tool,heading,t,target){const gl=this.gl,a=s.players[id];if(!a)return;const start=performance.now(),scale=Field.scale(this.canvas.clientWidth,this.canvas.clientHeight,Math.min(devicePixelRatio||1,1.5)),w=Math.max(1,Math.round(this.canvas.clientWidth*scale)),h=Math.max(1,Math.round(this.canvas.clientHeight*scale));if(w!==this.canvas.width||h!==this.canvas.height){this.canvas.width=w;this.canvas.height=h;}this.camera(a);const rebuild=!this.model||t-this.lastScene>.7||this.dirty||this.treeRevision!==s.treeRevision;if(rebuild){this.treeRevision=s.treeRevision;this.model=this.cache.refresh(s,a);this.syncBuffers();this.lastScene=t;this.dirty=false;}this.actors=compileNative(nativeActors(s,id,tool,heading,t,target,this.cam,this.cameraMode));gl.bindBuffer(gl.ARRAY_BUFFER,this.actorBuffer);gl.bufferData(gl.ARRAY_BUFFER,gpuVertices(this.actors),gl.DYNAMIC_DRAW);const light=nativeLight(s);if(this.lastShadow<0||t-this.lastShadow>.8){this.shadowMap.build([this.terrain,...this.model,this.actors],light.dir);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.shadows);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,256,gl.RED,gl.FLOAT,this.shadowMap.map);this.lastShadow=t;}gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);gl.useProgram(this.sky);gl.uniform1f(this.skyU.day,light.day);gl.uniform1f(this.skyU.wet,light.wet?1:0);gl.uniform1f(this.skyU.aspect,w/h);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);gl.useProgram(this.p);for(const k of ['eye','right','up','forward'])gl.uniform3fv(this.u[k],this.cam[k]);gl.uniform2fv(this.u.lens,this.cam.lens);gl.uniform3fv(this.u.sunDir,light.dir);gl.uniform3fv(this.u.shadowDir,this.shadowMap.dir);gl.uniform3fv(this.u.fog,light.sky);for(const k of ['ambient','sun','day'])gl.uniform1f(this.u[k],light[k]);gl.uniform1f(this.u.time,t);this.visibleTriangles=0;this.drawMesh(this.terrain,this.buffers.get(this.terrain));for(const chunk of this.model)if(nativeVisible(chunk,this.cam))this.drawMesh(chunk,this.buffers.get(chunk));this.drawMesh(this.actors,this.actorBuffer);if(this.cameraMode==="first"){gl.clear(gl.DEPTH_BUFFER_BIT);const vm=compileNative(nativeViewModel(this.cam,a,tool,t,s));gl.bindBuffer(gl.ARRAY_BUFFER,this.actorBuffer);gl.bufferData(gl.ARRAY_BUFFER,gpuVertices(vm),gl.DYNAMIC_DRAW);this.drawMesh(vm,this.actorBuffer);}this.lastRenderMs=performance.now()-start;}
+ draw(s,id,tool,heading,t,target){const gl=this.gl,a=s.players[id];if(!a)return;const start=performance.now(),scale=Field.scale(this.canvas.clientWidth,this.canvas.clientHeight,Math.min(devicePixelRatio||1,1.5)),w=Math.max(1,Math.round(this.canvas.clientWidth*scale)),h=Math.max(1,Math.round(this.canvas.clientHeight*scale));if(w!==this.canvas.width||h!==this.canvas.height){this.canvas.width=w;this.canvas.height=h;}this.camera(a);updateSeason(this,s,t);const rebuild=!this.model||t-this.lastScene>.7||this.dirty||this.treeRevision!==s.treeRevision;if(rebuild){this.treeRevision=s.treeRevision;this.model=this.cache.refresh(s,a);this.syncBuffers();this.lastScene=t;this.dirty=false;}this.actors=compileNative(nativeActors(s,id,tool,heading,t,target,this.cam,this.cameraMode));gl.bindBuffer(gl.ARRAY_BUFFER,this.actorBuffer);gl.bufferData(gl.ARRAY_BUFFER,gpuVertices(this.actors),gl.DYNAMIC_DRAW);const light=nativeLight(s);if(this.lastShadow<0||t-this.lastShadow>.8){this.shadowMap.build([this.terrain,...this.model,this.actors],light.dir);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.shadows);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,256,gl.RED,gl.FLOAT,this.shadowMap.map);this.lastShadow=t;}gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);gl.useProgram(this.sky);gl.uniform1f(this.skyU.day,light.day);gl.uniform1f(this.skyU.wet,light.wet?1:0);gl.uniform1f(this.skyU.aspect,w/h);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);gl.useProgram(this.p);for(const k of ['eye','right','up','forward'])gl.uniform3fv(this.u[k],this.cam[k]);gl.uniform2fv(this.u.lens,this.cam.lens);gl.uniform3fv(this.u.sunDir,light.dir);gl.uniform3fv(this.u.shadowDir,this.shadowMap.dir);gl.uniform3fv(this.u.fog,light.sky);for(const k of ['ambient','sun','day'])gl.uniform1f(this.u[k],light[k]);gl.uniform1f(this.u.time,t);this.visibleTriangles=0;this.drawMesh(this.terrain,this.buffers.get(this.terrain));for(const chunk of this.model)if(nativeVisible(chunk,this.cam))this.drawMesh(chunk,this.buffers.get(chunk));this.drawMesh(this.actors,this.actorBuffer);if(this.cameraMode==="first"){gl.clear(gl.DEPTH_BUFFER_BIT);const vm=compileNative(nativeViewModel(this.cam,a,tool,t,s));gl.bindBuffer(gl.ARRAY_BUFFER,this.actorBuffer);gl.bufferData(gl.ARRAY_BUFFER,gpuVertices(vm),gl.DYNAMIC_DRAW);this.drawMesh(vm,this.actorBuffer);}this.lastRenderMs=performance.now()-start;}
 }
 /** Prefer direct WebGL 2; CPU mode is explicit and uses the same native art, not the old renderer. */
 function requestedQuality(){

@@ -79,10 +79,25 @@ function productSlots(s,a,t,near){
  return '<section class="proc-output"><button data-p-action="take" '+(items.length&&near&&!processingBusy?'':'disabled')+'>Odbierz wszystko</button><h3>Gotowe do odbioru · '+items.length+' / '+R.SLOT_COUNT+'</h3><div>'+boxes.join('')+'</div><small>Produkcja trwa po odejściu. Kliknij stos, aby zabrać tyle, ile uniesiesz.</small></section>';
 }
 /** Render current quantities, batch controls and status from authoritative state. */
+function flamePanel(s,t){
+ const f=G.cell(s,t.x,t.y).fire,F=G.Fire;
+ if(!f)return '';
+ const button=(action,label,recipe='')=>'<button data-p-action="fire" data-op="'+action+'" data-recipe="'+recipe+'">'+label+'</button>';
+ const controls=[button('fuel','Dodaj kłodę'),button(f.lit?'extinguish':'ignite',f.lit?'Zgaś':'Rozpal'),button('unload','Wyjmij kłodę'),button('discard','Wyrzuć opał')];
+ if(f.job){
+  const job=F.RECIPES[f.job.recipe];
+  controls.push('<span>'+job.name+' · '+Math.floor(f.job.progress)+' / '+job.seconds+' s · '+(F.output(f)?'Odbierz produkty':F.hot(f)?'W toku':'Potrzebny ogień')+'</span>');
+  if(!f.job.progress)controls.push(button('cancel','Anuluj'));
+ }else for(const id of F.type(t.station).recipes){
+  const r=F.RECIPES[id];controls.push(button('produce',r.name+' · '+processingBundleLabel(r.input)+' → '+processingBundleLabel(r.output),id));
+ }
+ return '<p>'+F.status(f)+' · '+Math.ceil(f.burnLeft)+' s · opał '+f.fuel+'/'+F.MAX_FUEL+' · wilgotność '+Math.ceil(f.moisture)+'%</p><div class="proc-buttons" style="flex-wrap:wrap">'+controls.join('')+'</div>';
+}
+/** Render current quantities and actions for this station. */
 function processingHTML(s,a,t){
  const R=G.Processing,station=R.STATIONS[t.station],ledger=G.carried(s,a),valid=R.stationAt(G,s,t.x,t.y)===t.station,near=!R.access(G,s,a,t.x,t.y,t.station);
  const water=t.station==='source'||t.station==='waterfilter';
- return '<div class="proc-title"><span class="proc-kicker">DZIKIE ZIEMIE · RZEMIOSŁO</span><h2 id="processingTitle">'+esc(station.name)+'</h2><p>'+esc(station.subtitle)+'</p><button class="proc-close" data-p-action="close" aria-label="Zamknij okno">×</button></div><div class="proc-intro">'+processingIcon(station.icon)+'<div><h3>'+esc(station.name)+(station.level?' · poziom '+station.level:'')+'</h3><p>'+esc(station.description)+'</p></div><span class="proc-location">'+t.x+', '+t.y+'</span></div>'+stationTabs(s,a,t)+productSlots(s,a,t,near)+'<div class="proc-grid"><section class="proc-inventory"><h3>Materiały w ekwipunku</h3>'+station.items.map(k=>'<div class="proc-item">'+processingIcon(k)+'<span>'+esc(G.RES[k]||({'grain0':'Zboże · niska','grain1':'Zboże · zwykła','grain2':'Zboże · dobra','grain3':'Zboże · doskonała'})[k]||k)+'</span><b>'+Number(ledger[k]||0)+freshLabel(s,R.freshnessOwner(G,s,a),k,ledger[k])+'</b></div>').join('')+(water?'<div class="proc-item">'+processingIcon('raw_water')+'<span>Woda w wiadrze</span><b>'+Number(a.bucket||0)+'/3</b></div>':'')+(G.survival(s)?'<p class="proc-weight">Udźwig '+(G.L.weight(ledger)/10).toFixed(1)+' / '+G.packLimitLabel(s,a)+'</p>':'')+'</section><section class="proc-recipes"><h3>Przepisy</h3>'+(t.station==='workshop'?workshopActions(s,a,near):t.station==='pen'?'<div class="proc-buttons"><button data-p-action="pen-interact">Zbierz jaja / nakarm</button><button data-p-action="meat">Pozyskaj mięso</button></div>':station.recipes.map(id=>processingCard(s,a,t,id)).join(''))+'</section></div>'+processingQueue(s,a)+'<div class="proc-footer"><span>'+(t.station==='workshop'?'Odbierz narzędzia w warsztacie':t.station==='source'?'Pobranie wody nie daje XP':'+2 XP rzemiosła za partię obróbki')+'</span><span class="proc-status" role="status">'+esc(processingMessage||(!valid?'Stanowisko już nie istnieje.':near?'Stanowisko w zasięgu.':'Podejdź do stanowiska.'))+'</span>'+(!near&&valid?'<button data-p-action="close">Zamknij i podejdź (WASD)</button>':'')+'<button data-p-action="close">Zamknij</button></div>';
+ return '<div class="proc-title"><span class="proc-kicker">DZIKIE ZIEMIE · RZEMIOSŁO</span><h2 id="processingTitle">'+esc(station.name)+'</h2><p>'+esc(station.subtitle)+'</p><button class="proc-close" data-p-action="close" aria-label="Zamknij okno">×</button></div><div class="proc-intro">'+processingIcon(station.icon)+'<div><h3>'+esc(station.name)+(station.level?' · poziom '+station.level:'')+'</h3><p>'+esc(station.description)+'</p></div><span class="proc-location">'+t.x+', '+t.y+'</span></div>'+stationTabs(s,a,t)+productSlots(s,a,t,near)+'<div class="proc-grid"><section class="proc-inventory"><h3>Materiały w ekwipunku</h3>'+station.items.map(k=>'<div class="proc-item">'+processingIcon(k)+'<span>'+esc(G.RES[k]||({'grain0':'Zboże · niska','grain1':'Zboże · zwykła','grain2':'Zboże · dobra','grain3':'Zboże · doskonała'})[k]||k)+'</span><b>'+Number(ledger[k]||0)+freshLabel(s,R.freshnessOwner(G,s,a),k,ledger[k])+'</b></div>').join('')+(water?'<div class="proc-item">'+processingIcon('raw_water')+'<span>Woda w wiadrze</span><b>'+Number(a.bucket||0)+'/3</b></div>':'')+(G.survival(s)?'<p class="proc-weight">Udźwig '+(G.L.weight(ledger)/10).toFixed(1)+' / '+G.packLimitLabel(s,a)+'</p>':'')+'</section><section class="proc-recipes"><h3>Przepisy</h3>'+(G.Fire.type(t.station)?flamePanel(s,t):t.station==='workshop'?workshopActions(s,a,near):t.station==='pen'?'<div class="proc-buttons"><button data-p-action="pen-interact">Zbierz jaja / nakarm</button><button data-p-action="meat">Pozyskaj mięso</button></div>':station.recipes.map(id=>processingCard(s,a,t,id)).join(''))+'</section></div>'+processingQueue(s,a)+'<div class="proc-footer"><span>'+(G.Fire.type(t.station)?'Suchy opał · do 15% wilgotności':t.station==='workshop'?'Odbierz narzędzia w warsztacie':t.station==='source'?'Pobranie wody nie daje XP':'+2 XP rzemiosła za partię obróbki')+'</span><span class="proc-status" role="status">'+esc(processingMessage||(!valid?'Stanowisko już nie istnieje.':near?'Stanowisko w zasięgu.':'Podejdź do stanowiska.'))+'</span>'+(!near&&valid?'<button data-p-action="close">Zamknij i podejdź (WASD)</button>':'')+'<button data-p-action="close">Zamknij</button></div>';
 }
 /** Render saved jobs and real simulation progress. */
 function processingQueue(s,a){const R=G.Processing,j=R.orders(a)[0],p=j?Math.min(100,Math.floor(100*j.elapsed/R.duration(j.recipe))):0;return '<section class="proc-queue"><h3>Kolejka produkcji</h3>'+(j?'<div class="proc-work '+(j.status==='running'&&!a.productionPaused?'working':'')+'">'+processingIcon(R.RECIPES[j.recipe].icon)+'<span>⚒</span></div><progress max="100" value="'+p+'"></progress> '+p+'% · '+esc(({running:'W toku',waiting:'Oczekuje',paused:'Wstrzymano'})[j.status]||j.status):'Brak zleceń')+R.orders(a).map(q=>'<div class="proc-job">'+esc(R.RECIPES[q.recipe].name)+' · '+esc(R.STATIONS[q.station]?.name||'')+' ('+q.x+', '+q.y+') · '+(q.total-q.left)+'/'+q.total+' <button data-p-action="cancel" data-count="'+q.id+'">Anuluj</button></div>').join('')+'<button data-p-action="pause">'+(a.productionPaused?'Wznów':'Wstrzymaj')+'</button></section>';}
@@ -112,6 +127,12 @@ async function processingAction(b){
  const t=processingTarget,id=b.dataset.recipe,act=b.dataset.pAction;
  if(act==='close'){closeProcessing();return;}
  if(processingBusy)return;
+ if(act==='fire'){
+  processingBusy=true;
+  try{processingMessage=await send({type:'fire',action:b.dataset.op,recipe:id,x:t.x,y:t.y})||'';}
+  finally{processingBusy=false;refreshProcessing();}
+  return;
+ }
  if(act==='take'){
   processingBusy=true;
   try{processingMessage=await send({type:'production-take',x:t.x,y:t.y,item:b.dataset.item,count:b.dataset.count?Number(b.dataset.count):undefined})||'Przeniesiono produkty do ekwipunku.';}

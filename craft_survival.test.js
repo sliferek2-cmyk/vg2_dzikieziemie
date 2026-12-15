@@ -32,7 +32,7 @@ function storage(s){
 function move(s,a,direction,kind,amount){return G.command(s,a.id,{type:'transfer',x:18,y:13,direction,kind,amount});}
 test('catalog, grade identifiers, station extension, recipe factory and mass invariants',()=>{
  assert.equal(Object.keys(R.RECIPES).length,42);assert.equal(Object.keys(R.MOD_RECIPES).length,19);
- assert.equal(Object.keys(R.buildings()).length,5);
+ assert.equal(Object.keys(R.buildings()).length,9);
  assert.deepEqual(R.familyKeys('brick'),['brick','brick_q1','brick_q2']);assert.deepEqual(R.familyKeys('clay'),['clay']);
  assert.equal(R.gradeKey('brick',0),'brick');assert.equal(R.gradeKey('brick',2),'brick_q2');
  assert.deepEqual(R.productInfo('cloth_q2'),{kind:'cloth',grade:2});

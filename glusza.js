@@ -229,10 +229,10 @@ function hands(renderer){
   };
 }
 /** Map tagged native triangles to textured Three.js geometry in one draw per material. */
-function convert(source,materials){
+function convert(source,materials,profile){
  const bins=new Map(),group=new T.Group();
  for(let i=0;i<source.a.length;i+=27){
-  const tag=source.tags[i/27],id=materials[tag]?tag:0;
+  const tag=source.tags[i/27],id=tag===1&&profile&&(profile.snow>0||profile.season!=='summer')&&G.biome(Math.round((source.a[i]+source.a[i+9]+source.a[i+18])/3),Math.round((source.a[i+2]+source.a[i+11]+source.a[i+20])/3))==='forest'?14:materials[tag]?tag:0;
   if(!bins.has(id))bins.set(id,{pos:[],uv:[],col:[],n:[]});
   const b=bins.get(id),v=source.a;
   for(let j=i;j<i+27;j+=9){
@@ -251,7 +251,7 @@ function convert(source,materials){
  for(const [id,b] of bins){
   const geo=new T.BufferGeometry();
   for(const [key,data] of Object.entries({position:b.pos,normal:b.n,color:b.col,uv:b.uv}))geo.setAttribute(key,new T.Float32BufferAttribute(data,key==='uv'?2:3));
-  const mesh=new T.Mesh(geo,materials[id]);mesh.castShadow=id!==1&&id!==8&&id!==12;mesh.receiveShadow=true;group.add(mesh);
+  const mesh=new T.Mesh(geo,materials[id]);mesh.castShadow=id!==1&&id!==14&&id!==13&&id!==8&&id!==12;mesh.receiveShadow=true;group.add(mesh);
  }
  return group;
 }
@@ -274,7 +274,7 @@ function streamActors(view,source){
    if(mesh){mesh.geometry.dispose();mesh.geometry=geo;}
    else{
     mesh=new T.Mesh(geo,view.materials[id]);mesh.frustumCulled=false;
-    mesh.castShadow=id!==8&&id!==12;mesh.receiveShadow=true;
+    mesh.castShadow=id!==13&&id!==8&&id!==12;mesh.receiveShadow=true;
     streams.set(id,mesh);view.scene.add(mesh);
    }
   }
@@ -331,7 +331,7 @@ class Wilderness{
   scene.add(this.sun,this.sun.target,this.ambient,this.gateLight);
   const Surface=this.lite?T.MeshLambertMaterial:T.MeshStandardMaterial;
   const opts={side:T.DoubleSide,vertexColors:true};
-  this.materials={12:new T.MeshBasicMaterial({...opts,transparent:true,opacity:.63,depthWrite:false}),0:new Surface(opts),1:new Surface({...opts,map:texture('ground'),normalMap:this.lite?null:texture('normal'),normalScale:new T.Vector2(.65,.65)}),4:new Surface({...opts,map:texture('bark')}),5:new Surface({...opts,map:texture('rock')}),8:new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}),11:new Surface({...opts,map:shrubTexture()})};
+  this.materials={13:new T.MeshBasicMaterial(opts),14:new Surface(opts),12:new T.MeshBasicMaterial({...opts,transparent:true,opacity:.63,depthWrite:false}),0:new Surface(opts),1:new Surface({...opts,map:texture('ground'),normalMap:this.lite?null:texture('normal'),normalScale:new T.Vector2(.65,.65)}),4:new Surface({...opts,map:texture('bark')}),5:new Surface({...opts,map:texture('rock')}),8:new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}),11:new Surface({...opts,map:shrubTexture()})};
   const terrain=nativeLandscape();
   // Fine, curved grass in the foreground between the larger clumps.
   const rand=randomGenerator(81);
@@ -350,7 +350,8 @@ class Wilderness{
    const x=i<10?30.55:31+i-10,z=i<10?i*.57:5.52;
    terrain.material=5;terrain.blob(x,height(x,z)+.48,z,.59,1.1+G.hash(i,1),.6,rgb('898481'),9,5,i);
   }
-  scene.add(convert(terrain,this.materials));
+  this.terrainBase=compileNative(terrain);
+  this.land=convert(terrain,this.materials);scene.add(this.land);
   this.hands=hands(r);
   this.horizon=[];
   for(let i=0;i<(this.lite?100:320);i++){
@@ -426,6 +427,19 @@ class Wilderness{
   const automatic=Math.min(this.high?Math.max(1.25,devicePixelRatio):1,Math.sqrt((this.high?3840*2160:2560*1440)/(w*h)));
   const scale=this.lite?Math.min(1,720/w):Field.scale(w,h,automatic);
   if(this.canvas.width!==Math.floor(w*scale)||this.canvas.height!==Math.floor(h*scale))r.setSize(w*scale,h*scale,false);
+  const seasonal=seasonalTerrain(this,s,this.terrainBase,t);
+  if(seasonal){
+   const profile=G.climateProfile(s);
+   for(const batch of this.grove.batches.values()){
+    if(batch.asset.key==='palm')continue;
+    const crown=batch.far[1].material;
+    crown.summer??=crown.color.clone();
+    crown.color.copy(crown.summer).lerp(new T.Color(0xd8ebf3),profile.snow*.68);
+    batch.meshes[1].material.color.setRGB(1+profile.snow,1+profile.snow*.45,1+profile.snow*1.6);
+   }
+   removeGroup(this.scene,this.land);
+   this.land=convert(seasonal,this.materials,G.climateProfile(s));this.scene.add(this.land);
+  }
   const cam=this.camera(a),lens=this.lens;
   lens.aspect=w/h;lens.fov=360/Math.PI*Math.atan(1/cam.lens[1]);lens.updateProjectionMatrix();
   lens.position.set(...cam.eye);lens.lookAt(...V.add(cam.eye,cam.forward));
@@ -440,7 +454,10 @@ class Wilderness{
   this.sun.intensity=(light.wet?.8:2.85)*light.day;
   this.sun.target.position.set(a.x,0,a.y);
   this.sun.position.set(...V.add([a.x,0,a.y],V.mul(light.dir,19)));
-  this.ambient.intensity=day*1.72;
+  const cold=G.environment(s,a.x,a.y).snow;
+  this.ambient.color.setRGB(1, .88+.10*cold, .70+.44*cold);
+  this.sun.color.setRGB(1,.72+.20*cold,.42+.58*cold);
+  this.ambient.intensity=day*(1.72+.24*cold);
   if(s.expedition?.stage===3){
    const {x,y}=s.expedition.gate;this.gateLight.position.set(x,height(x,y)+.75,y+.22);
    this.gateLight.intensity=1.2+.22*Math.sin(t*3);
