@@ -236,7 +236,7 @@ const RECIPES=Object.freeze({
 });
 for(const r of Object.values(RECIPES)){Object.freeze(r.input);Object.freeze(r.output);Object.freeze(r);}
 for(const t of Object.values(STATIONS)){Object.freeze(t.items);Object.freeze(t.recipes);if(t.cost)Object.freeze(t.cost);Object.freeze(t);}
-const WOOD_RECIPES=Object.freeze(Object.fromEntries(STATIONS.woodtable.recipes.map(k=>[k,RECIPES[k]])));
+const WOOD_RECIPES=Object.freeze(Object.fromEntries(['boards','fuel','sort'].map(k=>[k,RECIPES[k]])));
 /** Identify a physical workstation or source from authoritative map coordinates. */
 function stationAt(G,s,x,y){
  if(!G.inside(x,y))return null;
@@ -290,6 +290,7 @@ function validate(G,s,a,x,y,id,count=1,expected=null){
 }
 /** Commit a validated exchange atomically; bucket charges and inventory cannot duplicate. */
 function process(G,s,a,x,y,id,count=1,expected=null){
+ const denied=access(G,s,a,x,y,expected||stationAt(G,s,x,y));if(denied)return denied;
  const ledger=G.carried(s,a),owner=freshnessOwner(G,s,a);
  syncFreshness(s,ledger,owner);
  const error=validate(G,s,a,x,y,id,count,expected);if(error)return error;
@@ -307,9 +308,9 @@ function process(G,s,a,x,y,id,count=1,expected=null){
  return '';
 }
 /** Backward-compatible wood-only validation. */
-function woodError(G,s,a,x,y,id,count=1){return validate(G,s,a,x,y,id,count,'woodtable');}
+function woodError(G,s,a,x,y,id,count=1){return Object.hasOwn(WOOD_RECIPES,id)?validate(G,s,a,x,y,id,count,'woodtable'):'Nieprawidłowa receptura drewna.';}
 /** Backward-compatible wood exchange. */
-function woodProcess(G,s,a,x,y,id,count=1){return process(G,s,a,x,y,id,count,'woodtable');}
+function woodProcess(G,s,a,x,y,id,count=1){const err=woodError(G,s,a,x,y,id,count);return err||process(G,s,a,x,y,id,count,'woodtable');}
 
 /** Return saved orders without mutating old saves. */
 function orders(a){return Array.isArray(a.production)?a.production:[];}

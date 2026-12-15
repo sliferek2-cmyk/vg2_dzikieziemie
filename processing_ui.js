@@ -91,7 +91,7 @@ function craftSurvivalHTML(s,a){
  const action=(act,k,label,disabled=false)=>'<button data-action="'+act+'" data-item="'+esc(k)+'" '+(disabled?'disabled':'')+'>'+esc(label)+'</button>';
  const meals=Object.keys(R.MEALS).flatMap(R.familyKeys).filter(k=>ledger[k]>0);
  const goods=Object.keys(R.CRAFT_PRICES).flatMap(R.familyKeys).filter(k=>ledger[k]>0);
- return '<div class="section"><h3>Pragnienie i odżywianie</h3><div class="line"><span>Pragnienie</span><b>'+Math.round(a.thirst??100)+'%</b></div>'+
+ return '<div class="section"><h3>Pragnienie i odżywianie</h3><div class="line"><span>Nawodnienie</span><b>'+Math.round(a.thirst??100)+'%</b></div>'+
  Object.entries({protein:'Białko',carbs:'Węglowodany',plants:'Rośliny'}).map(([k,n])=>'<div class="line"><span>'+n+'</span><b>'+Math.round(nut[k])+'%</b></div>').join('')+
  (a.stomachUntil>s.time?'<p class="muted">Dolegliwości po surowej wodzie: '+Math.ceil(a.stomachUntil-s.time)+' s</p>':'')+
  action('drink','clean_water','Wypij czystą wodę ('+(ledger.clean_water||0)+')',!ledger.clean_water||(a.thirst??100)>=100)+
