@@ -3,7 +3,7 @@ const Glusza=(()=>{
 const T=GluszaThree,{RoundedBoxGeometry}=T;
 const maps={ground,normal,bark,rock,sky};
 const cache=new Map();
-let lowPower=false;
+let filtering=4;
 /** Repeatable needle placement. */
 function randomGenerator(seed){return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);}
 const loader=new T.TextureLoader();
@@ -14,7 +14,7 @@ function texture(key,repeat=1){
   if(key!=='normal') map.colorSpace=T.SRGBColorSpace;
   map.wrapS=map.wrapT=T.RepeatWrapping;
   map.repeat.setScalar(repeat);
-  map.anisotropy=lowPower?1:4;
+  map.anisotropy=filtering;
   cache.set(key+repeat,map);return map;
 }
 /** Small seamless leaf reflectance map for the shrub's modeled pointed leaves. */
@@ -26,7 +26,7 @@ function shrubTexture(){
   const v=225+10*Math.sin(8*a+Math.sin(b*4))+9*Math.cos(11*b+Math.sin(a*6))+5*Math.sin(21*a+17*b);
   img.data[i]=v;img.data[i+1]=Math.min(255,v+5);img.data[i+2]=v-9;img.data[i+3]=255;
  }
- ctx.putImageData(img,0,0);const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=lowPower?1:4;return map;
+ ctx.putImageData(img,0,0);const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=filtering;return map;
 }
 /** Draw instanced forest silhouettes with transparent needle clusters. */
 function forest(scene,trees){
@@ -266,9 +266,9 @@ class Wilderness{
  constructor(canvas,gl){
   Object.assign(this,{canvas,gl,backend:'Głusza · Three.js r'+T.REVISION,yaw:0,pitch:.12,firstPitch:-.18,cameraMode:'first',distance:3.65,dirty:true,lastScene:-999});
   const r=this.renderer=new T.WebGLRenderer({canvas,context:gl,antialias:true});
-  const ext=gl.getExtension('WEBGL_debug_renderer_info');
-  this.lite=new URLSearchParams(location.search).has('lite')||!!(ext&&/swiftshader|llvmpipe/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)));
-  lowPower=this.lite;
+  const profile=this.profile=Graphics.choose(Graphics.adapter(gl),location.search,r.capabilities.maxTextureSize,r.capabilities.getMaxAnisotropy());
+  this.lite=profile.lite;
+  filtering=profile.filtering;
   r.shadowMap.enabled=!this.lite;r.shadowMap.type=T.PCFShadowMap;
   const scene=this.scene=new T.Scene();
   scene.fog=new T.FogExp2(0xcbb995,.055);
@@ -277,9 +277,11 @@ class Wilderness{
   this.lens=new T.PerspectiveCamera(70,1,.04,130);
   this.sun=new T.DirectionalLight(0xffdbac,2.6);
   this.sun.castShadow=true;
-  this.sun.shadow.mapSize.set(1536,1536);
+  this.sun.shadow.mapSize.set(profile.shadow,profile.shadow);
   Object.assign(this.sun.shadow.camera,{left:-10,right:10,bottom:-10,top:10,near:.1,far:48});
-  this.sun.shadow.normalBias=.018;this.sun.shadow.bias=-.0002;
+  this.sun.shadow.normalBias=profile.ultra?.009:.018;
+  this.sun.shadow.radius=profile.ultra?2:1;
+  this.sun.shadow.bias=-.0002;
   this.ambient=new T.HemisphereLight(0xfff1d8,0x8294aa,1.45);
   this.gateLight=new T.PointLight(0x49f6ff,0,3);
   scene.add(this.sun,this.sun.target,this.ambient,this.gateLight);
@@ -290,7 +292,7 @@ class Wilderness{
   // Fine, curved grass in the foreground between the larger clumps.
   const rand=randomGenerator(81);
   terrain.material=8;
-  for(let i=0;i<(this.lite?1000:3200);i++){
+  for(let i=0;i<(profile.grass);i++){
    const x=rand()*35,z=rand()*25;
    if(G.water(x,z)||G.biome(x,z)==='desert'||Math.hypot(x-17,z-13)<.85)continue;
    const y=height(x,z),h=.04+rand()*.125;
@@ -307,12 +309,12 @@ class Wilderness{
   scene.add(convert(terrain,this.materials));
   this.hands=hands(r);
   this.horizon=[];
-  for(let i=0;i<(this.lite?100:320);i++){
+  for(let i=0;i<(profile.horizon);i++){
    const x=17+Math.sin(i*2.4)*(22+G.hash(i,2)*8),z=13+Math.cos(i*2.4)*(18+G.hash(i,4)*9);
    this.horizon.push({x,z,y:-1.3,size:3+G.hash(i,9)*6});
   }
   forest(scene,this.horizon);
-  this.grove=new TreeModels.Grove(T,scene,this.lite);
+  this.grove=new TreeModels.Grove(T,scene,this.lite,G,filtering);
  }
  /** Shared camera basis. */
  camera(a){return nativeCamera.call(this,a);}
@@ -361,7 +363,7 @@ class Wilderness{
  draw(s,id,tool,heading,t,target){
   const start=performance.now(),a=s.players[id],r=this.renderer,w=this.canvas.clientWidth,h=this.canvas.clientHeight;
   if(!a||!w||!h)return;
-  const scale=this.lite?Math.min(1,720/w):1;
+  const scale=Graphics.scale(this.profile,w,h,window.devicePixelRatio);
   if(this.canvas.width!==Math.floor(w*scale)||this.canvas.height!==Math.floor(h*scale))r.setSize(w*scale,h*scale,false);
   const cam=this.camera(a),lens=this.lens;
   lens.aspect=w/h;lens.fov=360/Math.PI*Math.atan(1/cam.lens[1]);lens.updateProjectionMatrix();
@@ -370,7 +372,7 @@ class Wilderness{
   this.grove.update(s);
   const light=nativeLight(s),day=.42+.58*light.day;
   this.dome.position.copy(lens.position);this.dome.material.color.setScalar(day*(light.wet?.47:.95));
-  this.scene.fog.color.setRGB(...light.sky.map(c=>c*.66));this.scene.fog.density=light.wet?.082:.052;
+  this.scene.fog.color.setRGB(...light.sky.map(c=>c*.66));this.scene.fog.density=light.wet?.082:(this.profile.ultra?.042:.052);
   this.sun.intensity=(light.wet?.8:2.85)*light.day;
   this.sun.target.position.set(a.x,0,a.y);
   this.sun.position.set(...V.add([a.x,0,a.y],V.mul(light.dir,19)));

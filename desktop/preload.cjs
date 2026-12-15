@@ -6,5 +6,7 @@ contextBridge.exposeInMainWorld('desktopGame',{
  api:(route,body,token)=>ipcRenderer.invoke('game-api',route,body,token),
  updates:(action,value)=>ipcRenderer.invoke("updates",action,value),
  mods:(action,key,quality)=>ipcRenderer.invoke('mods',action,key,quality),
+ report:data=>ipcRenderer.invoke('report',data),
+ reports:()=>ipcRenderer.invoke('reports'),
  addresses:()=>ipcRenderer.invoke('addresses')
 });
