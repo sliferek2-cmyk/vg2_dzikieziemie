@@ -5,3 +5,5 @@ node_modules/
 /Dzikie-Ziemie/
 /Dzikie-Ziemie-Windows-x64.zip
 /electron-v*-win32-x64.zip
+# Local-only licensed scans, dependencies and generated preview.
+/.megascans-private/

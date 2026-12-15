@@ -301,6 +301,8 @@ class Wilderness{
    this.horizon.push({x,z,y:-1.3,size:3+G.hash(i,9)*6});
   }
   forest(scene,this.horizon);
+  // Optional loader exists only in a local, unpublished preview build.
+  this.scans=typeof MegascansPreview==='undefined'?null:new MegascansPreview(T,scene,()=>{this.signature=null;this.dirty=true;});
  }
  /** Shared camera basis. */
  camera(a){return nativeCamera.call(this,a);}
@@ -313,13 +315,15 @@ class Wilderness{
   const cells=Object.entries(s.cells),key=cells.map(([k,c])=>k+cellVisualKey(c)).join('|');
   if(key===this.signature)return;
   this.signature=key;
+  this.scans?.begin();
   const trees=[],m=new NativeMesh(),shadows=[];
   // Ground contact remains visible under overcast light and without shadow mapping.
   for(const [k,c] of cells){
    const [x,z]=k.split(',').map(Number);
    m.material=0;
    if(c.structure||c.node?.amount||c.site?.type==='cave')shadows.push([x,z,c.structure ? .64 : c.node?.type==='tree' ? .72 : .48]);
-   if(G.treeStage(c.node)==='standing'&&G.biome(x,z)==='forest')trees.push({x,z,y:height(x,z),size:G.treeLength(x,z)});
+   if(this.scans?.place(G,x,z,c,height(x,z)))nativeCell(m,x,z,{...c,node:null});
+   else if(G.treeStage(c.node)==='standing'&&G.biome(x,z)==='forest')trees.push({x,z,y:height(x,z),size:G.treeLength(x,z)});
    else nativeCell(m,x,z,c);
   }
   if(!this.shadeMat){
@@ -353,6 +357,7 @@ class Wilderness{
   }
   removeGroup(this.scene,this.staticMesh);
   this.scene.add(this.staticMesh=convert(m,this.materials));
+  this.scans?.finish();
  }
  /** Render weather, moving characters and the separate near-camera hand pass. */
  draw(s,id,tool,heading,t,target){
