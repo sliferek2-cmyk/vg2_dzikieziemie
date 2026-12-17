@@ -1,7 +1,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
-#include "SurvivalVitalsComponent.h"
+// Resolve the component header relative to this nested Tests directory.
+#include "../SurvivalVitalsComponent.h"
 
 /** Tests hunger, thirst, and stamina simulation independently of a world tick. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSurvivalDecayTest, "SurvivalStarter.Vitals.Decay", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
