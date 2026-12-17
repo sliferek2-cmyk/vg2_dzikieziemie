@@ -17,6 +17,22 @@ namespace SurvivalCameraZoom
         return std::isfinite(Distance) ? std::clamp(Distance, MinDistance, MaxDistance) : DefaultDistance;
     }
 
+    /** Blend toward a short arm at a door without touching the player's zoom setting. */
+    inline float DoorTarget(float Requested,float Distance)
+    {
+        const float T=std::clamp((Distance-85.f)/340.f,0.f,1.f);
+        return 62.f+(ClampDistance(Requested)-62.f)*T*T*(3.f-2.f*T);
+    }
+
+    /** Limit frame-to-frame camera travel while crossing a doorway. */
+    inline float DoorAdvance(float Current,float Requested,float Distance,float Dt)
+    {
+        if(!(Dt>0.f) || !std::isfinite(Dt)) return Current;
+        const float Limit=std::min(Dt,.05f)*1150.f;
+        const float Delta=DoorTarget(Requested,Distance)-Current;
+        return Current+std::clamp(Delta*(1.f-std::exp(-Response*Dt)),-Limit,Limit);
+    }
+
     /** Positive mouse wheel input zooms in; negative zooms out. */
     inline float ApplyWheel(float Distance, float Wheel)
     {

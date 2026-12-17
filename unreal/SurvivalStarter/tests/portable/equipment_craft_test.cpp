@@ -229,6 +229,12 @@ static void TestMovement()
 /** Runs crafting, equipment and movement-gating regressions. */
 int main()
 {
+    using SurvivalEquipment::QuickGear;
+    using GearSlot=SurvivalEquipment::Slot;
+    assert(QuickGear(4)==GearSlot::Count && QuickGear(9)==GearSlot::Count);
+    assert(QuickGear(5)==GearSlot::Axe && QuickGear(6)==GearSlot::Pickaxe);
+    assert(QuickGear(7)==GearSlot::Weapon && QuickGear(8)==GearSlot::BackupWeapon);
+
     TestCraft(); TestOutfit(); TestLoadout(); TestRecipePages(); TestCraftLoadout(); TestUniversalWeapons(); TestMovement();
     std::cout<<"Crafting, 12 equipment slots, universal weapon routing, starter gear, recipe pages and crouch gating: PASS\n";
 }

@@ -211,7 +211,8 @@ class EquipmentLibraryTests(unittest.TestCase):
         """Shaped low-poly tools have valid triangles, named materials and nonzero bounds."""
         for name in ("StoneAxe","StonePickaxe","StoneHammer","WoodenShovel","WoodenHoe","StoneMace","Torch","WoodenStaff"):
             verts,faces=library.tool_geometry(name)
-            self.assertGreaterEqual(len(verts),32)
+            self.assertGreaterEqual(len(verts),700)
+            self.assertIn("usemtl Leather",library.tool_obj(name))
             self.assertTrue(all(1<=i<=len(verts) for _,face in faces for i in face))
             self.assertIn("usemtl Timber",library.tool_obj(name))
             self.assertTrue(all(len(line.split())==4 for line in library.tool_obj(name).splitlines() if line.startswith("f ")))
@@ -247,6 +248,8 @@ class EquipmentLibraryTests(unittest.TestCase):
                 record=json.loads(stamp.read_text())
                 self.assertEqual(record["signature"],library.source_signature())
                 self.assertEqual(tuple(record["names"]),library.expected_names())
+                for name in library.DETAILED:
+                    self.assertIn("/Game/SurvivalArt/EquipmentLibrary/SM_"+name+"_D2",fake.assets)
                 before=dict(fake.assets)
                 self.assertEqual(library.import_session(temp),29)
                 self.assertEqual(before,fake.assets)

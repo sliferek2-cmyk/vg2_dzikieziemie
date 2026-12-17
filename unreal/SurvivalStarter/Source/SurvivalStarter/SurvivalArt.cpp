@@ -28,6 +28,13 @@ UStaticMesh* SurvivalArt::FindEquipment(SurvivalInventory::Item Type)
     const auto Def=SurvivalEquipmentVisual::Definition(Type);
     if(!Def.Mesh) return nullptr;
     const FString Name=UTF8_TO_TCHAR(Def.Mesh);
+    // Prefer detailed tools on upgraded projects, preserving the original as fallback.
+    for(const TCHAR* Variant : {TEXT("StoneAxe"),TEXT("StonePickaxe"),TEXT("StoneHammer"),TEXT("WoodenShovel"),
+        TEXT("WoodenHoe"),TEXT("StoneMace"),TEXT("Torch"),TEXT("WoodenStaff")}) {
+        if(Name!=Variant) continue;
+        const FString Detail=FString::Printf(TEXT("/Game/SurvivalArt/EquipmentLibrary/SM_%s_D2.SM_%s_D2"),*Name,*Name);
+        if(auto* Detailed=LoadObject<UStaticMesh>(nullptr,*Detail,nullptr,LOAD_NoWarn)) return Detailed;
+    }
     const FString Asset=FString::Printf(TEXT("/Game/SurvivalArt/EquipmentLibrary/SM_%s.SM_%s"),*Name,*Name);
     return LoadObject<UStaticMesh>(nullptr,*Asset,nullptr,LOAD_NoWarn);
 }

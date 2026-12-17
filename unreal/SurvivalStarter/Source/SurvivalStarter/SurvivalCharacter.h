@@ -58,6 +58,8 @@ public:
     FString GetBuildHint() const;
     /** Current starter tool name shown on the HUD. */
     FString GetToolName() const;
+    /** Return the equipped slot selected for use, or -1 for hands. */
+    int32 ActiveGearSlot() const;
     /** Context prompt for a reachable harvest node, empty otherwise. */
     FString GetHarvestPrompt() const;
     /** Select a valid slot from HUD or keyboard. */

@@ -162,7 +162,13 @@ void ASurvivalCharacter::UpdateCameraZoom(float DeltaSeconds)
 {
     if (CameraBoom)
     {
-        CameraBoom->TargetArmLength = SurvivalCameraZoom::Advance(CameraBoom->TargetArmLength, TargetCameraDistance, DeltaSeconds);
+        float Distance=10000.f;
+        for(TActorIterator<ASurvivalSceneryActor> It(GetWorld()); It; ++It)
+            Distance=FMath::Min(Distance,It->DoorDistance(GetActorLocation()));
+        const float Arm=CameraBoom->TargetArmLength;
+        CameraBoom->TargetArmLength=Distance<425.f || Arm<SurvivalCameraZoom::MinDistance
+            ? SurvivalCameraZoom::DoorAdvance(Arm,TargetCameraDistance,Distance,DeltaSeconds)
+            : SurvivalCameraZoom::Advance(Arm,TargetCameraDistance,DeltaSeconds);
     }
 }
 
@@ -680,4 +686,15 @@ UTextureRenderTarget2D* ASurvivalCharacter::GetPreviewTexture() const
 void ASurvivalCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     ClosePreview(); Super::EndPlay(EndPlayReason);
+}
+
+/** Mirror live equipment state without duplicating inventory stacks. */
+int32 ASurvivalCharacter::ActiveGearSlot() const
+{
+    if(Inventory && ActiveWeaponSlot>=0 && Inventory->GetWorn(ActiveWeaponSlot)!=ESurvivalItem::None)
+        return ActiveWeaponSlot;
+    const auto Tool=ActiveHarvestTool();
+    if(Tool==SurvivalHarvest::Tool::Axe) return static_cast<int32>(SurvivalEquipment::Slot::Axe);
+    if(Tool==SurvivalHarvest::Tool::Pickaxe) return static_cast<int32>(SurvivalEquipment::Slot::Pickaxe);
+    return -1;
 }

@@ -193,12 +193,14 @@ void ASurvivalSceneryActor::BuildCabin(const FVector& Site,double Yaw)
     UStaticMesh* Cube=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
     if(!Cube) return;
     const FQuat Facing=FRotator(0,Yaw,0).Quaternion();
+    Doors.Add(Site+Facing.RotateVector(FVector(-260,0,0)));
     for(const auto& Part : SurvivalScenery::Cabin) {
         UStaticMeshComponent* Beam=NewObject<UStaticMeshComponent>(this);
         Beam->SetupAttachment(Root);
         Beam->SetStaticMesh(Cube);
         Beam->SetCollisionProfileName(TEXT("BlockAllDynamic"));
         Beam->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
+        Beam->CanCharacterStepUpOn=ECB_No;
         Beam->SetGenerateOverlapEvents(false);
         Beam->SetCanEverAffectNavigation(false);
         const FVector Center=Site+Facing.RotateVector(FVector(Part.X,Part.Y,Part.Z));
@@ -207,4 +209,13 @@ void ASurvivalSceneryActor::BuildCabin(const FVector& Site,double Yaw)
         SurvivalArt::Apply(*Beam,Part.Roll==0.?TEXT("Timber"):TEXT("Bark"));
         Beam->RegisterComponent();
     }
+}
+
+/** Ignore entrances on different floors. */
+float ASurvivalSceneryActor::DoorDistance(const FVector& Location) const
+{
+    double Nearest=10000.;
+    for(const FVector& Door : Doors)
+        if(FMath::Abs(Location.Z-Door.Z)<235.) Nearest=FMath::Min(Nearest,FVector::Dist2D(Location,Door));
+    return static_cast<float>(Nearest);
 }

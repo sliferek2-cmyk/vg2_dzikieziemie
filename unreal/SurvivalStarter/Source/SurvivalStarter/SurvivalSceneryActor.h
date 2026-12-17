@@ -17,12 +17,16 @@ class SURVIVALSTARTER_API ASurvivalSceneryActor : public AActor
 public:
     /** Configures instanced geometry with collision disabled. */
     ASurvivalSceneryActor();
+    /** Return the nearest built entrance distance in centimetres. */
+    float DoorDistance(const FVector& Location) const;
     /** Animates only the visual weather mode around the local pawn. */
     virtual void Tick(float DeltaSeconds) override;
 protected:
     /** Places grass once by tracing valid floors and allocates particle instances. */
     virtual void BeginPlay() override;
 private:
+    /** Actual locations of generated entrances, excluding failed spawns. */
+    TArray<FVector> Doors;
     /** Construct a walk-in cabin with matching rendered and collision geometry. */
     void BuildCabin(const FVector& Site,double Yaw);
     /** Scatter a single non-blocking model group on traced surfaces. */

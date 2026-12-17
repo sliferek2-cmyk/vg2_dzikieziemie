@@ -8,6 +8,12 @@ namespace SurvivalEquipment
     using SurvivalInventory::Model;
     /** Fixed equipment slots, distinct from the twelve backpack slots. */
     enum class Slot : int { Head=0, Chest, Legs, Feet, Hands, Cloak, Weapon, Shield, Axe, Pickaxe, Utility, BackupWeapon, Count };
+    /** Equipment shortcuts follow the existing keyboard bindings 5 through 8. */
+    inline Slot QuickGear(int Key)
+    {
+        constexpr Slot Gear[]={Slot::Axe,Slot::Pickaxe,Slot::Weapon,Slot::BackupWeapon};
+        return Key>=5 && Key<=8?Gear[Key-5]:Slot::Count;
+    }
     constexpr int Slots=static_cast<int>(Slot::Count);
     constexpr int Recipes=26;
     /** Keep both weapon slots adjacent in the HUD without renumbering persisted item slots. */

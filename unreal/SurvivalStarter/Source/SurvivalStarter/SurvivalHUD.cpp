@@ -51,11 +51,11 @@ void ASurvivalHUD::DrawHUD()
         if(Character->IsInventoryOpen()) DrawInventory(*Character);
         else {
             DrawStory(*Character);
-            DrawText(TEXT("E Collect   I / Tab Backpack   F Use   Ctrl Crouch   Scroll Zoom"), FLinearColor::White, 24.f, Canvas->SizeY - 28.f);
-            DrawText(Character->IsBuildMode()?Character->GetBuildHint():FString::Printf(TEXT("Tool: %s | 5 Axe  6 Pickaxe  7/8 Weapon  0 Hands | LMB Strike | B Build"),*Character->GetToolName()), FLinearColor::White,24.f,Canvas->SizeY-78.f);
+            DrawText(TEXT("E Collect   I / Tab Backpack   F Use   Ctrl Crouch   Scroll Zoom"), FLinearColor::White, 24.f, Canvas->SizeY - 96.f);
+            DrawText(Character->IsBuildMode()?Character->GetBuildHint():FString::Printf(TEXT("Tool: %s | 0 Hands | LMB Strike | B Build"),*Character->GetToolName()), FLinearColor::White,24.f,Canvas->SizeY-140.f);
             const FString Prompt=Character->GetHarvestPrompt();
             if(!Prompt.IsEmpty()) DrawText(Prompt,FLinearColor(1.f,.9f,.65f),Canvas->SizeX*.5f-100.f,Canvas->SizeY*.5f+20.f);
-            DrawText(Character->Inventory->GetNotice(),FLinearColor(0.9f,0.82f,0.50f),24.f,Canvas->SizeY-52.f);
+            DrawText(Character->Inventory->GetNotice(),FLinearColor(0.9f,0.82f,0.50f),24.f,Canvas->SizeY-118.f);
             const float X=Canvas->SizeX*0.5f,Y=Canvas->SizeY*0.5f;
             DrawRect(FLinearColor::White,X-5.f,Y,11.f,1.f);
             DrawRect(FLinearColor::White,X,Y-5.f,1.f,11.f);
@@ -185,13 +185,30 @@ void ASurvivalHUD::DrawSlot(const ASurvivalCharacter& Character,int32 Index,floa
     DrawText(FString::Printf(TEXT("x%d"),Stack.Count),FLinearColor(0.83f,0.88f,0.88f),LabelX,Y+H*0.62f,nullptr,0.80f);
 }
 
-/** Renders quick slots 1-4 near the bottom of the viewport. */
+/** Render four backpack slots and four equipped items in keyboard order. */
 void ASurvivalHUD::DrawQuickBar(const ASurvivalCharacter& Character)
 {
-    const float W=FMath::Min(108.f,Canvas->SizeX*0.22f);
-    const float X=(Canvas->SizeX-W*4.f)*0.5f;
-    const float Y=Canvas->SizeY-120.f;
+    const float W=FMath::Min(108.f,(Canvas->SizeX-20.f)/8.f);
+    const float X=(Canvas->SizeX-W*8.f)*.5f;
+    const float Y=Canvas->SizeY-72.f;
     for(int32 I=0;I<4;++I) DrawSlot(Character,I,X+I*W,Y,W,58.f);
+    const TCHAR* Labels[]={TEXT("Axe"),TEXT("Pickaxe"),TEXT("Weapon I"),TEXT("Weapon II")};
+    const int32 Active=Character.ActiveGearSlot();
+    for(int32 Key=5;Key<=8;++Key) {
+        const float Left=X+(Key-1)*W;
+        const int32 Slot=static_cast<int32>(SurvivalEquipment::QuickGear(Key));
+        const auto Item=Character.Inventory->GetWorn(Slot);
+        const bool Equipped=Item!=ESurvivalItem::None;
+        const FLinearColor Gold(.98f,.73f,.29f);
+        DrawRect(Active==Slot?Gold:FLinearColor(.32f,.23f,.13f),Left,Y,W-4,54);
+        DrawRect(FLinearColor(.055f,.036f,.024f,.96f),Left+2,Y+2,W-8,50);
+        DrawText(FString::FromInt(Key),Gold,Left+6,Y+4,nullptr,.85f);
+        if(Equipped) if(auto* Icon=GetItemIcon(static_cast<int32>(Item)))
+            DrawTexture(Icon,Left+W*.5f-14,Y+4,26,26,0,0,1,1,FLinearColor::White);
+        const FString Label=Equipped?USurvivalInventoryComponent::ItemName(Item):FString(Labels[Key-5]);
+        DrawText(Label,Equipped?FLinearColor::White:FLinearColor(.58f,.52f,.45f),Left+6,Y+33,nullptr,
+            FMath::Min(.88f,(W-16.f)/FMath::Max(1.f,Label.Len()*6.f)));
+    }
 }
 
 /** Resolves a clothing row with exactly the same geometry used to draw it. */

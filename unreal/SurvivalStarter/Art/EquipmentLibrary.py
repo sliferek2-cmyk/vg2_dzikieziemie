@@ -728,16 +728,53 @@ def tool_geometry(name):
         """Offset local face indices into a shared OBJ geometry buffer."""
         first=len(vertices);vertices.extend(vs)
         faces.extend((surface,tuple(first+i+1 for i in f)) for f in fs)
-    # A tapered octagonal wooden shaft in three bands rather than a rectangular prism.
     import math
-    rings=[(-h/2,.026),(-h*.2,.022),(h*.21,.031),(h/2,.025)]
-    vs=[(r*math.cos(2*math.pi*k/8),r*math.sin(2*math.pi*k/8),z) for z,r in rings for k in range(8)]
-    fs=[tuple(reversed(range(8))),tuple(range(24,32))]
-    for band in range(3):
-        for k in range(8):
-            a=band*8+k;b=band*8+(k+1)%8
-            fs.append((a,b,b+8,a+8))
-    add_part("Timber",vs,fs)
+    def loft(surface,sections,sides=16,horizontal=False):
+        """Join oval sections along the haft or a curved horizontal blade spine."""
+        vs=[]
+        for axis,offset,rx,ry in sections:
+            for i in range(sides):
+                angle=math.tau*i/sides
+                u,v=rx*math.cos(angle),ry*math.sin(angle)
+                vs.append((axis,u,offset+v) if horizontal else (offset+u,v,axis))
+        last=len(vs)-sides
+        fs=[tuple(reversed(range(sides))),tuple(range(last,last+sides))]
+        for start in range(0,last,sides):
+            for i in range(sides):
+                a=start+i;b=start+(i+1)%sides
+                fs.append((a,b,b+sides,a+sides))
+        add_part(surface,vs,fs)
+    # Flared pommel and tapered, slightly swept oval handle.
+    loft("Timber",[(h*t,x,r,r*.79) for t,x,r in
+        [(-.5,-.014,.021),(-.49,-.014,.03),(-.46,-.012,.03),(-.39,-.008,.023),
+         (-.22,0,.021),(-.12,.003,.022),(.08,.004,.025),(.23,.002,.029),
+         (.34,0,.03),(.48,0,.025),(.5,0,.021)]])
+    for i in range(12):
+        t=-.43+.021*i
+        if name=="WoodenShovel":t=.16+.021*i
+        x=min(0.,(t+.22)*.051)
+        loft("Leather",[(h*(t+d),x,r,r*.83) for d,r in
+             [(0,.025),(.003,.028),(.017,.028),(.020,.025)]],12)
+    if name in ("StoneAxe","StonePickaxe","StoneHammer"):
+        # Vary the thickness from blunt poll to knapped edge or pointed tips.
+        heads={
+          "StoneAxe":[(-.078,.272,.032,.038),(-.055,.27,.055,.054),(0,.27,.063,.065),
+             (.07,.267,.049,.063),(.14,.258,.041,.087),(.191,.25,.023,.118),(.222,.248,.004,.123)],
+          "StonePickaxe":[(-.326,.187,.003,.004),(-.244,.253,.017,.021),(-.14,.305,.029,.035),
+             (-.052,.325,.048,.045),(0,.326,.057,.055),(.062,.32,.045,.045),(.165,.291,.03,.032),
+             (.258,.242,.019,.019),(.318,.18,.004,.004)],
+          "StoneHammer":[(-.171,.265,.052,.054),(-.15,.265,.073,.075),(-.07,.26,.073,.073),
+             (0,.26,.06,.061),(.07,.26,.073,.073),(.15,.265,.073,.075),(.171,.265,.052,.054)]}
+        loft("Stone",heads[name],10,True)
+        for i in range(5):
+            z=heads[name][0][1] if name!="StonePickaxe" else .32
+            z+=(-.123+i*.011)
+            loft("Cloth",[(z+d,0,r,r*.9) for d,r in [(0,.032),(.003,.037),(.008,.037),(.011,.032)]],12)
+        for i in (-1,0,1):
+            x=i*.016
+            z=.326 if name=="StonePickaxe" else .265
+            loft("Leather",[(x+d,z,r,r+.004) for d,r in [(-.008,.062),(0,.069),(.008,.062)]],16,True)
+        return vertices,faces
     if name in profiles:
         surface,outline,depth=profiles[name];n=len(outline)
         # Beveled rim: broad inner faces taper to the rough outline at the center.
@@ -874,6 +911,9 @@ def expected_names():
     return tuple("SM_"+name for name in (*NAMES,*PROXIES,*LAND))
 
 
+DETAILED=("StoneAxe","StonePickaxe","StoneHammer","WoodenShovel","WoodenHoe","StoneMace","Torch","WoodenStaff")
+
+
 def import_into_unreal(directory):
     """Import static meshes without replacing assets; verify exact names and actual class."""
     import unreal
@@ -884,8 +924,11 @@ def import_into_unreal(directory):
     if not unreal.EditorAssetLibrary.does_directory_exist(destination):
         if not unreal.EditorAssetLibrary.make_directory(destination):
             raise RuntimeError("Cannot create equipment folder")
-    for path in paths:
-        name=f"SM_{path.stem}"
+    # The original 29 names are required by the 2.4 launcher. Versioned extras
+    # keep already imported or hand-edited assets intact on existing projects.
+    tasks=[(path,"SM_"+path.stem) for path in paths]
+    tasks.extend((path,"SM_"+path.stem+"_D2") for path in paths if path.stem in DETAILED)
+    for path,name in tasks:
         package=f"{destination}/{name}"
         if unreal.EditorAssetLibrary.does_asset_exist(package):
             if not isinstance(unreal.EditorAssetLibrary.load_asset(package),unreal.StaticMesh):

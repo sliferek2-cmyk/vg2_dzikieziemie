@@ -6,6 +6,16 @@
 int main()
 {
     using namespace SurvivalCameraZoom;
+    assert(DoorTarget(340,0)==62 && DoorTarget(340,500)==340);
+    assert(DoorAdvance(340,340,0,0)==340);
+    float arm=340;
+    for(int x=-500;x<=500;x+=5) {
+        const float next=DoorAdvance(arm,340,float(std::abs(x)),1.f/60);
+        assert(std::abs(next-arm)<20 && next>=62 && next<=340);
+        if(x==0) assert(next<70);
+        arm=next;
+    }
+    assert(arm>330);
     assert(ClampDistance(0.f)==MinDistance);
     assert(ClampDistance(1000.f)==MaxDistance);
     assert(ClampDistance(std::numeric_limits<float>::quiet_NaN())==DefaultDistance);
