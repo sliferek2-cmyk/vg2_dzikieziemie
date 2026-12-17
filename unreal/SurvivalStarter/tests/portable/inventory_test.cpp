@@ -1,0 +1,40 @@
+#include "../../Source/SurvivalStarter/SurvivalInventoryModel.h"
+#include <cassert>
+#include <climits>
+#include <iostream>
+
+/** Tests all inventory-model methods and a conservation flow without Unreal. */
+int main()
+{
+    using namespace SurvivalInventory;
+    Model M;
+    assert(UnitGrams(Item::Food)==250 && UnitGrams(Item::Water)==500 && UnitGrams(Item::Wood)==1000 && UnitGrams(Item::Stone)==1500);
+    assert(UnitGrams(Item::None)==0 && UnitGrams(static_cast<Item>(99))==0);
+    assert(M.Used()==0 && M.Weight()==0);
+    assert(M.Get(-1).Count==0 && M.Get(12).Count==0);
+    assert(M.Add(Item::Food,25)==25);
+    assert(M.Get(0).Count==20 && M.Get(1).Count==5 && M.Used()==2);
+    assert(M.Weight()==6250);
+    assert(M.Add(Item::Stone,INT_MAX)==15);
+    assert(M.Weight()==28750);
+    assert(M.Add(Item::Stone,1)==0);
+    assert(M.Add(Item::None,1)==0 && M.Add(Item::Food,-1)==0);
+    assert(!M.Remove(0,21) && !M.Remove(-1,1) && !M.Remove(0,0));
+    assert(M.Remove(0,20) && M.Get(0).Type==Item::None);
+    assert(M.Move(1,0) && M.Get(0).Count==5 && M.Get(1).Count==0);
+    assert(!M.Move(1,0) && !M.Move(0,0) && !M.Move(-1,0));
+    const auto Weight=M.Weight();
+    assert(M.Move(0,2) && M.Get(0).Type==Item::Stone && M.Get(2).Type==Item::Food && M.Weight()==Weight);
+    Model N;
+    assert(N.Add(Item::Food,25)==25 && !N.Move(1,0));
+    assert(N.Remove(0,7) && N.Move(1,0) && N.Get(0).Count==18 && N.Get(1).Count==0);
+    assert(N.Remove(0,1)&&N.Add(Item::Food,1)==1&&N.Get(0).Count==18);
+    Model P; assert(P.Add(Item::Wood,1000)==30 && P.Weight()==30000);
+    assert(P.Add(Item::Water,1)==0 && P.Remove(0,1) && P.Add(Item::Water,2)==2);
+    Model S; assert(S.Add(Item::Food,20)==20 && S.Split(0) && S.Get(0).Count==10 && S.Get(1).Count==10);
+    assert(S.Weight()==5000 && !S.Split(-1));
+    for(int i=0;i<10;++i) {int j=0; while(j<Slots && S.Get(j).Count<2) ++j; assert(j<Slots && S.Split(j));}
+    assert(S.Used()==Slots && S.Weight()==5000);
+    assert(!S.Split(0) && S.Add(Item::Wood,1)==0);
+    std::cout << "26 assertion groups passed (portable inventory model)\n";
+}
