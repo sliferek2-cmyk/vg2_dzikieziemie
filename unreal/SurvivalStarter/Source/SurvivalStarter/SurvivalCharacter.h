@@ -4,12 +4,15 @@
 #include "GameFramework/Character.h"
 #include "SurvivalHarvestModel.h"
 #include "SurvivalBuildModel.h"
+#include "SurvivalMovementModel.h"
 #include "SurvivalCharacter.generated.h"
 
 class UCameraComponent;
 class USpringArmComponent;
 class USurvivalVitalsComponent;
 class USurvivalInventoryComponent;
+class ASurvivalPreviewActor;
+class UTextureRenderTarget2D;
 
 /** Third-person player with movement, stamina-aware sprinting and ray-based item interaction. */
 UCLASS()
@@ -27,6 +30,8 @@ public:
     /** Keeps actual movement speed consistent with the energy state. */
     virtual void Tick(float DeltaSeconds) override;
 
+    /** Current inventory character preview texture. */
+    UTextureRenderTarget2D* GetPreviewTexture() const;
     /** Current survival resources (accessible to native HUD and Blueprints). */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Survival")
     TObjectPtr<USurvivalVitalsComponent> Vitals;
@@ -55,8 +60,22 @@ public:
 protected:
     /** Grants a small starter kit once for this spawned pawn. */
     virtual void BeginPlay() override;
+    /** Releases the temporary preview when the pawn leaves play. */
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
+    /** Starts capsule-aware crouching while Ctrl is held. */
+    void StartCrouch();
+    /** Releases crouching; native character code handles low ceiling clearance. */
+    void StopCrouch();
+    /** Creates/refreshes the isolated model capture while the backpack is open. */
+    void RefreshPreview();
+    /** Destroys the inventory-only model capture. */
+    void ClosePreview();
+    /** Rotates the displayed model. */
+    void RotatePreview();
+    bool bCrouchHeld=false;
+    UPROPERTY() TObjectPtr<ASurvivalPreviewActor> Preview;
     /** Opens and closes the backpack without pausing survival simulation. */
     void ToggleInventory();
     /** Selects the previous grid cell. */

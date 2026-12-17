@@ -5,7 +5,7 @@
 namespace SurvivalInventory
 {
     /** Stable item identifiers; None is reserved for empty slots. */
-    enum class Item : int { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8 };
+    enum class Item : int { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8, Rope=9, Torch=10, StoneKnife=11, Cap=12, Tunic=13, Trousers=14, Boots=15, Gloves=16 };
     constexpr int Slots = 12;
     constexpr int StackLimit = 20;
     constexpr int CapacityGrams = 30000;
@@ -25,6 +25,14 @@ namespace SurvivalInventory
             case Item::Branch: return 500;
             case Item::IronOre: return 2200;
             case Item::CopperOre: return 1900;
+            case Item::Rope: return 200;
+            case Item::Torch: return 600;
+            case Item::StoneKnife: return 450;
+            case Item::Cap: return 150;
+            case Item::Tunic: return 500;
+            case Item::Trousers: return 450;
+            case Item::Boots: return 900;
+            case Item::Gloves: return 200;
             default: return 0;
         }
     }

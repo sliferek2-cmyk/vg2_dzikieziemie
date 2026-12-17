@@ -5,6 +5,8 @@
 #include "SurvivalHarvestActor.h"
 #include "SurvivalBuildActor.h"
 #include "SurvivalSceneryActor.h"
+#include "SurvivalPreviewActor.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "DrawDebugHelpers.h"
 #include "CollisionShape.h"
 #include "EngineUtils.h"
@@ -31,7 +33,9 @@ ASurvivalCharacter::ASurvivalCharacter()
     FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
     FollowCamera->SetupAttachment(CameraBoom);
     FollowCamera->bUsePawnControlRotation = false;
-    GetCharacterMovement()->MaxWalkSpeed = 360.f;
+    GetCharacterMovement()->MaxWalkSpeed = SurvivalMovement::WalkSpeed;
+    GetCharacterMovement()->MaxWalkSpeedCrouched=SurvivalMovement::CrouchSpeed;
+    GetCharacterMovement()->GetNavAgentPropertiesRef().bCanCrouch=true;
     bUseControllerRotationYaw = false;
     GetCharacterMovement()->bOrientRotationToMovement = true;
 }
@@ -61,6 +65,9 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
     PlayerInputComponent->BindAxis(TEXT("Turn"), this, &ASurvivalCharacter::LookYaw);
     PlayerInputComponent->BindAxis(TEXT("LookUp"), this, &ASurvivalCharacter::LookPitch);
     PlayerInputComponent->BindAxis(TEXT("CameraZoom"), this, &ASurvivalCharacter::ZoomCamera);
+    PlayerInputComponent->BindAction(TEXT("Crouch"), IE_Pressed, this, &ASurvivalCharacter::StartCrouch);
+    PlayerInputComponent->BindAction(TEXT("Crouch"), IE_Released, this, &ASurvivalCharacter::StopCrouch);
+    PlayerInputComponent->BindAction(TEXT("RotatePreview"), IE_Pressed, this, &ASurvivalCharacter::RotatePreview);
     PlayerInputComponent->BindAction(TEXT("Sprint"), IE_Pressed, this, &ASurvivalCharacter::StartSprint);
     PlayerInputComponent->BindAction(TEXT("Sprint"), IE_Released, this, &ASurvivalCharacter::StopSprint);
     PlayerInputComponent->BindAction(TEXT("Interact"), IE_Pressed, this, &ASurvivalCharacter::Interact);
@@ -96,9 +103,9 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     UpdateCameraZoom(DeltaSeconds);
     if(bBuildMode && !bInventoryOpen) DrawBuildPreview();
-    const bool bActiveSprint = !bInventoryOpen && bSprintHeld && Vitals && Vitals->CanSprint() && GetVelocity().SizeSquared2D() > 25.f;
+    const bool bActiveSprint=SurvivalMovement::CanSprint(bSprintHeld,bCrouchHeld,bIsCrouched,bInventoryOpen,Vitals && Vitals->CanSprint(),GetVelocity().SizeSquared2D()>25.f);
     if (Vitals) Vitals->SetWantsSprint(bActiveSprint);
-    GetCharacterMovement()->MaxWalkSpeed = bActiveSprint ? 600.f : 360.f;
+    GetCharacterMovement()->MaxWalkSpeed = bActiveSprint ? SurvivalMovement::SprintSpeed : SurvivalMovement::WalkSpeed;
 }
 
 /** Projects camera direction onto the ground for forward movement. */
@@ -112,7 +119,7 @@ void ASurvivalCharacter::MoveForward(float Value)
 /** Projects camera direction onto the ground for sideways movement. */
 void ASurvivalCharacter::MoveRight(float Value)
 {
-    if (!Controller || FMath::IsNearlyZero(Value)) return;
+    if (bInventoryOpen || !Controller || FMath::IsNearlyZero(Value)) return;
     const FRotator Yaw(0.f, Controller->GetControlRotation().Yaw, 0.f);
     AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y), Value);
 }
@@ -134,7 +141,7 @@ void ASurvivalCharacter::UpdateCameraZoom(float DeltaSeconds)
 }
 
 /** Remembers that sprinting is requested by the player. */
-void ASurvivalCharacter::StartSprint() { if(!bInventoryOpen) bSprintHeld = true; }
+void ASurvivalCharacter::StartSprint() { if(!bInventoryOpen && !bCrouchHeld && !bIsCrouched) bSprintHeld = true; }
 
 /** Resets sprint input when its key is released. */
 void ASurvivalCharacter::StopSprint() { bSprintHeld = false; }
@@ -219,7 +226,8 @@ void ASurvivalCharacter::ToggleInventory()
     if(bInventoryOpen) bBuildMode=false;
     bSprintHeld=false;
     StopJumping();
-    if(bInventoryOpen) GetCharacterMovement()->StopMovementImmediately();
+    if(bInventoryOpen) {GetCharacterMovement()->StopMovementImmediately(); RefreshPreview();}
+    else ClosePreview();
     if(auto* PC=Cast<APlayerController>(Controller)) {
         PC->bShowMouseCursor=bInventoryOpen;
         if(bInventoryOpen) { FInputModeGameAndUI Mode; Mode.SetHideCursorDuringCapture(false); Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock); PC->SetInputMode(Mode); }
@@ -247,7 +255,15 @@ void ASurvivalCharacter::SelectThree() { SelectSlot(2); }
 void ASurvivalCharacter::SelectFour() { SelectSlot(3); }
 
 /** Uses the selected consumable, including from the quick bar. */
-void ASurvivalCharacter::UseSelected() { if(Inventory) Inventory->UseItem(SelectedSlot,Vitals); }
+void ASurvivalCharacter::UseSelected()
+{
+    if(!Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
+    if(bInventoryOpen && SurvivalEquipment::ClothingSlot(Inventory->GetSlot(SelectedSlot).Type)!=SurvivalEquipment::Slot::Count) {
+        if(Inventory->Equip(SelectedSlot)) RefreshPreview();
+        return;
+    }
+    Inventory->UseItem(SelectedSlot,Vitals);
+}
 /** Drops a single unit. */
 void ASurvivalCharacter::DropOne() { if(bInventoryOpen) DropSelected(false); }
 /** Drops the entire selected stack. */
@@ -302,14 +318,28 @@ void ASurvivalCharacter::InventoryClick()
     if(!PC) return;
     auto* HUD=Cast<ASurvivalHUD>(PC->GetHUD());
     float X=0.f,Y=0.f;
-    if(HUD && PC->GetMousePosition(X,Y)) SelectSlot(HUD->InventorySlotAt(X,Y));
+    if(!HUD || !PC->GetMousePosition(X,Y)) return;
+    if(!Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
+    const int32 Recipe=HUD->RecipeAt(X,Y);
+    if(Recipe>=0) {Inventory->Craft(Recipe); return;}
+    const int32 Clothing=HUD->EquipmentSlotAt(X,Y);
+    if(Clothing>=0) {
+        if(Inventory->GetWorn(Clothing)!=ESurvivalItem::None) {if(Inventory->Unequip(Clothing)) RefreshPreview();}
+        else if(static_cast<int32>(SurvivalEquipment::ClothingSlot(Inventory->GetSlot(SelectedSlot).Type))==Clothing) {
+            if(Inventory->Equip(SelectedSlot)) RefreshPreview();
+        }
+        else Inventory->SetNotice(TEXT("Select matching clothing, then F or click this slot"));
+        return;
+    }
+    if(HUD->IsPreviewAt(X,Y)) {RotatePreview();return;}
+    SelectSlot(HUD->InventorySlotAt(X,Y));
 }
 /** Avoids turning the world camera while selecting items. */
 void ASurvivalCharacter::LookYaw(float Value) { if(!bInventoryOpen) AddControllerYawInput(Value); }
 /** Avoids tilting the world camera while selecting items. */
 void ASurvivalCharacter::LookPitch(float Value) { if(!bInventoryOpen) AddControllerPitchInput(Value); }
 /** Avoids jumping while the backpack is open. */
-void ASurvivalCharacter::TryJump() { if(!bInventoryOpen) Jump(); }
+void ASurvivalCharacter::TryJump() { if(!bInventoryOpen && !bCrouchHeld && !bIsCrouched) Jump(); }
 
 /** Splits a selected stack while the backpack is open. */
 void ASurvivalCharacter::SplitSelected() { if(bInventoryOpen && Inventory) Inventory->SplitItem(SelectedSlot); }
@@ -402,4 +432,57 @@ void ASurvivalCharacter::DemolishBuild()
     Built->SetActorEnableCollision(false);
     Built->Destroy();
     Inventory->SetNotice(TEXT("Construction demolished; half materials returned"));
+}
+
+
+/** Native capsule crouch requests collision-safe height change and stops sprint. */
+void ASurvivalCharacter::StartCrouch()
+{
+    if(bInventoryOpen) return;
+    bCrouchHeld=true; bSprintHeld=false;
+    Crouch();
+}
+
+/** Native UnCrouch waits for sufficient overhead space. */
+void ASurvivalCharacter::StopCrouch()
+{
+    bCrouchHeld=false; UnCrouch();
+}
+
+/** Opens only a local, collision-free preview, far away from normal scene geometry. */
+void ASurvivalCharacter::RefreshPreview()
+{
+    if(!bInventoryOpen || !IsLocallyControlled() || !GetWorld() || !Inventory) return;
+    if(!IsValid(Preview)) {
+        FActorSpawnParameters Params; Params.Owner=this;
+        Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        Preview=GetWorld()->SpawnActor<ASurvivalPreviewActor>(ASurvivalPreviewActor::StaticClass(),
+            GetActorLocation()+FVector(0,0,50000),FRotator::ZeroRotator,Params);
+    }
+    if(IsValid(Preview)) Preview->UpdatePreview(*this,*Inventory);
+}
+
+/** Destroy the capture on close; no preview actor persists in the level. */
+void ASurvivalCharacter::ClosePreview()
+{
+    if(IsValid(Preview)) Preview->Destroy();
+    Preview=nullptr;
+}
+
+/** Rotates the model while the inventory is active. */
+void ASurvivalCharacter::RotatePreview()
+{
+    if(bInventoryOpen && IsValid(Preview)) Preview->RotatePreview();
+}
+
+/** Accesses the preview texture without exposing capture internals. */
+UTextureRenderTarget2D* ASurvivalCharacter::GetPreviewTexture() const
+{
+    return IsValid(Preview)?Preview->GetTexture():nullptr;
+}
+
+/** Ensures no orphan preview actor after pawn destruction or map exit. */
+void ASurvivalCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    ClosePreview(); Super::EndPlay(EndPlayReason);
 }

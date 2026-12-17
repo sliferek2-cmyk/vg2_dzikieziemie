@@ -18,6 +18,12 @@ public:
 
     /** Resolves a mouse position into a backpack slot. */
     int32 InventorySlotAt(float X,float Y) const;
+    /** Resolves a click in the clothing panel or -1. */
+    int32 EquipmentSlotAt(float X,float Y) const;
+    /** Resolves a click in the crafting panel or -1. */
+    int32 RecipeAt(float X,float Y) const;
+    /** True when a click falls inside the 3D preview. */
+    bool IsPreviewAt(float X,float Y) const;
 
 private:
     /** Draws the backpack overlay and permanent quick bar. */
@@ -28,6 +34,9 @@ private:
     void DrawQuickBar(const ASurvivalCharacter& Character);
     float GridX=0.f, GridY=0.f, CellW=0.f, CellH=0.f;
     bool bGridVisible=false;
+    float EquipX=0,EquipY=0,EquipW=0,EquipH=0;
+    float CraftX=0,CraftY=0,CraftW=0,CraftH=0;
+    float PreviewX=0,PreviewY=0,PreviewW=0,PreviewH=0;
     /** Draws one labeled vital bar with a clamped fill width. */
     void DrawVital(const FString& Label, float Value, float Y, const FLinearColor& Color);
 };

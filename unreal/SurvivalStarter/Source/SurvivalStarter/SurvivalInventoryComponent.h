@@ -4,13 +4,14 @@
 #include "SurvivalInventoryModel.h"
 #include "SurvivalHarvestModel.h"
 #include "SurvivalBuildModel.h"
+#include "SurvivalEquipmentModel.h"
 #include "SurvivalInventoryComponent.generated.h"
 
 class USurvivalVitalsComponent;
 
 /** Item definitions exposed to level designers. */
 UENUM(BlueprintType)
-enum class ESurvivalItem : uint8 { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8 };
+enum class ESurvivalItem : uint8 { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8, Rope=9, Torch=10, StoneKnife=11, Cap=12, Tunic=13, Trousers=14, Boots=15, Gloves=16 };
 
 /** Owns the inventory and exposes safe operations to character, HUD and pickups. */
 UCLASS(ClassGroup=(Survival), meta=(BlueprintSpawnableComponent))
@@ -43,6 +44,20 @@ public:
     bool SpendBuild(SurvivalBuild::Piece Type) {return SurvivalBuild::Spend(Model,Type);}
     /** Refunds half the cost only if the whole refund fits. */
     bool RefundBuild(SurvivalBuild::Piece Type) {return SurvivalBuild::Refund(Model,Type);}
+    /** Checks whether the complete personal crafting recipe can be made. */
+    bool CanCraft(int32 Index) const {return SurvivalEquipment::CanCraft(Model,Index);}
+    /** Crafts one item using a transactional recipe. */
+    bool Craft(int32 Index);
+    /** Equips the selected clothing stack, swapping an existing garment safely. */
+    bool Equip(int32 Slot);
+    /** Unequips a garment into the backpack. */
+    bool Unequip(int32 Slot);
+    /** Returns the current garment for a clothing slot. */
+    ESurvivalItem GetWorn(int32 Slot) const {return static_cast<ESurvivalItem>(Outfit.Get(Slot));}
+    /** Returns the separate worn mass. */
+    int32 GetWornWeight() const {return Outfit.Weight();}
+    /** Name of a clothing slot. */
+    static FString ClothingSlotName(int32 Slot);
     /** Provides a read-only copy of the slot for the HUD. */
     SurvivalInventory::Stack GetSlot(int32 Slot) const { return Model.Get(Slot); }
 
@@ -63,5 +78,6 @@ public:
 
 private:
     SurvivalInventory::Model Model;
+    SurvivalEquipment::Outfit Outfit;
     FString Notice;
 };
