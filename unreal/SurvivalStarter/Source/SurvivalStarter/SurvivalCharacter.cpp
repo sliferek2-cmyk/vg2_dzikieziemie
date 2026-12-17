@@ -3,6 +3,10 @@
 #include "SurvivalVitalsComponent.h"
 #include "SurvivalResourceActor.h"
 #include "SurvivalHarvestActor.h"
+#include "SurvivalBuildActor.h"
+#include "SurvivalSceneryActor.h"
+#include "DrawDebugHelpers.h"
+#include "CollisionShape.h"
 #include "EngineUtils.h"
 #include "SurvivalInventoryComponent.h"
 #include "SurvivalHUD.h"
@@ -42,6 +46,10 @@ void ASurvivalCharacter::BeginPlay()
         Inventory->SetNotice(TEXT("I - open backpack"));
     }
     SpawnHarvestDemo();
+    if(GetWorld() && HasAuthority()) {
+        bool Exists=false; for(TActorIterator<ASurvivalSceneryActor> It(GetWorld()); It; ++It) {Exists=true;break;}
+        if(!Exists) GetWorld()->SpawnActor<ASurvivalSceneryActor>(GetActorLocation(),FRotator::ZeroRotator);
+    }
 }
 
 /** Registers movement, mouse, sprint, and interaction bindings. */
@@ -75,6 +83,10 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
     PlayerInputComponent->BindAction(TEXT("EquipAxe"), IE_Pressed, this, &ASurvivalCharacter::EquipAxe);
     PlayerInputComponent->BindAction(TEXT("EquipPickaxe"), IE_Pressed, this, &ASurvivalCharacter::EquipPickaxe);
     PlayerInputComponent->BindAction(TEXT("EquipHands"), IE_Pressed, this, &ASurvivalCharacter::EquipHands);
+    PlayerInputComponent->BindAction(TEXT("ToggleBuild"), IE_Pressed, this, &ASurvivalCharacter::ToggleBuild);
+    PlayerInputComponent->BindAction(TEXT("NextBuild"), IE_Pressed, this, &ASurvivalCharacter::NextBuild);
+    PlayerInputComponent->BindAction(TEXT("RotateBuild"), IE_Pressed, this, &ASurvivalCharacter::RotateBuild);
+    PlayerInputComponent->BindAction(TEXT("DemolishBuild"), IE_Pressed, this, &ASurvivalCharacter::DemolishBuild);
     PlayerInputComponent->BindAction(TEXT("InventoryClick"), IE_Pressed, this, &ASurvivalCharacter::InventoryClick);
 }
 
@@ -83,6 +95,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     UpdateCameraZoom(DeltaSeconds);
+    if(bBuildMode && !bInventoryOpen) DrawBuildPreview();
     const bool bActiveSprint = !bInventoryOpen && bSprintHeld && Vitals && Vitals->CanSprint() && GetVelocity().SizeSquared2D() > 25.f;
     if (Vitals) Vitals->SetWantsSprint(bActiveSprint);
     GetCharacterMovement()->MaxWalkSpeed = bActiveSprint ? 600.f : 360.f;
@@ -188,14 +201,14 @@ void ASurvivalCharacter::SpawnHarvestDemo()
     for(TActorIterator<ASurvivalHarvestActor> It(World); It; ++It) return;
     const FVector Forward=GetActorForwardVector();
     const FVector Right=GetActorRightVector();
-    for(int32 I=0;I<2;++I) {
-        const FVector Site=GetActorLocation()+Forward*350.f+Right*(I==0?-180.f:180.f);
+    for(int32 I=0;I<4;++I) {
+        const FVector Site=GetActorLocation()+Forward*(I<2?350.f:620.f)+Right*(I%2==0?-180.f:180.f);
         FHitResult Floor;
         FCollisionQueryParams Params(SCENE_QUERY_STAT(HarvestDemo),false,this);
         if(!World->LineTraceSingleByChannel(Floor,Site+FVector(0,0,180),Site-FVector(0,0,450),ECC_Visibility,Params) || Floor.ImpactNormal.Z<.65f) continue;
         const FTransform Transform(FRotator::ZeroRotator,Floor.ImpactPoint+FVector(0,0,2));
         auto* Node=World->SpawnActorDeferred<ASurvivalHarvestActor>(ASurvivalHarvestActor::StaticClass(),Transform,this,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
-        if(Node) {Node->bRock=I==1; Node->FinishSpawning(Transform);}
+        if(Node) {Node->bRock=I!=0; Node->Mineral=I>=2?I-1:0; Node->FinishSpawning(Transform);}
     }
 }
 
@@ -203,6 +216,7 @@ void ASurvivalCharacter::SpawnHarvestDemo()
 void ASurvivalCharacter::ToggleInventory()
 {
     bInventoryOpen=!bInventoryOpen;
+    if(bInventoryOpen) bBuildMode=false;
     bSprintHeld=false;
     StopJumping();
     if(bInventoryOpen) GetCharacterMovement()->StopMovementImmediately();
@@ -283,7 +297,7 @@ void ASurvivalCharacter::MarkOrMove()
 /** Selects a visible inventory cell by clicking on the Canvas HUD. */
 void ASurvivalCharacter::InventoryClick()
 {
-    if(!bInventoryOpen) {SwingTool(); return;}
+    if(!bInventoryOpen) {if(bBuildMode) PlaceBuild(); else SwingTool(); return;}
     auto* PC=Cast<APlayerController>(Controller);
     if(!PC) return;
     auto* HUD=Cast<ASurvivalHUD>(PC->GetHUD());
@@ -299,3 +313,93 @@ void ASurvivalCharacter::TryJump() { if(!bInventoryOpen) Jump(); }
 
 /** Splits a selected stack while the backpack is open. */
 void ASurvivalCharacter::SplitSelected() { if(bInventoryOpen && Inventory) Inventory->SplitItem(SelectedSlot); }
+
+
+/** Toggles construction without interfering with inventory selection. */
+void ASurvivalCharacter::ToggleBuild() {if(!bInventoryOpen) bBuildMode=!bBuildMode;}
+/** Moves to the next original recipe. */
+void ASurvivalCharacter::NextBuild() {if(bBuildMode) BuildPiece=SurvivalBuild::Next(BuildPiece);}
+/** Rotates 90 degrees about the vertical axis. */
+void ASurvivalCharacter::RotateBuild() {if(bBuildMode) BuildQuarter=(BuildQuarter+1)%4;}
+/** Shows exact material cost and explicit controls. */
+FString ASurvivalCharacter::GetBuildHint() const
+{
+    const auto Def=SurvivalBuild::Definition(BuildPiece);
+    return FString::Printf(TEXT("BUILD: %s (%d %s) | C next | R rotate | LMB place | X demolish | B exit"),
+        *ASurvivalBuildActor::PieceName(BuildPiece),Def.Amount,*USurvivalInventoryComponent::ItemName(static_cast<ESurvivalItem>(Def.Material)));
+}
+
+/** Finds a snapped, walkable surface and verifies the whole intended footprint. */
+bool ASurvivalCharacter::FindBuildSite(FVector& Center,FVector& Extent,FQuat& Rotation) const
+{
+    Center=FVector::ZeroVector; Extent=FVector::ZeroVector; Rotation=FQuat::Identity;
+    if(!GetWorld() || !FollowCamera) return false;
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(BuildSite),false,this);
+    FHitResult Hit;
+    const FVector Origin=FollowCamera->GetComponentLocation();
+    const FVector End=Origin+FollowCamera->GetForwardVector()*(FVector::Dist(Origin,GetActorLocation())+500.);
+    if(!GetWorld()->LineTraceSingleByChannel(Hit,Origin,End,ECC_Visibility,Params) || Hit.ImpactNormal.Z<.7 ||
+        Cast<ASurvivalBuildActor>(Hit.GetActor()) || Cast<ASurvivalHarvestActor>(Hit.GetActor())) return false;
+    const FVector Snapped(SurvivalBuild::Snap(Hit.ImpactPoint.X),SurvivalBuild::Snap(Hit.ImpactPoint.Y),Hit.ImpactPoint.Z);
+    FHitResult Ground;
+    if(!GetWorld()->LineTraceSingleByChannel(Ground,Snapped+FVector(0,0,100),Snapped-FVector(0,0,200),ECC_Visibility,Params) ||
+       Ground.ImpactNormal.Z<.7 || Cast<ASurvivalBuildActor>(Ground.GetActor()) || Cast<ASurvivalHarvestActor>(Ground.GetActor())) return false;
+    const auto Def=SurvivalBuild::Definition(BuildPiece);
+    Extent=FVector(Def.Width,Def.Depth,Def.Height)*.5;
+    Center=Ground.ImpactPoint+FVector(0,0,Extent.Z+1.);
+    Rotation=FRotator(0.,90.*BuildQuarter,0.).Quaternion();
+    if(FVector::DistSquared2D(Center,GetActorLocation())>FMath::Square(500.) ||
+       FVector::DistSquared2D(Center,GetActorLocation())<FMath::Square(145.)) return false;
+    // The overlap box sits just above the ground and is slightly contracted to permit neighboring pieces.
+    const FCollisionShape Shape=FCollisionShape::MakeBox(Extent-FVector(2,2,2));
+    FCollisionQueryParams OverlapParams(SCENE_QUERY_STAT(BuildOverlap),false);
+    // Harvest nodes use query-only visibility collision, so reserve their ground footprint explicitly.
+    for(TActorIterator<ASurvivalHarvestActor> It(GetWorld()); It; ++It)
+        if(FVector::DistSquared2D(Center,It->GetActorLocation())<FMath::Square(130.)) return false;
+    // Reject unsupported corners on sloped terrain, including voids beneath the piece.
+    for(int32 X : {-1,1}) for(int32 Y : {-1,1}) {
+        const FVector Corner=Ground.ImpactPoint+Rotation.RotateVector(FVector(X*(Extent.X-4.),Y*(Extent.Y-4.),0));
+        FHitResult Support;
+        if(!GetWorld()->LineTraceSingleByChannel(Support,Corner+FVector(0,0,20),Corner-FVector(0,0,20),ECC_Visibility,Params) ||
+            Support.ImpactNormal.Z<.7 || Cast<ASurvivalBuildActor>(Support.GetActor()) || Cast<ASurvivalHarvestActor>(Support.GetActor())) return false;
+    }
+    return !GetWorld()->OverlapBlockingTestByChannel(Center,Rotation,ECC_Pawn,Shape,OverlapParams);
+}
+
+/** Reuses the exact placement validation for a green/red outline. */
+void ASurvivalCharacter::DrawBuildPreview() const
+{
+    FVector Center,Extent; FQuat Rotation;
+    const bool Valid=FindBuildSite(Center,Extent,Rotation);
+    if(!Extent.IsNearlyZero()) DrawDebugBox(GetWorld(),Center,Extent,Rotation,Valid && Inventory && Inventory->CanBuild(BuildPiece)?FColor::Green:FColor::Red,false,0.,0,2.);
+}
+
+/** Applies collision validation and cost before marking a construction refundable. */
+void ASurvivalCharacter::PlaceBuild()
+{
+    if(!HasAuthority() || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
+    FVector Center,Extent; FQuat Rotation;
+    if(!FindBuildSite(Center,Extent,Rotation)) {Inventory->SetNotice(TEXT("Invalid construction site"));return;}
+    if(!Inventory->CanBuild(BuildPiece)) {Inventory->SetNotice(TEXT("Not enough materials"));return;}
+    FActorSpawnParameters Params; Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    auto* Built=GetWorld()->SpawnActor<ASurvivalBuildActor>(ASurvivalBuildActor::StaticClass(),Center,Rotation.Rotator(),Params);
+    if(!IsValid(Built)) return;
+    Built->SetPiece(BuildPiece);
+    if(!Inventory->SpendBuild(BuildPiece)) {Built->Destroy();return;}
+    Built->MarkPaid();
+    Inventory->SetNotice(TEXT("Construction placed"));
+}
+
+/** Only player-paid pieces are eligible; reject full inventory before destroying. */
+void ASurvivalCharacter::DemolishBuild()
+{
+    if(!bBuildMode || bInventoryOpen || !HasAuthority() || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
+    auto* Built=Cast<ASurvivalBuildActor>(FindInteractionTarget());
+    if(!IsValid(Built) || !Built->IsPlayerBuilt()) return;
+    // Actor destruction in the game thread prevents a second interaction with this piece.
+    if(!Inventory->RefundBuild(Built->GetPiece())) {Inventory->SetNotice(TEXT("Backpack full - construction remains"));return;}
+    Built->MarkRefunded();
+    Built->SetActorEnableCollision(false);
+    Built->Destroy();
+    Inventory->SetNotice(TEXT("Construction demolished; half materials returned"));
+}

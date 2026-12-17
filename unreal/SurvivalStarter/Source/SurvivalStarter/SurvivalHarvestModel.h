@@ -5,7 +5,7 @@
 namespace SurvivalHarvest
 {
     /** Resource type and explicit lifecycle, independent of engine rendering. */
-    enum class Kind { Tree, Rock };
+    enum class Kind { Tree, Rock, Iron, Copper };
     enum class Tool { Hands, Axe, Pickaxe };
     enum class Phase { Standing, Falling, Fallen, Debris, Depleted };
     enum class Result { Hit, Transition, Collected, WrongTool, Wait, Empty, Full };
@@ -23,6 +23,12 @@ namespace SurvivalHarvest
             Next=Now+SwingSeconds; return true;
         }
     };
+
+    /** Chooses the mineral payout for non-tree deposits. */
+    inline SurvivalInventory::Item MineralItem(Kind Type) {
+        using SurvivalInventory::Item;
+        return Type==Kind::Iron?Item::IronOre:Type==Kind::Copper?Item::CopperOre:Item::Stone;
+    }
 
     /** Single authoritative node. Loot is held here until an atomic inventory deposit. */
     class Node
@@ -85,7 +91,7 @@ namespace SurvivalHarvest
             if(Type==Kind::Tree) {
                 if(Candidate.Add(Item::Wood,Loot)!=Loot || Candidate.Add(Item::Bark,Loot)!=Loot ||
                    Candidate.Add(Item::Branch,Loot)!=Loot) return Result::Full;
-            } else if(Candidate.Add(Item::Stone,Loot)!=Loot) return Result::Full;
+            } else if(Candidate.Add(MineralItem(Type),Loot)!=Loot) return Result::Full;
             Backpack=Candidate;
             Loot=0;
             if(State==Phase::Debris) {State=Phase::Depleted; Timer=Type==Kind::Tree?TreeRegrow:RockRegrow;}

@@ -19,6 +19,9 @@ public:
     /** Sets tree/rock before beginning play; default is tree. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Harvest")
     bool bRock=false;
+    /** Mineral variant for rocks: 0 stone, 1 iron, 2 copper. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Harvest", meta=(ClampMin="0",ClampMax="2"))
+    int32 Mineral=0;
     /** Updates the deterministic settling and regrowth timers. */
     virtual void Tick(float DeltaSeconds) override;
     /** Accepts a validated character swing and returns a readable result. */
@@ -31,6 +34,10 @@ protected:
     /** Initializes the resource according to designer settings. */
     virtual void BeginPlay() override;
 private:
+    /** Applies per-part material tints. */
+    void UpdateMaterials();
+    /** Resource label used in collection feedback. */
+    FString ResourceName() const;
     /** Updates visibility, collision and simplified fall animation. */
     void RefreshVisual();
     /** Checks whether a nearby pawn should delay regrowth. */
@@ -41,5 +48,9 @@ private:
     UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Trunk;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Crown;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Rock;
+    UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> CrownA;
+    UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> CrownB;
+    UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> RockA;
+    UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> RockB;
     SurvivalHarvest::Node Model;
 };

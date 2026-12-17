@@ -47,6 +47,8 @@ FString USurvivalInventoryComponent::ItemName(ESurvivalItem Type)
         case ESurvivalItem::Stone: return TEXT("Stone");
         case ESurvivalItem::Bark: return TEXT("Bark");
         case ESurvivalItem::Branch: return TEXT("Branch");
+        case ESurvivalItem::IronOre: return TEXT("Iron ore");
+        case ESurvivalItem::CopperOre: return TEXT("Copper ore");
         default: return TEXT("Empty");
     }
 }

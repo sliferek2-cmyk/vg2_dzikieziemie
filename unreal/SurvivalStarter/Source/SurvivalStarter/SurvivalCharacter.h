@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "SurvivalHarvestModel.h"
+#include "SurvivalBuildModel.h"
 #include "SurvivalCharacter.generated.h"
 
 class UCameraComponent;
@@ -40,6 +41,10 @@ public:
     int32 GetSelectedSlot() const { return SelectedSlot; }
     /** Index of marked source, or -1. */
     int32 GetMarkedSlot() const { return MarkedSlot; }
+    /** True when click input is used to place constructions. */
+    bool IsBuildMode() const {return bBuildMode;}
+    /** Current recipe and control hints for the HUD. */
+    FString GetBuildHint() const;
     /** Current starter tool name shown on the HUD. */
     FString GetToolName() const;
     /** Context prompt for a reachable harvest node, empty otherwise. */
@@ -118,6 +123,23 @@ private:
     /** Deactivates requested sprint input. */
     void StopSprint();
 
+    /** Toggle construction, cycle recipe or rotate the piece by 90 degrees. */
+    void ToggleBuild();
+    /** Cycle the selected build recipe. */
+    void NextBuild();
+    /** Rotate a build piece one quarter turn. */
+    void RotateBuild();
+    /** Locate a valid grid cell and reject occupied/unsupported sites. */
+    bool FindBuildSite(FVector& Center,FVector& Extent,FQuat& Rotation) const;
+    /** Draw a one-frame valid/invalid build outline. */
+    void DrawBuildPreview() const;
+    /** Spawn and pay for a valid construction, atomically in the solo game. */
+    void PlaceBuild();
+    /** Refund and remove a player-built targeted piece; no duplicate refunds. */
+    void DemolishBuild();
+    bool bBuildMode=false;
+    SurvivalBuild::Piece BuildPiece=SurvivalBuild::Piece::Floor;
+    int32 BuildQuarter=0;
     /** Locate the first visible actor in interaction range. */
     AActor* FindInteractionTarget() const;
     /** Select starter axe, pickaxe or empty hands. */

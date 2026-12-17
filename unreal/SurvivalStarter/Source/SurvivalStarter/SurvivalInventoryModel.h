@@ -5,7 +5,7 @@
 namespace SurvivalInventory
 {
     /** Stable item identifiers; None is reserved for empty slots. */
-    enum class Item : int { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6 };
+    enum class Item : int { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8 };
     constexpr int Slots = 12;
     constexpr int StackLimit = 20;
     constexpr int CapacityGrams = 30000;
@@ -23,6 +23,8 @@ namespace SurvivalInventory
             case Item::Stone: return 1500;
             case Item::Bark: return 300;
             case Item::Branch: return 500;
+            case Item::IronOre: return 2200;
+            case Item::CopperOre: return 1900;
             default: return 0;
         }
     }
@@ -71,6 +73,22 @@ namespace SurvivalInventory
             if(Index<0 || Index>=Slots || Quantity<=0 || Data[Index].Count<Quantity) return false;
             auto& S=Data[Index]; S.Count-=Quantity;
             if(S.Count==0) S={};
+            return true;
+        }
+
+        /** Sums a material across all stacks. */
+        int Count(Item Type) const {
+            int Total=0; for(const auto& S:Data) if(S.Type==Type) Total+=S.Count; return Total;
+        }
+
+        /** Removes a complete material bundle across slots, or nothing. */
+        bool RemoveType(Item Type,int Quantity) {
+            if(UnitGrams(Type)<=0 || Quantity<=0 || Count(Type)<Quantity) return false;
+            for(int I=0;I<Slots && Quantity>0;++I) {
+                if(Data[I].Type!=Type) continue;
+                const int N=std::min(Quantity,Data[I].Count);
+                Remove(I,N); Quantity-=N;
+            }
             return true;
         }
 
