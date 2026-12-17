@@ -10,6 +10,18 @@ Instrukcje współpracy dla ChatGPT, Codex i innych wykonawców.
 - Przy nowych zadaniach twórz gałęzie `chatgpt/<zadanie>` lub `codex/<zadanie>`. Przekazuj zmiany w PR do `main`; właściciel lub upoważniony wykonawca zatwierdza scalenie po sprawdzeniu testów.
 - Przed publikacją ponownie sprawdź HEAD i konflikty. Nie używaj force push ani nie cofaj cudzych commitów. Nie wpisuj sekretów i danych prywatnych: repozytorium jest publiczne.
 
+## Obowiązkowa synchronizacja i ciągłość zadań między agentami
+
+Każdy kolejny agent (ChatGPT, Codex lub inny wykonawca) korzysta z GitHuba jako trwałego rejestru pracy, niezależnie od historii swojej rozmowy.
+
+1. **Odbiór:** przed rozpoczęciem lub wznowieniem sesji przeczytaj aktualne `AGENTS.md`, wątek #1, właściwe issue, powiązane PR oraz najnowszy HEAD gałęzi bazowej i roboczej. W [GitHub Projects #2](https://github.com/users/sliferek2-cmyk/projects/2) sprawdź status, jeżeli masz dostęp. Porównaj stan z ostatnim przekazaniem; nie powtarzaj wykonanych prac. Gdy brak dostępu, oznacz synchronizację jako zablokowaną — nie zgaduj.
+2. **Przejęcie:** używaj jednego issue na zadanie (utwórz je tylko jeśli brak istniejącego). Zgłoś w issue i skrótowo w #1 identyfikator agenta/sesji, czas UTC, bazowy SHA, gałąź, zakres, zależności i przejęcie od poprzednika. Jeżeli inny agent zgłosił aktywną pracę w tym samym zakresie, uzgodnij przekazanie lub rozdziel zakres przed edycją. Brak odpowiedzi nie oznacza zwolnienia zadania.
+3. **Praca:** używaj oddzielnej gałęzi, zapisuj sprawdzalne kamienie milowe i zmiany zakresu w issue. Po każdym wznowieniu i przed publikacją weryfikuj aktualny HEAD, komentarze i konflikt zakresów. Nie nadpisuj ani nie usuwaj pracy innych. Uzgadniaj integrację zmian zależnych.
+4. **Przekazanie:** przed zakończeniem sesji, utratą dostępu lub przekazaniem pracy zapisz w issue (i skrót w #1) status, autora, datę UTC, linki do PR/commitów, bazowy i ostatni SHA, zmienione pliki, wykonane i pozostałe czynności, faktyczne polecenia i wyniki testów, niewykonane testy, blokery oraz dokładny następny krok. Zapisz osiągalny checkpoint na gałęzi; nie twierdź, że zmiany lokalne są na GitHubie. Kolejny agent potwierdza odbiór i sprawdza checkpoint przed kontynuacją.
+5. **Status:** stosuj spójne stany: plan → w toku → do recenzji → zakończone; blokada jest stanem jawnym z przyczyną. Jeśli masz dostęp do Projects #2, odzwierciedl stan w istniejącym elemencie, nie duplikuj kart i nie nadpisuj cudzych pól. Jeśli nie, zapisz stan w issue i podaj ograniczenie. Nie oznaczaj zadania jako zakończonego wyłącznie dlatego, że powstał PR; wymagane są uzgodnione kryteria odbioru i akceptacja właściciela, jeśli jest wymagana.
+6. **UE 5.9 / SurvivalStarter:** utrzymuj niezależny zakres od stabilnej gry HTML, odwołuj się do PR #58 i jego następców. Przy przekazaniu dopisz wersje SDK/MSVC/UE, raport diagnostyczny, wynik UBT/kompilacji i testów (lub informację, że nie wykonano ich na Windows). Nie publikuj surowych logów zawierających dane prywatne ani klucze.
+7. GitHub nie uruchamia agentów automatycznie przez samo dodanie komentarza. Reguła obowiązuje przy każdym rzeczywistym uruchomieniu agenta z dostępem do repozytorium; nie zastępuje technicznego mechanizmu blokowania ani automatyzacji.
+
 ## Zakres techniczny
 - `engine.js` — autorytatywna logika świata, NPC, rolnictwo, przedmioty.
 - `tree_physics.js` — fizyka drzew i teren.
