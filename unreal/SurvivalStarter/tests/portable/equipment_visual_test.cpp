@@ -38,4 +38,20 @@ static void TestSelection(){
     assert(gear.Unequip(pack,static_cast<int>(Slot::Axe)));
     assert(ActiveItem(gear,-1,Tool::Axe)==Item::None);
 }
-int main(){TestMetadata();TestSelection();std::cout<<"Equipment visual metadata, bounds and equip/unequip E2E: PASS\n";}
+/** Check adult-sized lengths, forward-facing edges and preservation of other hand poses. */
+static void TestGrip(){
+    for(Item Type:{Item::StoneAxe,Item::StonePickaxe}){
+        const auto P=HeldPose(Type);
+        assert(P.X>0 && P.Y>0 && P.Z<0 && P.Roll<0);
+        assert(P.Yaw<0 && P.Yaw>-40 && P.Pitch<0 && P.Pitch>-25);
+        assert(P.Length==(Type==Item::StoneAxe?76.:90.));
+        assert(P.Length>Definition(Type).Length*.62);
+    }
+    const auto Pick=HeldPose(Item::StonePickaxe);
+    const double Span=74.*Scale(41.,Pick.Length)*Pick.Width;
+    assert(Span>54 && Span<58);
+    assert(HeldPose(Item::StoneAxe).Width==1.);
+    assert(HeldPose(Item::Torch).Length==Definition(Item::Torch).Length*.62);
+    assert(HeldPose(Item::None).Length==0.);
+}
+int main(){TestGrip();TestMetadata();TestSelection();std::cout<<"Equipment visual metadata, bounds and equip/unequip E2E: PASS\n";}

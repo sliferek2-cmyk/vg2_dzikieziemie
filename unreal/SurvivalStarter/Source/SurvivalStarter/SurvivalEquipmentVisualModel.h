@@ -42,6 +42,14 @@ namespace SurvivalEquipmentVisual
             default:return {};
         }
     }
+    /** Camera-space bounds centre, angles in degrees, full length and lateral correction. */
+    struct HandPose {double X,Y,Z,Pitch,Yaw,Roll,Length,Width;};
+    /** Hold each tool in the right hand with its working end forward and inboard. */
+    inline HandPose HeldPose(Item Type) {
+        if(Type==Item::StoneAxe) return {89,40,-26,-16,-31,-10,76,1};
+        if(Type==Item::StonePickaxe) return {87,45,-29,-14,-24,-8,90,.69};
+        return {95,29,-25,0,68,-22,Definition(Type).Length*.62,1};
+    }
     /** Returns a uniform scale for the imported mesh, or zero when bounds are unusable. */
     inline double Scale(double Extent,double DesiredLength) {
         if(!std::isfinite(Extent) || !std::isfinite(DesiredLength) || Extent<=1.e-6 || DesiredLength<=0) return 0;

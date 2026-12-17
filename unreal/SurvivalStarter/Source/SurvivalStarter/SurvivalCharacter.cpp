@@ -265,10 +265,11 @@ void ASurvivalCharacter::UpdateHeldVisual()
     HeldVisual->SetVisibility(false);HeldFallback->SetVisibility(false);
     if(!Visible) return;
     const auto Item=static_cast<SurvivalInventory::Item>(Type);
-    // Near the lower-right of the local camera frustum rather than at the screen edge.
-    const FVector Center(95,29,-25);
-    const FRotator Pose(0,68,-22);
-    if(SurvivalArt::ApplyEquipment(*HeldVisual,Item,Center,Pose,.62)) {
+    // Keep tool proportions independent of the smaller inventory preview.
+    const auto View=SurvivalEquipmentVisual::HeldPose(Item);
+    const FVector Center(View.X,View.Y,View.Z);
+    const FRotator Pose(View.Pitch,View.Yaw,View.Roll);
+    if(SurvivalArt::ApplyEquipment(*HeldVisual,Item,Center,Pose,1.,true)) {
         HeldVisual->SetVisibility(true);
         UE_LOG(LogTemp,Display,TEXT("SurvivalEquipment: selected %s, imported static mesh component enabled"),*USurvivalInventoryComponent::ItemName(Type));
         return;

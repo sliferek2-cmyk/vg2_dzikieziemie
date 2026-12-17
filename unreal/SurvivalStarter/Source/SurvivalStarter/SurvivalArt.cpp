@@ -47,23 +47,36 @@ UStaticMesh* SurvivalArt::FindEquipment(SurvivalInventory::Item Type)
 }
 
 /** Centers a static model at the requested position and aligns its major axis vertically. */
-bool SurvivalArt::ApplyEquipment(UStaticMeshComponent& Component,SurvivalInventory::Item Type,const FVector& Center,const FRotator& Pose,double SizeFactor)
+bool SurvivalArt::ApplyEquipment(UStaticMeshComponent& Component,SurvivalInventory::Item Type,const FVector& Center,const FRotator& Pose,double SizeFactor,bool bHeld)
 {
     auto* Mesh=FindEquipment(Type);
     if(!Mesh) return false;
     const auto Def=SurvivalEquipmentVisual::Definition(Type);
     const auto Bounds=Mesh->GetBounds();
     const auto E=Bounds.BoxExtent;
-    const double Scale=SurvivalEquipmentVisual::Scale(E.GetMax(),Def.Length*SizeFactor);
+    const auto View=SurvivalEquipmentVisual::HeldPose(Type);
+    const double Scale=SurvivalEquipmentVisual::Scale(E.GetMax(),bHeld?View.Length:Def.Length*SizeFactor);
     if(Scale<=0) return false;
     const int32 Axis=SurvivalEquipmentVisual::LongAxis(E.X,E.Y,E.Z);
     const FVector Long=Axis==0?FVector::ForwardVector:Axis==1?FVector::RightVector:FVector::UpVector;
-    const FQuat Rotation=Pose.Quaternion()*FQuat::FindBetweenNormals(Long,FVector::UpVector);
+    // F3 tools have their butt at the origin. Recover the signed shaft and blade axes after import.
+    const bool Tool=bHeld && (Type==SurvivalInventory::Item::StoneAxe || Type==SurvivalInventory::Item::StonePickaxe);
+    const bool Forge=Tool && Mesh->GetName().EndsWith(TEXT("_F3"));
+    const FVector Shaft=Forge && Bounds.Origin[Axis]<0.?-Long:Long;
+    FQuat Alignment=FQuat::FindBetweenNormals(Shaft,FVector::UpVector);
+    FVector Dimensions(Scale);
+    if(Forge && Axis!=0) {
+        const double Sign=Type==SurvivalInventory::Item::StoneAxe && Bounds.Origin.X<0.?-1.:1.;
+        const FVector Edge=Alignment.RotateVector(FVector::ForwardVector*Sign);
+        Alignment=FQuat(FVector::UpVector,-FMath::Atan2(Edge.Y,Edge.X))*Alignment;
+        Dimensions.X*=View.Width;
+    }
+    const FQuat Rotation=Pose.Quaternion()*Alignment;
     Component.SetStaticMesh(Mesh);
     Component.EmptyOverrideMaterials();
-    Component.SetRelativeScale3D(FVector(Scale));
+    Component.SetRelativeScale3D(Dimensions);
     Component.SetRelativeRotation(Rotation);
-    Component.SetRelativeLocation(Center-Rotation.RotateVector(Bounds.Origin*Scale));
+    Component.SetRelativeLocation(Center-Rotation.RotateVector(Bounds.Origin*Dimensions));
     const auto Names=Component.GetMaterialSlotNames();
     if(Def.Surface) for(int32 I=0;I<Component.GetNumMaterials();++I) {
         const FString Slot=Names.IsValidIndex(I)?Names[I].ToString():FString();
