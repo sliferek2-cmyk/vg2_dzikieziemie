@@ -97,6 +97,18 @@ static void TestMotion()
         assert(Stroke(T,0.).Forward==0 && Stroke(T,Hit*.52).Pitch>0);
         assert((T==Tool::Axe || Stroke(T,Hit).Up<0) && Stroke(T,Hit).Forward>0 && Stroke(T,Hit).Pitch<0);
         assert(Stroke(T,SwingSeconds).Side==0);
+        // The working stroke must travel right to left through impact, without reversing early.
+        const double End=T==Tool::Hammer?.31:SwingSeconds;
+        const double Finish=Hit+.34*(End-Hit);
+        const auto Ready=Stroke(T,Hit*.52),Impact=Stroke(T,Hit),Past=Stroke(T,Finish);
+        assert(Ready.Side>0 && Ready.Roll>0 && Impact.Side<0 && Past.Side<Impact.Side-18);
+        assert(Past.Roll<Impact.Roll && Past.Yaw<Impact.Yaw);
+        double Last=Ready.Side;
+        for(int I=1;I<=80;++I) {
+            const double Side=Stroke(T,Hit*.52+(Finish-Hit*.52)*I/80.).Side;
+            assert(Side<=Last+1e-8);Last=Side;
+        }
+        assert(Stroke(T,End).Side==0 && Stroke(T,End).Roll==0);
         StrokeClock Clock;Clock.Begin(T,3.);
         assert(!Clock.Contact(3.+Hit-.001) && Clock.Contact(3.+Hit));
         assert(!Clock.Contact(4.));

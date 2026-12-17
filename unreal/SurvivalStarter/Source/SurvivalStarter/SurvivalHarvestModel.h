@@ -29,13 +29,18 @@ namespace SurvivalHarvest
         const double Hit=ContactTime(T),Lift=Hit*.52,End=T==Tool::Hammer?.31:SwingSeconds;
         if(T==Tool::Hands || Age<0. || Age>=End) return {};
         const double Wind=Ease(Age/Lift)*(1.-Ease((Age-Lift)/(Hit-Lift)));
-        const double Blow=Ease((Age-Lift)/(Hit-Lift))*(1.-Ease((Age-Hit)/(End-Hit)));
-        if(T==Tool::Axe) return {19*Blow-5*Wind,9*Wind-23*Blow,7*Wind+9*Blow,
-            11*Wind-10*Blow,8*Wind-13*Blow,12*Wind-23*Blow};
-        if(T==Tool::Hammer) return {12*Blow-3*Wind,-17*Blow,5*Wind-12*Blow,
-            16*Wind-26*Blow,-6*Blow,-8*Blow};
-        return {22*Blow-6*Wind,4*Wind-24*Blow,9*Wind-11*Blow,
-            18*Wind-27*Blow,-7*Blow,-9*Blow};
+        // Carry the head past the centre line before bringing it back to the right hip.
+        const double Finish=Hit+.34*(End-Hit);
+        const double Carry=Ease((Age-Hit)/(Finish-Hit));
+        const double Recover=1.-Ease((Age-Finish)/(End-Finish));
+        const double Follow=Carry*Recover;
+        const double Blow=Ease((Age-Lift)/(Hit-Lift))*(1.-Carry)*Recover;
+        if(T==Tool::Axe) return {19*Blow-5*Wind+9*Follow,14*Wind-27*Blow-56*Follow,7*Wind+9*Blow+7*Follow,
+            11*Wind-10*Blow-14*Follow,8*Wind-13*Blow-24*Follow,16*Wind-23*Blow-38*Follow};
+        if(T==Tool::Hammer) return {12*Blow-3*Wind+7*Follow,9*Wind-20*Blow-44*Follow,5*Wind-12*Blow-15*Follow,
+            16*Wind-26*Blow-30*Follow,6*Wind-6*Blow-14*Follow,10*Wind-8*Blow-22*Follow};
+        return {22*Blow+6*Wind+14*Follow,6*Wind-27*Blow-49*Follow,9*Wind-11*Blow-15*Follow,
+            10*Wind-27*Blow-32*Follow,6*Wind-7*Blow-16*Follow,6*Wind-9*Blow-23*Follow};
     }
     /** Small gait offsets, scaled to zero at rest or while airborne. */
     inline Motion Bob(double PhaseAngle,double Strength) {
