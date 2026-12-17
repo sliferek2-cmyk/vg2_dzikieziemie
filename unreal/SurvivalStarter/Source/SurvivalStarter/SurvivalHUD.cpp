@@ -88,7 +88,7 @@ void ASurvivalHUD::DrawStory(const ASurvivalCharacter& Character)
     const bool Expanded=Character.IsJournalOpen();
     if(Story.GetMode()==SurvivalStory::Mode::Sandbox) {
         DrawRect(FLinearColor(.043f,.029f,.019f,.90f),X,Y,W,65.f);
-        DrawText(TEXT("SANDBOX | All recipes unlocked"),FLinearColor(.96f,.79f,.43f),X+10.f,Y+10.f,nullptr,Scale);
+        DrawText(TEXT("SANDBOX | K Armory | All recipes"),FLinearColor(.96f,.79f,.43f),X+10.f,Y+10.f,nullptr,Scale);
         DrawText(TEXT("Story paused. Restart Play to resume."),FLinearColor::White,X+10.f,Y+33.f,nullptr,.86f*Scale);
         return;
     }
@@ -120,7 +120,7 @@ void ASurvivalHUD::DrawStory(const ASurvivalCharacter& Character)
         } else Detail=TEXT("Mentor missing - place NPC or use F9 sandbox.");
     } else Detail=FString::Printf(TEXT("Objectives completed: %d / %d"),static_cast<int32>(Step),SurvivalStory::Objectives);
     DrawText(Detail,FLinearColor(.84f,.92f,.65f),X+11.f,Y+74.f,nullptr,.88f*Scale);
-    DrawText(TEXT("J Journal | F9 Sandbox (session only)"),FLinearColor(.66f,.74f,.72f),X+11.f,Y+99.f,nullptr,.83f*Scale);
+    DrawText(TEXT("J Journal | F9 Sandbox (session only) | K Armory"),FLinearColor(.66f,.74f,.72f),X+11.f,Y+99.f,nullptr,.83f*Scale);
     if(!Expanded) return;
     const float Room=H-140.f;
     const float Row=FMath::Min(22.f,Room/14.f);

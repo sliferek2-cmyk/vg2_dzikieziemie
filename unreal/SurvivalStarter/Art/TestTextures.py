@@ -298,6 +298,43 @@ class EquipmentLibraryTests(unittest.TestCase):
                 self.assertAlmostEqual(max(x)-min(x),15.18953)
                 self.assertEqual(obj.count("usemtl Hide"),6)
 
+    def test_blender_optional(self):
+        """Missing executables, unsuccessful jobs and existing artist files are safe."""
+        import subprocess
+        with tempfile.TemporaryDirectory() as temp:
+            folder=Path(temp)
+            exe=folder/"blender.exe"
+            self.assertIn("unavailable",library.prepare_armory(folder,exe))
+            exe.touch()
+            with patch("subprocess.run",side_effect=subprocess.TimeoutExpired("blender",120)):
+                self.assertIn("failed",library.prepare_armory(folder,exe))
+            with patch("subprocess.run"):
+                self.assertIn("no scene",library.prepare_armory(folder,exe))
+            scene=folder/("Armory-"+library.source_signature()[:12]+".blend")
+            scene.write_bytes(b"artist edits")
+            self.assertIn("Preserving",library.prepare_armory(folder,exe))
+            self.assertEqual(scene.read_bytes(),b"artist edits")
+
+    def test_blender_scene_e2e(self):
+        """Export to a spaced path and use a second Blender process to validate the saved project."""
+        import subprocess
+        import shutil
+        exe=shutil.which("blender")
+        if not exe:
+            self.skipTest("Blender not installed on PATH")
+        with tempfile.TemporaryDirectory(prefix="Armory test ") as temp:
+            folder=Path(temp)
+            library.forge_export(folder/"EquipmentSources"/"Canonical")
+            result=library.prepare_armory(folder,Path(exe))
+            self.assertIn("Blender saved",result)
+            target=next(folder.glob("*.blend"))
+            checks=("import bpy; objects=bpy.data.objects; "
+                    f"assert set(objects.keys())==set({library.FORGE_NAMES!r}); "
+                    "assert all(o.type=='MESH' and len(o.data.polygons)>0 for o in objects); "
+                    "assert 1.4<objects['FlintSpear'].dimensions.z<1.5")
+            subprocess.run([exe,"--background","--disable-autoexec",str(target),"--python-exit-code","1",
+                            "--python-expr",checks],check=True,timeout=120)
+
     def test_static_mesh_mock(self):
         """Actual asset names, class verification, idempotency and stale marker rejection."""
         with tempfile.TemporaryDirectory() as temp:

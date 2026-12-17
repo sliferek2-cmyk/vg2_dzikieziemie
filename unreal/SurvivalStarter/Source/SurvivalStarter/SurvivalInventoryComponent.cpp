@@ -221,6 +221,18 @@ bool USurvivalInventoryComponent::EnterSandbox()
     return Changed;
 }
 
+/** Never switch the story mode implicitly on an armory request. */
+void USurvivalInventoryComponent::RequestArsenal()
+{
+    if(Story.GetMode()!=SurvivalStory::Mode::Sandbox) {
+        SetNotice(TEXT("Armory requires F9 sandbox (pauses story until restart)"));
+        return;
+    }
+    const int32 Missing=Outfit.SupplyArsenal(Model,true);
+    if(Missing>0) SetNotice(FString::Printf(TEXT("Missing %d items | Free space or weight, press K again"),Missing));
+    else SetNotice(TEXT("9 weapons + shield ready | 7 / 8 draw | Tab to swap"));
+}
+
 /** Mentor advances intro/report; repeat conversations provide current advice only. */
 void USurvivalInventoryComponent::TalkToMentor()
 {

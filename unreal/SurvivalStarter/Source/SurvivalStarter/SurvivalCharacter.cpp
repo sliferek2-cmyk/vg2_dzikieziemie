@@ -112,6 +112,7 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
     PlayerInputComponent->BindAction(TEXT("InventoryRight"), IE_Pressed, this, &ASurvivalCharacter::SelectRight);
     PlayerInputComponent->BindAction(TEXT("InventoryUp"), IE_Pressed, this, &ASurvivalCharacter::SelectUp);
     PlayerInputComponent->BindAction(TEXT("InventoryDown"), IE_Pressed, this, &ASurvivalCharacter::SelectDown);
+    PlayerInputComponent->BindKey(EKeys::K,IE_Pressed,this,&ASurvivalCharacter::OpenArmory);
     PlayerInputComponent->BindKey(EKeys::Nine,IE_Pressed,this,&ASurvivalCharacter::EquipHammer);
     PlayerInputComponent->BindAction(TEXT("Slot1"), IE_Pressed, this, &ASurvivalCharacter::SelectOne);
     PlayerInputComponent->BindAction(TEXT("Slot2"), IE_Pressed, this, &ASurvivalCharacter::SelectTwo);
@@ -426,6 +427,14 @@ void ASurvivalCharacter::ToggleJournal()
 {
     if(bInventoryOpen) ToggleInventory();
     bJournalOpen=!bJournalOpen;
+}
+
+/** Restrict free supplies to the living authoritative pawn. */
+void ASurvivalCharacter::OpenArmory()
+{
+    if(!HasAuthority() || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
+    Inventory->RequestArsenal();
+    if(bInventoryOpen) RefreshPreview();
 }
 
 /** Switches to session-only free test mode; restart Play for a fresh story. */

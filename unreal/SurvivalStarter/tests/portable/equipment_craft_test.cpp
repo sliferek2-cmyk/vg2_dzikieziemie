@@ -248,6 +248,32 @@ static void TestBatch(){
     assert(BatchCapacity(Full,0)==1 && CraftBatch(Full,0,5)==1 && Full.Count(Item::Rope)==1);
 }
 
+/** Verify campaign isolation, actual starter capacity, both slots, retries and every weapon ID. */
+static void TestArmory()
+{
+    Outfit Gear;
+    Model Pack;
+    assert(Gear.GrantStarterTools());
+    assert(Pack.Add(Item::Water,2)==2 && Pack.Add(Item::Food,2)==2);
+    assert(Gear.SupplyArsenal(Pack,false)==0 && Pack.Used()==2 && Gear.Weight()==3300);
+    assert(Gear.SupplyArsenal(Pack,true)==0 && Pack.Used()==9);
+    assert(Gear.Get(int(Slot::Weapon))==Item::WoodenSword && Gear.Get(int(Slot::BackupWeapon))==Item::HuntingBow);
+    assert(Gear.Get(int(Slot::Shield))==Item::WoodenShield);
+    const int Weight=Pack.Weight();
+    assert(Gear.SupplyArsenal(Pack,true)==0 && Pack.Weight()==Weight);
+    for(int I=1;I<=int(Item::BarkSandals);++I) {
+        const auto Type=static_cast<Item>(I);
+        if(!IsWeapon(Type)) continue;
+        assert(Pack.Count(Type)+(Gear.Get(int(Slot::Weapon))==Type)+(Gear.Get(int(Slot::BackupWeapon))==Type)==1);
+    }
+    assert(Gear.EquipTo(Pack,Find(Pack,Item::Sling),Slot::Weapon));
+    assert(Gear.SupplyArsenal(Pack,true)==0 && Gear.Get(int(Slot::Weapon))==Item::Sling);
+    Outfit Other;
+    Model Heavy;
+    assert(Heavy.Add(Item::Stone,20)==20 && Other.SupplyArsenal(Heavy,true)==7);
+    assert(Heavy.Remove(0,20) && Other.SupplyArsenal(Heavy,true)==0 && Heavy.Used()==7);
+}
+
 int main()
 {
     using SurvivalEquipment::QuickGear;
@@ -256,6 +282,6 @@ int main()
     assert(QuickGear(5)==GearSlot::Axe && QuickGear(6)==GearSlot::Pickaxe);
     assert(QuickGear(7)==GearSlot::Weapon && QuickGear(8)==GearSlot::BackupWeapon);
 
-    TestBatch(); TestCraft(); TestOutfit(); TestLoadout(); TestRecipePages(); TestCraftLoadout(); TestUniversalWeapons(); TestMovement();
+    TestArmory(); TestBatch(); TestCraft(); TestOutfit(); TestLoadout(); TestRecipePages(); TestCraftLoadout(); TestUniversalWeapons(); TestMovement();
     std::cout<<"Crafting, 12 equipment slots, universal weapon routing, starter gear, recipe pages and crouch gating: PASS\n";
 }

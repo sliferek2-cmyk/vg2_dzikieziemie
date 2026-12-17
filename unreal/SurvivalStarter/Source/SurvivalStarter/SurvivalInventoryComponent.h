@@ -76,6 +76,8 @@ public:
     bool BeginStory() {return Story.Begin();}
     /** Enables an irreversible test mode for this pawn session. */
     bool EnterSandbox();
+    /** Issue missing sandbox weapons without changing campaign rewards. */
+    void RequestArsenal();
     /** Mentor conversation; rewards are knowledge milestones, not duplicated items. */
     void TalkToMentor();
     /** Resolves the selected item against authoritative worn slots. */

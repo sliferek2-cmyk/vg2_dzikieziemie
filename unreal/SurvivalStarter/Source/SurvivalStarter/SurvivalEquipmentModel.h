@@ -168,6 +168,21 @@ namespace SurvivalEquipment
         }
         /** Safe lookup, including invalid indices. */
         Item Get(int Index) const {return Index>=0 && Index<Slots?Worn[Index]:Item::None;}
+        /** Issue only missing weapons. Empty gear slots take priority over bag space. */
+        int SupplyArsenal(Model& Pack,bool Sandbox) {
+            if(!Sandbox) return 0;
+            int Missing=0;
+            for(Item Type:{Item::WoodenSword,Item::HuntingBow,Item::WoodenShield,Item::StoneKnife,
+                           Item::WoodenClub,Item::StoneSpear,Item::BattleAxe,Item::WoodenStaff,Item::StoneMace,Item::Sling}) {
+                if(Pack.Count(Type)>0 || std::find(Worn.begin(),Worn.end(),Type)!=Worn.end()) continue;
+                auto Target=EquipmentSlot(Type);
+                if(Target==Slot::Weapon && Get(static_cast<int>(Target))!=Item::None) Target=Slot::BackupWeapon;
+                if(Target!=Slot::Count && Get(static_cast<int>(Target))==Item::None && CanEquipInSlot(Type,Target))
+                    Worn[static_cast<int>(Target)]=Type;
+                else if(Pack.Add(Type,1)!=1) ++Missing;
+            }
+            return Missing;
+        }
         /** Total mass worn separately from backpack capacity. */
         int Weight() const {
             int Total=0; for(auto Type:Worn) Total+=SurvivalInventory::UnitGrams(Type); return Total;

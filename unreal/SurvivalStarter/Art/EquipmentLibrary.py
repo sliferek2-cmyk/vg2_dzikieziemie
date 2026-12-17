@@ -1201,7 +1201,63 @@ def import_session(saved):
     return count
 
 
-if __name__=="__main__":
+BLENDER_EXE=Path(r"D:\Program Files\Blender Foundation\Blender 5.3\blender.exe")
+
+
+def build_armory_scene(folder,target):
+    """Assemble full-scale, individually editable meshes in a fresh background process."""
+    import bpy
+    from mathutils import Vector
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    colors={"Ashwood":(.42,.18,.065),"Cord":(.71,.49,.25),"Hide":(.19,.07,.03),
+            "Flint":(.23,.25,.27),"Forged":(.12,.14,.18),"Honed":(.56,.59,.65),"Brass":(.62,.36,.1)}
+    for index,name in enumerate(FORGE_NAMES):
+        path=folder/f"SM_{name}_F3.obj"
+        bpy.ops.object.select_all(action="DESELECT")
+        bpy.ops.wm.obj_import(filepath=str(path),forward_axis="NEGATIVE_Y",up_axis="Z",global_scale=.01)
+        objects=list(bpy.context.selected_objects)
+        if len(objects)!=1 or not objects[0].data.polygons:
+            raise RuntimeError(f"Expected one populated mesh for {name}")
+        obj=objects[0]
+        obj.name=name
+        for slot in obj.material_slots:
+            mat=slot.material
+            if mat:
+                key=mat.name.split(".")[0]
+                mat.diffuse_color=(*colors.get(key,(.4,.4,.4)),1)
+                mat.metallic=.75 if key in ("Forged","Honed","Brass") else 0
+        center=sum((Vector(corner) for corner in obj.bound_box),Vector((0,0,0)))/8
+        obj.location=Vector(((index%5-2)*1.6,0,(2-index//5)*1.9))-obj.matrix_world.to_3x3()@center
+    bpy.ops.object.select_all(action="DESELECT")
+    if target.exists():
+        raise FileExistsError(target)
+    bpy.ops.wm.save_as_mainfile(filepath=str(target))
+
+
+def prepare_armory(saved,exe=BLENDER_EXE):
+    """Build a versioned authoring file without blocking UE import on optional Blender errors."""
+    import subprocess
+    if not exe.is_file():
+        return "Blender unavailable; Unreal OBJ import remains active"
+    target=saved/("Armory-"+source_signature()[:12]+".blend")
+    if target.exists():
+        return "Preserving existing "+str(target)
+    command=[str(exe),"--background","--factory-startup","--disable-autoexec","--python-exit-code","1",
+             "--python",str(Path(__file__).resolve()),"--","--armory",str(saved/"EquipmentSources"/"Canonical"),str(target)]
+    try:
+        with (saved/"Armory-Blender.log").open("wb") as stream:
+            subprocess.run(command,stdout=stream,stderr=subprocess.STDOUT,timeout=120,check=True,
+                           creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+        if not target.is_file() or not target.stat().st_size:
+            raise RuntimeError("Blender produced no scene")
+        return "Blender saved "+str(target)
+    except (OSError,RuntimeError,subprocess.SubprocessError) as error:
+        return f"Optional Blender export failed: {error}"
+
+
+if __name__=="__main__" and sys.argv[-4:-2]==["--","--armory"]:
+    build_armory_scene(Path(sys.argv[-2]),Path(sys.argv[-1]))
+elif __name__=="__main__":
     try:
         import unreal
     except ImportError:
@@ -1210,3 +1266,4 @@ if __name__=="__main__":
     else:
         saved=Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()))
         unreal.log(f"Equipment library: {import_session(saved)} static meshes verified")
+        unreal.log(prepare_armory(saved))

@@ -77,6 +77,8 @@ private:
     void ToggleJournal();
     /** Enables free testing and freezes the narrative until restarting Play. */
     void EnableSandbox();
+    /** Request a sandbox loadout and refresh the equipment preview. */
+    void OpenArmory();
     /** Spawns one mentor if the level has none, using valid nearby ground. */
     void SpawnMentor();
     /** Returns the mentor if physically nearby with unobstructed line of sight. */
