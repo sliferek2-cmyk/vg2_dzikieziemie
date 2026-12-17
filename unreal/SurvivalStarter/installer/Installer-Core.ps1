@@ -1,4 +1,4 @@
-# Windows PowerShell 5.1+; reusable operations, no side effects on import.
+﻿# Windows PowerShell 5.1+; reusable operations, no side effects on import.
 $script:Repository='sliferek2-cmyk/vg2_dzikieziemie'
 $script:Branch='chatgpt/ue59-survival-starter'
 $script:RemoteRoot='unreal/SurvivalStarter'
@@ -86,8 +86,11 @@ function Get-GitJson([string]$Suffix) {
 }
 
 # Resolve a pinned commit then descend to only the SurvivalStarter subtree.
-function Get-RemotePlan {
-    $commit=Get-GitJson ('/commits/'+[Uri]::EscapeDataString($script:Branch))
+function Get-RemotePlan([string]$PinnedCommit='') {
+    $ref=$script:Branch
+    if ($PinnedCommit) {Assert-GitSha $PinnedCommit; $ref=$PinnedCommit}
+    $commit=Get-GitJson ('/commits/'+[Uri]::EscapeDataString($ref))
+    if ($PinnedCommit -and $commit.sha -cne $PinnedCommit) {throw 'Pinned commit mismatch'}
     Assert-GitSha $commit.sha; Assert-GitSha $commit.commit.tree.sha
     $treeSha=$commit.commit.tree.sha
     foreach ($part in $script:RemoteRoot.Split('/')) {
@@ -145,9 +148,22 @@ function Get-Changes($Remote,[string]$Root) {
             Log-Message 'Preserved local Config/DefaultEngine.ini (map and engine settings)'
             continue
         }
-        if ($exists -and (Get-GitBlobSha $dest) -ceq $file.Sha) {continue}
-        [pscustomobject]@{Path=$file.Path;Sha=$file.Sha;Existing=$exists}
+        $current=if ($exists) {Get-GitBlobSha $dest} else {'MISSING'}
+        if ($current -ceq $file.Sha) {continue}
+        [pscustomobject]@{Path=$file.Path;Sha=$file.Sha;Existing=$exists;CurrentSha=$current}
     }
+}
+
+# Freeze approved remote revision and local/remote identities into a SHA256 token.
+function Get-PlanToken([string]$Commit,$Changes) {
+    Assert-GitSha $Commit
+    $lines=@($Commit)
+    foreach ($change in @($Changes | Sort-Object Path)) {
+        $lines+=($change.Path+'|'+$change.Sha+'|'+$change.CurrentSha)
+    }
+    $sha=[Security.Cryptography.SHA256]::Create()
+    try {return ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes(($lines -join '|'))))).Replace('-','').ToLowerInvariant()}
+    finally {$sha.Dispose()}
 }
 
 # Copy complete project using robocopy. Destination must be new or empty; never mirror/delete.
@@ -195,6 +211,8 @@ function Apply-Staged($Changes,[string]$Stage,[string]$Root,$Applied) {
         $dest=Get-ManagedFile $Root $change.Path
         Assert-PlainPath $dest
         if ((Get-GitBlobSha $source) -cne $change.Sha) {throw "Staged file changed: $($change.Path)"}
+        $actual=if (Test-Path -LiteralPath $dest -PathType Leaf) {Get-GitBlobSha $dest} else {'MISSING'}
+        if ($actual -cne $change.CurrentSha) {throw "Local file changed after approval: $($change.Path)"}
         $Applied.Add($change)
         New-Item -ItemType Directory -Force -Path (Split-Path $dest -Parent) | Out-Null
         Copy-Item -LiteralPath $source -Destination $dest -Force
@@ -258,5 +276,7 @@ function Start-Project($Engine,[string]$Root) {
     if (-not (Test-Path -LiteralPath $project -PathType Leaf)) {throw 'Project not installed'}
     Assert-BatchPath $project
     $p=Start-Process -FilePath $Engine.Editor -ArgumentList ('"'+$project+'"') -PassThru
-    Log-Message "Editor process requested, PID $($p.Id). Check editor for startup and Play."
+    Log-Message "Editor process requested, PID $($p.Id)."
+    if ($p.WaitForExit(3000)) {throw "Unreal Editor exited early (code $($p.ExitCode)). Check project Saved\Logs."}
+    Log-Message "Editor process still running after 3 seconds. Gameplay/startup screen not verified."
 }
