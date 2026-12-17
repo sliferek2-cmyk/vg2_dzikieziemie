@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "SurvivalHarvestModel.h"
 #include "SurvivalCharacter.generated.h"
 
 class UCameraComponent;
@@ -39,6 +40,10 @@ public:
     int32 GetSelectedSlot() const { return SelectedSlot; }
     /** Index of marked source, or -1. */
     int32 GetMarkedSlot() const { return MarkedSlot; }
+    /** Current starter tool name shown on the HUD. */
+    FString GetToolName() const;
+    /** Context prompt for a reachable harvest node, empty otherwise. */
+    FString GetHarvestPrompt() const;
     /** Select a valid slot from HUD or keyboard. */
     void SelectSlot(int32 Index);
 
@@ -113,6 +118,18 @@ private:
     /** Deactivates requested sprint input. */
     void StopSprint();
 
+    /** Locate the first visible actor in interaction range. */
+    AActor* FindInteractionTarget() const;
+    /** Select starter axe, pickaxe or empty hands. */
+    void EquipAxe();
+    void EquipPickaxe();
+    void EquipHands();
+    /** Swings the selected tool against a reachable node with a cooldown. */
+    void SwingTool();
+    /** Creates two test nodes on valid floors when no authored nodes exist. */
+    void SpawnHarvestDemo();
+    SurvivalHarvest::Tool EquippedTool=SurvivalHarvest::Tool::Hands;
+    SurvivalHarvest::SwingGate SwingCooldown;
     /** Traces toward the camera center to collect a usable resource. */
     void Interact();
 
