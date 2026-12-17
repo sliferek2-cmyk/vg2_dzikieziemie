@@ -29,6 +29,9 @@ SURFACES = {
     "Rain": ((112, 175, 207), .24, 1),
     "Wind": ((157, 125, 69), .80, 1),
 }
+FORGE={"Ashwood":((153,91,49),.59,1),"Hide":((89,40,27),.72,1),
+       "Cord":((195,152,91),.81,1),"Flint":((108,103,99),.79,1),
+       "Forged":((92,106,125),.43,1),"Honed":((191,207,212),.26,1),"Brass":((205,144,63),.34,1)}
 TAU = math.tau
 
 
@@ -65,6 +68,25 @@ def features(name, u, v, low, fine):
     """Return variation, surface height and roughness offset with distinct motifs."""
     coarse, detail = low-.5, fine-.5
     value, height = coarse*.52+detail*.20, coarse*.32+detail*.12
+    if name=="Ashwood":
+        warp=u+.022*math.sin(TAU*(2*v+u))+.023*coarse
+        knot=math.hypot(periodic_distance(u-.44)*1.6,periodic_distance(v-.61)*.73)
+        phase=TAU*(warp*19+1.6*math.exp(-knot*18))
+        ring=(.5+.5*math.sin(phase))**6
+        swirl=math.sin(145*knot)*math.exp(-knot*17)
+        grain=.08*math.sin(phase*3)+.12*math.sin(phase)-.27*ring+.4*swirl
+        return value*.7+grain,height*.28+grain*.16,.07*ring
+    if name=="Cord":
+        twist=math.sin(TAU*(u*11+v*4))
+        return value*.6+.18*twist+.04*math.sin(TAU*(u*66+v*24)),twist*.18,.04*detail
+    if name=="Hide":
+        return value+.12*detail,height*.6,.08*coarse
+    if name=="Flint":
+        chips=abs(math.sin(TAU*(u*4+v*3+coarse)))
+        return value+.24*(chips-.5),height+.14*chips,.08*coarse
+    if name in ("Forged","Honed","Brass"):
+        scratch=max(0.,math.cos(TAU*(u*53+v*3+coarse*.25)))**14
+        return value*.58+.1*scratch,height*.21+.025*scratch,.15*coarse-.08*scratch
     if name == "Bark":
         grain = .5+.5*math.sin(TAU*(u*16+coarse*.6+math.sin(TAU*v*3)*.10))
         valley = grain**9*(.65+.35*math.sin(TAU*(v*5+u*3+coarse)))
@@ -133,9 +155,9 @@ def normal_pixels(heights, size):
 
 def render(name,size=SIZE):
     """Render a surface's albedo, normal and roughness maps from a shared seed."""
-    if name not in SURFACES or not 8<=size<=1024:
+    if name not in SURFACES and name not in FORGE or not 8<=size<=1024:
         raise ValueError("Unknown surface or texture size")
-    color,rough,_=SURFACES[name]
+    color,rough,_=(FORGE if name in FORGE else SURFACES)[name]
     low_grid=noise_grid(name+"low",8)
     fine_grid=noise_grid(name+"fine",48)
     colors,roughness,heights=bytearray(),bytearray(),[]
@@ -269,3 +291,13 @@ if __name__=="__main__":
     parser.add_argument("--size",type=int,default=SIZE)
     args=parser.parse_args()
     print(f"Generated {len(generate(args.directory,args.size))} original PBR maps and {len(generate_icons(args.directory))} icons.")
+
+def forge_maps(directory,size=512):
+    """Emit the three PBR channels for each additional equipment surface."""
+    root=Path(directory);root.mkdir(exist_ok=True,parents=True)
+    files=[]
+    for name in FORGE:
+        for suffix,pixels in zip(("D","N","R"),render(name,size)):
+            path=root/f"T_{name}_{suffix}.png"
+            write_png(path,size,pixels);files.append(path)
+    return files

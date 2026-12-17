@@ -151,9 +151,9 @@ class ImportTests(unittest.TestCase):
             with patch.dict(sys.modules,{"unreal":fake.module}):
                 sys.modules.pop("ImportSurvivalArt",None)
                 importer=importlib.import_module("ImportSurvivalArt")
-                with patch.object(importer,"generate",lambda path:g.generate(path,32)):
+                with patch.object(importer,"generate",lambda path:g.generate(path,32)), patch.object(importer,"forge_maps",lambda path,size:g.forge_maps(path,32)):
                     importer.main()
-                    self.assertEqual(len(fake.assets),102)
+                    self.assertEqual(len(fake.assets),130)
                     stamp=Path(temp)/"SurvivalArtImport.json"
                     self.assertEqual(json.loads(stamp.read_text())["textures"],51)
                     self.assertEqual(len(importer.source_signature()),64)
@@ -218,6 +218,35 @@ class EquipmentLibraryTests(unittest.TestCase):
             self.assertTrue(all(len(line.split())==4 for line in library.tool_obj(name).splitlines() if line.startswith("f ")))
         self.assertIsNone(library.tool_obj("not_a_tool"))
 
+    def test_forge_maps(self):
+        """Check nonempty PBR channels for each new surface."""
+        with tempfile.TemporaryDirectory() as temp:
+            files=g.forge_maps(temp,32)
+            self.assertEqual(len(files),21)
+            for path in files:
+                size,data=decode_png(path)
+                self.assertEqual(size,32)
+                self.assertGreater(len(set(data)),1)
+
+    def test_forge_meshes(self):
+        """Exercise all OBJ sweeps, matching UV indices and material assignments."""
+        with tempfile.TemporaryDirectory() as temp:
+            paths=library.forge_export(temp)
+            self.assertEqual(len(paths),16)
+            for path in paths:
+                lines=path.read_text().splitlines()
+                self.assertEqual(path.read_text(),library.forge_obj(path.stem[3:-3]))
+                count=sum(line.startswith("v ") for line in lines)
+                self.assertEqual(count,sum(line.startswith("vt ") for line in lines))
+                self.assertGreater(count,30)
+                for line in lines:
+                    if line.startswith("usemtl "):self.assertIn(line.split()[1],g.FORGE)
+                    if line.startswith("f "):
+                        for pair in line.split()[1:]:
+                            v,uv=map(int,pair.split("/"))
+                            self.assertTrue(0<v<=count and uv==v)
+            with self.assertRaises(ValueError):library.forge_obj("missing")
+
     def test_glade(self):
         """Check all scene meshes for deterministic output and valid face indices."""
         for name in library.LAND:
@@ -250,6 +279,8 @@ class EquipmentLibraryTests(unittest.TestCase):
                 self.assertEqual(tuple(record["names"]),library.expected_names())
                 for name in library.DETAILED:
                     self.assertIn("/Game/SurvivalArt/EquipmentLibrary/SM_"+name+"_D2",fake.assets)
+                for name in library.FORGE_NAMES:
+                    self.assertIn("/Game/SurvivalArt/EquipmentLibrary/SM_"+name+"_F3",fake.assets)
                 before=dict(fake.assets)
                 self.assertEqual(library.import_session(temp),29)
                 self.assertEqual(before,fake.assets)

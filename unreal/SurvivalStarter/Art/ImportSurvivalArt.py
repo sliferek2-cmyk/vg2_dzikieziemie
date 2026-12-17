@@ -10,7 +10,7 @@ import unreal
 
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
-from GenerateTextures import SURFACES, generate, generate_icons
+from GenerateTextures import SURFACES, generate, generate_icons, FORGE, forge_maps
 
 ROOT="/Game/SurvivalArt"
 TEXTURES=ROOT+"/Textures"
@@ -92,8 +92,8 @@ def make_material(name,textures):
         mat.set_editor_property("used_with_instanced_static_meshes",True)
     edit=unreal.MaterialEditingLibrary
     coords=edit.create_material_expression(mat,unreal.MaterialExpressionTextureCoordinate,-740,0)
-    coords.set_editor_property("u_tiling",float(SURFACES[name][2]))
-    coords.set_editor_property("v_tiling",float(SURFACES[name][2]))
+    coords.set_editor_property("u_tiling",float((FORGE if name in FORGE else SURFACES)[name][2]))
+    coords.set_editor_property("v_tiling",float((FORGE if name in FORGE else SURFACES)[name][2]))
     props=(("D",unreal.MaterialSamplerType.SAMPLERTYPE_COLOR,unreal.MaterialProperty.MP_BASE_COLOR),
            ("N",unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL,unreal.MaterialProperty.MP_NORMAL),
            ("R",unreal.MaterialSamplerType.SAMPLERTYPE_MASKS,unreal.MaterialProperty.MP_ROUGHNESS))
@@ -105,7 +105,7 @@ def make_material(name,textures):
         if not edit.connect_material_property(sample,"R" if suffix=="R" else "",prop):
             raise RuntimeError(f"Material property connection failed: {package}/{suffix}")
     metallic=edit.create_material_expression(mat,unreal.MaterialExpressionConstant,-420,820)
-    metallic.set_editor_property("r",.75 if name=="Steel" else .18 if name in ("IronOre","CopperOre") else 0.)
+    metallic.set_editor_property("r",.79 if name in ("Steel","Forged","Honed","Brass") else .18 if name in ("IronOre","CopperOre") else 0.)
     if not edit.connect_material_property(metallic,"",unreal.MaterialProperty.MP_METALLIC):
         raise RuntimeError(f"Material metallic connection failed: {package}")
     edit.recompile_material(mat)
@@ -125,14 +125,15 @@ def main():
         if not unreal.EditorAssetLibrary.does_directory_exist(folder):
             if not unreal.EditorAssetLibrary.make_directory(folder):
                 raise RuntimeError(f"Cannot create asset directory {folder}")
-    textures={file.stem:import_texture(file) for file in files+icons}
-    for name in SURFACES:
+    extra=forge_maps(saved/"SurvivalArtSources",1024)
+    textures={file.stem:import_texture(file) for file in files+icons+extra}
+    for name in (*SURFACES,*FORGE):
         make_material(name,textures)
-    expected=[f"{MATERIALS}/M_{name}" for name in SURFACES]+[f"{TEXTURES}/{f.stem}" for f in files+icons]
+    expected=[f"{MATERIALS}/M_{name}" for name in (*SURFACES,*FORGE)]+[f"{TEXTURES}/{f.stem}" for f in files+icons+extra]
     if not all(unreal.EditorAssetLibrary.does_asset_exist(asset) for asset in expected):
         raise RuntimeError("SurvivalArt import incomplete")
-    stamp.write_text(json.dumps({"signature":source_signature(),"materials":len(SURFACES),"textures":len(files),"icons":len(icons)},indent=2),encoding="utf-8")
-    unreal.log(f"SurvivalArt: verified {len(SURFACES)} materials and {len(files)} textures and {len(icons)} icons")
+    stamp.write_text(json.dumps({"signature":source_signature(),"materials":len(SURFACES),"textures":len(files),"icons":len(icons),"forgeMaps":len(extra),"forgeMaterials":len(FORGE)},indent=2),encoding="utf-8")
+    unreal.log(f"SurvivalArt: verified {len(SURFACES)} materials and {len(files)} textures and {len(icons)} icons plus {len(extra)} forge maps")
 
 
 if __name__=="__main__":

@@ -911,6 +911,138 @@ def expected_names():
     return tuple("SM_"+name for name in (*NAMES,*PROXIES,*LAND))
 
 
+FORGE_NAMES=("StoneAxe","StonePickaxe","StoneHammer","WoodenShovel","WoodenHoe","Dagger","Spear","SimpleAxe",
+             "ShortSword","HuntingBow","WoodenShield","Scythe","Sickle","IronPick","ForgeHammer","LongSword")
+
+
+def forge_obj(name):
+    """Build original hand tools in centimetres, with independent UV seams per profile."""
+    import math as m
+    if name not in FORGE_NAMES:raise ValueError(name)
+    lines=["mtllib Forge.mtl","o "+name];count=0
+    def loft(mat,sections,axis="Z",n=16):
+        """Sweep elliptical sections with continuous longitudinal UVs and capped ends."""
+        nonlocal count
+        first=count+1
+        lines.append("usemtl "+mat)
+        for j,(length,offset,r,d) in enumerate(sections):
+            for i in range(n+1):
+                a=m.tau*(i%n)/n
+                u,v=r*m.cos(a),d*m.sin(a)
+                x,y,z={"Z":(offset+u,v,length),"X":(length,v,offset-u),"Y":(u,length,offset-v)}[axis]
+                lines.append(f"v {x:.5f} {y:.5f} {z:.5f}")
+                lines.append(f"vt {i/n:.6f} {j/(len(sections)-1):.6f}");count+=1
+        def face(ids):
+            """Use matching position and UV indices."""
+            lines.append("f "+" ".join(f"{i}/{i}" for i in ids))
+        for j in range(len(sections)-1):
+            for k in range(n):
+                a=first+j*(n+1)+k;b=a+n+1
+                face((a,a+1,b+1,b))
+        last=first+(len(sections)-1)*(n+1)
+        for k in range(1,n-1):
+            face((first,first+k+1,first+k));face((last,last+k,last+k+1))
+    def collar(z,r,mat="Brass",h=1.6,x=0):
+        """Bevel a fitted band around a handle."""
+        loft(mat,[(z+t*h,x,r*f,r*f) for t,f in [(0,.9),(.14,1),(.85,1),(1,.9)]])
+    def shaft(h,r=2.2,bend=0,grip=True):
+        """Carve an ash handle with a flared foot and wrapped grip."""
+        loft("Ashwood",[(h*t,bend*m.sin(m.pi*t)**2,r*f,r*f*.86) for t,f in
+             [(0,1.14),(.023,1.28),(.06,1),(.26,.9),(.45,1.03),(.67,.91),(.86,1.04),(.98,1), (1,.86)]])
+        if grip:
+            for i in range(10):
+                t=.07+i*.019
+                collar(t*h,r*1.12,"Hide",h*.019,bend*m.sin(m.pi*t)**2)
+            collar(.038*h,r*1.2,"Brass",h*.024,bend*.02)
+    def straps(z,r):
+        """Lash a stone head to the wooden haft."""
+        for j in range(5):collar(z+j*.76,r,"Cord",.79)
+    if name in ("StoneAxe","SimpleAxe"):
+        primitive=name=="StoneAxe";h=68 if primitive else 86
+        shaft(h,2.4,-3.4)
+        z=h-9
+        loft("Flint" if primitive else "Forged",[(x,z+t,r,d) for x,t,r,d in
+            [(-9,0,3.8,3),(-7,0,4.7,3.6),(0,0,6,5),(6,0,4.9,3.4),(12,-1,6,2.7),(18,-3,10,1.4),(21,-4,12,.54)]],"X",9 if primitive else 20)
+        loft("Flint" if primitive else "Honed",[(20,z-4,11.6,1),(22,z-4,12.3,.55),(23.6,z-4,8,.12),(24,z-4,2,.07)],"X",12)
+        if primitive:
+            straps(z-10,3.25)
+            for x in (-2.4,-1.2,0,1.2,2.4):
+                loft("Cord",[(x-.6,z,6.15,5.1),(x,z,6.7,5.5),(x+.6,z,6.2,5.1)],"X")
+        else:collar(z-8,3.7);collar(z+5.4,3.4)
+    elif name in ("StonePickaxe","IronPick"):
+        shaft(82,2.45,-1.6);stone=name=="StonePickaxe"
+        loft("Flint" if stone else "Forged",[(x,75-.008*x*x,4.9-.124*abs(x),5-.13*abs(x))
+             for x in (-37,-32,-23,-12,-5,0,5,12,23,32,37)],"X",9 if stone else 16)
+        collar(69,4.1,"Hide" if stone else "Forged",11)
+        straps(65,3.1)
+    elif name in ("StoneHammer","ForgeHammer"):
+        shaft(49,2.1,1)
+        loft("Flint" if name=="StoneHammer" else "Forged",
+             [(-14,42,4,4),(-12,42,5.4,5.4),(-5,42,5.4,5.4),(0,42,5,5),(7,42,4,4),(16,41,1.2,2)],"X",8)
+        collar(35,3.3,"Hide",12);straps(31,2.7)
+    elif name=="WoodenShovel":
+        shaft(88,2.2,0,False)
+        loft("Forged",[(-31,0,.4,.25),(-24,0,8,1.2),(-17,0,12,1.6),(-3,0,14,2),(0,0,12,1.8),(2,0,4,1)],"Z",16)
+        loft("Forged",[(-20,0,.6,2),(-4,0,2.5,3),(7,0,3.2,3.2),(10,0,3,3)])
+        collar(9,3.3);collar(83,3.2,"Forged",6)
+        for side in (-1,1):loft("Forged",[(87,0,2,2),(92,side*7,1.3,1.4),(100,side*8,1.5,1.6)])
+        loft("Ashwood",[(-12,100,2.1,2),(-9,100,2.5,2.3),(9,100,2.5,2.3),(12,100,2.1,2)],"X")
+    elif name=="WoodenHoe":
+        shaft(118,2.2,2)
+        loft("Forged",[(-4,111,4,4),(3,111,4,4),(13,113,2.4,3),(27,114,2,7),(30,111,.5,8)],"X")
+        collar(105,3.2,"Hide",11)
+    elif name in ("Scythe","Sickle"):
+        long=name=="Scythe";h=159 if long else 24
+        shaft(h,2.1 if long else 1.65,-4 if long else 0)
+        collar(h-3,3,"Forged",5)
+        if long:
+            loft("Ashwood",[(-5,62,2,2),(4,62,2,2),(18,64,1.8,1.8)],"X")
+            collar(60,3,"Hide",5,-3.5)
+            loft("Forged",[(0,h,2,2),(7,h,5,1.4),(28,h+2,5,.9),(54,h,4,.7),(74,h-6,3,.5),(93,h-18,.15,.1)],"X")
+        else:
+            loft("Forged",[(h,0,2,1.6),(h+3,6,3,1.2),(h+8,10,2.7,.9),(h+15,9,2.6,.7),
+                   (h+21,5,2.5,.5),(h+25,-2,2.4,.4),(h+26,-13,.1,.1)])
+    elif name in ("Dagger","ShortSword","LongSword","Spear"):
+        spear=name=="Spear";h=120 if spear else 17 if name=="Dagger" else 24
+        length={"Dagger":22,"ShortSword":54,"LongSword":83,"Spear":32}[name]
+        shaft(h,1.8,0,spear)
+        if not spear:
+            collar(0,3.2,"Brass",4)
+            for i in range(10):collar(4+(h-4)*i/10,2.1,"Hide",(h-4)/10)
+            span=h*.54
+            loft("Brass",[(-span,h+2,1,1),(-span*.85,h,2,2),(0,h,2.6,2.8),(span*.85,h,2,2),(span,h+2,1,1)],"X",8)
+        collar(h-2,3.1,"Forged",5)
+        loft("Honed",[(h+1,0,2.3,1.2),(h+length*.22,0,4.6 if spear else 3.3,1.1),
+               (h+length*.77,0,2.5,.72),(h+length,0,.08,.07)],"Z",4)
+        loft("Forged",[(h+2,0,1,1.4),(h+length*.65,0,.54,1),(h+length*.85,0,.05,.6)],"Z",4)
+    elif name=="HuntingBow":
+        loft("Ashwood",[(i,17*(abs(i)/65)**2,r,r*.75) for i,r in
+           [(-65,.65),(-57,1.5),(-35,2.2),(-14,1.7),(0,1.8),(14,1.7),(35,2.2),(57,1.5),(65,.65)]])
+        loft("Cord",[(-65,17,.19,.19),(65,17,.19,.19)],"Z",8)
+        for i in range(12):collar(i*1.6-9.6,2.1,"Hide",1.6)
+        for i in (-1,1):collar(i*12-1,2.4,"Brass",2,.5)
+    elif name=="WoodenShield":
+        loft("Forged",[(-2.5,0,30,30),(-2,0,32,32),(2,0,32,32),(2.5,0,30,30)],"Y",48)
+        for i in range(-4,5):
+            x=i*6.2;l=m.sqrt(29**2-x*x)
+            loft("Ashwood",[(-l,x,2.6,3.6),(-l+2,x,3.1,4.1),(l-2,x,3.1,4.1),(l,x,2.6,3.6)],"Z",8)
+        loft("Brass",[(-11,0,2,2),(-9,0,6,6),(-5,0,9,9),(-3,0,10,10)],"Y",24)
+        for z in (-10,10):loft("Forged",[(-25,z,1.4,4.4),(25,z,1.4,4.4)],"X",8)
+    return "\n".join(lines)+"\n"
+
+
+def forge_export(directory):
+    """Export all forged meshes alongside a portable material catalogue."""
+    root=Path(directory);root.mkdir(exist_ok=True,parents=True)
+    names=("Ashwood","Cord","Hide","Flint","Forged","Honed","Brass")
+    (root/"Forge.mtl").write_text("".join(f"newmtl {n}\nKd 1 1 1\nmap_Kd T_{n}_D.png\nmap_Pr T_{n}_R.png\n" for n in names),encoding="ascii")
+    paths=[]
+    for name in FORGE_NAMES:
+        path=root/("SM_"+name+"_F3.obj")
+        path.write_text(forge_obj(name),encoding="ascii");paths.append(path)
+    return paths
+
+
 DETAILED=("StoneAxe","StonePickaxe","StoneHammer","WoodenShovel","WoodenHoe","StoneMace","Torch","WoodenStaff")
 
 
@@ -928,6 +1060,12 @@ def import_into_unreal(directory):
     # keep already imported or hand-edited assets intact on existing projects.
     tasks=[(path,"SM_"+path.stem) for path in paths]
     tasks.extend((path,"SM_"+path.stem+"_D2") for path in paths if path.stem in DETAILED)
+    variants=forge_export(source_dir)
+    # UE materials are bound by slot name. Avoid duplicate texture imports from MTL.
+    (source_dir/"Forge.mtl").write_text("".join(
+        "newmtl "+n+"\nKd 0.6 0.6 0.6\n" for n in
+        ("Ashwood","Cord","Hide","Flint","Forged","Honed","Brass")),encoding="ascii")
+    tasks.extend((p,p.stem) for p in variants)
     for path,name in tasks:
         package=f"{destination}/{name}"
         if unreal.EditorAssetLibrary.does_asset_exist(package):
@@ -936,7 +1074,7 @@ def import_into_unreal(directory):
             continue
         # Interchange may ignore destination_name; use the canonical filename as well.
         canonical=source_dir/(name+".obj")
-        shutil.copyfile(path,canonical)
+        if canonical!=path:shutil.copyfile(path,canonical)
         mtl=path.with_suffix(".mtl")
         if mtl.exists():shutil.copyfile(mtl,source_dir/mtl.name)
         task=unreal.AssetImportTask()

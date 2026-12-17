@@ -28,6 +28,13 @@ UStaticMesh* SurvivalArt::FindEquipment(SurvivalInventory::Item Type)
     const auto Def=SurvivalEquipmentVisual::Definition(Type);
     if(!Def.Mesh) return nullptr;
     const FString Name=UTF8_TO_TCHAR(Def.Mesh);
+    // Only assign new art where it matches an existing recipe and equipment type.
+    for(const TCHAR* Variant : {TEXT("StoneAxe"),TEXT("StonePickaxe"),TEXT("StoneHammer"),TEXT("WoodenShovel"),
+        TEXT("WoodenHoe"),TEXT("SimpleAxe"),TEXT("HuntingBow"),TEXT("WoodenShield")}) {
+        if(Name!=Variant) continue;
+        const FString Path=FString::Printf(TEXT("/Game/SurvivalArt/EquipmentLibrary/SM_%s_F3.SM_%s_F3"),*Name,*Name);
+        if(auto* ForgedMesh=LoadObject<UStaticMesh>(nullptr,*Path,nullptr,LOAD_NoWarn)) return ForgedMesh;
+    }
     // Prefer detailed tools on upgraded projects, preserving the original as fallback.
     for(const TCHAR* Variant : {TEXT("StoneAxe"),TEXT("StonePickaxe"),TEXT("StoneHammer"),TEXT("WoodenShovel"),
         TEXT("WoodenHoe"),TEXT("StoneMace"),TEXT("Torch"),TEXT("WoodenStaff")}) {
@@ -61,7 +68,7 @@ bool SurvivalArt::ApplyEquipment(UStaticMeshComponent& Component,SurvivalInvento
     if(Def.Surface) for(int32 I=0;I<Component.GetNumMaterials();++I) {
         const FString Slot=Names.IsValidIndex(I)?Names[I].ToString():FString();
         const TCHAR* Selected=nullptr;
-        for(const TCHAR* Candidate:{TEXT("Timber"),TEXT("Stone"),TEXT("Steel"),TEXT("Cloth"),TEXT("Leather")})
+        for(const TCHAR* Candidate:{TEXT("Ashwood"),TEXT("Cord"),TEXT("Hide"),TEXT("Flint"),TEXT("Forged"),TEXT("Honed"),TEXT("Brass"),TEXT("Timber"),TEXT("Stone"),TEXT("Steel"),TEXT("Cloth"),TEXT("Leather")})
             if(Slot.Contains(Candidate)) {Selected=Candidate;break;}
         if(Selected) Apply(Component,Selected,I);
         else Apply(Component,UTF8_TO_TCHAR(Def.Surface),I);
