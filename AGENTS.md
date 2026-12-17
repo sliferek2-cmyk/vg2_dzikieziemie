@@ -22,6 +22,15 @@ Każdy kolejny agent (ChatGPT, Codex lub inny wykonawca) korzysta z GitHuba jako
 6. **UE 5.9 / SurvivalStarter:** utrzymuj niezależny zakres od stabilnej gry HTML, odwołuj się do PR #58 i jego następców. Przy przekazaniu dopisz wersje SDK/MSVC/UE, raport diagnostyczny, wynik UBT/kompilacji i testów (lub informację, że nie wykonano ich na Windows). Nie publikuj surowych logów zawierających dane prywatne ani klucze.
 7. GitHub nie uruchamia agentów automatycznie przez samo dodanie komentarza. Reguła obowiązuje przy każdym rzeczywistym uruchomieniu agenta z dostępem do repozytorium; nie zastępuje technicznego mechanizmu blokowania ani automatyzacji.
 
+## Automatyczna kontynuacja pracy po zbliżeniu się do limitu sesji
+
+- Gdy agent otrzymuje sygnał o zbliżającym się limicie kontekstu, czasu sesji lub zasobów, nie rozpoczyna nowego dużego etapu. Z wyprzedzeniem tworzy checkpoint, zapisuje rzeczywisty stan w istniejącym issue/PR i skrót w #1, zgodnie z formatem przekazania. Nie czeka na wyczerpanie limitu.
+- Jeśli środowisko udostępnia autoryzowany mechanizm utworzenia kolejnego czatu, wznowienia sesji lub delegowania zadania, agent powinien go użyć automatycznie w ramach uprawnień użytkownika. Następca otrzymuje identyfikator zadania, repozytorium, gałąź, SHA checkpointu, linki do issue/PR, zakres, wyniki testów, blokery i konkretny następny krok. Nie tworzy duplikatów issues ani PR.
+- Nowa sesja potwierdza odbiór i sprawdza aktualny HEAD, stan GitHuba oraz dostęp do potrzebnego środowiska przed edycją. Poprzednik przekazuje odpowiedzialność, wstrzymuje równoległą pracę nad tym samym zakresem i zapisuje identyfikator/link następcy, o ile platforma go zwróciła.
+- Jeśli automatyczne utworzenie sesji jest niedostępne, wymaga dodatkowego uprawnienia lub limit uniemożliwia dalsze działanie, zapisz checkpoint i oznacz status jako „oczekuje na wznowienie” z przyczyną. Przygotuj gotowy komunikat startowy dla użytkownika: „Kontynuuj zadanie [issue/PR] według ostatniego przekazania w #1; sprawdź HEAD i wykonaj następny krok”. Nie deklaruj, że kolejna sesja działa bez potwierdzenia.
+- Nie obchodź limitów konta, budżetu, zasad dostępu ani wymaganych zgód. Nie uruchamiaj nieograniczonej pętli sesji, nie ponawiaj bezskutecznie operacji. Po nieudanej próbie wznowienia pozostaw stan i przyczynę do decyzji właściciela.
+- Uzupełnij przekazanie o powód zakończenia sesji, status przekazania (gotowe / uruchomiono i potwierdzono / oczekuje), identyfikator poprzednika i następcy, ostatni zweryfikowany checkpoint oraz sposób wznowienia.
+
 ## Zakres techniczny
 - `engine.js` — autorytatywna logika świata, NPC, rolnictwo, przedmioty.
 - `tree_physics.js` — fizyka drzew i teren.
