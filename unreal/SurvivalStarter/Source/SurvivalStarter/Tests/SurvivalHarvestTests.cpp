@@ -1,7 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
-#include "SurvivalHarvestModel.h"
-#include "SurvivalInventoryComponent.h"
+#include "../SurvivalHarvestModel.h"
+#include "../SurvivalInventoryComponent.h"
 #include "UObject/UObjectGlobals.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSurvivalHarvestLifecycle,"Survival.Harvest.Lifecycle",
