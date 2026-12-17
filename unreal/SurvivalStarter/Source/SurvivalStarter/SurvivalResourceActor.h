@@ -2,12 +2,13 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "SurvivalInventoryComponent.h"
 #include "SurvivalResourceActor.generated.h"
 
 class UStaticMeshComponent;
-class USurvivalVitalsComponent;
 
-/** Simple collectible resource that replenishes food and/or water. */
+
+/** Collectible stack of survival items. */
 UCLASS()
 class SURVIVALSTARTER_API ASurvivalResourceActor : public AActor
 {
@@ -17,15 +18,23 @@ public:
     /** Creates an interactable mesh that can be configured from the editor. */
     ASurvivalResourceActor();
 
-    /** Consumes the resource once and removes the actor from the level. */
+    /** Transfers as many items as fit, leaving excess in the world. */
     UFUNCTION(BlueprintCallable, Category="Survival")
-    void Collect(USurvivalVitalsComponent* TargetVitals);
+    void Collect(USurvivalInventoryComponent* Inventory);
 
-    /** Food points gained on collection. */
+    /** Items in this pickup; None infers the type from legacy restore fields. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Inventory")
+    ESurvivalItem ItemType = ESurvivalItem::None;
+
+    /** Number of units in the pickup. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Inventory", meta=(ClampMin="1"))
+    int32 Quantity = 1;
+
+    /** Legacy food marker; used only when ItemType is None. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Survival")
     float FoodRestore = 25.f;
 
-    /** Water points gained on collection. */
+    /** Legacy water marker; used only when ItemType is None. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Survival")
     float WaterRestore = 0.f;
 
