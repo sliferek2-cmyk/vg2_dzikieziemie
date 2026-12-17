@@ -165,6 +165,16 @@ private:
     void EquipAxe();
     void EquipPickaxe();
     void EquipHands();
+    /** Selects a melee item if the weapon slot is occupied. */
+    void EquipWeapon();
+    /** Selects the second melee slot. */
+    void EquipBackupWeapon();
+    /** Resolves either active melee slot and validates its current contents. */
+    void SelectWeaponSlot(int32 Slot);
+    /** Resolves held harvesting tool against the actual equipped inventory. */
+    SurvivalHarvest::Tool ActiveHarvestTool() const;
+    /** Whether the equipped melee slot is selected. */
+    int32 ActiveWeaponSlot=-1;
     /** Swings the selected tool against a reachable node with a cooldown. */
     void SwingTool();
     /** Creates two test nodes on valid floors when no authored nodes exist. */

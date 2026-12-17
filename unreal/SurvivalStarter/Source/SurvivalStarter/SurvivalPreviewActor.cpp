@@ -48,6 +48,16 @@ ASurvivalPreviewActor::ASurvivalPreviewActor()
     Clothing.Add(Part(TEXT("RightBoot"),Cube.Object,FVector(5,13,10),FVector(.36,.25,.20)));
     Clothing.Add(Part(TEXT("LeftGlove"),Cube.Object,FVector(0,-33,78),FVector(.23,.18,.17)));
     Clothing.Add(Part(TEXT("RightGlove"),Cube.Object,FVector(0,33,78),FVector(.23,.18,.17)));
+    // Extra preview accessories: cloak, melee, shield, axe, pickaxe and torch.
+    Clothing.Add(Part(TEXT("Cloak"),Cube.Object,FVector(-19,0,89),FVector(.055,.54,1.10)));
+    Clothing.Add(Part(TEXT("Club"),Cube.Object,FVector(8,43,60),FVector(.10,.10,.65)));
+    Clothing.Add(Part(TEXT("Shield"),Sphere.Object,FVector(14,-38,92),FVector(.09,.42,.49)));
+    Clothing.Add(Part(TEXT("AxeHandle"),Cube.Object,FVector(-20,-26,82),FVector(.06,.06,.65)));
+    Clothing.Add(Part(TEXT("AxeHead"),Cube.Object,FVector(-20,-26,113),FVector(.12,.22,.11)));
+    Clothing.Add(Part(TEXT("PickHandle"),Cube.Object,FVector(-20,26,82),FVector(.06,.06,.65)));
+    Clothing.Add(Part(TEXT("PickHead"),Cube.Object,FVector(-20,26,113),FVector(.12,.30,.055)));
+    Clothing.Add(Part(TEXT("Torch"),Cube.Object,FVector(-19,0,56),FVector(.08,.08,.42)));
+    Clothing.Add(Part(TEXT("BackupWeapon"),Cube.Object,FVector(-24,17,60),FVector(.08,.08,.56)));
     for(auto& C:Clothing) C->SetVisibility(false);
     auto* Light=CreateDefaultSubobject<UPointLightComponent>(TEXT("PreviewLight"));
     Light->SetupAttachment(Root); Light->SetRelativeLocation(FVector(160,70,230)); Light->SetIntensity(2500.f); Light->SetAttenuationRadius(600.f);
@@ -75,9 +85,14 @@ void ASurvivalPreviewActor::BeginPlay()
 /** Show clothing geometry only for the corresponding occupied slots on the fallback. */
 void ASurvivalPreviewActor::SetClothes(const USurvivalInventoryComponent& Inventory,bool bProxy)
 {
-    const int32 SlotForPart[]={0,1,2,2,3,3,4,4};
+    const int32 SlotForPart[]={0,1,2,2,3,3,4,4,5,6,7,8,8,9,9,10,11};
     for(int32 I=0;I<Clothing.Num();++I)
         Clothing[I]->SetVisibility(bProxy && Inventory.GetWorn(SlotForPart[I])!=ESurvivalItem::None);
+    // The knife shares the melee slot, but uses smaller geometry than the club.
+    Clothing[9]->SetRelativeScale3D(Inventory.GetWorn(6)==ESurvivalItem::StoneKnife ?
+        FVector(.045,.065,.30) : FVector(.10,.10,.65));
+    Clothing[16]->SetRelativeScale3D(Inventory.GetWorn(11)==ESurvivalItem::StoneKnife ?
+        FVector(.045,.065,.30) : FVector(.08,.08,.56));
 }
 
 /** Uses the actual pawn skeletal mesh if available, otherwise shows the 3D mannequin. */

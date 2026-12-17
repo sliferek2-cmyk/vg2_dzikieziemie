@@ -57,6 +57,11 @@ FString USurvivalInventoryComponent::ItemName(ESurvivalItem Type)
         case ESurvivalItem::Trousers: return TEXT("Trousers");
         case ESurvivalItem::Boots: return TEXT("Boots");
         case ESurvivalItem::Gloves: return TEXT("Gloves");
+        case ESurvivalItem::Cloak: return TEXT("Cloak");
+        case ESurvivalItem::WoodenClub: return TEXT("Wooden club");
+        case ESurvivalItem::WoodenShield: return TEXT("Wooden shield");
+        case ESurvivalItem::StoneAxe: return TEXT("Stone axe");
+        case ESurvivalItem::StonePickaxe: return TEXT("Stone pickaxe");
         default: return TEXT("Empty");
     }
 }
@@ -85,7 +90,7 @@ bool USurvivalInventoryComponent::Craft(int32 Index)
     return Done;
 }
 
-/** Equips a clothing item with safe replacement of an existing garment. */
+/** Equips a equipment item with safe replacement of an existing item. */
 bool USurvivalInventoryComponent::Equip(int32 Slot)
 {
     const auto Stack=Model.Get(Slot);
@@ -94,16 +99,25 @@ bool USurvivalInventoryComponent::Equip(int32 Slot)
     return Done;
 }
 
-/** Moves a worn garment into a valid backpack stack. */
+/** Equips to a compatible explicit slot, retaining both items if the swap cannot fit. */
+bool USurvivalInventoryComponent::EquipTo(int32 Slot,int32 Target)
+{
+    const auto Stack=Model.Get(Slot);
+    const bool Done=Outfit.EquipTo(Model,Slot,static_cast<SurvivalEquipment::Slot>(Target));
+    SetNotice(Done?FString::Printf(TEXT("Equipped %s"),*ItemName(static_cast<ESurvivalItem>(Stack.Type))):TEXT("Cannot equip in this slot"));
+    return Done;
+}
+
+/** Moves an equipped item into a valid backpack stack. */
 bool USurvivalInventoryComponent::Unequip(int32 Slot)
 {
     const bool Done=Outfit.Unequip(Model,Slot);
-    SetNotice(Done?TEXT("Clothing returned to backpack"):TEXT("Empty clothing slot or backpack full"));
+    SetNotice(Done?TEXT("Equipment returned to backpack"):TEXT("Empty equipment slot or backpack full"));
     return Done;
 }
 
 /** Maps stable equipment slot IDs to labels. */
-FString USurvivalInventoryComponent::ClothingSlotName(int32 Slot)
+FString USurvivalInventoryComponent::EquipmentSlotName(int32 Slot)
 {
     switch(static_cast<SurvivalEquipment::Slot>(Slot)) {
         case SurvivalEquipment::Slot::Head:return TEXT("Head");
@@ -111,6 +125,13 @@ FString USurvivalInventoryComponent::ClothingSlotName(int32 Slot)
         case SurvivalEquipment::Slot::Legs:return TEXT("Legs");
         case SurvivalEquipment::Slot::Feet:return TEXT("Feet");
         case SurvivalEquipment::Slot::Hands:return TEXT("Hands");
+        case SurvivalEquipment::Slot::Cloak:return TEXT("Cloak");
+        case SurvivalEquipment::Slot::Weapon:return TEXT("Melee 1");
+        case SurvivalEquipment::Slot::BackupWeapon:return TEXT("Melee 2");
+        case SurvivalEquipment::Slot::Shield:return TEXT("Shield");
+        case SurvivalEquipment::Slot::Axe:return TEXT("Axe");
+        case SurvivalEquipment::Slot::Pickaxe:return TEXT("Pickaxe");
+        case SurvivalEquipment::Slot::Utility:return TEXT("Utility");
         default:return TEXT("-");
     }
 }

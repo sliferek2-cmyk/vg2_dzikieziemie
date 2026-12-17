@@ -47,6 +47,7 @@ void ASurvivalCharacter::BeginPlay()
     if(Inventory) {
         Inventory->AddItem(ESurvivalItem::Food,2);
         Inventory->AddItem(ESurvivalItem::Water,2);
+        Inventory->GrantStarterTools();
         Inventory->SetNotice(TEXT("I - open backpack"));
     }
     SpawnHarvestDemo();
@@ -89,6 +90,8 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
     PlayerInputComponent->BindAction(TEXT("SplitItem"), IE_Pressed, this, &ASurvivalCharacter::SplitSelected);
     PlayerInputComponent->BindAction(TEXT("EquipAxe"), IE_Pressed, this, &ASurvivalCharacter::EquipAxe);
     PlayerInputComponent->BindAction(TEXT("EquipPickaxe"), IE_Pressed, this, &ASurvivalCharacter::EquipPickaxe);
+    PlayerInputComponent->BindAction(TEXT("EquipWeapon"), IE_Pressed, this, &ASurvivalCharacter::EquipWeapon);
+    PlayerInputComponent->BindAction(TEXT("EquipBackupWeapon"), IE_Pressed, this, &ASurvivalCharacter::EquipBackupWeapon);
     PlayerInputComponent->BindAction(TEXT("EquipHands"), IE_Pressed, this, &ASurvivalCharacter::EquipHands);
     PlayerInputComponent->BindAction(TEXT("ToggleBuild"), IE_Pressed, this, &ASurvivalCharacter::ToggleBuild);
     PlayerInputComponent->BindAction(TEXT("NextBuild"), IE_Pressed, this, &ASurvivalCharacter::NextBuild);
@@ -168,18 +171,65 @@ void ASurvivalCharacter::Interact()
     else if(auto* Resource=Cast<ASurvivalResourceActor>(Target)) Resource->Collect(Inventory);
 }
 
-/** Starter tools are selected independently of the 12 inventory slots. */
-void ASurvivalCharacter::EquipAxe() {if(!bInventoryOpen) EquippedTool=SurvivalHarvest::Tool::Axe;}
-/** Selects the mining tool. */
-void ASurvivalCharacter::EquipPickaxe() {if(!bInventoryOpen) EquippedTool=SurvivalHarvest::Tool::Pickaxe;}
-/** Selects empty hands. */
-void ASurvivalCharacter::EquipHands() {if(!bInventoryOpen) EquippedTool=SurvivalHarvest::Tool::Hands;}
-/** Exposes the selected tool in readable form. */
+/** Selects the equipped axe, never granting a virtual tool. */
+void ASurvivalCharacter::EquipAxe()
+{
+    if(bInventoryOpen || !Inventory) return;
+    if(Inventory->GetWorn(static_cast<int>(SurvivalEquipment::Slot::Axe))==ESurvivalItem::StoneAxe) {
+        ActiveWeaponSlot=-1; EquippedTool=SurvivalHarvest::Tool::Axe;
+    } else Inventory->SetNotice(TEXT("Equip an axe first"));
+}
+/** Selects the equipped mining tool. */
+void ASurvivalCharacter::EquipPickaxe()
+{
+    if(bInventoryOpen || !Inventory) return;
+    if(Inventory->GetWorn(static_cast<int>(SurvivalEquipment::Slot::Pickaxe))==ESurvivalItem::StonePickaxe) {
+        ActiveWeaponSlot=-1; EquippedTool=SurvivalHarvest::Tool::Pickaxe;
+    } else Inventory->SetNotice(TEXT("Equip a pickaxe first"));
+}
+/** Selects empty hands and clears weapon selection. */
+void ASurvivalCharacter::EquipHands()
+{
+    if(!bInventoryOpen) {ActiveWeaponSlot=-1; EquippedTool=SurvivalHarvest::Tool::Hands;}
+}
+/** Selects the actual melee equipment; combat damage is a later system. */
+void ASurvivalCharacter::EquipWeapon()
+{
+    SelectWeaponSlot(static_cast<int>(SurvivalEquipment::Slot::Weapon));
+}
+/** Selects the second weapon without implicitly moving inventory items. */
+void ASurvivalCharacter::EquipBackupWeapon()
+{
+    SelectWeaponSlot(static_cast<int>(SurvivalEquipment::Slot::BackupWeapon));
+}
+/** Validates the requested weapon slot at selection time. */
+void ASurvivalCharacter::SelectWeaponSlot(int32 Slot)
+{
+    if(bInventoryOpen || !Inventory) return;
+    if(Inventory->GetWorn(Slot)!=ESurvivalItem::None) {
+        ActiveWeaponSlot=Slot; EquippedTool=SurvivalHarvest::Tool::Hands;
+    } else Inventory->SetNotice(TEXT("Equip a melee weapon first"));
+}
+/** Validates the selected tool against current equipment, including after unequip. */
+SurvivalHarvest::Tool ASurvivalCharacter::ActiveHarvestTool() const
+{
+    if(!Inventory || ActiveWeaponSlot>=0) return SurvivalHarvest::Tool::Hands;
+    if(EquippedTool==SurvivalHarvest::Tool::Axe &&
+        Inventory->GetWorn(static_cast<int>(SurvivalEquipment::Slot::Axe))==ESurvivalItem::StoneAxe) return EquippedTool;
+    if(EquippedTool==SurvivalHarvest::Tool::Pickaxe &&
+        Inventory->GetWorn(static_cast<int>(SurvivalEquipment::Slot::Pickaxe))==ESurvivalItem::StonePickaxe) return EquippedTool;
+    return SurvivalHarvest::Tool::Hands;
+}
+/** Exposes the selected and still-equipped item in readable form. */
 FString ASurvivalCharacter::GetToolName() const
 {
-    switch(EquippedTool) {
-        case SurvivalHarvest::Tool::Axe: return TEXT("Axe");
-        case SurvivalHarvest::Tool::Pickaxe: return TEXT("Pickaxe");
+    if(ActiveWeaponSlot>=0 && Inventory) {
+        const auto Weapon=Inventory->GetWorn(ActiveWeaponSlot);
+        if(Weapon!=ESurvivalItem::None) return USurvivalInventoryComponent::ItemName(Weapon);
+    }
+    switch(ActiveHarvestTool()) {
+        case SurvivalHarvest::Tool::Axe: return TEXT("Stone axe");
+        case SurvivalHarvest::Tool::Pickaxe: return TEXT("Stone pickaxe");
         default: return TEXT("Hands");
     }
 }
@@ -193,11 +243,14 @@ FString ASurvivalCharacter::GetHarvestPrompt() const
 void ASurvivalCharacter::SwingTool()
 {
     if(bInventoryOpen || !HasAuthority() || !GetWorld() || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
+    if(ActiveWeaponSlot>=0 && Inventory->GetWorn(ActiveWeaponSlot)!=ESurvivalItem::None) {
+        Inventory->SetNotice(TEXT("Melee equipped - combat not implemented yet")); return;
+    }
     auto* Node=Cast<ASurvivalHarvestActor>(FindInteractionTarget());
     if(!Node) return;
     const double Now=GetWorld()->GetTimeSeconds();
     if(!SwingCooldown.Try(Now)) return;
-    Inventory->SetNotice(Node->Strike(EquippedTool));
+    Inventory->SetNotice(Node->Strike(ActiveHarvestTool()));
 }
 
 /** Places test nodes beside the spawn without modifying authored map assets. */
@@ -258,7 +311,7 @@ void ASurvivalCharacter::SelectFour() { SelectSlot(3); }
 void ASurvivalCharacter::UseSelected()
 {
     if(!Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
-    if(bInventoryOpen && SurvivalEquipment::ClothingSlot(Inventory->GetSlot(SelectedSlot).Type)!=SurvivalEquipment::Slot::Count) {
+    if(bInventoryOpen && SurvivalEquipment::EquipmentSlot(Inventory->GetSlot(SelectedSlot).Type)!=SurvivalEquipment::Slot::Count) {
         if(Inventory->Equip(SelectedSlot)) RefreshPreview();
         return;
     }
@@ -320,15 +373,16 @@ void ASurvivalCharacter::InventoryClick()
     float X=0.f,Y=0.f;
     if(!HUD || !PC->GetMousePosition(X,Y)) return;
     if(!Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
+    if(HUD->ChangeRecipePageAt(X,Y)) return;
     const int32 Recipe=HUD->RecipeAt(X,Y);
     if(Recipe>=0) {Inventory->Craft(Recipe); return;}
     const int32 Clothing=HUD->EquipmentSlotAt(X,Y);
     if(Clothing>=0) {
         if(Inventory->GetWorn(Clothing)!=ESurvivalItem::None) {if(Inventory->Unequip(Clothing)) RefreshPreview();}
-        else if(static_cast<int32>(SurvivalEquipment::ClothingSlot(Inventory->GetSlot(SelectedSlot).Type))==Clothing) {
-            if(Inventory->Equip(SelectedSlot)) RefreshPreview();
+        else if(SurvivalEquipment::CanEquipInSlot(Inventory->GetSlot(SelectedSlot).Type,static_cast<SurvivalEquipment::Slot>(Clothing))) {
+            if(Inventory->EquipTo(SelectedSlot,Clothing)) RefreshPreview();
         }
-        else Inventory->SetNotice(TEXT("Select matching clothing, then F or click this slot"));
+        else Inventory->SetNotice(TEXT("Select matching equipment, then F or click this slot"));
         return;
     }
     if(HUD->IsPreviewAt(X,Y)) {RotatePreview();return;}

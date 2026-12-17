@@ -6,17 +6,17 @@ namespace SurvivalEquipment
 {
     using SurvivalInventory::Item;
     using SurvivalInventory::Model;
-    /** Fixed clothing slots, distinct from the twelve backpack slots. */
-    enum class Slot : int { Head=0, Chest, Legs, Feet, Hands, Count };
+    /** Fixed equipment slots, distinct from the twelve backpack slots. */
+    enum class Slot : int { Head=0, Chest, Legs, Feet, Hands, Cloak, Weapon, Shield, Axe, Pickaxe, Utility, BackupWeapon, Count };
     constexpr int Slots=static_cast<int>(Slot::Count);
-    constexpr int Recipes=8;
+    constexpr int Recipes=13;
     /** An ingredient with exact item and quantity. */
     struct Ingredient { Item Type=Item::None; int Count=0; };
     /** One portable personal-crafting recipe. */
     struct Recipe { Item Output=Item::None; int Count=0; std::array<Ingredient,3> Cost{}; };
 
-    /** Index to clothing slot; non-clothing items return Count (invalid). */
-    inline Slot ClothingSlot(Item Type)
+    /** Item to equipment slot; non-equippable items return Count (invalid). */
+    inline Slot EquipmentSlot(Item Type)
     {
         switch(Type) {
             case Item::Cap:return Slot::Head;
@@ -24,8 +24,22 @@ namespace SurvivalEquipment
             case Item::Trousers:return Slot::Legs;
             case Item::Boots:return Slot::Feet;
             case Item::Gloves:return Slot::Hands;
+            case Item::Cloak:return Slot::Cloak;
+            case Item::StoneKnife:
+            case Item::WoodenClub:return Slot::Weapon;
+            case Item::WoodenShield:return Slot::Shield;
+            case Item::StoneAxe:return Slot::Axe;
+            case Item::StonePickaxe:return Slot::Pickaxe;
+            case Item::Torch:return Slot::Utility;
             default:return Slot::Count;
         }
+    }
+
+    /** Allows either melee slot to hold the same weapon class; all other slots are strict. */
+    inline bool CanEquipInSlot(Item Type,Slot Target)
+    {
+        const auto Default=EquipmentSlot(Type);
+        return Default!=Slot::Count && (Default==Target || (Default==Slot::Weapon && Target==Slot::BackupWeapon));
     }
 
     /** Early-game recipes use currently harvestable materials, not yet textile stations. */
@@ -40,8 +54,25 @@ namespace SurvivalEquipment
             case 5:return {Item::Trousers,1,{{{Item::Bark,3},{Item::Rope,1},{}}}};
             case 6:return {Item::Boots,1,{{{Item::Bark,2},{Item::Branch,1},{Item::Rope,1}}}};
             case 7:return {Item::Gloves,1,{{{Item::Bark,1},{Item::Rope,1},{}}}};
+            case 8:return {Item::Cloak,1,{{{Item::Bark,4},{Item::Rope,2},{}}}};
+            case 9:return {Item::WoodenClub,1,{{{Item::Wood,2},{Item::Rope,1},{}}}};
+            case 10:return {Item::WoodenShield,1,{{{Item::Wood,3},{Item::Rope,2},{}}}};
+            case 11:return {Item::StoneAxe,1,{{{Item::Stone,2},{Item::Branch,1},{Item::Rope,1}}}};
+            case 12:return {Item::StonePickaxe,1,{{{Item::Stone,3},{Item::Branch,1},{Item::Rope,1}}}};
             default:return {};
         }
+    }
+
+    /** Returns the number of recipe pages at eight visible rows per page. */
+    constexpr int RecipesPerPage=8;
+    constexpr int RecipePages=(Recipes+RecipesPerPage-1)/RecipesPerPage;
+    /** Number of visible recipes on the requested page. */
+    inline int PageRows(int Page) {
+        return Page>=0 && Page<RecipePages ? std::min(RecipesPerPage,Recipes-Page*RecipesPerPage) : 0;
+    }
+    /** Maps a visible row to the stable recipe ID or -1. */
+    inline int RecipeAtRow(int Page,int Row) {
+        return Row>=0 && Row<PageRows(Page) ? Page*RecipesPerPage+Row : -1;
     }
 
     /** Construct a complete candidate transaction; no resources lost on insufficient capacity. */
@@ -62,30 +93,44 @@ namespace SurvivalEquipment
         auto Candidate=Pack; return Craft(Candidate,Index);
     }
 
-    /** Owns worn items; each slot supports exactly one garment. */
+    /** Owns worn items; each slot supports exactly one compatible item. */
     class Outfit
     {
         std::array<Item,Slots> Worn{};
+        bool StarterGranted=false;
     public:
+        /** Grants the two existing starter tools once per character, directly into their slots. */
+        bool GrantStarterTools() {
+            if(StarterGranted || Get(static_cast<int>(Slot::Axe))!=Item::None ||
+                Get(static_cast<int>(Slot::Pickaxe))!=Item::None) return false;
+            Worn[static_cast<int>(Slot::Axe)]=Item::StoneAxe;
+            Worn[static_cast<int>(Slot::Pickaxe)]=Item::StonePickaxe;
+            StarterGranted=true;
+            return true;
+        }
         /** Safe lookup, including invalid indices. */
         Item Get(int Index) const {return Index>=0 && Index<Slots?Worn[Index]:Item::None;}
         /** Total mass worn separately from backpack capacity. */
         int Weight() const {
             int Total=0; for(auto Type:Worn) Total+=SurvivalInventory::UnitGrams(Type); return Total;
         }
-        /** Equips a garment and safely swaps any previously worn item into the backpack. */
+        /** Equips an item and safely swaps any previously worn item into the backpack. */
         bool Equip(Model& Pack,int Index)
         {
+            return EquipTo(Pack,Index,EquipmentSlot(Pack.Get(Index).Type));
+        }
+        /** Equips into an explicitly chosen compatible slot, atomically swapping any old item. */
+        bool EquipTo(Model& Pack,int Index,Slot Target)
+        {
             const auto Stack=Pack.Get(Index);
-            const auto Target=ClothingSlot(Stack.Type);
-            if(Stack.Count<=0 || Target==Slot::Count) return false;
+            if(Stack.Count<=0 || !CanEquipInSlot(Stack.Type,Target)) return false;
             const int I=static_cast<int>(Target);
             auto Candidate=Pack;
             if(!Candidate.Remove(Index,1)) return false;
             if(Worn[I]!=Item::None && Candidate.Add(Worn[I],1)!=1) return false;
             Pack=Candidate; Worn[I]=Stack.Type; return true;
         }
-        /** Removes a garment only if the backpack accepts it. */
+        /** Removes an item only if the backpack accepts it. */
         bool Unequip(Model& Pack,int Index)
         {
             const auto Type=Get(Index);

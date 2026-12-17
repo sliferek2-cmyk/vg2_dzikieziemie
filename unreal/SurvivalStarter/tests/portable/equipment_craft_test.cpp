@@ -25,7 +25,7 @@ static void FillSlots(Model& Pack)
     }
 }
 
-/** Tests all eight recipes, invalid requests, and exact transaction conservation. */
+/** Tests all thirteen recipes, invalid requests, and exact transaction conservation. */
 static void TestCraft()
 {
     for(int I=0;I<Recipes;++I) {
@@ -64,16 +64,94 @@ static void TestOutfit()
     assert(Worn.Unequip(Pack,static_cast<int>(Slot::Chest)) && Pack.Count(Item::Tunic)==2);
     assert(!Worn.Unequip(Pack,static_cast<int>(Slot::Chest)));
     const std::array<Item,5> Garments={Item::Cap,Item::Tunic,Item::Trousers,Item::Boots,Item::Gloves};
-    for(int I=0;I<SurvivalEquipment::Slots;++I) {
-        assert(static_cast<int>(ClothingSlot(Garments[I]))==I);
+    for(int I=0;I<static_cast<int>(Garments.size());++I) {
+        assert(static_cast<int>(EquipmentSlot(Garments[I]))==I);
         Pack.Add(Garments[I],1); assert(Worn.Equip(Pack,Find(Pack,Garments[I])));
         assert(Worn.Get(I)==Garments[I]);
     }
-    assert(ClothingSlot(Item::Wood)==Slot::Count);
+    assert(EquipmentSlot(Item::Wood)==Slot::Count);
     Model Filled; Outfit Head;
     Filled.Add(Item::Cap,1); assert(Head.Equip(Filled,Find(Filled,Item::Cap)));
     FillSlots(Filled);
     assert(!Head.Unequip(Filled,0) && Head.Get(0)==Item::Cap && Filled.Count(Item::Cap)==0);
+}
+
+/** Checks every new slot, one-time starter gear, compatible weapon swaps and failure conservation. */
+static void TestLoadout()
+{
+    Model Pack; Outfit Gear;
+    assert(Gear.GrantStarterTools() && !Gear.GrantStarterTools());
+    assert(Gear.Get(static_cast<int>(Slot::Axe))==Item::StoneAxe);
+    assert(Gear.Get(static_cast<int>(Slot::Pickaxe))==Item::StonePickaxe);
+    assert(Gear.Unequip(Pack,static_cast<int>(Slot::Axe)));
+    assert(Gear.Get(static_cast<int>(Slot::Axe))==Item::None && !Gear.GrantStarterTools());
+    assert(Gear.Equip(Pack,Find(Pack,Item::StoneAxe)));
+    const std::array<Item,4> NewGear={Item::Cloak,Item::WoodenClub,Item::WoodenShield,Item::Torch};
+    for(auto Type:NewGear) {
+        const auto Target=EquipmentSlot(Type);
+        assert(Target!=Slot::Count && Pack.Add(Type,1)==1);
+        const int Mass=Pack.Weight()+Gear.Weight();
+        assert(Gear.Equip(Pack,Find(Pack,Type)));
+        assert(Gear.Get(static_cast<int>(Target))==Type && Pack.Weight()+Gear.Weight()==Mass);
+    }
+    assert(Gear.Get(static_cast<int>(Slot::Cloak))==Item::Cloak);
+    assert(Gear.Get(static_cast<int>(Slot::Shield))==Item::WoodenShield);
+    assert(Gear.Get(static_cast<int>(Slot::Utility))==Item::Torch);
+    assert(Pack.Add(Item::StoneKnife,1)==1);
+    assert(EquipmentSlot(Item::StoneKnife)==Slot::Weapon);
+    const int Mass=Pack.Weight()+Gear.Weight();
+    assert(Gear.Equip(Pack,Find(Pack,Item::StoneKnife)));
+    assert(Gear.Get(static_cast<int>(Slot::Weapon))==Item::StoneKnife && Pack.Count(Item::WoodenClub)==1);
+    assert(Pack.Weight()+Gear.Weight()==Mass);
+    assert(CanEquipInSlot(Item::WoodenClub,Slot::BackupWeapon));
+    assert(!CanEquipInSlot(Item::WoodenShield,Slot::BackupWeapon));
+    assert(!CanEquipInSlot(Item::None,Slot::Count));
+    assert(!Gear.EquipTo(Pack,Find(Pack,Item::WoodenClub),Slot::Shield));
+    assert(Gear.EquipTo(Pack,Find(Pack,Item::WoodenClub),Slot::BackupWeapon));
+    assert(Gear.Get(static_cast<int>(Slot::BackupWeapon))==Item::WoodenClub);
+    assert(Gear.Get(static_cast<int>(Slot::Weapon))==Item::StoneKnife);
+    assert(Pack.Weight()+Gear.Weight()==Mass);
+    assert(Gear.Unequip(Pack,static_cast<int>(Slot::Shield)) && Pack.Count(Item::WoodenShield)==1);
+    assert(!Gear.Unequip(Pack,static_cast<int>(Slot::Shield)));
+    Model Full; Outfit Worn;
+    assert(Full.Add(Item::WoodenClub,1)==1 && Worn.Equip(Full,Find(Full,Item::WoodenClub)));
+    assert(Full.Add(Item::StoneKnife,2)==2);
+    FillSlots(Full);
+    const int Before=Full.Weight()+Worn.Weight();
+    assert(!Worn.Equip(Full,Find(Full,Item::StoneKnife)));
+    assert(!Worn.Unequip(Full,static_cast<int>(Slot::Weapon)));
+    assert(Full.Count(Item::StoneKnife)==2 && Worn.Get(static_cast<int>(Slot::Weapon))==Item::WoodenClub);
+    assert(Full.Weight()+Worn.Weight()==Before);
+}
+
+/** Tests visible recipe ranges so the last page cannot expose invalid recipes. */
+static void TestRecipePages()
+{
+    assert(RecipePages==2 && PageRows(0)==8 && PageRows(1)==5);
+    assert(PageRows(-1)==0 && PageRows(2)==0);
+    for(int I=0;I<Recipes;++I) assert(RecipeAtRow(I/RecipesPerPage,I%RecipesPerPage)==I);
+    assert(RecipeAtRow(0,8)==-1 && RecipeAtRow(1,5)==-1);
+    assert(RecipeAtRow(0,-1)==-1 && RecipeAtRow(-1,0)==-1);
+}
+
+/** E2E: craft cloak, shield and alternate weapons; equip, swap and return every item. */
+static void TestCraftLoadout()
+{
+    Model Pack; Outfit Gear;
+    for(int ID:{8,9,10,11,12,2,1}) {
+        auto R=Definition(ID);
+        for(auto Cost:R.Cost) if(Cost.Count) assert(Pack.Add(Cost.Type,Cost.Count)==Cost.Count);
+        assert(Craft(Pack,ID));
+        assert(Gear.Equip(Pack,Find(Pack,R.Output)));
+        assert(Gear.Get(static_cast<int>(EquipmentSlot(R.Output)))==R.Output);
+    }
+    assert(Pack.Count(Item::WoodenClub)==1);
+    int Mass=Pack.Weight()+Gear.Weight();
+    for(int I=0;I<SurvivalEquipment::Slots;++I) {
+        auto Type=Gear.Get(I);
+        if(Type!=Item::None) assert(Gear.Unequip(Pack,I) && Pack.Count(Type)==1);
+    }
+    assert(Gear.Weight()==0 && Pack.Weight()==Mass);
 }
 
 /** Movement gating checks each independent restriction. */
@@ -93,6 +171,6 @@ static void TestMovement()
 /** Runs crafting, equipment and movement-gating regressions. */
 int main()
 {
-    TestCraft(); TestOutfit(); TestMovement();
-    std::cout<<"Personal crafting, outfit conservation and crouch gating: PASS\n";
+    TestCraft(); TestOutfit(); TestLoadout(); TestRecipePages(); TestCraftLoadout(); TestMovement();
+    std::cout<<"Crafting, 12 equipment slots, starter gear, recipe pages and crouch gating: PASS\n";
 }

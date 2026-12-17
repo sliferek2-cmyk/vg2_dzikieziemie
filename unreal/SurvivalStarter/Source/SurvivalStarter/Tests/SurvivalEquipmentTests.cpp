@@ -21,6 +21,32 @@ bool FSurvivalEquipmentTransaction::RunTest(const FString& Parameters)
     TestEqual(TEXT("Worn mass"),Pack->GetWornWeight(),150);
     TestTrue(TEXT("Unequip cap"),Pack->Unequip(0));
     TestTrue(TEXT("No duplicate unequip"),!Pack->Unequip(0));
+    TestTrue(TEXT("Grant tools once"),Pack->GrantStarterTools());
+    TestFalse(TEXT("Do not duplicate tools"),Pack->GrantStarterTools());
+    const int32 Axe=static_cast<int32>(SurvivalEquipment::Slot::Axe);
+    TestTrue(TEXT("Axe equipped"),Pack->GetWorn(Axe)==ESurvivalItem::StoneAxe);
+    TestTrue(TEXT("Axe returned"),Pack->Unequip(Axe));
+    TestTrue(TEXT("Axe slot empty"),Pack->GetWorn(Axe)==ESurvivalItem::None);
+    TestFalse(TEXT("Cannot regain free tools"),Pack->GrantStarterTools());
+    for(int32 ID:{8,9,10,11,12,2,1}) {
+        auto Recipe=SurvivalEquipment::Definition(ID);
+        for(auto Ingredient:Recipe.Cost) if(Ingredient.Count)
+            Pack->AddItem(static_cast<ESurvivalItem>(Ingredient.Type),Ingredient.Count);
+        TestTrue(TEXT("Craft gear"),Pack->Craft(ID));
+        int32 Index=-1;
+        for(int32 I=0;I<SurvivalInventory::Slots;++I)
+            if(Pack->GetSlot(I).Type==Recipe.Output) {Index=I;break;}
+        TestTrue(TEXT("Equip gear"),Pack->Equip(Index));
+        TestTrue(TEXT("Correct gear slot"),Pack->GetWorn(static_cast<int32>(SurvivalEquipment::EquipmentSlot(Recipe.Output)))==static_cast<ESurvivalItem>(Recipe.Output));
+    }
+    int32 Club=-1;
+    for(int32 I=0;I<SurvivalInventory::Slots;++I)
+        if(Pack->GetSlot(I).Type==SurvivalInventory::Item::WoodenClub) {Club=I;break;}
+    TestTrue(TEXT("Equip second weapon"),Pack->EquipTo(Club,static_cast<int32>(SurvivalEquipment::Slot::BackupWeapon)));
+    TestTrue(TEXT("Primary remains knife"),Pack->GetWorn(static_cast<int32>(SurvivalEquipment::Slot::Weapon))==ESurvivalItem::StoneKnife);
+    TestTrue(TEXT("Secondary is club"),Pack->GetWorn(static_cast<int32>(SurvivalEquipment::Slot::BackupWeapon))==ESurvivalItem::WoodenClub);
+    TestEqual(TEXT("Last page rows"),SurvivalEquipment::PageRows(1),5);
+    TestEqual(TEXT("Hidden recipe not clickable"),SurvivalEquipment::RecipeAtRow(1,5),-1);
     TestFalse(TEXT("Crouch prevents sprint"),SurvivalMovement::CanSprint(true,true,false,false,true,true));
     return true;
 }
