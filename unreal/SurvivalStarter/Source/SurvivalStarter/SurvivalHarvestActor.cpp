@@ -156,10 +156,12 @@ void ASurvivalHarvestActor::Tick(float DeltaSeconds)
 }
 
 /** Performs a legal tool action, with no direct inventory credit. */
-FString ASurvivalHarvestActor::Strike(Tool Equipped)
+FString ASurvivalHarvestActor::Strike(Tool Equipped,bool& bConnected)
 {
+    bConnected=false;
     if(!HasAuthority()) return TEXT("Resource action requires authority");
     const Result R=Model.Strike(Equipped);
+    bConnected=R==Result::Hit || R==Result::Transition;
     RefreshVisual();
     if(R==Result::WrongTool) return bRock?TEXT("Select pickaxe (6)"):TEXT("Select axe (5)");
     if(R==Result::Wait) return TEXT("Wait for resource to settle");

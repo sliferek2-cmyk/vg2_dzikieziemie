@@ -6,12 +6,57 @@ namespace SurvivalHarvest
 {
     /** Resource type and explicit lifecycle, independent of engine rendering. */
     enum class Kind { Tree, Rock, Iron, Copper };
-    enum class Tool { Hands, Axe, Pickaxe };
+    enum class Tool { Hands, Axe, Pickaxe, Hammer };
     enum class Phase { Standing, Falling, Fallen, Debris, Depleted };
     enum class Result { Hit, Transition, Collected, WrongTool, Wait, Empty, Full };
     constexpr int Hits=3, Cuts=3, RockFragments=9;
     constexpr double SwingSeconds=.48, TreeRegrow=100., RockRegrow=60., SettleSeconds=1.5;
 
+    /** Camera-space additive translation (cm) and rotation (degrees). */
+    struct Motion { double Forward,Side,Up,Pitch,Yaw,Roll; };
+    /** Short hammer stroke, heavier pick and diagonal axe have different timing. */
+    inline double ContactTime(Tool T) {
+        return T==Tool::Hammer?.14:T==Tool::Pickaxe?.265:.225;
+    }
+    /** Smooth transition between keyframes with zero velocity at both ends. */
+    inline double Ease(double X) {
+        if(X<=0.) return 0.;
+        if(X>=1.) return 1.;
+        return X*X*(3.-2.*X);
+    }
+    /** Swing about the grip. Recovery finishes before the next permitted swing. */
+    inline Motion Stroke(Tool T,double Age) {
+        const double Hit=ContactTime(T),Lift=Hit*.52,End=T==Tool::Hammer?.31:SwingSeconds;
+        if(T==Tool::Hands || Age<0. || Age>=End) return {};
+        const double Wind=Ease(Age/Lift)*(1.-Ease((Age-Lift)/(Hit-Lift)));
+        const double Blow=Ease((Age-Lift)/(Hit-Lift))*(1.-Ease((Age-Hit)/(End-Hit)));
+        if(T==Tool::Axe) return {19*Blow-5*Wind,9*Wind-23*Blow,7*Wind+9*Blow,
+            11*Wind-10*Blow,8*Wind-13*Blow,12*Wind-23*Blow};
+        if(T==Tool::Hammer) return {12*Blow-3*Wind,-17*Blow,5*Wind-12*Blow,
+            16*Wind-26*Blow,-6*Blow,-8*Blow};
+        return {22*Blow-6*Wind,4*Wind-24*Blow,9*Wind-11*Blow,
+            18*Wind-27*Blow,-7*Blow,-9*Blow};
+    }
+    /** Small gait offsets, scaled to zero at rest or while airborne. */
+    inline Motion Bob(double PhaseAngle,double Strength) {
+        const double S=Strength*std::sin(PhaseAngle);
+        return {0.,1.2*S,.85*Strength*std::sin(2*PhaseAngle),0.,.6*S,1.3*S};
+    }
+    /** Consume impact once even if a slow frame skips the contact keyframe. */
+    struct StrokeClock {
+        Tool Current=Tool::Hands;
+        double Start=0.;
+        bool Pending=false;
+        /** Reset the single pending action on a new accepted press. */
+        void Begin(Tool T,double Now) {Current=T; Start=Now; Pending=T!=Tool::Hands;}
+        /** Cancel if the player changes tool, opens UI or dies. */
+        void Cancel() {Current=Tool::Hands; Pending=false;}
+        /** Return exactly one contact event per swing. */
+        bool Contact(double Now) {
+            if(!Pending || Now-Start+1.e-9<ContactTime(Current)) return false;
+            Pending=false;return true;
+        }
+    };
     /** Cooldown across all node hits for one actor. */
     class SwingGate
     {

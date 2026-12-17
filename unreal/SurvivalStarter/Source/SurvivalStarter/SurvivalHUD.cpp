@@ -52,7 +52,7 @@ void ASurvivalHUD::DrawHUD()
         else {
             DrawStory(*Character);
             DrawText(TEXT("E Collect   I / Tab Backpack   F Use   Ctrl Crouch   Scroll Zoom"), FLinearColor::White, 24.f, Canvas->SizeY - 96.f);
-            DrawText(Character->IsBuildMode()?Character->GetBuildHint():FString::Printf(TEXT("Tool: %s | 0 Hands | LMB Strike | B Build"),*Character->GetToolName()), FLinearColor::White,24.f,Canvas->SizeY-140.f);
+            DrawText(Character->IsBuildMode()?Character->GetBuildHint():FString::Printf(TEXT("Tool: %s | 9 Hammer  0 Hands | LMB Strike | B Build"),*Character->GetToolName()), FLinearColor::White,24.f,Canvas->SizeY-140.f);
             const FString Prompt=Character->GetHarvestPrompt();
             if(!Prompt.IsEmpty()) DrawText(Prompt,FLinearColor(1.f,.9f,.65f),Canvas->SizeX*.5f-100.f,Canvas->SizeY*.5f+20.f);
             DrawText(Character->Inventory->GetNotice(),FLinearColor(0.9f,0.82f,0.50f),24.f,Canvas->SizeY-118.f);

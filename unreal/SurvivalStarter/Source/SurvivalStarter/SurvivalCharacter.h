@@ -7,6 +7,7 @@
 #include "SurvivalMovementModel.h"
 #include "SurvivalCharacter.generated.h"
 
+class USceneComponent;
 class UCameraComponent;
 class USpringArmComponent;
 class USurvivalVitalsComponent;
@@ -179,7 +180,7 @@ private:
     SurvivalBuild::Piece BuildPiece=SurvivalBuild::Piece::Floor;
     int32 BuildQuarter=0;
     /** Locate the first visible actor in interaction range. */
-    AActor* FindInteractionTarget() const;
+    AActor* FindInteractionTarget(FHitResult* OutHit=nullptr) const;
     /** Select starter axe, pickaxe or empty hands. */
     void EquipAxe();
     void EquipPickaxe();
@@ -206,6 +207,22 @@ private:
     void SpawnHarvestDemo();
     SurvivalHarvest::Tool EquippedTool=SurvivalHarvest::Tool::Hands;
     SurvivalHarvest::SwingGate SwingCooldown;
+    SurvivalHarvest::StrokeClock StrokeState;
+    TWeakObjectPtr<AActor> StrokeTarget;
+    UPROPERTY() TObjectPtr<USceneComponent> ToolRoot;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Chips;
+    double StepAngle=0., BobStrength=0., ChipStart=-1.;
+    FVector ChipOrigin=FVector::ZeroVector, ChipNormal=FVector::UpVector;
+    /** Select a hammer from the utility slot. */
+    void EquipHammer();
+    /** Advance gait, windup and recovery without accumulating transform drift. */
+    void AnimateTools(float Seconds);
+    /** Recheck aim, reach and authority when the head reaches the target. */
+    void ResolveContact();
+    /** Start a bounded, reusable set of cosmetic fragments. */
+    void EmitChips(const FHitResult& Hit,bool bStone);
+    /** Move fragments on short gravity arcs and hide them at expiry. */
+    void AnimateChips();
     /** Traces toward the camera center to collect a usable resource. */
     void Interact();
 

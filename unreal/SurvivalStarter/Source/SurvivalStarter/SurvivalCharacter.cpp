@@ -22,6 +22,8 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/InputComponent.h"
+#include "Components/SceneComponent.h"
+#include "InputCoreTypes.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 
@@ -39,12 +41,14 @@ ASurvivalCharacter::ASurvivalCharacter()
     FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
     FollowCamera->SetupAttachment(CameraBoom);
     FollowCamera->bUsePawnControlRotation = false;
+    ToolRoot=CreateDefaultSubobject<USceneComponent>(TEXT("ToolMotion"));
+    ToolRoot->SetupAttachment(FollowCamera);
     HeldVisual=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeldEquipmentVisual"));
     HeldFallback=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeldEquipmentFallback"));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
     if(Cube.Succeeded()) {HeldVisual->SetStaticMesh(Cube.Object);HeldFallback->SetStaticMesh(Cube.Object);}
     for(UStaticMeshComponent* Visual:{HeldVisual.Get(),HeldFallback.Get()}) {
-        Visual->SetupAttachment(FollowCamera);
+        Visual->SetupAttachment(ToolRoot);
         Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Visual->SetGenerateOverlapEvents(false);Visual->SetCastShadow(false);
         // This component is shown only by local selection logic; do not rely on view-owner filtering.
@@ -100,6 +104,7 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
     PlayerInputComponent->BindAction(TEXT("InventoryRight"), IE_Pressed, this, &ASurvivalCharacter::SelectRight);
     PlayerInputComponent->BindAction(TEXT("InventoryUp"), IE_Pressed, this, &ASurvivalCharacter::SelectUp);
     PlayerInputComponent->BindAction(TEXT("InventoryDown"), IE_Pressed, this, &ASurvivalCharacter::SelectDown);
+    PlayerInputComponent->BindKey(EKeys::Nine,IE_Pressed,this,&ASurvivalCharacter::EquipHammer);
     PlayerInputComponent->BindAction(TEXT("Slot1"), IE_Pressed, this, &ASurvivalCharacter::SelectOne);
     PlayerInputComponent->BindAction(TEXT("Slot2"), IE_Pressed, this, &ASurvivalCharacter::SelectTwo);
     PlayerInputComponent->BindAction(TEXT("Slot3"), IE_Pressed, this, &ASurvivalCharacter::SelectThree);
@@ -128,6 +133,8 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     UpdateCameraZoom(DeltaSeconds);
     UpdateHeldVisual();
+    AnimateTools(DeltaSeconds);
+    AnimateChips();
     if(bBuildMode && !bInventoryOpen) DrawBuildPreview();
     const bool bActiveSprint=SurvivalMovement::CanSprint(bSprintHeld,bCrouchHeld,bIsCrouched,bInventoryOpen,Vitals && Vitals->CanSprint(),GetVelocity().SizeSquared2D()>25.f);
     if (Vitals) Vitals->SetWantsSprint(bActiveSprint);
@@ -179,7 +186,7 @@ void ASurvivalCharacter::StartSprint() { if(!bInventoryOpen && !bCrouchHeld && !
 void ASurvivalCharacter::StopSprint() { bSprintHeld = false; }
 
 /** Returns the nearest visible interaction target, independent of camera zoom. */
-AActor* ASurvivalCharacter::FindInteractionTarget() const
+AActor* ASurvivalCharacter::FindInteractionTarget(FHitResult* OutHit) const
 {
     if(!GetWorld() || !FollowCamera) return nullptr;
     const FVector Origin=FollowCamera->GetComponentLocation();
@@ -188,6 +195,7 @@ AActor* ASurvivalCharacter::FindInteractionTarget() const
     FCollisionQueryParams Params(SCENE_QUERY_STAT(SurvivalInteraction),false,this);
     if(!GetWorld()->LineTraceSingleByChannel(Hit,Origin,End,ECC_Visibility,Params) ||
        FVector::DistSquared(Hit.ImpactPoint,GetActorLocation())>FMath::Square(InteractionReach)) return nullptr;
+    if(OutHit) *OutHit=Hit;
     return Hit.GetActor();
 }
 
@@ -247,6 +255,8 @@ void ASurvivalCharacter::SelectWeaponSlot(int32 Slot)
 SurvivalHarvest::Tool ASurvivalCharacter::ActiveHarvestTool() const
 {
     if(!Inventory || ActiveWeaponSlot>=0) return SurvivalHarvest::Tool::Hands;
+    if(EquippedTool==SurvivalHarvest::Tool::Hammer &&
+        Inventory->GetWorn(static_cast<int>(SurvivalEquipment::Slot::Utility))==ESurvivalItem::StoneHammer) return EquippedTool;
     if(EquippedTool==SurvivalHarvest::Tool::Axe &&
         Inventory->GetWorn(static_cast<int>(SurvivalEquipment::Slot::Axe))==ESurvivalItem::StoneAxe) return EquippedTool;
     if(EquippedTool==SurvivalHarvest::Tool::Pickaxe &&
@@ -297,6 +307,7 @@ FString ASurvivalCharacter::GetToolName() const
         if(Weapon!=ESurvivalItem::None) return USurvivalInventoryComponent::ItemName(Weapon);
     }
     switch(ActiveHarvestTool()) {
+        case SurvivalHarvest::Tool::Hammer: return TEXT("Stone hammer");
         case SurvivalHarvest::Tool::Axe: return TEXT("Stone axe");
         case SurvivalHarvest::Tool::Pickaxe: return TEXT("Stone pickaxe");
         default: return TEXT("Hands");
@@ -316,11 +327,16 @@ void ASurvivalCharacter::SwingTool()
     if(ActiveWeaponSlot>=0 && Inventory->GetWorn(ActiveWeaponSlot)!=ESurvivalItem::None) {
         Inventory->SetNotice(TEXT("Weapon equipped - combat not implemented yet")); return;
     }
+    const auto Tool=ActiveHarvestTool();
     auto* Node=Cast<ASurvivalHarvestActor>(FindInteractionTarget());
-    if(!Node) return;
+    if(Tool==SurvivalHarvest::Tool::Hands) {
+        if(Node) Inventory->SetNotice(Node->bRock?TEXT("Select pickaxe (6)"):TEXT("Select axe (5)"));
+        return;
+    }
     const double Now=GetWorld()->GetTimeSeconds();
-    if(!SwingCooldown.Try(Now)) return;
-    Inventory->SetNotice(Node->Strike(ActiveHarvestTool()));
+    if(StrokeState.Pending || !SwingCooldown.Try(Now)) return;
+    StrokeTarget=Node;
+    StrokeState.Begin(Tool,Now);
 }
 
 /** Places test nodes beside the spawn without modifying authored map assets. */
@@ -698,4 +714,101 @@ int32 ASurvivalCharacter::ActiveGearSlot() const
     if(Tool==SurvivalHarvest::Tool::Axe) return static_cast<int32>(SurvivalEquipment::Slot::Axe);
     if(Tool==SurvivalHarvest::Tool::Pickaxe) return static_cast<int32>(SurvivalEquipment::Slot::Pickaxe);
     return -1;
+}
+
+/** Utility remains independent of weapon shortcuts and the eight-slot bar. */
+void ASurvivalCharacter::EquipHammer()
+{
+    if(!Inventory || bInventoryOpen) return;
+    if(Inventory->GetWorn(static_cast<int>(SurvivalEquipment::Slot::Utility))!=ESurvivalItem::StoneHammer) {
+        Inventory->SetNotice(TEXT("Equip a stone hammer in Utility first"));
+        return;
+    }
+    ActiveWeaponSlot=-1;
+    EquippedTool=SurvivalHarvest::Tool::Hammer;
+}
+
+/** Rotate both imported and fallback meshes around a virtual grip in camera space. */
+void ASurvivalCharacter::AnimateTools(float Seconds)
+{
+    using namespace SurvivalHarvest;
+    if(!GetWorld() || !ToolRoot) return;
+    const auto ToolNow=ActiveHarvestTool();
+    if(bInventoryOpen || bBuildMode || !Vitals || Vitals->GetVitals().Health<=0.f || StrokeState.Current!=ToolNow) {
+        StrokeState.Cancel();
+        StrokeTarget.Reset();
+    }
+    const double Now=GetWorld()->GetTimeSeconds();
+    const bool ContactFrame=StrokeState.Contact(Now);
+    const double Age=ContactFrame?ContactTime(ToolNow):Now-StrokeState.Start;
+    const auto Pose=Stroke(StrokeState.Current,Age);
+    if(ContactFrame) ResolveContact();
+    if(Age>=SwingSeconds) StrokeState.Cancel();
+    const double Speed=GetCharacterMovement()->IsMovingOnGround()?GetVelocity().Size2D():0.;
+    StepAngle=FMath::Fmod(StepAngle+Seconds*Speed*.033,6.283185307);
+    BobStrength=FMath::FInterpTo(BobStrength,FMath::Clamp(Speed/420.,0.,1.35),double(Seconds),10.);
+    const auto Gait=Bob(StepAngle,BobStrength);
+    const FQuat Rotation=FRotator(Pose.Pitch,Pose.Yaw+Gait.Yaw,Pose.Roll+Gait.Roll).Quaternion();
+    const FVector Grip=ToolNow==Tool::Hammer?FVector(72,39,-39):FVector(79,51,-51);
+    const FVector Offset(Pose.Forward,Pose.Side+Gait.Side,Pose.Up+Gait.Up);
+    ToolRoot->SetRelativeLocationAndRotation(Grip-Rotation.RotateVector(Grip)+Offset,Rotation);
+}
+
+/** Never redirect a swing to another resource, even if the player changes aim mid-stroke. */
+void ASurvivalCharacter::ResolveContact()
+{
+    if(!HasAuthority() || !Inventory || !StrokeTarget.IsValid()) return;
+    FHitResult Hit;
+    auto* Node=Cast<ASurvivalHarvestActor>(FindInteractionTarget(&Hit));
+    if(!Node || Node!=StrokeTarget.Get()) return;
+    bool Connected=false;
+    Inventory->SetNotice(Node->Strike(StrokeState.Current,Connected));
+    if(Connected) EmitChips(Hit,Node->bRock);
+}
+
+/** Reuse a single eight-fragment burst. Never create collision or inventory objects. */
+void ASurvivalCharacter::EmitChips(const FHitResult& Hit,bool bStone)
+{
+    if(!IsLocallyControlled() || !GetWorld()) return;
+    if(Chips.IsEmpty()) {
+        auto* Cube=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
+        if(!Cube) return;
+        for(int32 I=0;I<8;++I) {
+            auto* Chip=NewObject<UStaticMeshComponent>(this);
+            Chip->SetStaticMesh(Cube);
+            Chip->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Chip->SetCanEverAffectNavigation(false);
+            Chip->SetCastShadow(false);
+            Chip->SetVisibility(false);
+            Chip->RegisterComponent();
+            Chips.Add(Chip);
+        }
+    }
+    ChipOrigin=Hit.ImpactPoint+Hit.ImpactNormal*3.;
+    ChipNormal=Hit.ImpactNormal;
+    ChipStart=GetWorld()->GetTimeSeconds();
+    for(auto& Chip:Chips) {
+        SurvivalArt::Apply(*Chip,bStone?TEXT("Stone"):TEXT("Timber"));
+        Chip->SetWorldScale3D(bStone?FVector(.036,.024,.027):FVector(.065,.017,.013));
+        Chip->SetWorldLocation(ChipOrigin);
+        Chip->SetVisibility(true);
+    }
+}
+
+/** Ballistic motion in world coordinates, independent of player and camera movement. */
+void ASurvivalCharacter::AnimateChips()
+{
+    if(ChipStart<0. || !GetWorld()) return;
+    const double T=GetWorld()->GetTimeSeconds()-ChipStart;
+    if(T>=.39) {
+        for(auto& Chip:Chips) Chip->SetVisibility(false);
+        ChipStart=-1.;
+        return;
+    }
+    for(int32 I=0;I<Chips.Num();++I) {
+        const double A=2.4*I;
+        const FVector Velocity=ChipNormal*(95.+I*8.)+FVector(74.*FMath::Cos(A),74.*FMath::Sin(A),95.+(I%4)*34.);
+        const FVector Position=ChipOrigin+Velocity*T+FVector(0,0,-490.*T*T);
+        Chips[I]->SetWorldLocationAndRotation(Position,FRotator(T*630.,I*47.+T*475.,T*810.));
+    }
 }

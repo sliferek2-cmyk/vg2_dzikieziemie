@@ -16,6 +16,7 @@ namespace SurvivalEquipmentVisual
             const auto Type=Outfit.Get(WeaponSlot);
             return SurvivalInventory::IsWeapon(Type)?Type:Item::None;
         }
+        if(Tool==SurvivalHarvest::Tool::Hammer && Outfit.Get(static_cast<int>(Slot::Utility))==Item::StoneHammer) return Item::StoneHammer;
         if(Tool==SurvivalHarvest::Tool::Axe && Outfit.Get(static_cast<int>(Slot::Axe))==Item::StoneAxe) return Item::StoneAxe;
         if(Tool==SurvivalHarvest::Tool::Pickaxe && Outfit.Get(static_cast<int>(Slot::Pickaxe))==Item::StonePickaxe) return Item::StonePickaxe;
         return Item::None;
@@ -46,6 +47,7 @@ namespace SurvivalEquipmentVisual
     struct HandPose {double X,Y,Z,Pitch,Yaw,Roll,Length,Width;};
     /** Hold each tool in the right hand with its working end forward and inboard. */
     inline HandPose HeldPose(Item Type) {
+        if(Type==Item::StoneHammer) return {77,34,-23,-10,-32,-11,53,1};
         if(Type==Item::StoneAxe) return {89,40,-26,-16,-31,-10,76,1};
         if(Type==Item::StonePickaxe) return {87,45,-29,-14,-24,-8,90,.69};
         return {95,29,-25,0,68,-22,Definition(Type).Length*.62,1};

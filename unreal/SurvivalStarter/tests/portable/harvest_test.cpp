@@ -86,9 +86,54 @@ static void TestAtomicBundle()
     assert(Tree.Collect(Pack)==Result::Full && Count(Pack,Item::Wood)==0 && Count(Pack,Item::Bark)==0 && Tree.GetLoot()==1);
 }
 
+/** Test the exact contact frame, cancellation, late frames and distinct swing arcs. */
+static void TestMotion()
+{
+    assert(Ease(-1)==0 && Ease(.5)==.5 && Ease(2)==1);
+    assert(Bob(1.,0.).Side==0 && Bob(1.,1.).Side>0);
+    assert(Stroke(Tool::Hands,.12).Pitch==0);
+    for(auto T:{Tool::Axe,Tool::Pickaxe,Tool::Hammer}) {
+        const double Hit=ContactTime(T);
+        assert(Stroke(T,0.).Forward==0 && Stroke(T,Hit*.52).Pitch>0);
+        assert((T==Tool::Axe || Stroke(T,Hit).Up<0) && Stroke(T,Hit).Forward>0 && Stroke(T,Hit).Pitch<0);
+        assert(Stroke(T,SwingSeconds).Side==0);
+        StrokeClock Clock;Clock.Begin(T,3.);
+        assert(!Clock.Contact(3.+Hit-.001) && Clock.Contact(3.+Hit));
+        assert(!Clock.Contact(4.));
+        Clock.Begin(T,5.);Clock.Cancel();assert(!Clock.Contact(6.));
+        Clock.Begin(T,7.);assert(Clock.Contact(8.) && !Clock.Contact(9.));
+    }
+    assert(ContactTime(Tool::Hammer)<ContactTime(Tool::Axe));
+    assert(ContactTime(Tool::Axe)<ContactTime(Tool::Pickaxe));
+}
+
+/** Delayed mining at several frame rates with one payout and no hammer exploit. */
+static void TestTimedMining()
+{
+    for(int Rate:{12,30,60,144}) {
+        Node Rock(Kind::Rock);Model Pack;SwingGate Gate;StrokeClock Clock;
+        assert(Rock.Strike(Tool::Hammer)==Result::WrongTool);
+        for(int I=0;I<Hits;++I) {
+            const double Now=I*.5;
+            assert(Gate.Try(Now));Clock.Begin(Tool::Pickaxe,Now);
+            int Events=0;
+            for(int F=0;F<Rate/2;++F) {
+                if(Clock.Contact(Now+double(F)/Rate)) {
+                    assert(double(F)/Rate>=ContactTime(Tool::Pickaxe));
+                    ++Events;Rock.Strike(Clock.Current);
+                }
+            }
+            assert(Events==1 && Rock.GetRemaining()==Hits-I-1);
+        }
+        Rock.Advance(SettleSeconds);
+        assert(Count(Pack,Item::Stone)==0 && Rock.Collect(Pack)==Result::Collected);
+        assert(Count(Pack,Item::Stone)==RockFragments && Rock.Collect(Pack)==Result::Empty);
+    }
+}
+
 /** Runs portable lifecycle and inventory integration assertions. */
 int main()
 {
-    TestSwing(); TestTree(); TestRock(); TestAtomicBundle();
+    TestMotion(); TestTimedMining(); TestSwing(); TestTree(); TestRock(); TestAtomicBundle();
     std::cout<<"Harvest lifecycle, cooldown and atomic inventory E2E: PASS\n";
 }

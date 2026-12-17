@@ -23,6 +23,9 @@ static void TestSelection(){
     SurvivalEquipment::Outfit gear;SurvivalInventory::Model pack;
     assert(ActiveItem(gear,-1,Tool::Axe)==Item::None);
     assert(gear.GrantStarterTools());
+    assert(ActiveItem(gear,-1,Tool::Hammer)==Item::None);
+    assert(pack.Add(Item::StoneHammer,1)==1 && gear.EquipTo(pack,0,Slot::Utility));
+    assert(ActiveItem(gear,-1,Tool::Hammer)==Item::StoneHammer);
     assert(ActiveItem(gear,-1,Tool::Axe)==Item::StoneAxe);
     assert(ActiveItem(gear,-1,Tool::Pickaxe)==Item::StonePickaxe);
     assert(ActiveItem(gear,-1,Tool::Hands)==Item::None);
