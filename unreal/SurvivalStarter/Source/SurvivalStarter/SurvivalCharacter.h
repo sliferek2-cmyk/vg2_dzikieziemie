@@ -35,6 +35,18 @@ private:
     /** Moves on the camera's right plane. */
     void MoveRight(float Value);
 
+    /** Adjusts the requested camera distance using the mouse wheel. */
+    void ZoomCamera(float Value);
+
+    /** Smoothly moves the spring arm toward the requested distance. */
+    void UpdateCameraZoom(float DeltaSeconds);
+
+    /** Desired arm length, initialized from the actual camera at construction. */
+    float TargetCameraDistance = 340.f;
+
+    /** Maximum collection distance from the character, independent of zoom. */
+    static constexpr float InteractionReach = 150.f;
+
     /** Activates requested sprint input. */
     void StartSprint();
 
