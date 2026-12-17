@@ -4,7 +4,7 @@ Niezalezny prototyp gry survival w C++ (bez modyfikacji istniejacej gry HTML). P
 
 ## Zakres MVP
 
-- Postac trzecioosobowa: WASD, mysz, Shift (bieg), spacja (skok).
+- Postac trzecioosobowa: WASD, mysz, Shift (bieg), spacja (skok), rolka myszy (plynny zoom 180–650 cm, start 340 cm).
 - Glod i pragnienie stopniowo spadaja, wyczerpanie ogranicza sprint.
 - Przy zerowym glodzie lub pragnieniu zdrowie zaczyna spadac.
 - E uruchamia line trace z kamery, zbiera aktora `SurvivalResourceActor`.
@@ -26,13 +26,18 @@ Niezalezny prototyp gry survival w C++ (bez modyfikacji istniejacej gry HTML). P
 - Po Play cztery paski pojawiaja sie w lewym gornym rogu.
 - WASD porusza postac, mysz obraca kamere; Shift przy ruchu zwieksza predkosc i wyczerpuje stamina, zwolnienie regeneruje.
 - Pasek food/water maleje zgodnie z czasem rzeczywistym; po wyczerpaniu zdrowie maleje.
-- E na zasobie usuwa kule i przywraca food/water tylko raz.
+- Rolka w gore zbliza kamere, w dol oddala. Sprawdz oba limity, zmiane kierunku, ruch i sprint podczas zoomu oraz kolizje kamery przy scianie.
+- E na zasobie usuwa kule i przywraca food/water tylko raz. Sprawdz z bliska i z daleka kamery; zasieg od postaci wynosi 150 cm niezaleznie od zoomu.
 - Powrot z testu do edytora nie zapisuje jeszcze stanu postaci; zapisy, crafting, ekwipunek, animacje i multiplayer sa poza MVP.
 
 ## Status weryfikacji
 
-Kod jest kandydatem do kompilacji, a nie potwierdzonym buildem. Brak podlaczenia do UE 5.9 zainstalowanego na prywatnym komputerze; nie uruchamiano kompilatora UE, PIE ani testow Automation. Przed integracja wymagana jest rzeczywista kompilacja, testy i weryfikacja manualna na docelowym Windows.
+Wczesniejszy checkpoint dff8ea4: kompilacja przyrostowa Windows OK i 7/7 recznych testow podstawowych u uzytkownika. Nowa zmiana zoomu wymaga ponownego builda Windows, Automation (w tym SurvivalStarter.Camera) i manualnego PIE. Nie deklarujemy ich zaliczenia przed uruchomieniem.
 
 ## Bezpieczenstwo integracji
 
 Prototyp nie ingeruje w `engine.js`, `client.js`, `server.js`, wygenerowane HTML, `desktop/mods.json`, aktualizator, zapisy gry ani wydanie stabilne. Nie scalać PR bez przegladu i testow. GitHub Project #2 nie jest repozytorium; status tego prototypu dokumentujemy w issue i PR, dopoki nie zostanie udostepniony dostep do API GitHub Projects.
+
+## Testy przenosne zoomu (bez UE)
+
+W katalogu projektu: `g++ -std=c++17 -Wall -Wextra -Werror tests/portable/camera_zoom_test.cpp -o camera_zoom_test && ./camera_zoom_test`. Testuje matematyke zoomu, nie wejscie ani silnik UE.
