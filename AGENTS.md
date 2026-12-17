@@ -29,6 +29,20 @@ Instrukcje współpracy dla ChatGPT, Codex i innych wykonawców.
 - Promocja przetestowanej funkcjonalności do stabilnego `main` wymaga wyraźnej zgody właściciela, integracji źródeł, pełnych testów regresji i aktualnego `desktop/update.json` wygenerowanego wraz z HTML przez `node build.js`. Odśwież też starter ZIP. Utrzymuj kompatybilność aktualizatora i zapisów; zmiana bootstrapu/EXE wymaga oddzielnej paczki.
 - Do wątku #1 i PR wpisuj status testowego MOD, SHA, wyniki, ograniczenia i decyzję o promocji. Nie usuwaj istniejących wpisów katalogu ani testów innych agentów bez uzgodnienia.
 
+## Kierunek graficzny gry (zatwierdzony przez właściciela)
+- Referencja docelowa: [średniowieczny koncept wizualny](docs/visual-reference/medieval-concept.jpg). Jest to wygenerowana ilustracja koncepcyjna, nie zrzut z aktualnej gry. Nie kopiuj dokładnie interfejsów, modeli ani innych zasobów cudzych gier.
+- Pierwszy świat: wiarygodne średniowieczne osady, leśne polany, skały, złoża minerałów i naturalna roślinność; stonowana paleta ziemi, drewna, mchu i kamienia. Realistyczne stylizowane PBR (materiały albedo/normal/roughness), czytelne sylwetki, naturalne światło, zmienna pogoda i cykl dnia/nocy. Optymalizacja i czytelność rozgrywki ważniejsze od fotorealizmu za wszelką cenę.
+- HUD: autorski, dyskretny, ciemny półprzezroczysty interfejs z ciepłymi akcentami pergaminu, czytelnymi ikonami, czterema wskaźnikami survival, hotbarem, dziennikiem zadań i różnicowaniem receptur poznanych/zablokowanych. Model postaci oraz broń, narzędzia i odzież mają być spójne wizualnie i docelowo widoczne na postaci. Koncept nie jest specyfikacją dokładnych cen, receptur, liczby slotów ani sterowania.
+- Zachowaj system „naucz się → stwórz”: grafika i HUD komunikują wiedzę, dostępność receptur oraz materiały. Kolejne światy za portalami mogą mieć odrębne cywilizacje i style technologiczne; nie przenoś średniowiecznej estetyki automatycznie na wszystkie światy.
+- Korzystaj z własnych lub prawidłowo licencjonowanych zasobów; dokumentuj autora, źródło, licencję i ograniczenia importu. Nie przedstawiaj modeli zastępczych jako gotowych animowanych zasobów.
+
+## Obowiązkowa dokumentacja wizualna zmian (wszyscy agenci)
+- Każde zadanie zmieniające wygląd, UI, modele, animacje, kamerę, teren, pogodę albo widoczną mechanikę musi przed przekazaniem do testów zawierać co najmniej jeden rzeczywisty zrzut ekranu z odpowiedniego uruchomienia gry/PIE lub krótkie wideo (zalecane 10–30 s). Tam, gdzie istotny jest ruch lub interakcja, preferuj nagranie; jeśli dostępna jest poprzednia wersja, dołącz porównanie przed/po w zbliżonych warunkach.
+- Dokumentuj to, co rzeczywiście działa: właściwy obszar/akcję, czytelny HUD, oczekiwany i zaobserwowany wynik. Materiały oznacz pełnym SHA, etapem, środowiskiem/testem, datą i krótkim opisem; podlinkuj w PR oraz w podsumowaniu issue #1. Duże wideo przechowuj jako artefakt lub link do uzgodnionego miejsca, nie jako przypadkowy duży plik w repozytorium. Nie ujawniaj prywatnych danych, kluczy ani lokalnych ścieżek użytkownika.
+- W Unreal Engine dowód rozgrywki pochodzi z rzeczywistego UE/PIE lub spakowanej gry; podgląd modelu w edytorze, render offline, mockup lub obraz AI są osobnymi ilustracjami, nie dowodem działania funkcji. Wyraźnie je oznaczaj jako „koncepcja”, „podgląd assetu” albo „test rzeczywisty”. Nigdy nie generuj fałszywego zrzutu ani wideo i nie opisuj go jako wykonanego testu.
+- Jeśli agent nie ma dostępu do uruchomionego silnika lub środowiska graficznego, wpisuje „test wizualny niewykonany”, podaje przyczynę, instrukcję odtworzenia i prosi o rzeczywisty materiał z testu użytkownika lub kolejnego wykonawcy. Nie blokuje to wydania jawnie oznaczonego jako oczekujące na test (jeżeli właściciel je akceptuje), ale uniemożliwia deklarowanie zaliczonej weryfikacji wizualnej.
+- Zrzuty/wideo uzupełniają, a nie zastępują testy jednostkowe, E2E, kompilację i weryfikację regresji. Przy przekazaniu kolejny agent czyta tę sekcję, sprawdza poprzednie dowody i kontynuuje dokumentację bez powielania zakończonych prób.
+
 ## Weryfikacja przed PR
 1. `node build.js`
 2. `node --test *.test.js`
@@ -43,6 +57,7 @@ Instrukcje współpracy dla ChatGPT, Codex i innych wykonawców.
 - Gałąź / PR / commit:
 - Zakres i zmienione pliki:
 - Testy i wyniki:
+- Dokumentacja wizualna (linki, środowisko, SHA, status rzeczywisty/koncepcja/niewykonany):
 - Blokery / ograniczenia:
 - Następny krok:
 
