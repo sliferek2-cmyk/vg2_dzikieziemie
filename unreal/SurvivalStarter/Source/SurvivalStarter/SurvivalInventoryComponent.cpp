@@ -45,6 +45,8 @@ FString USurvivalInventoryComponent::ItemName(ESurvivalItem Type)
         case ESurvivalItem::Water: return TEXT("Water");
         case ESurvivalItem::Wood: return TEXT("Wood");
         case ESurvivalItem::Stone: return TEXT("Stone");
+        case ESurvivalItem::Bark: return TEXT("Bark");
+        case ESurvivalItem::Branch: return TEXT("Branch");
         default: return TEXT("Empty");
     }
 }
@@ -55,4 +57,10 @@ bool USurvivalInventoryComponent::SplitItem(int32 Slot)
     const bool Done=Model.Split(Slot);
     SetNotice(Done?TEXT("Stack split"):TEXT("Need two items and a free slot"));
     return Done;
+}
+
+/** Receives a complete loot bundle or keeps the node unchanged. */
+SurvivalHarvest::Result USurvivalInventoryComponent::CollectHarvest(SurvivalHarvest::Node& Node)
+{
+    return Node.Collect(Model);
 }
