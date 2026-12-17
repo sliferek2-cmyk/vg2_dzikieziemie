@@ -49,6 +49,7 @@ void ASurvivalHUD::DrawHUD()
         DrawQuickBar(*Character);
         if(Character->IsInventoryOpen()) DrawInventory(*Character);
         else {
+            DrawStory(*Character);
             DrawText(TEXT("E Collect   I / Tab Backpack   F Use   Ctrl Crouch   Scroll Zoom"), FLinearColor::White, 24.f, Canvas->SizeY - 28.f);
             DrawText(Character->IsBuildMode()?Character->GetBuildHint():FString::Printf(TEXT("Tool: %s | 5 Axe  6 Pickaxe  7/8 Weapon  0 Hands | LMB Strike | B Build"),*Character->GetToolName()), FLinearColor::White,24.f,Canvas->SizeY-78.f);
             const FString Prompt=Character->GetHarvestPrompt();
@@ -58,6 +59,73 @@ void ASurvivalHUD::DrawHUD()
             DrawRect(FLinearColor::White,X-5.f,Y,11.f,1.f);
             DrawRect(FLinearColor::White,X,Y-5.f,1.f,11.f);
         }
+    }
+}
+
+/** Displays current chapter progress and learned skills without pausing the world. */
+void ASurvivalHUD::DrawStory(const ASurvivalCharacter& Character)
+{
+    const auto* Inv=Character.Inventory.Get();
+    if(!Inv || !Canvas) return;
+    const auto& Story=Inv->GetStory();
+    const float W=FMath::Min(390.f,Canvas->SizeX*.42f),X=Canvas->SizeX-W-20.f,Y=24.f;
+    if(W<170.f) return;
+    const float Scale=FMath::Min(1.f,W/350.f);
+    const auto Step=Story.GetStage();
+    const bool Expanded=Character.IsJournalOpen();
+    if(Story.GetMode()==SurvivalStory::Mode::Sandbox) {
+        DrawRect(FLinearColor(.025f,.045f,.055f,.90f),X,Y,W,65.f);
+        DrawText(TEXT("SANDBOX | All recipes unlocked"),FLinearColor(.96f,.79f,.43f),X+10.f,Y+10.f,nullptr,Scale);
+        DrawText(TEXT("Story paused. Restart Play to resume."),FLinearColor::White,X+10.f,Y+33.f,nullptr,.86f*Scale);
+        return;
+    }
+    const float H=Expanded?FMath::Min(475.f,Canvas->SizeY-95.f):155.f;
+    if(H<145.f) return;
+    DrawRect(FLinearColor(.025f,.045f,.055f,.94f),X,Y,W,H);
+    DrawRect(FLinearColor(.55f,.42f,.20f),X,Y,3.f,H);
+    DrawText(TEXT("CHAPTER I | FIRST STEPS"),FLinearColor(.91f,.77f,.43f),X+11.f,Y+8.f,nullptr,Scale);
+    DrawText(UTF8_TO_TCHAR(SurvivalStory::Title(Step)),FLinearColor::White,X+11.f,Y+30.f,nullptr,Scale);
+    DrawText(UTF8_TO_TCHAR(SurvivalStory::Objective(Step)),FLinearColor(.80f,.88f,.84f),X+11.f,Y+51.f,nullptr,.90f*Scale);
+    FString Detail;
+    if(Step==SurvivalStory::Stage::Gather) {
+        Detail=FString::Printf(TEXT("Wood %d/%d | Bark %d/%d"),
+            FMath::Min(Inv->CountItem(ESurvivalItem::Wood),SurvivalStory::WoodGoal),SurvivalStory::WoodGoal,
+            FMath::Min(Inv->CountItem(ESurvivalItem::Bark),SurvivalStory::BarkGoal),SurvivalStory::BarkGoal);
+    } else if(Step==SurvivalStory::Stage::MeetMentor || Step==SurvivalStory::Stage::Report) {
+        FVector Mentor;
+        if(Character.GetMentorLocation(Mentor)) {
+            const FVector Offset=Mentor-Character.GetActorLocation();
+            const auto* PC=GetOwningPlayerController();
+            const FRotator Yaw(0,PC?PC->GetControlRotation().Yaw:Character.GetActorRotation().Yaw,0);
+            const FVector Forward=Yaw.RotateVector(FVector::ForwardVector),Right=Yaw.RotateVector(FVector::RightVector);
+            const double F=FVector::DotProduct(Offset,Forward),R=FVector::DotProduct(Offset,Right);
+            const TCHAR* Direction=FMath::Abs(F)>=FMath::Abs(R)?(F>=0?TEXT("ahead"):TEXT("behind")):(R>=0?TEXT("right"):TEXT("left"));
+            Detail=FString::Printf(TEXT("Mentor: %.1f m | %s"),Offset.Size2D()/100.,Direction);
+            FVector Projected=Project(Mentor+FVector(0,0,205));
+            if(Projected.Z>0.f && Projected.X>10.f && Projected.X<Canvas->SizeX-100.f && Projected.Y>10.f && Projected.Y<Canvas->SizeY-30.f)
+                DrawText(TEXT("MENTOR"),FLinearColor(.98f,.80f,.38f),Projected.X-25.f,Projected.Y,nullptr,.90f);
+        } else Detail=TEXT("Mentor missing - place NPC or use F9 sandbox.");
+    } else Detail=FString::Printf(TEXT("Objectives completed: %d / %d"),static_cast<int32>(Step),SurvivalStory::Objectives);
+    DrawText(Detail,FLinearColor(.84f,.92f,.65f),X+11.f,Y+74.f,nullptr,.88f*Scale);
+    DrawText(TEXT("J Journal | F9 Sandbox (session only)"),FLinearColor(.66f,.74f,.72f),X+11.f,Y+99.f,nullptr,.83f*Scale);
+    if(!Expanded) return;
+    const float Room=H-140.f;
+    const float Row=FMath::Min(22.f,Room/14.f);
+    float Line=Y+123.f;
+    DrawText(TEXT("OBJECTIVES"),FLinearColor(.90f,.77f,.46f),X+11.f,Line,nullptr,.85f*Scale);Line+=Row;
+    for(int32 I=0;I<SurvivalStory::Objectives;++I) {
+        const auto Target=static_cast<SurvivalStory::Stage>(I);
+        const bool Done=Story.Completed(Target),Active=Target==Step;
+        const FString Text=FString(Done?TEXT("[x] "):Active?TEXT("> "):TEXT("[ ] "))+UTF8_TO_TCHAR(SurvivalStory::Title(Target));
+        DrawText(Text,Done?FLinearColor(.52f,.80f,.55f):Active?FLinearColor::White:FLinearColor(.52f,.59f,.59f),X+11.f,Line,nullptr,.83f*Scale);
+        Line+=Row;
+    }
+    DrawText(TEXT("KNOWLEDGE"),FLinearColor(.90f,.77f,.46f),X+11.f,Line,nullptr,.85f*Scale);Line+=Row;
+    for(int32 I=0;I<static_cast<int32>(SurvivalStory::Skill::Count);++I) {
+        const auto Skill=static_cast<SurvivalStory::Skill>(I);const bool Learned=Story.Knows(Skill);
+        DrawText(FString(Learned?TEXT("[x] "):TEXT("[ ] "))+UTF8_TO_TCHAR(SurvivalStory::SkillName(Skill)),
+            Learned?FLinearColor(.52f,.80f,.55f):FLinearColor(.52f,.59f,.59f),X+11.f,Line,nullptr,.83f*Scale);
+        Line+=Row;
     }
 }
 
@@ -214,6 +282,7 @@ void ASurvivalHUD::DrawInventory(const ASurvivalCharacter& Character)
         FLinearColor::White,CraftX+6.f,CraftY-24.f,nullptr,.85f*Scale);
     for(int32 I=0;I<SurvivalEquipment::PageRows(CraftPage);++I) {
         const int32 ID=SurvivalEquipment::RecipeAtRow(CraftPage,I);
+        const bool Known=Inv->GetStory().AllowsRecipe(ID);
         const bool Available=Inv->CanCraft(ID);
         const float Row=CraftY+I*CraftH;
         DrawRect(Available?FLinearColor(.10f,.26f,.20f):FLinearColor(.075f,.10f,.11f),CraftX,Row,CraftW,CraftH-4.f);
@@ -225,7 +294,8 @@ void ASurvivalHUD::DrawInventory(const ASurvivalCharacter& Character)
             if(!Cost.IsEmpty()) Cost+=TEXT(" + ");
             Cost+=FString::Printf(TEXT("%d %s"),Ingredient.Count,*USurvivalInventoryComponent::ItemName(static_cast<ESurvivalItem>(Ingredient.Type)));
         }
-        DrawText(Cost,FLinearColor(.72f,.78f,.77f),CraftX+7.f,Row+FMath::Min(19.f,CraftH*.52f),nullptr,.80f*Scale);
+        if(!Known) Cost=FString(TEXT("Learn: "))+UTF8_TO_TCHAR(SurvivalStory::SkillName(SurvivalStory::RequiredForRecipe(ID)));
+        DrawText(Cost,Known?FLinearColor(.72f,.78f,.77f):FLinearColor(.91f,.63f,.38f),CraftX+7.f,Row+FMath::Min(19.f,CraftH*.52f),nullptr,.80f*Scale);
     }
     DrawText(Inv->GetNotice(),FLinearColor(.95f,.78f,.38f),Left,Y+H-34.f,nullptr,.95f*Scale);
 }

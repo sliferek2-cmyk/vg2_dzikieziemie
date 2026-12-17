@@ -6,6 +6,7 @@
 #include "SurvivalBuildActor.h"
 #include "SurvivalSceneryActor.h"
 #include "SurvivalPreviewActor.h"
+#include "SurvivalMentorActor.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "DrawDebugHelpers.h"
 #include "CollisionShape.h"
@@ -48,9 +49,11 @@ void ASurvivalCharacter::BeginPlay()
         Inventory->AddItem(ESurvivalItem::Food,2);
         Inventory->AddItem(ESurvivalItem::Water,2);
         Inventory->GrantStarterTools();
-        Inventory->SetNotice(TEXT("I - open backpack"));
+        Inventory->BeginStory();
+        Inventory->SetNotice(TEXT("Find the mentor | J journal | F9 sandbox"));
     }
     SpawnHarvestDemo();
+    SpawnMentor();
     if(GetWorld() && HasAuthority()) {
         bool Exists=false; for(TActorIterator<ASurvivalSceneryActor> It(GetWorld()); It; ++It) {Exists=true;break;}
         if(!Exists) GetWorld()->SpawnActor<ASurvivalSceneryActor>(GetActorLocation(),FRotator::ZeroRotator);
@@ -74,6 +77,8 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
     PlayerInputComponent->BindAction(TEXT("Interact"), IE_Pressed, this, &ASurvivalCharacter::Interact);
     PlayerInputComponent->BindAction(TEXT("Jump"), IE_Pressed, this, &ASurvivalCharacter::TryJump);
     PlayerInputComponent->BindAction(TEXT("Jump"), IE_Released, this, &ACharacter::StopJumping);
+    PlayerInputComponent->BindAction(TEXT("QuestJournal"), IE_Pressed, this, &ASurvivalCharacter::ToggleJournal);
+    PlayerInputComponent->BindAction(TEXT("QuestSandbox"), IE_Pressed, this, &ASurvivalCharacter::EnableSandbox);
     PlayerInputComponent->BindAction(TEXT("Inventory"), IE_Pressed, this, &ASurvivalCharacter::ToggleInventory);
     PlayerInputComponent->BindAction(TEXT("InventoryLeft"), IE_Pressed, this, &ASurvivalCharacter::SelectLeft);
     PlayerInputComponent->BindAction(TEXT("InventoryRight"), IE_Pressed, this, &ASurvivalCharacter::SelectRight);
@@ -168,8 +173,12 @@ void ASurvivalCharacter::Interact()
 {
     if(bInventoryOpen || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     AActor* Target=FindInteractionTarget();
-    if(auto* Node=Cast<ASurvivalHarvestActor>(Target)) Inventory->SetNotice(Node->Collect(*Inventory));
-    else if(auto* Resource=Cast<ASurvivalResourceActor>(Target)) Resource->Collect(Inventory);
+    if(auto* Node=Cast<ASurvivalHarvestActor>(Target)) {
+        const auto Before=Inventory->GetStory().GetStage();
+        const FString Message=Node->Collect(*Inventory);
+        if(Inventory->GetStory().GetStage()==Before) Inventory->SetNotice(Message);
+    } else if(auto* Resource=Cast<ASurvivalResourceActor>(Target)) Resource->Collect(Inventory);
+    else if(Cast<ASurvivalMentorActor>(Target) || FindNearbyMentor()) Inventory->TalkToMentor();
 }
 
 /** Selects the equipped axe, never granting a virtual tool. */
@@ -238,6 +247,7 @@ FString ASurvivalCharacter::GetToolName() const
 FString ASurvivalCharacter::GetHarvestPrompt() const
 {
     if(auto* Node=Cast<ASurvivalHarvestActor>(FindInteractionTarget())) return Node->Describe();
+    if(FindNearbyMentor()) return TEXT("E - Talk to mentor");
     return FString();
 }
 /** The original swing interval is enforced across all resource nodes. */
@@ -262,22 +272,77 @@ void ASurvivalCharacter::SpawnHarvestDemo()
     for(TActorIterator<ASurvivalHarvestActor> It(World); It; ++It) return;
     const FVector Forward=GetActorForwardVector();
     const FVector Right=GetActorRightVector();
-    for(int32 I=0;I<4;++I) {
-        const FVector Site=GetActorLocation()+Forward*(I<2?350.f:620.f)+Right*(I%2==0?-180.f:180.f);
+    for(int32 I=0;I<5;++I) {
+        const FVector Site=GetActorLocation()+Forward*(I<2?350.f:620.f)+Right*(I==4?-430.f:I%2==0?-180.f:180.f);
         FHitResult Floor;
         FCollisionQueryParams Params(SCENE_QUERY_STAT(HarvestDemo),false,this);
         if(!World->LineTraceSingleByChannel(Floor,Site+FVector(0,0,180),Site-FVector(0,0,450),ECC_Visibility,Params) || Floor.ImpactNormal.Z<.65f) continue;
         const FTransform Transform(FRotator::ZeroRotator,Floor.ImpactPoint+FVector(0,0,2));
         auto* Node=World->SpawnActorDeferred<ASurvivalHarvestActor>(ASurvivalHarvestActor::StaticClass(),Transform,this,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
-        if(Node) {Node->bRock=I!=0; Node->Mineral=I>=2?I-1:0; Node->FinishSpawning(Transform);}
+        if(Node) {Node->bRock=I!=0 && I!=4; Node->Mineral=I==2?1:I==3?2:0; Node->FinishSpawning(Transform);}
     }
+}
+
+/** Finds or places the story mentor next to the initial area without editing the map. */
+void ASurvivalCharacter::SpawnMentor()
+{
+    auto* World=GetWorld();
+    if(!World || !HasAuthority()) return;
+    for(TActorIterator<ASurvivalMentorActor> It(World);It;++It) return;
+    const FVector Origin=GetActorLocation(),Forward=GetActorForwardVector(),Right=GetActorRightVector();
+    for(const FVector Offset:{Right*260.f+Forward*80.f,-Right*260.f+Forward*80.f,-Forward*300.f}) {
+        FHitResult Floor; FCollisionQueryParams Params(SCENE_QUERY_STAT(MentorGround),false,this);
+        const FVector Site=Origin+Offset;
+        if(!World->LineTraceSingleByChannel(Floor,Site+FVector(0,0,200),Site-FVector(0,0,500),ECC_Visibility,Params) ||
+            Floor.ImpactNormal.Z<.7f || Cast<ASurvivalHarvestActor>(Floor.GetActor())) continue;
+        const FVector Position=Floor.ImpactPoint+FVector(0,0,1);
+        if(World->SpawnActor<ASurvivalMentorActor>(Position,FRotator(0,(Origin-Position).Rotation().Yaw,0))) return;
+    }
+}
+
+/** Reports the nearest mentor, even when outside direct interaction reach. */
+bool ASurvivalCharacter::GetMentorLocation(FVector& Location) const
+{
+    if(!GetWorld()) return false;
+    double Best=1.e30; bool Found=false;
+    for(TActorIterator<ASurvivalMentorActor> It(GetWorld());It;++It) {
+        const double Distance=FVector::DistSquared(GetActorLocation(),It->GetActorLocation());
+        if(Distance<Best) {Best=Distance;Location=It->GetActorLocation();Found=true;}
+    }
+    return Found;
+}
+
+/** Nearby talk is allowed only with clear line of sight; resources still take priority. */
+ASurvivalMentorActor* ASurvivalCharacter::FindNearbyMentor() const
+{
+    if(!GetWorld()) return nullptr;
+    for(TActorIterator<ASurvivalMentorActor> It(GetWorld());It;++It) {
+        if(FVector::DistSquared(GetActorLocation(),It->GetActorLocation()+FVector(0,0,75))>FMath::Square(200.)) continue;
+        FHitResult Hit;FCollisionQueryParams Params(SCENE_QUERY_STAT(MentorTalk),false,this);
+        const FVector Target=It->GetActorLocation()+FVector(0,0,75);
+        if(!GetWorld()->LineTraceSingleByChannel(Hit,GetActorLocation(),Target,ECC_Visibility,Params) || Hit.GetActor()==*It) return *It;
+    }
+    return nullptr;
+}
+
+/** The journal overlays the right side while the game continues in real time. */
+void ASurvivalCharacter::ToggleJournal()
+{
+    if(bInventoryOpen) ToggleInventory();
+    bJournalOpen=!bJournalOpen;
+}
+
+/** Switches to session-only free test mode; restart Play for a fresh story. */
+void ASurvivalCharacter::EnableSandbox()
+{
+    if(Inventory) Inventory->EnterSandbox();
 }
 
 /** Switches input focus and mouse visibility for backpack navigation. */
 void ASurvivalCharacter::ToggleInventory()
 {
     bInventoryOpen=!bInventoryOpen;
-    if(bInventoryOpen) bBuildMode=false;
+    if(bInventoryOpen) {bBuildMode=false;bJournalOpen=false;}
     bSprintHeld=false;
     StopJumping();
     if(bInventoryOpen) {GetCharacterMovement()->StopMovementImmediately(); RefreshPreview();}
@@ -458,6 +523,8 @@ bool ASurvivalCharacter::FindBuildSite(FVector& Center,FVector& Extent,FQuat& Ro
     // Harvest nodes use query-only visibility collision, so reserve their ground footprint explicitly.
     for(TActorIterator<ASurvivalHarvestActor> It(GetWorld()); It; ++It)
         if(FVector::DistSquared2D(Center,It->GetActorLocation())<FMath::Square(130.)) return false;
+    for(TActorIterator<ASurvivalMentorActor> It(GetWorld()); It; ++It)
+        if(FVector::DistSquared2D(Center,It->GetActorLocation())<FMath::Square(145.)) return false;
     // Reject unsupported corners on sloped terrain, including voids beneath the piece.
     for(int32 X : {-1,1}) for(int32 Y : {-1,1}) {
         const FVector Corner=Ground.ImpactPoint+Rotation.RotateVector(FVector(X*(Extent.X-4.),Y*(Extent.Y-4.),0));
@@ -482,14 +549,16 @@ void ASurvivalCharacter::PlaceBuild()
     if(!HasAuthority() || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     FVector Center,Extent; FQuat Rotation;
     if(!FindBuildSite(Center,Extent,Rotation)) {Inventory->SetNotice(TEXT("Invalid construction site"));return;}
+    if(!Inventory->GetStory().AllowsBuild()) {Inventory->SetNotice(TEXT("Learn construction through the story; J journal"));return;}
     if(!Inventory->CanBuild(BuildPiece)) {Inventory->SetNotice(TEXT("Not enough materials"));return;}
     FActorSpawnParameters Params; Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
     auto* Built=GetWorld()->SpawnActor<ASurvivalBuildActor>(ASurvivalBuildActor::StaticClass(),Center,Rotation.Rotator(),Params);
     if(!IsValid(Built)) return;
     Built->SetPiece(BuildPiece);
+    const auto Before=Inventory->GetStory().GetStage();
     if(!Inventory->SpendBuild(BuildPiece)) {Built->Destroy();return;}
     Built->MarkPaid();
-    Inventory->SetNotice(TEXT("Construction placed"));
+    if(Inventory->GetStory().GetStage()==Before) Inventory->SetNotice(TEXT("Construction placed"));
 }
 
 /** Only player-paid pieces are eligible; reject full inventory before destroying. */

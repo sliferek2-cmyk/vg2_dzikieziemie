@@ -29,6 +29,8 @@ public:
     bool IsPreviewAt(float X,float Y) const;
 
 private:
+    /** Draws the active quest tracker and optional expanded journal. */
+    void DrawStory(const ASurvivalCharacter& Character);
     /** Draws the backpack overlay and permanent quick bar. */
     void DrawInventory(const ASurvivalCharacter& Character);
     /** Loads and caches the original icon for an item (including missing-art results). */

@@ -6,6 +6,7 @@ int32 USurvivalInventoryComponent::AddItem(ESurvivalItem Type,int32 Quantity)
 {
     const int32 Accepted=Model.Add(static_cast<SurvivalInventory::Item>(Type),Quantity);
     SetNotice(Accepted>0 ? FString::Printf(TEXT("Picked up %d x %s%s"),Accepted,*ItemName(Type),Accepted<Quantity?TEXT(" (backpack full)"):TEXT("")) : TEXT("No room / invalid item"));
+    if(Accepted>0) ReportProgress(Story.ObserveGathering(Model));
     return Accepted;
 }
 
@@ -81,16 +82,23 @@ bool USurvivalInventoryComponent::SplitItem(int32 Slot)
 /** Receives a complete loot bundle or keeps the node unchanged. */
 SurvivalHarvest::Result USurvivalInventoryComponent::CollectHarvest(SurvivalHarvest::Node& Node)
 {
-    return Node.Collect(Model);
+    const auto Result=Node.Collect(Model);
+    if(Result==SurvivalHarvest::Result::Collected) ReportProgress(Story.ObserveGathering(Model));
+    return Result;
 }
 
 
 /** Crafts one item while retaining all input resources if output cannot fit. */
 bool USurvivalInventoryComponent::Craft(int32 Index)
 {
+    if(!Story.AllowsRecipe(Index)) {
+        SetNotice(FString::Printf(TEXT("Learn %s through quests"),UTF8_TO_TCHAR(SurvivalStory::SkillName(SurvivalStory::RequiredForRecipe(Index)))));
+        return false;
+    }
     const bool Done=SurvivalEquipment::Craft(Model,Index);
     const auto Def=SurvivalEquipment::Definition(Index);
     SetNotice(Done?FString::Printf(TEXT("Crafted %s"),*ItemName(static_cast<ESurvivalItem>(Def.Output))):TEXT("Missing materials or backpack space"));
+    if(Done) ReportProgress(Story.Crafted(Index));
     return Done;
 }
 
@@ -100,6 +108,7 @@ bool USurvivalInventoryComponent::Equip(int32 Slot)
     const auto Stack=Model.Get(Slot);
     const bool Done=Outfit.Equip(Model,Slot);
     SetNotice(Done?FString::Printf(TEXT("Equipped %s"),*ItemName(static_cast<ESurvivalItem>(Stack.Type))):TEXT("Cannot equip this item"));
+    if(Done) ReportProgress(Story.Equipped(Stack.Type));
     return Done;
 }
 
@@ -109,6 +118,7 @@ bool USurvivalInventoryComponent::EquipTo(int32 Slot,int32 Target)
     const auto Stack=Model.Get(Slot);
     const bool Done=Outfit.EquipTo(Model,Slot,static_cast<SurvivalEquipment::Slot>(Target));
     SetNotice(Done?FString::Printf(TEXT("Equipped %s"),*ItemName(static_cast<ESurvivalItem>(Stack.Type))):TEXT("Cannot equip in this slot"));
+    if(Done) ReportProgress(Story.Equipped(Stack.Type));
     return Done;
 }
 
@@ -140,3 +150,32 @@ FString USurvivalInventoryComponent::EquipmentSlotName(int32 Slot)
     }
 }
 
+
+
+/** Authoritatively checks knowledge and cost before a paid building action advances the chapter. */
+bool USurvivalInventoryComponent::SpendBuild(SurvivalBuild::Piece Type)
+{
+    if(!Story.AllowsBuild() || !SurvivalBuild::Spend(Model,Type)) return false;
+    ReportProgress(Story.Built(Type)); return true;
+}
+
+/** Leaves progression disabled until a fresh play session. */
+bool USurvivalInventoryComponent::EnterSandbox()
+{
+    const bool Changed=Story.EnterSandbox();
+    if(Changed) SetNotice(TEXT("SANDBOX: all recipes unlocked; story frozen until restart"));
+    return Changed;
+}
+
+/** Mentor advances intro/report; repeat conversations provide current advice only. */
+void USurvivalInventoryComponent::TalkToMentor()
+{
+    Story.Talk(Model);
+    SetNotice(FString(TEXT("Mentor: "))+UTF8_TO_TCHAR(SurvivalStory::Dialogue(Story.GetStage())));
+}
+
+/** Shows a new milestone when its underlying transaction succeeds. */
+void USurvivalInventoryComponent::ReportProgress(bool Changed)
+{
+    if(Changed) SetNotice(FString::Printf(TEXT("Quest updated: %s"),UTF8_TO_TCHAR(SurvivalStory::Title(Story.GetStage()))));
+}

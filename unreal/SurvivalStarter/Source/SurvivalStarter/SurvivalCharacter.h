@@ -12,6 +12,7 @@ class USpringArmComponent;
 class USurvivalVitalsComponent;
 class USurvivalInventoryComponent;
 class ASurvivalPreviewActor;
+class ASurvivalMentorActor;
 class UTextureRenderTarget2D;
 
 /** Third-person player with movement, stamina-aware sprinting and ray-based item interaction. */
@@ -30,6 +31,10 @@ public:
     /** Keeps actual movement speed consistent with the energy state. */
     virtual void Tick(float DeltaSeconds) override;
 
+    /** True when the expanded session journal is shown. */
+    bool IsJournalOpen() const {return bJournalOpen;}
+    /** Locates the mentor in this world for a HUD direction hint. */
+    bool GetMentorLocation(FVector& Location) const;
     /** Current inventory character preview texture. */
     UTextureRenderTarget2D* GetPreviewTexture() const;
     /** Current survival resources (accessible to native HUD and Blueprints). */
@@ -64,6 +69,15 @@ protected:
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
+    /** Opens the passive journal panel, mutually exclusive with the backpack. */
+    void ToggleJournal();
+    /** Enables free testing and freezes the narrative until restarting Play. */
+    void EnableSandbox();
+    /** Spawns one mentor if the level has none, using valid nearby ground. */
+    void SpawnMentor();
+    /** Returns the mentor if physically nearby with unobstructed line of sight. */
+    ASurvivalMentorActor* FindNearbyMentor() const;
+    bool bJournalOpen=false;
     /** Starts capsule-aware crouching while Ctrl is held. */
     void StartCrouch();
     /** Releases crouching; native character code handles low ceiling clearance. */

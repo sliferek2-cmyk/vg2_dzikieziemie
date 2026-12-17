@@ -5,6 +5,7 @@
 #include "SurvivalHarvestModel.h"
 #include "SurvivalBuildModel.h"
 #include "SurvivalEquipmentModel.h"
+#include "SurvivalStoryModel.h"
 #include "SurvivalInventoryComponent.generated.h"
 
 class USurvivalVitalsComponent;
@@ -39,13 +40,13 @@ public:
     SurvivalHarvest::Result CollectHarvest(SurvivalHarvest::Node& Node);
 
     /** Checks whether the complete construction recipe is available. */
-    bool CanBuild(SurvivalBuild::Piece Type) const {return SurvivalBuild::CanBuild(Model,Type);}
+    bool CanBuild(SurvivalBuild::Piece Type) const {return Story.AllowsBuild() && SurvivalBuild::CanBuild(Model,Type);}
     /** Pays the complete construction recipe only if possible. */
-    bool SpendBuild(SurvivalBuild::Piece Type) {return SurvivalBuild::Spend(Model,Type);}
+    bool SpendBuild(SurvivalBuild::Piece Type);
     /** Refunds half the cost only if the whole refund fits. */
     bool RefundBuild(SurvivalBuild::Piece Type) {return SurvivalBuild::Refund(Model,Type);}
     /** Checks whether the complete personal crafting recipe can be made. */
-    bool CanCraft(int32 Index) const {return SurvivalEquipment::CanCraft(Model,Index);}
+    bool CanCraft(int32 Index) const {return Story.AllowsRecipe(Index) && SurvivalEquipment::CanCraft(Model,Index);}
     /** Crafts one item using a transactional recipe. */
     bool Craft(int32 Index);
     /** Equips the selected equipment stack, swapping an existing item safely. */
@@ -62,6 +63,16 @@ public:
     int32 GetWornWeight() const {return Outfit.Weight();}
     /** Name of a equipment slot. */
     static FString EquipmentSlotName(int32 Slot);
+    /** Starts the narrative once after the starter inventory is created. */
+    bool BeginStory() {return Story.Begin();}
+    /** Enables an irreversible test mode for this pawn session. */
+    bool EnterSandbox();
+    /** Mentor conversation; rewards are knowledge milestones, not duplicated items. */
+    void TalkToMentor();
+    /** Current quest/knowledge state for HUD and integration tests. */
+    const SurvivalStory::Model& GetStory() const {return Story;}
+    /** Current carried count of a material. */
+    int32 CountItem(ESurvivalItem Type) const {return Model.Count(static_cast<SurvivalInventory::Item>(Type));}
     /** Provides a read-only copy of the slot for the HUD. */
     SurvivalInventory::Stack GetSlot(int32 Slot) const { return Model.Get(Slot); }
 
@@ -81,6 +92,9 @@ public:
     const FString& GetNotice() const { return Notice; }
 
 private:
+    /** Adds a completion notice only when a real objective changed. */
+    void ReportProgress(bool Changed);
+    SurvivalStory::Model Story;
     SurvivalInventory::Model Model;
     SurvivalEquipment::Outfit Outfit;
     FString Notice;
