@@ -2,6 +2,8 @@
 #include "SurvivalCameraZoom.h"
 #include "SurvivalVitalsComponent.h"
 #include "SurvivalResourceActor.h"
+#include "SurvivalHarvestActor.h"
+#include "EngineUtils.h"
 #include "SurvivalInventoryComponent.h"
 #include "SurvivalHUD.h"
 #include "Camera/CameraComponent.h"
@@ -39,6 +41,7 @@ void ASurvivalCharacter::BeginPlay()
         Inventory->AddItem(ESurvivalItem::Water,2);
         Inventory->SetNotice(TEXT("I - open backpack"));
     }
+    SpawnHarvestDemo();
 }
 
 /** Registers movement, mouse, sprint, and interaction bindings. */
@@ -69,6 +72,9 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
     PlayerInputComponent->BindAction(TEXT("DropStack"), IE_Pressed, this, &ASurvivalCharacter::DropStack);
     PlayerInputComponent->BindAction(TEXT("MoveItem"), IE_Pressed, this, &ASurvivalCharacter::MarkOrMove);
     PlayerInputComponent->BindAction(TEXT("SplitItem"), IE_Pressed, this, &ASurvivalCharacter::SplitSelected);
+    PlayerInputComponent->BindAction(TEXT("EquipAxe"), IE_Pressed, this, &ASurvivalCharacter::EquipAxe);
+    PlayerInputComponent->BindAction(TEXT("EquipPickaxe"), IE_Pressed, this, &ASurvivalCharacter::EquipPickaxe);
+    PlayerInputComponent->BindAction(TEXT("EquipHands"), IE_Pressed, this, &ASurvivalCharacter::EquipHands);
     PlayerInputComponent->BindAction(TEXT("InventoryClick"), IE_Pressed, this, &ASurvivalCharacter::InventoryClick);
 }
 
@@ -120,22 +126,76 @@ void ASurvivalCharacter::StartSprint() { if(!bInventoryOpen) bSprintHeld = true;
 /** Resets sprint input when its key is released. */
 void ASurvivalCharacter::StopSprint() { bSprintHeld = false; }
 
-/** Traces a short range from the camera and collects a targeted resource. */
+/** Returns the nearest visible interaction target, independent of camera zoom. */
+AActor* ASurvivalCharacter::FindInteractionTarget() const
+{
+    if(!GetWorld() || !FollowCamera) return nullptr;
+    const FVector Origin=FollowCamera->GetComponentLocation();
+    const FVector End=Origin+FollowCamera->GetForwardVector()*(FVector::Dist(Origin,GetActorLocation())+InteractionReach);
+    FHitResult Hit;
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(SurvivalInteraction),false,this);
+    if(!GetWorld()->LineTraceSingleByChannel(Hit,Origin,End,ECC_Visibility,Params) ||
+       FVector::DistSquared(Hit.ImpactPoint,GetActorLocation())>FMath::Square(InteractionReach)) return nullptr;
+    return Hit.GetActor();
+}
+
+/** Collects ordinary pickups or the intact materials from a harvest node. */
 void ASurvivalCharacter::Interact()
 {
-    if (bInventoryOpen || !GetWorld() || !FollowCamera || !Inventory) return;
-    const FVector Origin = FollowCamera->GetComponentLocation();
-    // Extend the ray by the actual camera offset, but enforce character reach below.
-    const FVector End = Origin + FollowCamera->GetForwardVector() * (FVector::Dist(Origin, GetActorLocation()) + InteractionReach);
-    FHitResult Hit;
-    FCollisionQueryParams Params(SCENE_QUERY_STAT(SurvivalInteraction), false, this);
-    if (GetWorld()->LineTraceSingleByChannel(Hit, Origin, End, ECC_Visibility, Params))
-    {
-        if (FVector::DistSquared(Hit.ImpactPoint, GetActorLocation()) > FMath::Square(InteractionReach)) return;
-        if (ASurvivalResourceActor* Resource = Cast<ASurvivalResourceActor>(Hit.GetActor()))
-        {
-            Resource->Collect(Inventory);
-        }
+    if(bInventoryOpen || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
+    AActor* Target=FindInteractionTarget();
+    if(auto* Node=Cast<ASurvivalHarvestActor>(Target)) Inventory->SetNotice(Node->Collect(*Inventory));
+    else if(auto* Resource=Cast<ASurvivalResourceActor>(Target)) Resource->Collect(Inventory);
+}
+
+/** Starter tools are selected independently of the 12 inventory slots. */
+void ASurvivalCharacter::EquipAxe() {if(!bInventoryOpen) EquippedTool=SurvivalHarvest::Tool::Axe;}
+/** Selects the mining tool. */
+void ASurvivalCharacter::EquipPickaxe() {if(!bInventoryOpen) EquippedTool=SurvivalHarvest::Tool::Pickaxe;}
+/** Selects empty hands. */
+void ASurvivalCharacter::EquipHands() {if(!bInventoryOpen) EquippedTool=SurvivalHarvest::Tool::Hands;}
+/** Exposes the selected tool in readable form. */
+FString ASurvivalCharacter::GetToolName() const
+{
+    switch(EquippedTool) {
+        case SurvivalHarvest::Tool::Axe: return TEXT("Axe");
+        case SurvivalHarvest::Tool::Pickaxe: return TEXT("Pickaxe");
+        default: return TEXT("Hands");
+    }
+}
+/** Returns the targeted resource's current state for the HUD. */
+FString ASurvivalCharacter::GetHarvestPrompt() const
+{
+    if(auto* Node=Cast<ASurvivalHarvestActor>(FindInteractionTarget())) return Node->Describe();
+    return FString();
+}
+/** The original swing interval is enforced across all resource nodes. */
+void ASurvivalCharacter::SwingTool()
+{
+    if(bInventoryOpen || !HasAuthority() || !GetWorld() || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
+    auto* Node=Cast<ASurvivalHarvestActor>(FindInteractionTarget());
+    if(!Node) return;
+    const double Now=GetWorld()->GetTimeSeconds();
+    if(!SwingCooldown.Try(Now)) return;
+    Inventory->SetNotice(Node->Strike(EquippedTool));
+}
+
+/** Places test nodes beside the spawn without modifying authored map assets. */
+void ASurvivalCharacter::SpawnHarvestDemo()
+{
+    UWorld* World=GetWorld();
+    if(!World || !HasAuthority()) return;
+    for(TActorIterator<ASurvivalHarvestActor> It(World); It; ++It) return;
+    const FVector Forward=GetActorForwardVector();
+    const FVector Right=GetActorRightVector();
+    for(int32 I=0;I<2;++I) {
+        const FVector Site=GetActorLocation()+Forward*350.f+Right*(I==0?-180.f:180.f);
+        FHitResult Floor;
+        FCollisionQueryParams Params(SCENE_QUERY_STAT(HarvestDemo),false,this);
+        if(!World->LineTraceSingleByChannel(Floor,Site+FVector(0,0,180),Site-FVector(0,0,450),ECC_Visibility,Params) || Floor.ImpactNormal.Z<.65f) continue;
+        const FTransform Transform(FRotator::ZeroRotator,Floor.ImpactPoint+FVector(0,0,2));
+        auto* Node=World->SpawnActorDeferred<ASurvivalHarvestActor>(ASurvivalHarvestActor::StaticClass(),Transform,this,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+        if(Node) {Node->bRock=I==1; Node->FinishSpawning(Transform);}
     }
 }
 
@@ -223,7 +283,7 @@ void ASurvivalCharacter::MarkOrMove()
 /** Selects a visible inventory cell by clicking on the Canvas HUD. */
 void ASurvivalCharacter::InventoryClick()
 {
-    if(!bInventoryOpen) return;
+    if(!bInventoryOpen) {SwingTool(); return;}
     auto* PC=Cast<APlayerController>(Controller);
     if(!PC) return;
     auto* HUD=Cast<ASurvivalHUD>(PC->GetHUD());
