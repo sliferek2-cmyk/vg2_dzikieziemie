@@ -1,4 +1,4 @@
-# Real Windows end-to-end run. Requires a disposable project copy, internet and UE 5.9.
+﻿# Real Windows end-to-end run. Requires a disposable project copy, internet and UE 5.9.
 # The installer asks for confirmation, makes a backup, updates, builds and launches.
 param(
     [Parameter(Mandatory=$true)][string]$DisposableProjectPath,
