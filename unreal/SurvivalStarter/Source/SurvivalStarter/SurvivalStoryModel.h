@@ -41,7 +41,7 @@ namespace SurvivalStory
             case Stage::EquipCap:return "Select the cap, press F to wear it.";
             case Stage::BuildFloor:return "B: place a wood floor (3 wood).";
             case Stage::Report:return "Return to the mentor and press E.";
-            case Stage::Complete:return "Advanced crafting learned. Explore freely.";
+            case Stage::Complete:return "Advanced crafting unlocked. Right-click recipes to study.";
             default:return "";
         }
     }
@@ -80,7 +80,7 @@ namespace SurvivalStory
     {
         if(Index<0 || Index>=SurvivalEquipment::Recipes) return Skill::Count;
         if(Index==0 || Index==1) return Skill::FiberCraft;
-        if(Index>=3 && Index<=8) return Skill::Tailoring;
+        if((Index>=3 && Index<=8) || (Index>=23 && Index<=25)) return Skill::Tailoring;
         return Skill::AdvancedCraft;
     }
 
@@ -89,6 +89,7 @@ namespace SurvivalStory
     {
         Mode CurrentMode=Mode::Uninitialized;
         Stage Step=Stage::MeetMentor;
+        std::array<bool,SurvivalEquipment::Recipes> Learned{};
     public:
         /** Starts the chapter once, never re-enables progression after selecting sandbox. */
         bool Begin() {
@@ -121,15 +122,24 @@ namespace SurvivalStory
                 default:return false;
             }
         }
-        /** Tests recipe eligibility independently of resource availability. */
-        bool AllowsRecipe(int Index) const {return Knows(RequiredForRecipe(Index));}
+        /** Whether a recipe may be studied at the current knowledge milestone. */
+        bool CanLearnRecipe(int Index) const {return Knows(RequiredForRecipe(Index));}
+        /** Recipes require individual study; tutorial lessons and sandbox are exceptions. */
+        bool AllowsRecipe(int Index) const {
+            return CanLearnRecipe(Index) && (CurrentMode!=Mode::Story || Learned[Index]);
+        }
+        /** Studies a recipe once, without consuming materials or generating items. */
+        bool LearnRecipe(int Index) {
+            if(CurrentMode!=Mode::Story || !CanLearnRecipe(Index) || Learned[Index]) return false;
+            Learned[Index]=true; return true;
+        }
         /** Construction is taught after clothing preparation. */
         bool AllowsBuild() const {return Knows(Skill::Construction);}
         /** Current holdings, not repeated drop/pickup events, satisfy the gathering goal. */
         bool ObserveGathering(const SurvivalInventory::Model& Pack) {
             if(CurrentMode!=Mode::Story || Step!=Stage::Gather) return false;
             if(Pack.Count(SurvivalInventory::Item::Wood)<WoodGoal || Pack.Count(SurvivalInventory::Item::Bark)<BarkGoal) return false;
-            Step=Stage::CraftRope; return true;
+            Step=Stage::CraftRope; Learned[0]=true; return true;
         }
         /** Initial and final conversation advance exactly once; other visits are advice. */
         bool Talk(const SurvivalInventory::Model& Pack) {
@@ -141,7 +151,7 @@ namespace SurvivalStory
         /** Receives only successful crafting transactions from the inventory. */
         bool Crafted(int Recipe) {
             if(CurrentMode!=Mode::Story) return false;
-            if(Step==Stage::CraftRope && Recipe==0) {Step=Stage::CraftCap;return true;}
+            if(Step==Stage::CraftRope && Recipe==0) {Step=Stage::CraftCap;Learned[3]=true;return true;}
             if(Step==Stage::CraftCap && Recipe==3) {Step=Stage::EquipCap;return true;}
             return false;
         }

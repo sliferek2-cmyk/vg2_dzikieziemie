@@ -5,7 +5,7 @@
 namespace SurvivalInventory
 {
     /** Stable item identifiers; None is reserved for empty slots. */
-    enum class Item : int { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8, Rope=9, Torch=10, StoneKnife=11, Cap=12, Tunic=13, Trousers=14, Boots=15, Gloves=16, Cloak=17, WoodenClub=18, WoodenShield=19, StoneAxe=20, StonePickaxe=21, WoodenSword=22, StoneSpear=23, HuntingBow=24, BattleAxe=25 };
+    enum class Item : int { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8, Rope=9, Torch=10, StoneKnife=11, Cap=12, Tunic=13, Trousers=14, Boots=15, Gloves=16, Cloak=17, WoodenClub=18, WoodenShield=19, StoneAxe=20, StonePickaxe=21, WoodenSword=22, StoneSpear=23, HuntingBow=24, BattleAxe=25, WoodenStaff=26, StoneMace=27, Sling=28, StoneHammer=29, WoodenHoe=30, WoodenShovel=31, WovenHood=32, FiberVest=33, BarkSandals=34 };
     /** Weapon family is metadata; either equipped weapon slot accepts every weapon family. */
     enum class WeaponKind { None, Melee, Ranged };
     /** Classifies combat items independently from the slots they can occupy. */
@@ -15,7 +15,9 @@ namespace SurvivalInventory
             case Item::WoodenClub:
             case Item::WoodenSword:
             case Item::StoneSpear:
+            case Item::WoodenStaff:case Item::StoneMace:
             case Item::BattleAxe:return WeaponKind::Melee;
+            case Item::Sling:return WeaponKind::Ranged;
             case Item::HuntingBow:return WeaponKind::Ranged;
             default:return WeaponKind::None;
         }
@@ -58,6 +60,15 @@ namespace SurvivalInventory
             case Item::StoneSpear: return 1700;
             case Item::HuntingBow: return 900;
             case Item::BattleAxe: return 2100;
+            case Item::WoodenStaff: return 850;
+            case Item::StoneMace: return 1900;
+            case Item::Sling: return 250;
+            case Item::StoneHammer: return 1600;
+            case Item::WoodenHoe: return 1000;
+            case Item::WoodenShovel: return 1200;
+            case Item::WovenHood: return 220;
+            case Item::FiberVest: return 650;
+            case Item::BarkSandals: return 350;
             default: return 0;
         }
     }

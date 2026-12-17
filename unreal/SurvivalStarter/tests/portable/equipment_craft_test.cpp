@@ -25,7 +25,7 @@ static void FillSlots(Model& Pack)
     }
 }
 
-/** Tests all seventeen recipes, invalid requests, and exact transaction conservation. */
+/** Tests all catalogue recipes, invalid requests, and exact transaction conservation. */
 static void TestCraft()
 {
     for(int I=0;I<Recipes;++I) {
@@ -127,10 +127,10 @@ static void TestLoadout()
 /** Tests visible recipe ranges so the last page cannot expose invalid recipes. */
 static void TestRecipePages()
 {
-    assert(RecipePages==3 && PageRows(0)==8 && PageRows(1)==8 && PageRows(2)==1);
-    assert(PageRows(-1)==0 && PageRows(3)==0);
+    assert(RecipePages==4 && PageRows(0)==8 && PageRows(1)==8 && PageRows(2)==8 && PageRows(3)==2);
+    assert(PageRows(-1)==0 && PageRows(4)==0);
     for(int I=0;I<Recipes;++I) assert(RecipeAtRow(I/RecipesPerPage,I%RecipesPerPage)==I);
-    assert(RecipeAtRow(0,8)==-1 && RecipeAtRow(2,1)==-1);
+    assert(RecipeAtRow(0,8)==-1 && RecipeAtRow(3,2)==-1);
     assert(RecipeAtRow(0,-1)==-1 && RecipeAtRow(-1,0)==-1);
 }
 
@@ -164,8 +164,8 @@ static void TestUniversalWeapons()
     }
     assert(SlotAtRow(6)==Slot::Weapon && SlotAtRow(7)==Slot::BackupWeapon);
     assert(SlotAtRow(-1)==Slot::Count && SlotAtRow(SurvivalEquipment::Slots)==Slot::Count);
-    const std::array<Item,6> Weapons={Item::StoneKnife,Item::WoodenClub,Item::WoodenSword,Item::StoneSpear,Item::HuntingBow,Item::BattleAxe};
-    for(int ID=0;ID<=25;++ID) {
+    const std::array<Item,9> Weapons={Item::StoneKnife,Item::WoodenClub,Item::WoodenSword,Item::StoneSpear,Item::HuntingBow,Item::BattleAxe,Item::WoodenStaff,Item::StoneMace,Item::Sling};
+    for(int ID=0;ID<=34;++ID) {
         const auto Type=static_cast<Item>(ID);
         const bool Weapon=std::find(Weapons.begin(),Weapons.end(),Type)!=Weapons.end();
         assert(IsWeapon(Type)==Weapon);

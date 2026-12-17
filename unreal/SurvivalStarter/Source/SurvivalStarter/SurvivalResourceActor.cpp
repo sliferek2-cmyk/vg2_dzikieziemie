@@ -33,12 +33,12 @@ void ASurvivalResourceActor::RefreshAppearance()
         case ESurvivalItem::Water:Surface=TEXT("Water");break;
         case ESurvivalItem::Bark:case ESurvivalItem::Branch:Surface=TEXT("Bark");break;
         case ESurvivalItem::Stone:case ESurvivalItem::StoneAxe:case ESurvivalItem::StonePickaxe:case ESurvivalItem::StoneKnife:
-        case ESurvivalItem::BattleAxe:case ESurvivalItem::StoneSpear:Surface=TEXT("Stone");break;
+        case ESurvivalItem::StoneHammer:case ESurvivalItem::StoneMace:case ESurvivalItem::BattleAxe:case ESurvivalItem::StoneSpear:Surface=TEXT("Stone");break;
         case ESurvivalItem::IronOre:Surface=TEXT("IronOre");break;
         case ESurvivalItem::CopperOre:Surface=TEXT("CopperOre");break;
         case ESurvivalItem::Boots:case ESurvivalItem::Gloves:Surface=TEXT("Leather");break;
         case ESurvivalItem::Cap:case ESurvivalItem::Tunic:case ESurvivalItem::Trousers:case ESurvivalItem::Cloak:
-        case ESurvivalItem::Rope:Surface=TEXT("Cloth");break;
+        case ESurvivalItem::WovenHood:case ESurvivalItem::FiberVest:case ESurvivalItem::BarkSandals:case ESurvivalItem::Sling:case ESurvivalItem::Rope:Surface=TEXT("Cloth");break;
         default:break;
     }
     SurvivalArt::Apply(*Mesh,Surface);

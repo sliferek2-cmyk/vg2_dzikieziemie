@@ -9,7 +9,7 @@ namespace SurvivalEquipment
     /** Fixed equipment slots, distinct from the twelve backpack slots. */
     enum class Slot : int { Head=0, Chest, Legs, Feet, Hands, Cloak, Weapon, Shield, Axe, Pickaxe, Utility, BackupWeapon, Count };
     constexpr int Slots=static_cast<int>(Slot::Count);
-    constexpr int Recipes=17;
+    constexpr int Recipes=26;
     /** Keep both weapon slots adjacent in the HUD without renumbering persisted item slots. */
     inline Slot SlotAtRow(int Row) {
         constexpr std::array<Slot,Slots> Order={Slot::Head,Slot::Chest,Slot::Legs,Slot::Feet,Slot::Hands,Slot::Cloak,
@@ -36,6 +36,12 @@ namespace SurvivalEquipment
             case Item::StoneAxe:return Slot::Axe;
             case Item::StonePickaxe:return Slot::Pickaxe;
             case Item::Torch:return Slot::Utility;
+            case Item::StoneHammer:return Slot::Utility;
+            case Item::WoodenHoe:return Slot::Utility;
+            case Item::WoodenShovel:return Slot::Utility;
+            case Item::WovenHood:return Slot::Head;
+            case Item::FiberVest:return Slot::Chest;
+            case Item::BarkSandals:return Slot::Feet;
             default:return Slot::Count;
         }
     }
@@ -79,6 +85,15 @@ namespace SurvivalEquipment
             case 14:return {Item::StoneSpear,1,{{{Item::Branch,2},{Item::Stone,1},{Item::Rope,1}}}};
             case 15:return {Item::HuntingBow,1,{{{Item::Branch,2},{Item::Rope,2},{}}}};
             case 16:return {Item::BattleAxe,1,{{{Item::Stone,3},{Item::Wood,1},{Item::Rope,1}}}};
+            case 17:return {Item::WoodenStaff,1,{{{Item::Branch,2},{Item::Rope,1},{}}}};
+            case 18:return {Item::StoneMace,1,{{{Item::Stone,2},{Item::Branch,1},{Item::Rope,1}}}};
+            case 19:return {Item::Sling,1,{{{Item::Bark,2},{Item::Rope,1},{}}}};
+            case 20:return {Item::StoneHammer,1,{{{Item::Stone,2},{Item::Branch,1},{Item::Rope,1}}}};
+            case 21:return {Item::WoodenHoe,1,{{{Item::Wood,1},{Item::Branch,1},{Item::Rope,1}}}};
+            case 22:return {Item::WoodenShovel,1,{{{Item::Wood,2},{Item::Branch,1},{Item::Rope,1}}}};
+            case 23:return {Item::WovenHood,1,{{{Item::Bark,3},{Item::Rope,1},{}}}};
+            case 24:return {Item::FiberVest,1,{{{Item::Bark,4},{Item::Rope,2},{}}}};
+            case 25:return {Item::BarkSandals,1,{{{Item::Bark,2},{Item::Rope,1},{}}}};
             default:return {};
         }
     }

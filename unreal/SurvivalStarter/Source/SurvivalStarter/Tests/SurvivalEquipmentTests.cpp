@@ -46,7 +46,7 @@ bool FSurvivalEquipmentTransaction::RunTest(const FString& Parameters)
     TestTrue(TEXT("Primary remains knife"),Pack->GetWorn(static_cast<int32>(SurvivalEquipment::Slot::Weapon))==ESurvivalItem::StoneKnife);
     TestTrue(TEXT("Secondary is club"),Pack->GetWorn(static_cast<int32>(SurvivalEquipment::Slot::BackupWeapon))==ESurvivalItem::WoodenClub);
     auto* Universal=NewObject<USurvivalInventoryComponent>();
-    for(auto Type:{ESurvivalItem::StoneKnife,ESurvivalItem::WoodenClub,ESurvivalItem::WoodenSword,ESurvivalItem::StoneSpear,ESurvivalItem::HuntingBow,ESurvivalItem::BattleAxe}) {
+    for(auto Type:{ESurvivalItem::StoneKnife,ESurvivalItem::WoodenClub,ESurvivalItem::WoodenSword,ESurvivalItem::StoneSpear,ESurvivalItem::HuntingBow,ESurvivalItem::BattleAxe,ESurvivalItem::WoodenStaff,ESurvivalItem::StoneMace,ESurvivalItem::Sling}) {
         TestEqual(TEXT("Add weapon"),Universal->AddItem(Type,1),1);
         for(auto Target:{SurvivalEquipment::Slot::Weapon,SurvivalEquipment::Slot::BackupWeapon}) {
             int32 Index=-1;
@@ -58,8 +58,8 @@ bool FSurvivalEquipmentTransaction::RunTest(const FString& Parameters)
         }
     }
     TestFalse(TEXT("Tool is not combat weapon"),SurvivalEquipment::CanEquipInSlot(SurvivalInventory::Item::StoneAxe,SurvivalEquipment::Slot::Weapon));
-    TestEqual(TEXT("Last page rows"),SurvivalEquipment::PageRows(2),1);
-    TestEqual(TEXT("Hidden recipe not clickable"),SurvivalEquipment::RecipeAtRow(2,1),-1);
+    TestEqual(TEXT("Last page rows"),SurvivalEquipment::PageRows(3),2);
+    TestEqual(TEXT("Hidden recipe not clickable"),SurvivalEquipment::RecipeAtRow(3,2),-1);
     TestFalse(TEXT("Crouch prevents sprint"),SurvivalMovement::CanSprint(true,true,false,false,true,true));
     return true;
 }

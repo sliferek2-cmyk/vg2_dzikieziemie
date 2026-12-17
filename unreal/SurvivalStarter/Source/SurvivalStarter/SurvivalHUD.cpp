@@ -294,7 +294,7 @@ void ASurvivalHUD::DrawInventory(const ASurvivalCharacter& Character)
             if(!Cost.IsEmpty()) Cost+=TEXT(" + ");
             Cost+=FString::Printf(TEXT("%d %s"),Ingredient.Count,*USurvivalInventoryComponent::ItemName(static_cast<ESurvivalItem>(Ingredient.Type)));
         }
-        if(!Known) Cost=FString(TEXT("Learn: "))+UTF8_TO_TCHAR(SurvivalStory::SkillName(SurvivalStory::RequiredForRecipe(ID)));
+        if(!Known) Cost=Inv->GetStory().CanLearnRecipe(ID)?FString(TEXT("RMB: Learn recipe")):FString(TEXT("Quest: "))+UTF8_TO_TCHAR(SurvivalStory::SkillName(SurvivalStory::RequiredForRecipe(ID)));
         DrawText(Cost,Known?FLinearColor(.72f,.78f,.77f):FLinearColor(.91f,.63f,.38f),CraftX+7.f,Row+FMath::Min(19.f,CraftH*.52f),nullptr,.80f*Scale);
     }
     DrawText(Inv->GetNotice(),FLinearColor(.95f,.78f,.38f),Left,Y+H-34.f,nullptr,.95f*Scale);

@@ -187,7 +187,7 @@ class IconCanvas:
 
 
 def icon_pixels(item,size=64):
-    """Produce a readable unique icon for each of the 25 existing inventory IDs."""
+    """Produce a readable unique icon for each of the 34 inventory IDs."""
     c=IconCanvas(size); L=c.line; E=c.ellipse
     wood=(163,112,62); stone=(159,164,159); cloth=(158,168,112); metal=(179,190,194)
     leather=(124,78,43); rope=(202,170,102)
@@ -239,6 +239,16 @@ def icon_pixels(item,size=64):
         L(.36,.16,.36,.83,.018,rope)
         for a,b in (((.36,.16),(.60,.28)),((.60,.28),(.67,.50)),((.67,.50),(.60,.72)),((.60,.72),(.36,.83))):
             L(*a,*b,.035,wood)
+    elif item==26:L(.22,.85,.77,.15,.06,wood)
+    elif item==27:L(.23,.82,.62,.35,.065,wood);E(.67,.29,.19,.15,stone)
+    elif item==28:L(.27,.20,.48,.62,.025,rope);L(.74,.20,.52,.62,.025,rope);E(.50,.67,.15,.08,leather)
+    elif item==29:L(.22,.82,.62,.33,.06,wood);L(.47,.26,.78,.42,.13,stone)
+    elif item==30:L(.23,.83,.68,.25,.05,wood);L(.56,.27,.83,.28,.09,wood)
+    elif item==31:L(.24,.82,.65,.34,.055,wood);E(.71,.28,.16,.13,wood)
+    elif item==32:E(.50,.42,.25,.29,cloth);E(.50,.49,.14,.17,(40,50,43));L(.35,.68,.65,.68,.06,cloth)
+    elif item==33:L(.34,.27,.34,.75,.13,cloth);L(.66,.27,.66,.75,.13,cloth);L(.48,.57,.53,.57,.035,rope)
+    elif item==34:
+        for x in (.33,.67):E(x,.58,.13,.26,leather);L(x-.09,.43,x+.09,.60,.035,rope)
     else: raise ValueError("Unknown inventory item")
     return bytes(c.pixels)
 
@@ -247,7 +257,7 @@ def generate_icons(directory):
     """Write all inventory icon PNG sources, using stable numeric item IDs."""
     directory=Path(directory);directory.mkdir(parents=True,exist_ok=True)
     files=[]
-    for item in range(1,26):
+    for item in range(1,35):
         path=directory/f"T_Icon_{item}.png"
         write_png(path,64,icon_pixels(item));files.append(path)
     return files

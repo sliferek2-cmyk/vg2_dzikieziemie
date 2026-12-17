@@ -12,7 +12,7 @@ class USurvivalVitalsComponent;
 
 /** Item definitions exposed to level designers. */
 UENUM(BlueprintType)
-enum class ESurvivalItem : uint8 { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8, Rope=9, Torch=10, StoneKnife=11, Cap=12, Tunic=13, Trousers=14, Boots=15, Gloves=16, Cloak=17, WoodenClub=18, WoodenShield=19, StoneAxe=20, StonePickaxe=21, WoodenSword=22, StoneSpear=23, HuntingBow=24, BattleAxe=25 };
+enum class ESurvivalItem : uint8 { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8, Rope=9, Torch=10, StoneKnife=11, Cap=12, Tunic=13, Trousers=14, Boots=15, Gloves=16, Cloak=17, WoodenClub=18, WoodenShield=19, StoneAxe=20, StonePickaxe=21, WoodenSword=22, StoneSpear=23, HuntingBow=24, BattleAxe=25, WoodenStaff=26, StoneMace=27, Sling=28, StoneHammer=29, WoodenHoe=30, WoodenShovel=31, WovenHood=32, FiberVest=33, BarkSandals=34 };
 
 /** Owns the inventory and exposes safe operations to character, HUD and pickups. */
 UCLASS(ClassGroup=(Survival), meta=(BlueprintSpawnableComponent))
@@ -49,6 +49,8 @@ public:
     bool CanCraft(int32 Index) const {return Story.AllowsRecipe(Index) && SurvivalEquipment::CanCraft(Model,Index);}
     /** Crafts one item using a transactional recipe. */
     bool Craft(int32 Index);
+    /** Studies one eligible recipe without changing inventory. */
+    bool LearnRecipe(int32 Index);
     /** Equips the selected equipment stack, swapping an existing item safely. */
     bool Equip(int32 Slot);
     /** Equips a selected item into a compatible explicit equipment slot. */

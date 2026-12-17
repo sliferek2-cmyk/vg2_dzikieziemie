@@ -63,11 +63,11 @@ static void TestChapter()
     HarvestTree(Pack);
     assert(Story.ObserveGathering(Pack) && Story.GetStage()==Stage::CraftRope);
     assert(!Story.ObserveGathering(Pack) && Story.Knows(Skill::FiberCraft));
-    assert(Story.AllowsRecipe(0) && Story.AllowsRecipe(1) && !Story.AllowsRecipe(3));
+    assert(Story.AllowsRecipe(0) && !Story.AllowsRecipe(1) && Story.CanLearnRecipe(1) && !Story.AllowsRecipe(3));
     assert(SurvivalEquipment::Craft(Pack,0) && Story.Crafted(0));
     assert(!Story.Crafted(0) && Story.GetStage()==Stage::CraftCap);
     assert(Story.Knows(Skill::Tailoring) && Story.AllowsRecipe(3));
-    assert(!Story.AllowsRecipe(14) && !Story.AllowsBuild());
+    assert(!Story.AllowsRecipe(14) && !Story.LearnRecipe(14) && !Story.AllowsBuild());
     assert(SurvivalEquipment::Craft(Pack,3) && Story.Crafted(3));
     assert(Story.GetStage()==Stage::EquipCap && !Story.Equipped(Item::Tunic));
     assert(Gear.Equip(Pack,Find(Pack,Item::Cap)) && Story.Equipped(Item::Cap));
@@ -81,7 +81,13 @@ static void TestChapter()
     assert(!Story.Talk(Pack) && Pack.Weight()+Gear.Weight()==Before);
     for(int I=0;I<SurvivalStory::Objectives;++I) assert(Story.Completed(static_cast<Stage>(I)));
     assert(!Story.Completed(Stage::Complete));
-    for(int I=0;I<SurvivalEquipment::Recipes;++I) assert(Story.AllowsRecipe(I));
+    for(int I=0;I<SurvivalEquipment::Recipes;++I) {
+        assert(Story.CanLearnRecipe(I));
+        if(I==0 || I==3) assert(Story.AllowsRecipe(I) && !Story.LearnRecipe(I));
+        else {assert(!Story.AllowsRecipe(I) && Story.LearnRecipe(I) && Story.AllowsRecipe(I) && !Story.LearnRecipe(I));}
+        assert(Pack.Weight()+Gear.Weight()==Before);
+    }
+    assert(!Story.LearnRecipe(-1) && !Story.LearnRecipe(99));
     assert(!Story.AllowsRecipe(-1) && !Story.Knows(Skill::Count));
 }
 

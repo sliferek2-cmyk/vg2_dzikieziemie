@@ -18,7 +18,7 @@ bool FSurvivalImportedArt::RunTest(const FString& Parameters)
         TEXT("Steel"),TEXT("Berry"),TEXT("Water"),TEXT("Snow"),TEXT("Rain"),TEXT("Wind")};
     for(const TCHAR* Surface:Surfaces)
         TestNotNull(FString::Printf(TEXT("Material %s"),Surface),SurvivalArt::Find(Surface));
-    for(int32 ID=1;ID<=25;++ID) {
+    for(int32 ID=1;ID<=34;++ID) {
         const FString Path=FString::Printf(TEXT("/Game/SurvivalArt/Textures/T_Icon_%d.T_Icon_%d"),ID,ID);
         TestNotNull(FString::Printf(TEXT("Icon %d"),ID),LoadObject<UTexture2D>(nullptr,*Path,nullptr,LOAD_NoWarn));
     }

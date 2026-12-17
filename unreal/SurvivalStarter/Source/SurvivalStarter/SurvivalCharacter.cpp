@@ -459,7 +459,7 @@ void ASurvivalCharacter::InventoryClick()
     if(HUD->IsPreviewAt(X,Y)) {RotatePreview();return;}
     SelectSlot(HUD->InventorySlotAt(X,Y));
 }
-/** Right-click always unequips, independently of the currently selected backpack item. */
+/** Right-click studies an eligible recipe or unequips an occupied equipment slot. */
 void ASurvivalCharacter::InventoryUnequipClick()
 {
     if(!bInventoryOpen || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
@@ -469,7 +469,9 @@ void ASurvivalCharacter::InventoryUnequipClick()
     float X=0.f,Y=0.f;
     if(!HUD || !PC->GetMousePosition(X,Y)) return;
     const int32 Target=HUD->EquipmentSlotAt(X,Y);
-    if(Target>=0 && Inventory->Unequip(Target)) RefreshPreview();
+    if(Target>=0 && Inventory->Unequip(Target)) {RefreshPreview();return;}
+    const int32 Recipe=HUD->RecipeAt(X,Y);
+    if(Recipe>=0) Inventory->LearnRecipe(Recipe);
 }
 /** Avoids turning the world camera while selecting items. */
 void ASurvivalCharacter::LookYaw(float Value) { if(!bInventoryOpen) AddControllerYawInput(Value); }

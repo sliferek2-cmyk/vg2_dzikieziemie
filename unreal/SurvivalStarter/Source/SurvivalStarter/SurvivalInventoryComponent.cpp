@@ -67,6 +67,15 @@ FString USurvivalInventoryComponent::ItemName(ESurvivalItem Type)
         case ESurvivalItem::StoneSpear: return TEXT("Stone spear");
         case ESurvivalItem::HuntingBow: return TEXT("Hunting bow");
         case ESurvivalItem::BattleAxe: return TEXT("Battle axe");
+        case ESurvivalItem::WoodenStaff: return TEXT("Wooden staff");
+        case ESurvivalItem::StoneMace: return TEXT("Stone mace");
+        case ESurvivalItem::Sling: return TEXT("Sling");
+        case ESurvivalItem::StoneHammer: return TEXT("Stone hammer");
+        case ESurvivalItem::WoodenHoe: return TEXT("Wooden hoe");
+        case ESurvivalItem::WoodenShovel: return TEXT("Wooden shovel");
+        case ESurvivalItem::WovenHood: return TEXT("Woven hood");
+        case ESurvivalItem::FiberVest: return TEXT("Fiber vest");
+        case ESurvivalItem::BarkSandals: return TEXT("Bark sandals");
         default: return TEXT("Empty");
     }
 }
@@ -88,11 +97,23 @@ SurvivalHarvest::Result USurvivalInventoryComponent::CollectHarvest(SurvivalHarv
 }
 
 
+/** Studies a recipe after its prerequisite knowledge has been acquired. */
+bool USurvivalInventoryComponent::LearnRecipe(int32 Index)
+{
+    if(Story.LearnRecipe(Index)) {
+        SetNotice(FString::Printf(TEXT("Recipe learned: %s"),*ItemName(static_cast<ESurvivalItem>(SurvivalEquipment::Definition(Index).Output))));
+        return true;
+    }
+    SetNotice(Story.AllowsRecipe(Index)?TEXT("Recipe already known"):TEXT("Complete the required mentor lesson first"));
+    return false;
+}
+
 /** Crafts one item while retaining all input resources if output cannot fit. */
 bool USurvivalInventoryComponent::Craft(int32 Index)
 {
     if(!Story.AllowsRecipe(Index)) {
-        SetNotice(FString::Printf(TEXT("Learn %s through quests"),UTF8_TO_TCHAR(SurvivalStory::SkillName(SurvivalStory::RequiredForRecipe(Index)))));
+        if(Story.CanLearnRecipe(Index)) SetNotice(TEXT("Right-click the recipe to learn it first"));
+        else SetNotice(FString::Printf(TEXT("Learn %s through quests"),UTF8_TO_TCHAR(SurvivalStory::SkillName(SurvivalStory::RequiredForRecipe(Index)))));
         return false;
     }
     const bool Done=SurvivalEquipment::Craft(Model,Index);

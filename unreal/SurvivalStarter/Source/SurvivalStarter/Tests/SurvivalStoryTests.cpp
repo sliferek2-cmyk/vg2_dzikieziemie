@@ -36,7 +36,11 @@ bool FSurvivalStoryFlow::RunTest(const FString& Parameters)
     const int32 Weight=Pack->GetWeight();
     Pack->TalkToMentor();
     TestEqual(TEXT("No duplicate rewards"),Pack->GetWeight(),Weight);
-    TestTrue(TEXT("Advanced unlocked"),Pack->GetStory().AllowsRecipe(16));
+    TestTrue(TEXT("Advanced study available"),Pack->GetStory().CanLearnRecipe(16));
+    TestFalse(TEXT("Not learned automatically"),Pack->GetStory().AllowsRecipe(16));
+    TestTrue(TEXT("Learn recipe"),Pack->LearnRecipe(16));
+    TestFalse(TEXT("Cannot learn twice"),Pack->LearnRecipe(16));
+    TestTrue(TEXT("Advanced learned"),Pack->GetStory().AllowsRecipe(16));
     auto* Free=NewObject<USurvivalInventoryComponent>();
     Free->BeginStory(); TestTrue(TEXT("Sandbox enabled"),Free->EnterSandbox());
     TestFalse(TEXT("Cannot restart story in sandbox"),Free->BeginStory());

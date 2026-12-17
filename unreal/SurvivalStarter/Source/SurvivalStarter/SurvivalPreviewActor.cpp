@@ -125,6 +125,10 @@ void ASurvivalPreviewActor::SetWeaponPreview(const USurvivalInventoryComponent& 
     SurvivalArt::Apply(*A,Type==ESurvivalItem::StoneSpear || Type==ESurvivalItem::BattleAxe?TEXT("Stone"):TEXT("Timber"));
     SurvivalArt::Apply(*B,TEXT("Timber"));
     switch(Type) {
+        case ESurvivalItem::WoodenStaff:Shaft->SetRelativeScale3D(FVector(.065,.065,1.15));break;
+        case ESurvivalItem::StoneMace:
+            Shaft->SetRelativeScale3D(FVector(.07,.07,.63));A->SetRelativeScale3D(FVector(.20,.20,.20));A->SetVisibility(true);SurvivalArt::Apply(*A,TEXT("Stone"));break;
+        case ESurvivalItem::Sling:Shaft->SetRelativeScale3D(FVector(.04,.04,.32));SurvivalArt::Apply(*Shaft,TEXT("Cloth"));break;
         case ESurvivalItem::StoneKnife:Shaft->SetRelativeScale3D(FVector(.045,.065,.30));break;
         case ESurvivalItem::WoodenSword:
             Shaft->SetRelativeScale3D(FVector(.045,.10,.76));

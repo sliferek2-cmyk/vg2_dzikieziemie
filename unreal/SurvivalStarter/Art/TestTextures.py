@@ -11,6 +11,7 @@ import zlib
 from pathlib import Path
 from unittest.mock import patch
 import GenerateTextures as g
+import EquipmentLibrary as library
 
 
 def decode_png(path):
@@ -62,10 +63,10 @@ class TextureTests(unittest.TestCase):
     def test_icons(self):
         with tempfile.TemporaryDirectory() as temp:
             paths=g.generate_icons(temp)
-            self.assertEqual(len(paths),25)
+            self.assertEqual(len(paths),34)
             pixels=[decode_png(p)[1] for p in paths]
-            self.assertEqual(len(set(pixels)),25)
-            with self.assertRaises(ValueError):g.icon_pixels(26)
+            self.assertEqual(len(set(pixels)),34)
+            with self.assertRaises(ValueError):g.icon_pixels(35)
 
     def test_png_e2e(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -135,7 +136,7 @@ class ImportTests(unittest.TestCase):
                 importer=importlib.import_module("ImportSurvivalArt")
                 with patch.object(importer,"generate",lambda path:g.generate(path,32)):
                     importer.main()
-                    self.assertEqual(len(fake.assets),93)
+                    self.assertEqual(len(fake.assets),102)
                     stamp=Path(temp)/"SurvivalArtImport.json"
                     self.assertEqual(json.loads(stamp.read_text())["textures"],51)
                     self.assertEqual(len(importer.source_signature()),64)
@@ -149,6 +150,30 @@ class ImportTests(unittest.TestCase):
                     fake.fail=True
                     with self.assertRaises(RuntimeError):importer.main()
                     self.assertFalse(stamp.exists())
+
+
+class EquipmentLibraryTests(unittest.TestCase):
+    """Check exported original and third-party geometry without requiring Unreal."""
+    def test_box(self):
+        """Every box has eight vertices and six faces, with valid one-based indices."""
+        lines=library.box_obj([(0,0,0,1,1,1)]).splitlines()
+        self.assertEqual(sum(v.startswith("v ") for v in lines),8)
+        faces=[list(map(int,v.split()[1:])) for v in lines if v.startswith("f ")]
+        self.assertEqual(len(faces),6)
+        self.assertTrue(all(len(f)==4 and min(f)>=1 and max(f)<=8 for f in faces))
+    def test_export_e2e(self):
+        """All sixteen models contain actual vertices/faces; repeat export is deterministic."""
+        with tempfile.TemporaryDirectory() as temp:
+            paths=library.export(temp)
+            self.assertEqual(len(paths),16)
+            self.assertEqual(len({p.name for p in paths}),16)
+            before={p.name:p.read_bytes() for p in paths}
+            for p in paths:
+                lines=p.read_text().splitlines()
+                self.assertTrue(any(v.startswith("v ") for v in lines),p.name)
+                self.assertTrue(any(v.startswith("f ") for v in lines),p.name)
+            self.assertTrue((Path(temp)/"LICENSE-SOURCES.txt").is_file())
+            self.assertEqual(before,{p.name:p.read_bytes() for p in library.export(temp)})
 
 
 if __name__=="__main__":

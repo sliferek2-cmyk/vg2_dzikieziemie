@@ -53,7 +53,7 @@ void ASurvivalSceneryActor::TextureDemoGround()
 {
     if(!GetWorld()) return;
     FCollisionQueryParams Params(SCENE_QUERY_STAT(ArtGround),false,this);
-    if(auto* PC=GetWorld()->GetFirstPlayerController()) if(auto* Pawn=PC->GetPawn()) Params.AddIgnoredActor(Pawn);
+    if(auto* PC=GetWorld()->GetFirstPlayerController()) if(APawn* Pawn=PC->GetPawn()) Params.AddIgnoredActor(Pawn);
     FHitResult Floor;
     const FVector Origin=GetActorLocation();
     if(!GetWorld()->LineTraceSingleByChannel(Floor,Origin+FVector(0,0,40),Origin-FVector(0,0,500),ECC_Visibility,Params) ||
