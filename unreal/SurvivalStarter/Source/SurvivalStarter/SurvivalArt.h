@@ -18,6 +18,8 @@ namespace SurvivalArt
     UMaterialInterface* Find(const TCHAR* Name);
     /** Normalizes imported static equipment to a target size and places it around Center; returns false if missing. */
     bool ApplyEquipment(UStaticMeshComponent& Component,SurvivalInventory::Item Type,const FVector& Center,const FRotator& Pose,double SizeFactor=1.0,bool bHeld=false);
+    /** Fit the camera hand to the shaft of an imported F3 tool. */
+    bool FitGrip(UStaticMeshComponent& Hand,UStaticMeshComponent& Sleeve,const UStaticMeshComponent& Tool,SurvivalInventory::Item Type);
     /** Resolve imported equipment or return null without a warning. */
     UStaticMesh* FindEquipment(SurvivalInventory::Item Type);
     /** Bind a generated material without changing collisions or mesh transforms. */

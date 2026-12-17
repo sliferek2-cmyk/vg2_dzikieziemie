@@ -195,6 +195,10 @@ private:
     void UpdateHeldVisual();
     UPROPERTY() TObjectPtr<UStaticMeshComponent> HeldVisual;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> HeldFallback;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> GripHand;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> GripSleeve;
+    /** Aim the cuff away from the wrist toward a camera-local elbow. */
+    void TrackWrist();
     int32 LastVisualItem=-1;
     bool bLastVisualVisible=false;
     /** Resolves held harvesting tool against the actual equipped inventory. */

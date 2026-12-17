@@ -1031,6 +1031,60 @@ def forge_obj(name):
     return "\n".join(lines)+"\n"
 
 
+def grip_mesh(sleeve=False):
+    """Generate a right leather fist around a Z-up handle or its separate tapered sleeve."""
+    import math as m
+    lines=["mtllib Forge.mtl","o "+("GripSleeve" if sleeve else "GripHand")]
+    count=0
+    def tube(material,sections,axis="x",sides=16):
+        """Sweep elliptical rings along a finger, palm or sleeve using continuous UVs."""
+        nonlocal count
+        first=count+1
+        lines.append("usemtl "+material)
+        for j,(x,y,z,rx,ry,angle) in enumerate(sections):
+            a=m.radians(angle)
+            for i in range(sides+1):
+                t=m.tau*(i%sides)/sides
+                u,v=rx*m.cos(t),ry*m.sin(t)
+                dx,dy,dz=(u,v,0) if axis=="z" else (-m.sin(a)*u,m.cos(a)*u,v)
+                lines.extend([f"v {x+dx:.5f} {y+dy:.5f} {z+dz:.5f}",f"vt {i/sides:.6f} {j/(len(sections)-1):.6f}"])
+                count+=1
+        def face(*ids):
+            """Write indexed surfaces with a UV at each corner."""
+            lines.append("f "+" ".join(f"{i}/{i}" for i in ids))
+        for j in range(len(sections)-1):
+            for i in range(sides):
+                k=first+j*(sides+1)+i
+                face(k,k+1,k+sides+2,k+sides+1)
+        last=first+(len(sections)-1)*(sides+1)
+        for i in range(1,sides-1):
+            face(first,first+i+1,first+i);face(last,last+i,last+i+1)
+    if sleeve:
+        tube("Cloth",[(0,0,z,r,r*.94,0) for z,r in
+            [(-1,3.55),(0,4),(5,4.6),(10,5.3),(12,6.1),(14,5.65),(16,6.4),(22,7),(27,7.8),(29,7.3),(38,8),(40,7.6)]],"z",24)
+        tube("Hide",[(0,0,z,r,r,0) for z,r in [(-.6,4.1),(0,4.55),(1,4.65),(7,5.1),(9,5.5),(9.5,5.2)]],"z",24)
+        for z,r in [(1,4.85),(7.5,5.55)]:
+            tube("Cord",[(0,0,z+d,r*f,r*f,0) for d,f in [(0,.96),(.22,1),(.62,1),(.83,.97)]],"z",24)
+    else:
+        tube("Hide",[(-10,4,-3,3.1,3,0),(-8,4,-3,3.8,3.65,0),(-6,4,-2,3.55,4,0),
+            (-4.2,4,-1,3,4.9,0),(-2,4.2,-.3,2.4,5.2,0),(.4,4.1,0,2.1,5,0),
+            (2,3.3,0,1.8,4.8,-18),(3.1,2.6,0,1.3,4.2,-38)],sides=24)
+        # Index through little finger, curled around the front and back toward the palm.
+        for j,(z,r) in enumerate([(3.55,1.32),(1.15,1.39),(-1.28,1.3),(-3.52,1.12)]):
+            rings=[]
+            for deg,f in [(55,1.06),(38,1.1),(23,1),(10,.97),(-5,1.04),(-19,.97),(-35,.91),
+                          (-50,1),(-66,.93),(-82,.9),(-96,.85),(-111,.82),(-122,.63),(-128,.26)]:
+                a=m.radians(deg+(j*4 if deg<0 else 0))
+                rings.append((3.75*m.cos(a),3.63*m.sin(a),z+.23*m.sin(a),r*f,r*.94*f,deg-90))
+            tube("Hide",rings)
+        # Opposed thumb crosses the upper two fingers on the camera side.
+        tube("Hide",[(-5.4,3.7,.3,2.3,2.65,-62),(-4.9,2.4,1.5,2.2,2.5,-75),
+            (-4.55,.6,2.8,1.85,2.12,-86),(-4.35,-1,3.7,1.54,1.75,-76),
+            (-3.88,-2.62,3.65,1.53,1.61,-60),(-2.95,-4.05,3,1.43,1.51,-42),
+            (-1.76,-4.9,2.6,1.3,1.35,-25),(-.86,-5.24,2.45,.92,1,-12),(-.49,-5.28,2.4,.32,.4,0)])
+    return "\n".join(lines)+"\n"
+
+
 def forge_export(directory):
     """Export all forged meshes alongside a portable material catalogue."""
     root=Path(directory);root.mkdir(exist_ok=True,parents=True)
@@ -1061,10 +1115,14 @@ def import_into_unreal(directory):
     tasks=[(path,"SM_"+path.stem) for path in paths]
     tasks.extend((path,"SM_"+path.stem+"_D2") for path in paths if path.stem in DETAILED)
     variants=forge_export(source_dir)
+    for sleeve,name in enumerate(("RightGrip","GripSleeve")):
+        path=source_dir/f"SM_{name}_G1.obj"
+        path.write_text(grip_mesh(bool(sleeve)),encoding="ascii")
+        variants.append(path)
     # UE materials are bound by slot name. Avoid duplicate texture imports from MTL.
     (source_dir/"Forge.mtl").write_text("".join(
         "newmtl "+n+"\nKd 0.6 0.6 0.6\n" for n in
-        ("Ashwood","Cord","Hide","Flint","Forged","Honed","Brass")),encoding="ascii")
+        ("Ashwood","Cord","Hide","Flint","Forged","Honed","Brass","Cloth")),encoding="ascii")
     tasks.extend((p,p.stem) for p in variants)
     for path,name in tasks:
         package=f"{destination}/{name}"

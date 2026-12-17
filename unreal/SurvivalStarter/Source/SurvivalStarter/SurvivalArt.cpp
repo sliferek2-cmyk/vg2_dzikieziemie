@@ -122,3 +122,26 @@ FQuat SurvivalArt::GladeRotation()
     const auto Up=SurvivalScenery::PineUp({C.X,C.Y,C.Z},{H.X,H.Y,H.Z});
     return FQuat::FindBetweenNormals(FVector(Up.X,Up.Y,Up.Z),FVector::UpVector);
 }
+
+/** Optional art is loaded on selection only. Both parts must exist before either is shown. */
+bool SurvivalArt::FitGrip(UStaticMeshComponent& Hand,UStaticMeshComponent& Sleeve,const UStaticMeshComponent& Tool,SurvivalInventory::Item Type)
+{
+    const auto Offset=SurvivalEquipmentVisual::GripFor(Type);
+    if(!Offset.Visible || !Tool.GetStaticMesh() || !Tool.GetStaticMesh()->GetName().EndsWith(TEXT("_F3"))) return false;
+    if(!ApplyGlade(Hand,TEXT("RightGrip_G1"),TEXT("Hide")) ||
+       !ApplyGlade(Sleeve,TEXT("GripSleeve_G1"),TEXT("Hide"))) return false;
+    const auto Names=Sleeve.GetMaterialSlotNames();
+    for(int32 I=0;I<Names.Num();++I) {
+        const FString Name=Names[I].ToString();
+        Apply(Sleeve,Name.Contains(TEXT("Cord"))?TEXT("Cord"):Name.Contains(TEXT("Cloth"))?TEXT("Cloth"):TEXT("Hide"),I);
+    }
+    const auto P=SurvivalEquipmentVisual::HeldPose(Type);
+    const FQuat Rotation=FRotator(P.Pitch,P.Yaw,P.Roll).Quaternion();
+    const FVector Centre(P.X,P.Y,P.Z);
+    const auto Bounds=Hand.GetStaticMesh()->GetBounds();
+    // The asymmetric palm extends toward -X, +Y and -Z. Undo mirrored OBJ axes.
+    const FVector Sign(Bounds.Origin.X>0.?-1.:1.,Bounds.Origin.Y<0.?-1.:1.,Bounds.Origin.Z>0.?-1.:1.);
+    const double Unit=7.594765/FMath::Max(double(Bounds.BoxExtent.X),.001);
+    Hand.SetRelativeTransform(FTransform(Rotation,Centre+Rotation.RotateVector(FVector(Offset.X,0,Offset.Z)),Sign*Unit));
+    return true;
+}

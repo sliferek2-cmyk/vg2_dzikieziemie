@@ -43,12 +43,14 @@ ASurvivalCharacter::ASurvivalCharacter()
     FollowCamera->bUsePawnControlRotation = false;
     ToolRoot=CreateDefaultSubobject<USceneComponent>(TEXT("ToolMotion"));
     ToolRoot->SetupAttachment(FollowCamera);
+    GripHand=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RightGrip"));
+    GripSleeve=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Forearm"));
     HeldVisual=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeldEquipmentVisual"));
     HeldFallback=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeldEquipmentFallback"));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
     if(Cube.Succeeded()) {HeldVisual->SetStaticMesh(Cube.Object);HeldFallback->SetStaticMesh(Cube.Object);}
-    for(UStaticMeshComponent* Visual:{HeldVisual.Get(),HeldFallback.Get()}) {
-        Visual->SetupAttachment(ToolRoot);
+    for(UStaticMeshComponent* Visual:{HeldVisual.Get(),HeldFallback.Get(),GripHand.Get(),GripSleeve.Get()}) {
+        Visual->SetupAttachment(Visual==GripSleeve.Get()?static_cast<USceneComponent*>(FollowCamera.Get()):ToolRoot.Get());
         Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Visual->SetGenerateOverlapEvents(false);Visual->SetCastShadow(false);
         // This component is shown only by local selection logic; do not rely on view-owner filtering.
@@ -134,6 +136,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     UpdateCameraZoom(DeltaSeconds);
     UpdateHeldVisual();
     AnimateTools(DeltaSeconds);
+    TrackWrist();
     AnimateChips();
     if(bBuildMode && !bInventoryOpen) DrawBuildPreview();
     const bool bActiveSprint=SurvivalMovement::CanSprint(bSprintHeld,bCrouchHeld,bIsCrouched,bInventoryOpen,Vitals && Vitals->CanSprint(),GetVelocity().SizeSquared2D()>25.f);
@@ -273,6 +276,7 @@ void ASurvivalCharacter::UpdateHeldVisual()
     if(LastVisualItem==ID && bLastVisualVisible==Visible) return;
     LastVisualItem=ID;bLastVisualVisible=Visible;
     HeldVisual->SetVisibility(false);HeldFallback->SetVisibility(false);
+    GripHand->SetVisibility(false);GripSleeve->SetVisibility(false);
     if(!Visible) return;
     const auto Item=static_cast<SurvivalInventory::Item>(Type);
     // Keep tool proportions independent of the smaller inventory preview.
@@ -281,6 +285,10 @@ void ASurvivalCharacter::UpdateHeldVisual()
     const FRotator Pose(View.Pitch,View.Yaw,View.Roll);
     if(SurvivalArt::ApplyEquipment(*HeldVisual,Item,Center,Pose,1.,true)) {
         HeldVisual->SetVisibility(true);
+        if(SurvivalArt::FitGrip(*GripHand,*GripSleeve,*HeldVisual,Item)) {
+            GripHand->SetVisibility(true);
+            GripSleeve->SetVisibility(true);
+        }
         UE_LOG(LogTemp,Display,TEXT("SurvivalEquipment: selected %s, imported static mesh component enabled"),*USurvivalInventoryComponent::ItemName(Type));
         return;
     }
@@ -811,4 +819,18 @@ void ASurvivalCharacter::AnimateChips()
         const FVector Position=ChipOrigin+Velocity*T+FVector(0,0,-490.*T*T);
         Chips[I]->SetWorldLocationAndRotation(Position,FRotator(T*630.,I*47.+T*475.,T*810.));
     }
+}
+
+/** The hand shares the tool root. Track only the flexible forearm from a fixed elbow. */
+void ASurvivalCharacter::TrackWrist()
+{
+    if(!GripHand->IsVisible() || !GripSleeve->GetStaticMesh()) return;
+    const FVector Joint=GripHand->GetRelativeLocation()+GripHand->GetRelativeRotation().RotateVector(FVector(-8,4,-3));
+    const FVector Wrist=ToolRoot->GetRelativeTransform().TransformPosition(Joint);
+    const FVector Delta=FVector(20,53,-65)-Wrist;
+    const auto Bounds=GripSleeve->GetStaticMesh()->GetBounds();
+    const double Unit=20.5/FMath::Max(double(Bounds.BoxExtent.Z),.001);
+    const FVector Axis=Bounds.Origin.Z<0.?-FVector::UpVector:FVector::UpVector;
+    const FQuat Aim=FQuat::FindBetweenNormals(Axis,Delta.GetSafeNormal());
+    GripSleeve->SetRelativeTransform(FTransform(Aim,Wrist,FVector(Unit,Unit,Unit*Delta.Size()/40.)));
 }

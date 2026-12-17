@@ -259,6 +259,31 @@ class EquipmentLibraryTests(unittest.TestCase):
                 if line.startswith("f "):
                     self.assertTrue(all(0<int(v.split("/")[0])<=n for v in line.split()[1:]))
 
+    def test_camera_grip(self):
+        """Check topology, UV indices and the signed bounds used by the UE adapter."""
+        for sleeve in (False,True):
+            obj=library.grip_mesh(sleeve)
+            self.assertEqual(obj,library.grip_mesh(sleeve))
+            lines=obj.splitlines()
+            points=[tuple(map(float,l.split()[1:])) for l in lines if l.startswith("v ")]
+            self.assertEqual(len(points),sum(l.startswith("vt ") for l in lines))
+            self.assertGreater(len(points),600)
+            for line in lines:
+                if line.startswith("f "):
+                    for pair in line.split()[1:]:
+                        v,uv=map(int,pair.split("/"))
+                        self.assertTrue(v==uv and 0<v<=len(points))
+            x,y,z=zip(*points)
+            if sleeve:
+                self.assertEqual(max(z)-min(z),41)
+                self.assertIn("usemtl Cord",obj)
+            else:
+                self.assertLess(max(x)+min(x),0)
+                self.assertGreater(max(y)+min(y),0)
+                self.assertLess(max(z)+min(z),0)
+                self.assertAlmostEqual(max(x)-min(x),15.18953)
+                self.assertEqual(obj.count("usemtl Hide"),6)
+
     def test_static_mesh_mock(self):
         """Actual asset names, class verification, idempotency and stale marker rejection."""
         with tempfile.TemporaryDirectory() as temp:
@@ -279,6 +304,8 @@ class EquipmentLibraryTests(unittest.TestCase):
                 self.assertEqual(tuple(record["names"]),library.expected_names())
                 for name in library.DETAILED:
                     self.assertIn("/Game/SurvivalArt/EquipmentLibrary/SM_"+name+"_D2",fake.assets)
+                for part in ("RightGrip","GripSleeve"):
+                    self.assertIn("/Game/SurvivalArt/EquipmentLibrary/SM_"+part+"_G1",fake.assets)
                 for name in library.FORGE_NAMES:
                     self.assertIn("/Game/SurvivalArt/EquipmentLibrary/SM_"+name+"_F3",fake.assets)
                 before=dict(fake.assets)

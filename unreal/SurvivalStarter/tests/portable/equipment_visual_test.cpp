@@ -56,5 +56,12 @@ static void TestGrip(){
     assert(HeldPose(Item::StoneAxe).Width==1.);
     assert(HeldPose(Item::Torch).Length==Definition(Item::Torch).Length*.62);
     assert(HeldPose(Item::None).Length==0.);
+    for(auto T:{Item::StoneAxe,Item::StonePickaxe,Item::StoneHammer}) {
+        const auto Grip=GripFor(T);
+        const auto P=HeldPose(T);
+        assert(Grip.Visible && Grip.Z<0 && std::abs(Grip.Z)+6.7<P.Length*.5);
+    }
+    assert(!GripFor(Item::None).Visible && !GripFor(Item::Torch).Visible);
+    assert(GripFor(Item::StoneAxe).X<GripFor(Item::StonePickaxe).X);
 }
 int main(){TestGrip();TestMetadata();TestSelection();std::cout<<"Equipment visual metadata, bounds and equip/unequip E2E: PASS\n";}

@@ -52,6 +52,15 @@ namespace SurvivalEquipmentVisual
         if(Type==Item::StonePickaxe) return {87,45,-29,-14,-24,-8,90,.69};
         return {95,29,-25,0,68,-22,Definition(Type).Length*.62,1};
     }
+    /** Offset from the fitted mesh centre to the shaft, measured in tool space. */
+    struct Handle {double X,Z;bool Visible;};
+    /** Grip positions on Forge F3 handles. Never draw a fist without a matching tool. */
+    inline Handle GripFor(Item Type) {
+        if(Type==Item::StoneAxe) return {-12.,-6.,true};
+        if(Type==Item::StonePickaxe) return {-1.3,-5.,true};
+        if(Type==Item::StoneHammer) return {-.25,-4.,true};
+        return {0.,0.,false};
+    }
     /** Returns a uniform scale for the imported mesh, or zero when bounds are unusable. */
     inline double Scale(double Extent,double DesiredLength) {
         if(!std::isfinite(Extent) || !std::isfinite(DesiredLength) || Extent<=1.e-6 || DesiredLength<=0) return 0;
