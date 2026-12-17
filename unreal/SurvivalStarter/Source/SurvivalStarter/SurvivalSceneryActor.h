@@ -23,6 +23,8 @@ protected:
     /** Places grass once by tracing valid floors and allocates particle instances. */
     virtual void BeginPlay() override;
 private:
+    /** Construct a walk-in cabin with matching rendered and collision geometry. */
+    void BuildCabin(const FVector& Site,double Yaw);
     /** Scatter a single non-blocking model group on traced surfaces. */
     void ScatterGlade(const TCHAR* Name,const TCHAR* Surface,int32 Count,int32 Band);
     /** Builds three blades per valid scatter candidate. */

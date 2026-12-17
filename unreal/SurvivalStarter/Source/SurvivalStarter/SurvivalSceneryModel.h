@@ -44,4 +44,17 @@ namespace SurvivalScenery
         const double Z=(1.-Wrap(Sample(I,3)+Time*Speed))*800.;
         return {(Wrap(Sample(I,4)+Time*Drift)-.5)*1000.,(Sample(I,5)-.5)*1000.,Z-180.};
     }
+
+    /** Local centres, half sizes and roof roll in centimetres and degrees. */
+    struct CabinPart { double X,Y,Z,HX,HY,HZ,Roll; };
+    // The west entrance is 130 cm wide and 220 cm high.
+    inline constexpr CabinPart Cabin[]={
+        {0,-206,140,271,11,140,0},{0,206,140,271,11,140,0},
+        {260,0,140,11,195,140,0},
+        {-260,-130,140,11,65,140,0},{-260,130,140,11,65,140,0},
+        {-260,0,250,11,65,30,0},
+        {0,0,300,262,165,20,0},{0,0,340,262,115,20,0},
+        {0,0,380,262,60,20,0},
+        {0,-129,343,310,165,12,-37},{0,129,343,310,165,12,37}
+    };
 }

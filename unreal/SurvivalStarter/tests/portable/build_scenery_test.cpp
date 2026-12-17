@@ -81,9 +81,30 @@ static void TestVisualModel()
     assert(Particle(0,0.,Effect::Rain).Z!=Particle(0,.1,Effect::Rain).Z);
 }
 
+/** Conservative 84 x 192 cm character envelope against upright cabin pieces. */
+static bool CabinBlocked(double X,double Y,double Height)
+{
+    for(const auto& Part : SurvivalScenery::Cabin)
+        if(Part.Roll==0 && Part.Z-Part.HZ<Height &&
+           std::abs(X-Part.X)<Part.HX+42 && std::abs(Y-Part.Y)<Part.HY+42) return true;
+    return false;
+}
+
+/** Walk from outside through the entrance and verify rear, sides, jambs and lintel. */
+static void TestCabin()
+{
+    for(double X=-420;X<=195;X+=1) assert(!CabinBlocked(X,0,192));
+    assert(CabinBlocked(260,0,192) && CabinBlocked(-260,0,225));
+    for(int Sign : {-1,1}) {
+        assert(CabinBlocked(0,Sign*206,192));
+        assert(CabinBlocked(-260,Sign*125,192));
+        assert(!CabinBlocked(-260,Sign*20,192));
+    }
+}
+
 /** Executes the new construction/harvest/scenery regressions. */
 int main()
 {
-    TestRecipes(); TestBuildFlow(); TestMinerals(); TestVisualModel();
+    TestCabin(); TestRecipes(); TestBuildFlow(); TestMinerals(); TestVisualModel();
     std::cout<<"Build resource transaction, ore and scenery model tests: PASS\n";
 }

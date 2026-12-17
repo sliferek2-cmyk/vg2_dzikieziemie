@@ -146,8 +146,9 @@ void ASurvivalSceneryActor::Tick(float DeltaSeconds)
 /** One shared instance component per species. Only hills extend past the template floor. */
 void ASurvivalSceneryActor::ScatterGlade(const TCHAR* Name,const TCHAR* Surface,int32 Count,int32 Band)
 {
-    UInstancedStaticMeshComponent* Group=Band==0?Grass.Get():NewObject<UInstancedStaticMeshComponent>(this);
-    if(Band!=0) {
+    UInstancedStaticMeshComponent* Group=Grass.Get();
+    if(Band!=0 && Band!=4) {
+        Group=NewObject<UInstancedStaticMeshComponent>(this);
         Group->SetupAttachment(Root);
         Group->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Group->SetCanEverAffectNavigation(false);
@@ -175,6 +176,29 @@ void ASurvivalSceneryActor::ScatterGlade(const TCHAR* Name,const TCHAR* Surface,
         const double Size=Band==4?1.:.74+.66*SurvivalScenery::Sample(Seed,43);
         if(Band==5) Site.Z+=28.*Size;
         const double Yaw=Band==4?(X<0.?180.:0.):360.*SurvivalScenery::Sample(Seed,44);
-        Group->AddInstance(FTransform(FRotator(0,Yaw,0),Site,FVector(Size)),true);
+        if(Band==4) BuildCabin(Site,Yaw);
+        else Group->AddInstance(FTransform(FRotator(0,Yaw,0),Site,FVector(Size)),true);
+    }
+}
+
+/** A single imported hull would seal the doorway. Each timber section blocks independently. */
+void ASurvivalSceneryActor::BuildCabin(const FVector& Site,double Yaw)
+{
+    UStaticMesh* Cube=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
+    if(!Cube) return;
+    const FQuat Facing=FRotator(0,Yaw,0).Quaternion();
+    for(const auto& Part : SurvivalScenery::Cabin) {
+        UStaticMeshComponent* Beam=NewObject<UStaticMeshComponent>(this);
+        Beam->SetupAttachment(Root);
+        Beam->SetStaticMesh(Cube);
+        Beam->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+        Beam->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
+        Beam->SetGenerateOverlapEvents(false);
+        Beam->SetCanEverAffectNavigation(false);
+        const FVector Center=Site+Facing.RotateVector(FVector(Part.X,Part.Y,Part.Z));
+        const FQuat Pose=Facing*FRotator(0,0,Part.Roll).Quaternion();
+        Beam->SetWorldTransform(FTransform(Pose,Center,FVector(Part.HX,Part.HY,Part.HZ)/50.));
+        SurvivalArt::Apply(*Beam,Part.Roll==0.?TEXT("Timber"):TEXT("Bark"));
+        Beam->RegisterComponent();
     }
 }
