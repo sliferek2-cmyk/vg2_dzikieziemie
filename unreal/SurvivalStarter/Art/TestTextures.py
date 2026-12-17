@@ -1,0 +1,220 @@
+"""Portable texture and mocked editor-import tests; never claim an actual UE run."""
+import importlib
+import json
+import math
+import struct
+import sys
+import tempfile
+import types
+import unittest
+import zlib
+from pathlib import Path
+from unittest.mock import patch
+import GenerateTextures as g
+import EquipmentLibrary as library
+
+
+def decode_png(path):
+    """Validate all CRCs and extract unfiltered RGB scanlines."""
+    raw=Path(path).read_bytes()
+    if raw[:8]!=b"\x89PNG\r\n\x1a\n": raise ValueError("Invalid PNG")
+    pos=8; chunks=[]; size=None
+    while pos<len(raw):
+        length=struct.unpack(">I",raw[pos:pos+4])[0]
+        kind=raw[pos+4:pos+8]; data=raw[pos+8:pos+8+length]
+        if zlib.crc32(kind+data)&0xffffffff!=struct.unpack(">I",raw[pos+8+length:pos+12+length])[0]:
+            raise ValueError("CRC mismatch")
+        if kind==b"IHDR":
+            w,h,depth,color,*_=struct.unpack(">IIBBBBB",data)
+            assert w==h and depth==8 and color==2; size=w
+        if kind==b"IDAT": chunks.append(data)
+        pos+=length+12
+    scan=zlib.decompress(b"".join(chunks)); stride=size*3+1
+    assert len(scan)==size*stride and all(scan[y*stride]==0 for y in range(size))
+    return size,b"".join(scan[y*stride+1:(y+1)*stride] for y in range(size))
+
+
+class TextureTests(unittest.TestCase):
+    """Verify deterministic original source images and periodic math."""
+    def test_helpers(self):
+        self.assertEqual(g.clamp_byte(-30),0)
+        self.assertEqual(g.clamp_byte(400),255)
+        self.assertEqual(g.clamp_byte(20.3),20)
+        grid=g.noise_grid("seed",8)
+        self.assertEqual(grid,g.noise_grid("seed",8))
+        self.assertNotEqual(grid,g.noise_grid("other",8))
+        self.assertAlmostEqual(g.noise_at(grid,.1,.2),g.noise_at(grid,1.1,-.8))
+        self.assertAlmostEqual(g.periodic_distance(.9),.1)
+        self.assertEqual(g.normal_pixels([.5]*64,8),bytes([128,128,255])*64)
+
+    def test_render(self):
+        for name in g.SURFACES:
+            with self.subTest(name=name):
+                a=g.render(name,32)
+                self.assertEqual(a,g.render(name,32))
+                self.assertEqual(len(a),3)
+                for data in a:self.assertEqual(len(data),32*32*3)
+                self.assertGreater(len(set(a[0])),10)
+                self.assertGreater(min(a[1][2::3]),127)
+                self.assertTrue(all(a[2][i]==a[2][i+1]==a[2][i+2] for i in range(0,len(a[2]),3)))
+        with self.assertRaises(ValueError):g.render("Unknown")
+        with self.assertRaises(ValueError):g.render("Bark",1)
+
+    def test_icons(self):
+        with tempfile.TemporaryDirectory() as temp:
+            paths=g.generate_icons(temp)
+            self.assertEqual(len(paths),34)
+            pixels=[decode_png(p)[1] for p in paths]
+            self.assertEqual(len(set(pixels)),34)
+            with self.assertRaises(ValueError):g.icon_pixels(35)
+
+    def test_png_e2e(self):
+        with tempfile.TemporaryDirectory() as temp:
+            paths=g.generate(temp,32)
+            self.assertEqual(len(paths),51)
+            for path in paths:
+                size,pixels=decode_png(path)
+                self.assertEqual(size,32)
+                name=path.stem.split("_")[1]; suffix=path.stem.split("_")[2]
+                self.assertEqual(pixels,g.render(name,32)[("D","N","R").index(suffix)])
+            with self.assertRaises(ValueError):g.write_png(Path(temp)/"bad.png",8,b"wrong")
+
+
+class FakeObject:
+    """Small property bag standing in for a UE reflected object."""
+    def __init__(self):self.properties={}
+    def set_editor_property(self,key,value):self.properties[key]=value
+
+
+class FakeTexture(FakeObject):
+    """Texture stub for type checks."""
+
+
+class FakeMaterial(FakeObject):
+    """Material proxy with saved graph expressions."""
+    def __init__(self):super().__init__();self.nodes=[]
+
+
+class FakeEditor:
+    """Minimal registry and graph API, deliberately not an Unreal execution environment."""
+    def __init__(self,root):
+        self.root=root;self.assets={};self.folders=set();self.saves=0;self.fail=False
+        u=types.ModuleType("unreal")
+        u.Texture2D=FakeTexture;u.MaterialInterface=FakeMaterial;u.Material=FakeMaterial
+        u.AssetImportTask=FakeObject;u.MaterialFactoryNew=FakeObject
+        u.MaterialExpressionTextureCoordinate=FakeObject;u.MaterialExpressionTextureSample=FakeObject;u.MaterialExpressionConstant=FakeObject
+        u.TextureCompressionSettings=types.SimpleNamespace(TC_NORMALMAP="normal",TC_MASKS="mask")
+        u.MaterialSamplerType=types.SimpleNamespace(SAMPLERTYPE_COLOR="color",SAMPLERTYPE_NORMAL="normal",SAMPLERTYPE_MASKS="mask")
+        u.MaterialProperty=types.SimpleNamespace(MP_BASE_COLOR="base",MP_NORMAL="normal",MP_ROUGHNESS="roughness",MP_METALLIC="metallic")
+        u.EditorAssetLibrary=types.SimpleNamespace(does_asset_exist=lambda p:p in self.assets,load_asset=self.assets.get,
+            does_directory_exist=lambda p:p in self.folders,make_directory=self.mkdir,save_loaded_asset=self.save)
+        u.AssetToolsHelpers=types.SimpleNamespace(get_asset_tools=lambda:self)
+        u.MaterialEditingLibrary=types.SimpleNamespace(create_material_expression=self.expression,
+            connect_material_expressions=lambda *a:not self.fail,connect_material_property=lambda *a:not self.fail,
+            recompile_material=lambda m:None)
+        u.Paths=types.SimpleNamespace(project_saved_dir=lambda:str(root),convert_relative_path_to_full=lambda p:p)
+        u.log=lambda message:None;self.module=u
+
+    def mkdir(self,path):self.folders.add(path);return True
+    def save(self,*args):self.saves+=1;return True
+    def import_asset_tasks(self,tasks):
+        for t in tasks:
+            p=t.properties;self.assets[p["destination_path"]+"/"+p["destination_name"]]=FakeTexture()
+    def create_asset(self,name,folder,*args):
+        mat=FakeMaterial();self.assets[folder+"/"+name]=mat;return mat
+    def expression(self,material,*args):
+        expression=FakeObject();material.nodes.append(expression);return expression
+
+
+class ImportTests(unittest.TestCase):
+    """Exercise all import operations and idempotence through a mocked editor API."""
+    def test_import_e2e(self):
+        with tempfile.TemporaryDirectory() as temp:
+            fake=FakeEditor(Path(temp))
+            with patch.dict(sys.modules,{"unreal":fake.module}):
+                sys.modules.pop("ImportSurvivalArt",None)
+                importer=importlib.import_module("ImportSurvivalArt")
+                with patch.object(importer,"generate",lambda path:g.generate(path,32)):
+                    importer.main()
+                    self.assertEqual(len(fake.assets),102)
+                    stamp=Path(temp)/"SurvivalArtImport.json"
+                    self.assertEqual(json.loads(stamp.read_text())["textures"],51)
+                    self.assertEqual(len(importer.source_signature()),64)
+                    saved=fake.saves
+                    importer.main()
+                    self.assertEqual(saved,fake.saves)
+                    texture=fake.assets["/Game/SurvivalArt/Textures/T_Bark_N"]
+                    self.assertFalse(texture.properties["srgb"])
+                    self.assertEqual(texture.properties["compression_settings"],"normal")
+                    del fake.assets["/Game/SurvivalArt/Materials/M_Bark"]
+                    fake.fail=True
+                    with self.assertRaises(RuntimeError):importer.main()
+                    self.assertFalse(stamp.exists())
+
+
+class EquipmentLibraryTests(unittest.TestCase):
+    """Check exported original and third-party geometry without requiring Unreal."""
+    def test_box(self):
+        """Every box has eight vertices and six faces, with valid one-based indices."""
+        lines=library.box_obj([(0,0,0,1,1,1)]).splitlines()
+        self.assertEqual(sum(v.startswith("v ") for v in lines),8)
+        faces=[[int(x.split("/")[0]) for x in v.split()[1:]] for v in lines if v.startswith("f ")]
+        self.assertEqual(len(faces),6)
+        self.assertEqual(library.proxy_mtl().count("newmtl "),5)
+        self.assertIn("usemtl Timber",library.box_obj([(0,0,0,1,1,1)],("Timber",),"box.mtl"))
+        with self.assertRaises(ValueError):library.box_obj([(0,0,0,1,1,1)],())
+        self.assertTrue(all(len(f)==4 and min(f)>=1 and max(f)<=8 for f in faces))
+    def test_export_e2e(self):
+        """All twenty-one models contain actual vertices/faces; repeat export is deterministic."""
+        with tempfile.TemporaryDirectory() as temp:
+            paths=library.export(temp)
+            self.assertEqual(len(paths),21)
+            self.assertEqual(len({p.name for p in paths}),21)
+            before={p.name:p.read_bytes() for p in paths}
+            for p in paths:
+                lines=p.read_text().splitlines()
+                self.assertTrue(any(v.startswith("v ") for v in lines),p.name)
+                self.assertTrue(any(v.startswith("f ") for v in lines),p.name)
+            self.assertTrue((Path(temp)/"LICENSE-SOURCES.txt").is_file())
+            self.assertEqual(before,{p.name:p.read_bytes() for p in library.export(temp)})
+
+
+    def test_tool_geometry(self):
+        """Shaped low-poly tools have valid triangles, named materials and nonzero bounds."""
+        for name in ("StoneAxe","StonePickaxe","StoneHammer","WoodenShovel","WoodenHoe","StoneMace","Torch","WoodenStaff"):
+            verts,faces=library.tool_geometry(name)
+            self.assertGreaterEqual(len(verts),32)
+            self.assertTrue(all(1<=i<=len(verts) for _,face in faces for i in face))
+            self.assertIn("usemtl Timber",library.tool_obj(name))
+            self.assertTrue(all(len(line.split())==4 for line in library.tool_obj(name).splitlines() if line.startswith("f ")))
+        self.assertIsNone(library.tool_obj("not_a_tool"))
+
+    def test_static_mesh_mock(self):
+        """Actual asset names, class verification, idempotency and stale marker rejection."""
+        with tempfile.TemporaryDirectory() as temp:
+            fake=FakeEditor(Path(temp))
+            class FakeMesh(FakeObject):pass
+            fake.module.StaticMesh=FakeMesh
+            def import_tasks(tasks):
+                for task in tasks:
+                    props=task.properties
+                    name=Path(props["filename"]).stem
+                    fake.assets[props["destination_path"]+"/"+name]=FakeMesh()
+            fake.import_asset_tasks=import_tasks
+            stamp=Path(temp)/"SurvivalEquipmentImport.json"
+            with patch.dict(sys.modules,{"unreal":fake.module}):
+                self.assertEqual(library.import_session(temp),21)
+                record=json.loads(stamp.read_text())
+                self.assertEqual(record["signature"],library.source_signature())
+                self.assertEqual(tuple(record["names"]),library.expected_names())
+                before=dict(fake.assets)
+                self.assertEqual(library.import_session(temp),21)
+                self.assertEqual(before,fake.assets)
+                # Replacing a model with a wrong class must fail, not preserve a false success marker.
+                fake.assets[next(iter(fake.assets))]=FakeTexture()
+                with self.assertRaises(RuntimeError):library.import_session(temp)
+                self.assertFalse(stamp.exists())
+
+
+if __name__=="__main__":
+    unittest.main(verbosity=2)
