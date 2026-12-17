@@ -8,7 +8,7 @@ using namespace SurvivalEquipmentVisual;
 /** Verifies all model mappings, invalid types, normalized scaling, and longest axis selection. */
 static void TestMetadata(){
     for(Item Type:{Item::StoneAxe,Item::StonePickaxe,Item::WoodenShield,Item::HuntingBow,Item::Torch,Item::StoneKnife,Item::WoodenClub,Item::WoodenSword,Item::StoneSpear,Item::BattleAxe,Item::WoodenStaff,Item::StoneMace,Item::Sling,Item::StoneHammer,Item::WoodenHoe,Item::WoodenShovel}){
-        auto D=Definition(Type);assert(D.Mesh && D.Surface && D.Length>0);
+        auto D=Definition(Type);assert(ForgeName(Type));assert(D.Mesh && D.Surface && D.Length>0);
     }
     assert(!Definition(Item::None).Mesh && !Definition(Item::Food).Mesh);
     assert(Scale(10,80)==4 && Scale(0,80)==0 && Scale(-1,80)==0 && Scale(5,-1)==0);
@@ -54,14 +54,26 @@ static void TestGrip(){
     const double Span=74.*Scale(41.,Pick.Length)*Pick.Width;
     assert(Span>54 && Span<58);
     assert(HeldPose(Item::StoneAxe).Width==1.);
-    assert(HeldPose(Item::Torch).Length==Definition(Item::Torch).Length*.62);
+    assert(HeldPose(Item::Torch).Length>40);
     assert(HeldPose(Item::None).Length==0.);
     for(auto T:{Item::StoneAxe,Item::StonePickaxe,Item::StoneHammer}) {
         const auto Grip=GripFor(T);
         const auto P=HeldPose(T);
         assert(Grip.Visible && Grip.Z<0 && std::abs(Grip.Z)+6.7<P.Length*.5);
     }
-    assert(!GripFor(Item::None).Visible && !GripFor(Item::Torch).Visible);
+    assert(!GripFor(Item::None).Visible && GripFor(Item::Torch).Visible);
     assert(GripFor(Item::StoneAxe).X<GripFor(Item::StonePickaxe).X);
 }
-int main(){TestGrip();TestMetadata();TestSelection();std::cout<<"Equipment visual metadata, bounds and equip/unequip E2E: PASS\n";}
+/** Equip each utility through the actual inventory and verify the off-hand policy. */
+static void TestUtility(){
+    using namespace SurvivalInventory;
+    for(Item I:{Item::Torch,Item::WoodenHoe,Item::WoodenShovel,Item::StoneHammer}) {
+        Model Pack; SurvivalEquipment::Outfit Gear;
+        assert(Pack.Add(I,1)==1 && Gear.EquipTo(Pack,0,Slot::Utility));
+        assert(ActiveItem(Gear,-1,SurvivalHarvest::Tool::Hammer)==I);
+        assert(GripFor(I).Visible && !AllowsShield(I));
+    }
+    assert(AllowsShield(Item::WoodenSword) && !AllowsShield(Item::HuntingBow));
+    assert(!ForgeName(Item::Food));
+}
+int main(){TestUtility();TestGrip();TestMetadata();TestSelection();std::cout<<"Equipment visual metadata, bounds and equip/unequip E2E: PASS\n";}

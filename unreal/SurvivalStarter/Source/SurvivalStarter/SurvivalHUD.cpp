@@ -57,7 +57,7 @@ void ASurvivalHUD::DrawHUD()
             const float Width=FMath::Min(620.f,Canvas->SizeX-32.f);
             DrawRect(FLinearColor(.025f,.017f,.012f,.85f),16,Bottom-52,Width,50);
             const FString Hint=Character->IsBuildMode()?Character->GetBuildHint():
-                FString::Printf(TEXT("%s   |   9 Hammer   0 Hands   B Build   Tab Pack   F Use   |   %.1f / 30 kg"),*Character->GetToolName(),Pack->GetWeight()/1000.f);
+                FString::Printf(TEXT("%s   |   9 Utility   0 Hands   B Build   Tab Pack   F Use   |   %.1f / 30 kg"),*Character->GetToolName(),Pack->GetWeight()/1000.f);
             DrawText(Hint,FLinearColor(.98f,.87f,.68f),24,Bottom-49,nullptr,.94f);
             if(Pack->NoticeFresh()) DrawText(Pack->GetNotice(),FLinearColor(.94f,.77f,.39f),24,Bottom-27,nullptr,.95f);
             const FString Prompt=Character->GetHarvestPrompt();
@@ -302,7 +302,15 @@ void ASurvivalHUD::DrawInventory(const ASurvivalCharacter& Character)
             Current.Count,SurvivalInventory::UnitGrams(Current.Type)*Current.Count/1000.f,Inv->CountItem(Kind)),
             FLinearColor(1.f,.82f,.48f),Left,Footer,nullptr,Scale);
     }
-    DrawText(TEXT("RMB / F  Use or equip     M  Move     N  Split"),FLinearColor::White,Left,Footer+21.f,nullptr,.96f*Scale);
+    FString ActionText=TEXT("RMB / F  Use or equip");
+    if(Current.Type==SurvivalInventory::Item::Food || Current.Type==SurvivalInventory::Item::Water) {
+        const auto Stats=Character.Vitals->GetVitals();
+        const float Gain=SurvivalInventory::ServingGain(Current.Type,Stats.Hunger,Stats.Thirst);
+        const bool Eating=Current.Type==SurvivalInventory::Item::Food;
+        ActionText=Gain>0.f?FString::Printf(TEXT("RMB / F  %s +%.1f"),Eating?TEXT("Eat"):TEXT("Drink"),Gain):
+            (Eating?TEXT("Already full"):TEXT("Not thirsty"));
+    }
+    DrawText(ActionText+TEXT("     M  Move     N  Split"),FLinearColor::White,Left,Footer+21.f,nullptr,.96f*Scale);
     DrawText(TEXT("G  Drop one     H  Drop stack     Tab  Close"),FLinearColor(.8f,.78f,.7f),Left,Footer+40.f,nullptr,.92f*Scale);
 
     DrawText(TEXT("CHARACTER"),FLinearColor::White,Mid,Y+14.f,nullptr,1.2f*Scale);

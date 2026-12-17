@@ -34,10 +34,17 @@ bool USurvivalInventoryComponent::UseItem(int32 Slot,USurvivalVitalsComponent* V
     const bool Food=Stack.Type==SurvivalInventory::Item::Food;
     const bool Water=Stack.Type==SurvivalInventory::Item::Water;
     if(!Food && !Water) { SetNotice(TEXT("Material - not consumable")); return false; }
-    if((Food && State.Hunger>=100.f) || (Water && State.Thirst>=100.f)) { SetNotice(TEXT("Already full")); return false; }
-    if(!Model.Remove(Slot,1)) return false;
-    Vitals->Consume(Food?25.f:0.f,Water?30.f:0.f);
-    SetNotice(Food?TEXT("Ate berries +25 FOOD"):TEXT("Drank water +30 WATER"));
+    if(!GetWorld()) return false;
+    const double Now=GetWorld()->GetTimeSeconds();
+    if(Now<ServingReady) return false;
+    const float Gain=Model.TakeServing(Slot,State.Health,State.Hunger,State.Thirst,Now,ServingReady);
+    if(Gain<=0.f) {
+        SetNotice(Food?TEXT("Already full - berries kept"):TEXT("Not thirsty - water kept"));
+        return false;
+    }
+    Vitals->Consume(Food?Gain:0.f,Water?Gain:0.f);
+    SetNotice(FString::Printf(TEXT("%s +%.1f %s  |  %d left"),Food?TEXT("Ate berries"):TEXT("Drank water"),
+        Gain,Food?TEXT("FOOD"):TEXT("WATER"),Model.Count(Stack.Type)));
     return true;
 }
 

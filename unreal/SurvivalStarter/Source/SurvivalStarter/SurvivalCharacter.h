@@ -203,6 +203,9 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> GripSleeve;
     /** Aim the cuff away from the wrist toward a camera-local elbow. */
     void TrackWrist();
+    /** Shield stays camera-relative while the right hand moves independently. */
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> OffhandShield;
+    bool bShieldShown=false;
     int32 LastVisualItem=-1;
     bool bLastVisualVisible=false;
     /** Resolves held harvesting tool against the actual equipped inventory. */

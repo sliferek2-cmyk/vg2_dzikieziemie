@@ -246,7 +246,7 @@ class EquipmentLibraryTests(unittest.TestCase):
         """Exercise all OBJ sweeps, matching UV indices and material assignments."""
         with tempfile.TemporaryDirectory() as temp:
             paths=library.forge_export(temp)
-            self.assertEqual(len(paths),16)
+            self.assertEqual(len(paths),25)
             for path in paths:
                 lines=path.read_text().splitlines()
                 self.assertEqual(path.read_text(),library.forge_obj(path.stem[3:-3]))

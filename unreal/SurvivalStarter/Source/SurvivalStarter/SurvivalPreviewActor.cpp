@@ -67,6 +67,8 @@ ASurvivalPreviewActor::ASurvivalPreviewActor()
     ImportedEquipment.Add(Part(TEXT("ImportedWeaponTwo"),Cube.Object,FVector::ZeroVector,FVector(1)));
     ImportedEquipment.Add(Part(TEXT("ImportedAxe"),Cube.Object,FVector::ZeroVector,FVector(1)));
     ImportedEquipment.Add(Part(TEXT("ImportedPickaxe"),Cube.Object,FVector::ZeroVector,FVector(1)));
+    ImportedEquipment.Add(Part(TEXT("ImportedShield"),Cube.Object,FVector::ZeroVector,FVector(1)));
+    ImportedEquipment.Add(Part(TEXT("ImportedUtility"),Cube.Object,FVector::ZeroVector,FVector(1)));
     for(auto& C:ImportedEquipment) C->SetVisibility(false);
     for(auto& C:Clothing) C->SetVisibility(false);
     auto* Light=CreateDefaultSubobject<UPointLightComponent>(TEXT("PreviewLight"));
@@ -107,9 +109,9 @@ void ASurvivalPreviewActor::SetClothes(const USurvivalInventoryComponent& Invent
         Clothing[I]->SetVisibility(bProxy && Inventory.GetWorn(SlotForPart[I])!=ESurvivalItem::None);
     SetWeaponPreview(Inventory,6,9,17,18,bProxy);
     SetWeaponPreview(Inventory,11,16,19,20,bProxy);
-    const int32 Slots[]={6,11,8,9};
-    const int32 Hidden[][3]={{9,17,18},{16,19,20},{11,12,-1},{13,14,-1}};
-    const FVector Centers[]={FVector(8,43,66),FVector(-24,17,76),FVector(-20,-26,82),FVector(-20,26,82)};
+    const int32 Slots[]={6,11,8,9,7,10};
+    const int32 Hidden[][3]={{9,17,18},{16,19,20},{11,12,-1},{13,14,-1},{10,-1,-1},{15,-1,-1}};
+    const FVector Centers[]={FVector(8,43,66),FVector(-24,17,76),FVector(-20,-26,82),FVector(-20,26,82),FVector(14,-38,92),FVector(-22,0,93)};
     for(int32 I=0;I<ImportedEquipment.Num();++I) {
         auto* PartMesh=ImportedEquipment[I].Get();
         PartMesh->SetVisibility(false);

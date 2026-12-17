@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <cmath>
 #include <algorithm>
 
 namespace SurvivalInventory
@@ -30,6 +31,13 @@ namespace SurvivalInventory
 
     /** An empty stack always has None and quantity zero. */
     struct Stack { Item Type=Item::None; int Count=0; };
+
+    /** Report actual gain. Treat a reserve rounding to 100 on the HUD as full. */
+    inline float ServingGain(Item Type,float Hunger,float Thirst) {
+        const float Current=Type==Item::Food?Hunger:Thirst;
+        if((Type!=Item::Food && Type!=Item::Water) || !std::isfinite(Current) || Current<0 || Current>=99.5f) return 0;
+        return std::min(Type==Item::Food?25.f:30.f,100.f-Current);
+    }
 
     /** Returns the unit mass, or zero for an invalid item. */
     inline int UnitGrams(Item Type)
@@ -118,6 +126,16 @@ namespace SurvivalInventory
             auto& S=Data[Index]; S.Count-=Quantity;
             if(S.Count==0) S={};
             return true;
+        }
+
+        /** Commit one serving only if beneficial, alive and outside the double-click window. */
+        float TakeServing(int Index,float Health,float Hunger,float Thirst,double Now,double& Ready) {
+            if(!(Health>0) || !std::isfinite(Now) || Now<Ready) return 0;
+            const auto Type=Get(Index).Type;
+            const float Gain=ServingGain(Type,Hunger,Thirst);
+            if(Gain<=0 || !Remove(Index,1)) return 0;
+            Ready=Now+(Type==Item::Food?.8:.55);
+            return Gain;
         }
 
         /** Sums a material across all stacks. */

@@ -108,6 +108,8 @@ private:
     /** Adds a completion notice only when a real objective changed. */
     void ReportProgress(bool Changed);
     SurvivalStory::Model Story;
+    /** Earliest world time at which another serving may be used. */
+    double ServingReady=0.;
     SurvivalInventory::Model Model;
     SurvivalEquipment::Outfit Outfit;
     FString Notice;

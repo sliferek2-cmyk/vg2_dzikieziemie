@@ -912,7 +912,8 @@ def expected_names():
 
 
 FORGE_NAMES=("StoneAxe","StonePickaxe","StoneHammer","WoodenShovel","WoodenHoe","Dagger","Spear","SimpleAxe",
-             "ShortSword","HuntingBow","WoodenShield","Scythe","Sickle","IronPick","ForgeHammer","LongSword")
+             "ShortSword","HuntingBow","WoodenShield","Scythe","Sickle","IronPick","ForgeHammer","LongSword",
+             "FlintKnife","PracticeSword","FlintSpear","OakClub","KnottedStaff","BoundMace","HideSling","ResinTorch","RoundShield")
 
 
 def forge_obj(name):
@@ -920,7 +921,7 @@ def forge_obj(name):
     import math as m
     if name not in FORGE_NAMES:raise ValueError(name)
     lines=["mtllib Forge.mtl","o "+name];count=0
-    def loft(mat,sections,axis="Z",n=16):
+    def loft(mat,sections,axis="Z",n=16,shift=0):
         """Sweep elliptical sections with continuous longitudinal UVs and capped ends."""
         nonlocal count
         first=count+1
@@ -929,7 +930,7 @@ def forge_obj(name):
             for i in range(n+1):
                 a=m.tau*(i%n)/n
                 u,v=r*m.cos(a),d*m.sin(a)
-                x,y,z={"Z":(offset+u,v,length),"X":(length,v,offset-u),"Y":(u,length,offset-v)}[axis]
+                x,y,z={"Z":(offset+u,v+shift,length),"X":(length,v,offset-u),"Y":(u+shift,length,offset-v)}[axis]
                 lines.append(f"v {x:.5f} {y:.5f} {z:.5f}")
                 lines.append(f"vt {i/n:.6f} {j/(len(sections)-1):.6f}");count+=1
         def face(ids):
@@ -957,7 +958,44 @@ def forge_obj(name):
     def straps(z,r):
         """Lash a stone head to the wooden haft."""
         for j in range(5):collar(z+j*.76,r,"Cord",.79)
-    if name in ("StoneAxe","SimpleAxe"):
+    if name in ("FlintKnife","FlintSpear","PracticeSword"):
+        # A carved wooden practice blade or a faceted flint point with sinew binding.
+        h={"FlintKnife":15,"FlintSpear":116,"PracticeSword":21}[name]
+        shaft(h,1.9)
+        if name=="PracticeSword":
+            loft("Ashwood",[(-12,h+2,1,1),(-10,h,2,2),(0,h,2,2),(10,h,2,2),(12,h+2,1,1)],"X",8)
+            loft("Ashwood",[(h,0,3.8,1.5),(h+48,0,3,1.1),(h+59,0,.4,.4)],"Z",6)
+            collar(0,3,"Hide",4)
+        else:
+            d=1.42 if name=="FlintSpear" else 1
+            loft("Flint",[(h+t*d,x,w*d,b) for t,x,w,b in
+                 [(-3,0,1.6,1),(2,0,3,1.5),(5,.3,3.6,1.3),(8,0,2.7,1),(14,.5,2,.8),(20,1,.1,.1)]],"Z",5)
+            straps(h-3,3.2)
+    elif name in ("OakClub","BoundMace","ResinTorch","KnottedStaff"):
+        h={"OakClub":65,"BoundMace":73,"ResinTorch":48,"KnottedStaff":135}[name]
+        shaft(h,2.15)
+        if name=="KnottedStaff":
+            loft("Ashwood",[(h-22,0,2,2),(h-11,4,3,3),(h-6,5,4,3),(h,-1,4,4),(h+2,-4,2,2)],"Z",9)
+            straps(h-24,2.65)
+        elif name=="OakClub":
+            loft("Ashwood",[(22,0,2,2),(41,1,4,4),(54,2,6,6),(62,1,7,6),(66,0,4,4)],"Z",9)
+            straps(36,4.6)
+        elif name=="BoundMace":
+            loft("Flint",[(h-17,0,4,4),(h-13,0,8,7),(h-5,0,9,8),(h,0,5,5)],"Z",8)
+            straps(h-21,3)
+            for z in (h-13,h-6):collar(z,9,"Hide",1.6)
+        else:
+            for j in range(8):collar(h-16+j*2,3.4+j*.34,"Hide" if j%3 else "Cord",2.3)
+            collar(h-18,3.6,"Brass",2)
+    elif name=="HideSling":
+        # Fold the two cords into a single wrapped grip above the stone pouch.
+        for sign in (-1,1):
+            loft("Cord",[(4,sign*4,.6,.6),(10,sign*5,.45,.45),(29,sign*.55,.6,.6)],"Z",8)
+        loft("Hide",[(0,0,2,2),(2,0,5,3),(6,0,5.6,3),(8,0,4,2)])
+        loft("Flint",[(6,0,3,2),(9,0,3.5,2.8),(11,0,2,1)],"Z",8)
+        collar(27,1.65,"Hide",10)
+        straps(26,1.9)
+    elif name in ("StoneAxe","SimpleAxe"):
         primitive=name=="StoneAxe";h=68 if primitive else 86
         shaft(h,2.4,-3.4)
         z=h-9
@@ -1021,12 +1059,19 @@ def forge_obj(name):
         loft("Cord",[(-65,17,.19,.19),(65,17,.19,.19)],"Z",8)
         for i in range(12):collar(i*1.6-9.6,2.1,"Hide",1.6)
         for i in (-1,1):collar(i*12-1,2.4,"Brass",2,.5)
-    elif name=="WoodenShield":
+    elif name in ("WoodenShield","RoundShield"):
         loft("Forged",[(-2.5,0,30,30),(-2,0,32,32),(2,0,32,32),(2.5,0,30,30)],"Y",48)
         for i in range(-4,5):
             x=i*6.2;l=m.sqrt(29**2-x*x)
             loft("Ashwood",[(-l,x,2.6,3.6),(-l+2,x,3.1,4.1),(l-2,x,3.1,4.1),(l,x,2.6,3.6)],"Z",8)
         loft("Brass",[(-11,0,2,2),(-9,0,6,6),(-5,0,9,9),(-3,0,10,10)],"Y",24)
+        if name=="RoundShield":
+            # Reverse grip, bronze boss and studded rim.
+            for z in (-8,8):loft("Forged",[(3,z,1.6,1.6),(10,z,1.6,1.6)],"Y")
+            loft("Hide",[(-9,0,1.6,1.6),(9,0,1.6,1.6)],"Z",16,10)
+            for j in range(16):
+                angle=m.tau*j/16
+                loft("Brass",[(-5.1,28*m.sin(angle),.5,.5),(-4,28*m.sin(angle),1.2,1.2),(-2,28*m.sin(angle),1.2,1.2)],"Y",8,28*m.cos(angle))
         for z in (-10,10):loft("Forged",[(-25,z,1.4,4.4),(25,z,1.4,4.4)],"X",8)
     return "\n".join(lines)+"\n"
 

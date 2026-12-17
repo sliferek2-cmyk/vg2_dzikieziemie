@@ -3,9 +3,26 @@
 #include <climits>
 #include <iostream>
 
+/** Verify partial servings, invalid targets, double-clicks and stack depletion. */
+static void TestMeals() {
+    using namespace SurvivalInventory;
+    assert(ServingGain(Item::Food,30,100)==25 && ServingGain(Item::Water,100,30)==30);
+    assert(ServingGain(Item::Wood,10,10)==0 && ServingGain(Item::Food,99.6f,10)==0);
+    Model Bag; double Ready=0;
+    assert(Bag.Add(Item::Food,2)==2 && Bag.Add(Item::Water,1)==1);
+    assert(!Bag.TakeServing(-1,100,0,0,0,Ready));
+    assert(!Bag.TakeServing(0,0,10,10,0,Ready));
+    assert(!Bag.TakeServing(1,100,10,100,0,Ready));
+    assert(Bag.TakeServing(0,100,96,10,0,Ready)==4 && Ready==.8);
+    assert(!Bag.TakeServing(0,100,10,10,.1,Ready) && Bag.Count(Item::Food)==1);
+    assert(Bag.TakeServing(1,100,100,89,.8,Ready)==11 && Bag.Count(Item::Water)==0);
+    assert(Bag.TakeServing(0,100,5,5,2,Ready)==25 && Bag.Weight()==0);
+}
+
 /** Tests all inventory-model methods and a conservation flow without Unreal. */
 int main()
 {
+    TestMeals();
     using namespace SurvivalInventory;
     Model M;
     assert(UnitGrams(Item::Food)==250 && UnitGrams(Item::Water)==500 && UnitGrams(Item::Wood)==1000 && UnitGrams(Item::Stone)==1500);

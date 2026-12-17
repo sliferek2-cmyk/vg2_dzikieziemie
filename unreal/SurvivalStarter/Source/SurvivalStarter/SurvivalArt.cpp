@@ -28,13 +28,10 @@ UStaticMesh* SurvivalArt::FindEquipment(SurvivalInventory::Item Type)
     const auto Def=SurvivalEquipmentVisual::Definition(Type);
     if(!Def.Mesh) return nullptr;
     const FString Name=UTF8_TO_TCHAR(Def.Mesh);
-    // Only assign new art where it matches an existing recipe and equipment type.
-    for(const TCHAR* Variant : {TEXT("StoneAxe"),TEXT("StonePickaxe"),TEXT("StoneHammer"),TEXT("WoodenShovel"),
-        TEXT("WoodenHoe"),TEXT("SimpleAxe"),TEXT("HuntingBow"),TEXT("WoodenShield")}) {
-        if(Name!=Variant) continue;
-        const FString Path=FString::Printf(TEXT("/Game/SurvivalArt/EquipmentLibrary/SM_%s_F3.SM_%s_F3"),*Name,*Name);
-        if(auto* ForgedMesh=LoadObject<UStaticMesh>(nullptr,*Path,nullptr,LOAD_NoWarn)) return ForgedMesh;
-    }
+    // Prefer the item-specific mesh and retain the original catalogue as fallback.
+    const FString VariantName=UTF8_TO_TCHAR(SurvivalEquipmentVisual::ForgeName(Type));
+    const FString ForgePath=FString::Printf(TEXT("/Game/SurvivalArt/EquipmentLibrary/SM_%s_F3.SM_%s_F3"),*VariantName,*VariantName);
+    if(auto* ForgedMesh=LoadObject<UStaticMesh>(nullptr,*ForgePath,nullptr,LOAD_NoWarn)) return ForgedMesh;
     // Prefer detailed tools on upgraded projects, preserving the original as fallback.
     for(const TCHAR* Variant : {TEXT("StoneAxe"),TEXT("StonePickaxe"),TEXT("StoneHammer"),TEXT("WoodenShovel"),
         TEXT("WoodenHoe"),TEXT("StoneMace"),TEXT("Torch"),TEXT("WoodenStaff")}) {
@@ -60,16 +57,23 @@ bool SurvivalArt::ApplyEquipment(UStaticMeshComponent& Component,SurvivalInvento
     const int32 Axis=SurvivalEquipmentVisual::LongAxis(E.X,E.Y,E.Z);
     const FVector Long=Axis==0?FVector::ForwardVector:Axis==1?FVector::RightVector:FVector::UpVector;
     // F3 tools have their butt at the origin. Recover the signed shaft and blade axes after import.
-    const bool Tool=bHeld && (Type==SurvivalInventory::Item::StoneAxe || Type==SurvivalInventory::Item::StonePickaxe);
+    const bool Tool=Type!=SurvivalInventory::Item::WoodenShield;
     const bool Forge=Tool && Mesh->GetName().EndsWith(TEXT("_F3"));
     const FVector Shaft=Forge && Bounds.Origin[Axis]<0.?-Long:Long;
     FQuat Alignment=FQuat::FindBetweenNormals(Shaft,FVector::UpVector);
     FVector Dimensions(Scale);
+    if(!Tool) {
+        // The boss extends farther than the grip. Align the thin axis toward the viewer.
+        const int32 Thin=E.X<E.Y && E.X<E.Z?0:E.Y<E.Z?1:2;
+        FVector Normal=FVector::ZeroVector;
+        Normal[Thin]=Bounds.Origin[Thin]<0.?-1.:1.;
+        Alignment=FQuat::FindBetweenNormals(Normal,bHeld?-FVector::ForwardVector:FVector::ForwardVector);
+    }
     if(Forge && Axis!=0) {
         const double Sign=Type==SurvivalInventory::Item::StoneAxe && Bounds.Origin.X<0.?-1.:1.;
         const FVector Edge=Alignment.RotateVector(FVector::ForwardVector*Sign);
         Alignment=FQuat(FVector::UpVector,-FMath::Atan2(Edge.Y,Edge.X))*Alignment;
-        Dimensions.X*=View.Width;
+        if(bHeld) Dimensions.X*=View.Width;
     }
     const FQuat Rotation=Pose.Quaternion()*Alignment;
     Component.SetStaticMesh(Mesh);

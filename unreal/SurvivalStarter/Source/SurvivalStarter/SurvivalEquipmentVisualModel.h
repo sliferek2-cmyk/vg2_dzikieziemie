@@ -16,7 +16,7 @@ namespace SurvivalEquipmentVisual
             const auto Type=Outfit.Get(WeaponSlot);
             return SurvivalInventory::IsWeapon(Type)?Type:Item::None;
         }
-        if(Tool==SurvivalHarvest::Tool::Hammer && Outfit.Get(static_cast<int>(Slot::Utility))==Item::StoneHammer) return Item::StoneHammer;
+        if(Tool==SurvivalHarvest::Tool::Hammer) return Outfit.Get(static_cast<int>(Slot::Utility));
         if(Tool==SurvivalHarvest::Tool::Axe && Outfit.Get(static_cast<int>(Slot::Axe))==Item::StoneAxe) return Item::StoneAxe;
         if(Tool==SurvivalHarvest::Tool::Pickaxe && Outfit.Get(static_cast<int>(Slot::Pickaxe))==Item::StonePickaxe) return Item::StonePickaxe;
         return Item::None;
@@ -43,6 +43,26 @@ namespace SurvivalEquipmentVisual
             default:return {};
         }
     }
+    /** Preserve legacy mesh names for projects without the latest optional import. */
+    inline const char* ForgeName(Item Type) {
+        switch(Type) {
+            case Item::StoneKnife:return "FlintKnife";
+            case Item::WoodenSword:return "PracticeSword";
+            case Item::StoneSpear:return "FlintSpear";
+            case Item::WoodenClub:return "OakClub";
+            case Item::StoneMace:return "BoundMace";
+            case Item::WoodenStaff:return "KnottedStaff";
+            case Item::Torch:return "ResinTorch";
+            case Item::Sling:return "HideSling";
+            case Item::WoodenShield:return "RoundShield";
+            default:return Definition(Type).Mesh;
+        }
+    }
+    /** Keep the off hand free for two-handed items, gathering and construction. */
+    inline bool AllowsShield(Item Type) {
+        return Type==Item::StoneKnife || Type==Item::WoodenSword || Type==Item::WoodenClub ||
+               Type==Item::StoneMace || Type==Item::BattleAxe;
+    }
     /** Camera-space bounds centre, angles in degrees, full length and lateral correction. */
     struct HandPose {double X,Y,Z,Pitch,Yaw,Roll,Length,Width;};
     /** Hold each tool in the right hand with its working end forward and inboard. */
@@ -50,7 +70,12 @@ namespace SurvivalEquipmentVisual
         if(Type==Item::StoneHammer) return {77,34,-23,-10,-32,-11,53,1};
         if(Type==Item::StoneAxe) return {89,40,-26,-16,-31,-10,76,1};
         if(Type==Item::StonePickaxe) return {87,45,-29,-14,-24,-8,90,.69};
-        return {95,29,-25,0,68,-22,Definition(Type).Length*.62,1};
+        if(Type==Item::HuntingBow) return {82,41,-14,-8,0,-6,96,1};
+        if(Type==Item::StoneSpear || Type==Item::WoodenStaff) return {89,40,-18,-46,-15,-9,115,1};
+        if(Type==Item::WoodenHoe || Type==Item::WoodenShovel) return {88,43,-23,-29,-23,-8,94,1};
+        if(Type==Item::Sling) return {74,34,-32,-6,-12,-6,36,1};
+        if(Type==Item::StoneKnife) return {71,33,-17,-24,-23,-8,35,1};
+        return {83,38,-17,-20,-22,-9,Definition(Type).Length*.91,1};
     }
     /** Offset from the fitted mesh centre to the shaft, measured in tool space. */
     struct Handle {double X,Z;bool Visible;};
@@ -59,7 +84,19 @@ namespace SurvivalEquipmentVisual
         if(Type==Item::StoneAxe) return {-12.,-6.,true};
         if(Type==Item::StonePickaxe) return {-1.3,-5.,true};
         if(Type==Item::StoneHammer) return {-.25,-4.,true};
-        return {0.,0.,false};
+        switch(Type) {
+            case Item::StoneKnife:return {0,-10,true};
+            case Item::WoodenSword:return {0,-25,true};
+            case Item::HuntingBow:return {-6,0,true};
+            case Item::Sling:return {0,12,true};
+            case Item::BattleAxe:return {-9,-16,true};
+            case Item::Torch:return {0,-9,true};
+            case Item::StoneSpear:case Item::WoodenStaff:return {0,-17,true};
+            case Item::WoodenHoe:return {-8,-10,true};
+            case Item::WoodenShovel:return {0,-7,true};
+            case Item::StoneMace:case Item::WoodenClub:return {0,-14,true};
+            default:return {0,0,false};
+        }
     }
     /** Returns a uniform scale for the imported mesh, or zero when bounds are unusable. */
     inline double Scale(double Extent,double DesiredLength) {

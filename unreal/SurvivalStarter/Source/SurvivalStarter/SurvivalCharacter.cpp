@@ -43,6 +43,12 @@ ASurvivalCharacter::ASurvivalCharacter()
     FollowCamera->bUsePawnControlRotation = false;
     ToolRoot=CreateDefaultSubobject<USceneComponent>(TEXT("ToolMotion"));
     ToolRoot->SetupAttachment(FollowCamera);
+    OffhandShield=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("OffhandShield"));
+    OffhandShield->SetupAttachment(FollowCamera.Get());
+    OffhandShield->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    OffhandShield->SetGenerateOverlapEvents(false);
+    OffhandShield->SetCastShadow(false);
+    OffhandShield->SetVisibility(false);
     GripHand=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RightGrip"));
     GripSleeve=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Forearm"));
     HeldVisual=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeldEquipmentVisual"));
@@ -274,6 +280,13 @@ void ASurvivalCharacter::UpdateHeldVisual()
     const auto Type=Inventory->GetActiveVisualItem(ActiveWeaponSlot,EquippedTool);
     const bool Visible=IsLocallyControlled() && !bInventoryOpen && !bBuildMode && Vitals->GetVitals().Health>0.f && Type!=ESurvivalItem::None;
     const int32 ID=static_cast<int32>(Type);
+    const bool ShowShield=Visible && SurvivalEquipmentVisual::AllowsShield(static_cast<SurvivalInventory::Item>(Type)) &&
+        Inventory->GetWorn(static_cast<int>(SurvivalEquipment::Slot::Shield))==ESurvivalItem::WoodenShield;
+    if(ShowShield!=bShieldShown) {
+        bShieldShown=ShowShield;
+        OffhandShield->SetVisibility(ShowShield && SurvivalArt::ApplyEquipment(*OffhandShield,
+            SurvivalInventory::Item::WoodenShield,FVector(72,-50,-32),FRotator(-9,24,0),1.,true));
+    }
     if(LastVisualItem==ID && bLastVisualVisible==Visible) return;
     LastVisualItem=ID;bLastVisualVisible=Visible;
     HeldVisual->SetVisibility(false);HeldFallback->SetVisibility(false);
@@ -311,16 +324,9 @@ void ASurvivalCharacter::UpdateHeldVisual()
 /** Exposes the selected and still-equipped item in readable form. */
 FString ASurvivalCharacter::GetToolName() const
 {
-    if(ActiveWeaponSlot>=0 && Inventory) {
-        const auto Weapon=Inventory->GetWorn(ActiveWeaponSlot);
-        if(Weapon!=ESurvivalItem::None) return USurvivalInventoryComponent::ItemName(Weapon);
-    }
-    switch(ActiveHarvestTool()) {
-        case SurvivalHarvest::Tool::Hammer: return TEXT("Stone hammer");
-        case SurvivalHarvest::Tool::Axe: return TEXT("Stone axe");
-        case SurvivalHarvest::Tool::Pickaxe: return TEXT("Stone pickaxe");
-        default: return TEXT("Hands");
-    }
+    const auto Current=Inventory?Inventory->GetActiveVisualItem(ActiveWeaponSlot,EquippedTool):ESurvivalItem::None;
+    if(Current!=ESurvivalItem::None) return USurvivalInventoryComponent::ItemName(Current);
+    return TEXT("Hands");
 }
 /** Returns the targeted resource's current state for the HUD. */
 FString ASurvivalCharacter::GetHarvestPrompt() const
@@ -753,8 +759,8 @@ int32 ASurvivalCharacter::ActiveGearSlot() const
 void ASurvivalCharacter::EquipHammer()
 {
     if(!Inventory || bInventoryOpen) return;
-    if(Inventory->GetWorn(static_cast<int>(SurvivalEquipment::Slot::Utility))!=ESurvivalItem::StoneHammer) {
-        Inventory->SetNotice(TEXT("Equip a stone hammer in Utility first"));
+    if(Inventory->GetWorn(static_cast<int>(SurvivalEquipment::Slot::Utility))==ESurvivalItem::None) {
+        Inventory->SetNotice(TEXT("Equip a tool in Utility first"));
         return;
     }
     ActiveWeaponSlot=-1;
