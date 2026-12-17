@@ -47,7 +47,8 @@ ASurvivalCharacter::ASurvivalCharacter()
         Visual->SetupAttachment(FollowCamera);
         Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Visual->SetGenerateOverlapEvents(false);Visual->SetCastShadow(false);
-        Visual->SetOnlyOwnerSee(true);Visual->SetVisibility(false);
+        // This component is shown only by local selection logic; do not rely on view-owner filtering.
+        Visual->SetOnlyOwnerSee(false);Visual->SetOwnerNoSee(false);Visual->SetHiddenInGame(false);Visual->SetVisibility(false);
     }
     GetCharacterMovement()->MaxWalkSpeed = SurvivalMovement::WalkSpeed;
     GetCharacterMovement()->MaxWalkSpeedCrouched=SurvivalMovement::CrouchSpeed;
@@ -258,10 +259,13 @@ void ASurvivalCharacter::UpdateHeldVisual()
     HeldVisual->SetVisibility(false);HeldFallback->SetVisibility(false);
     if(!Visible) return;
     const auto Item=static_cast<SurvivalInventory::Item>(Type);
-    const FVector Center(105,43,-35);
+    // Near the lower-right of the local camera frustum rather than at the screen edge.
+    const FVector Center(95,29,-25);
     const FRotator Pose(0,0,-22);
     if(SurvivalArt::ApplyEquipment(*HeldVisual,Item,Center,Pose,.62)) {
-        HeldVisual->SetVisibility(true);return;
+        HeldVisual->SetVisibility(true);
+        UE_LOG(LogTemp,Display,TEXT("SurvivalEquipment: selected %s, imported static mesh component enabled"),*USurvivalInventoryComponent::ItemName(Type));
+        return;
     }
     // Readable two-part placeholder if the optional import has failed.
     HeldFallback->SetRelativeLocation(Center);
@@ -275,6 +279,7 @@ void ASurvivalCharacter::UpdateHeldVisual()
     HeldVisual->SetRelativeScale3D(FVector(.12,.22,.11));
     SurvivalArt::Apply(*HeldVisual,TEXT("Stone"));
     HeldVisual->SetVisibility(true);
+    UE_LOG(LogTemp,Warning,TEXT("SurvivalEquipment: selected %s, using primitive fallback; check EquipmentImport.log"),*USurvivalInventoryComponent::ItemName(Type));
 }
 
 /** Exposes the selected and still-equipped item in readable form. */
