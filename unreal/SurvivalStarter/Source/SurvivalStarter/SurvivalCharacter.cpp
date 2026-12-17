@@ -137,6 +137,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     UpdateHeldVisual();
     AnimateTools(DeltaSeconds);
     TrackWrist();
+    ContinueGathering();
     AnimateChips();
     if(bBuildMode && !bInventoryOpen) DrawBuildPreview();
     const bool bActiveSprint=SurvivalMovement::CanSprint(bSprintHeld,bCrouchHeld,bIsCrouched,bInventoryOpen,Vitals && Vitals->CanSprint(),GetVelocity().SizeSquared2D()>25.f);
@@ -324,7 +325,13 @@ FString ASurvivalCharacter::GetToolName() const
 /** Returns the targeted resource's current state for the HUD. */
 FString ASurvivalCharacter::GetHarvestPrompt() const
 {
-    if(auto* Node=Cast<ASurvivalHarvestActor>(FindInteractionTarget())) return Node->Describe();
+    AActor* Focus=FindInteractionTarget();
+    if(auto* Node=Cast<ASurvivalHarvestActor>(Focus)) return Node->Describe();
+    if(auto* Drop=Cast<ASurvivalResourceActor>(Focus)) {
+        const auto Type=Drop->ItemType!=ESurvivalItem::None?Drop->ItemType:
+            (Drop->WaterRestore>0.f && Drop->FoodRestore<=0.f?ESurvivalItem::Water:ESurvivalItem::Food);
+        return FString::Printf(TEXT("[E] Pick up %d x %s"),Drop->Quantity,*USurvivalInventoryComponent::ItemName(Type));
+    }
     if(FindNearbyMentor()) return TEXT("E - Talk to mentor");
     return FString();
 }
@@ -425,7 +432,7 @@ void ASurvivalCharacter::EnableSandbox()
 void ASurvivalCharacter::ToggleInventory()
 {
     bInventoryOpen=!bInventoryOpen;
-    if(bInventoryOpen) {bBuildMode=false;bJournalOpen=false;}
+    if(bInventoryOpen) {HeldNode.Reset();bBuildMode=false;bJournalOpen=false;}
     bSprintHeld=false;
     StopJumping();
     if(bInventoryOpen) {GetCharacterMovement()->StopMovementImmediately(); RefreshPreview();}
@@ -516,7 +523,14 @@ void ASurvivalCharacter::MarkOrMove()
 /** Selects a visible inventory cell by clicking on the Canvas HUD. */
 void ASurvivalCharacter::InventoryClick()
 {
-    if(!bInventoryOpen) {if(bBuildMode) PlaceBuild(); else SwingTool(); return;}
+    if(!bInventoryOpen) {
+        if(bBuildMode) PlaceBuild();
+        else {
+            HeldNode=Cast<ASurvivalHarvestActor>(FindInteractionTarget());
+            SwingTool();
+        }
+        return;
+    }
     auto* PC=Cast<APlayerController>(Controller);
     if(!PC) return;
     auto* HUD=Cast<ASurvivalHUD>(PC->GetHUD());
@@ -525,7 +539,16 @@ void ASurvivalCharacter::InventoryClick()
     if(!Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     if(HUD->ChangeRecipePageAt(X,Y)) return;
     const int32 Recipe=HUD->RecipeAt(X,Y);
-    if(Recipe>=0) {Inventory->Craft(Recipe); return;}
+    if(Recipe>=0) {
+        if(PC->IsInputKeyDown(EKeys::LeftControl) || PC->IsInputKeyDown(EKeys::RightControl)) {
+            HUD->ToggleTracked(Recipe);
+            return;
+        }
+        MarkedSlot=-1;
+        Inventory->Craft(Recipe,(PC->IsInputKeyDown(EKeys::LeftShift)||PC->IsInputKeyDown(EKeys::RightShift))?5:1);
+        return;
+    }
+    if(HUD->MergeAt(X,Y)) {MarkedSlot=-1;Inventory->MergeBackpack();return;}
     const int32 Target=HUD->EquipmentSlotAt(X,Y);
     if(Target>=0) {
         const auto Stack=Inventory->GetSlot(SelectedSlot);
@@ -554,7 +577,9 @@ void ASurvivalCharacter::InventoryUnequipClick()
     const int32 Target=HUD->EquipmentSlotAt(X,Y);
     if(Target>=0 && Inventory->Unequip(Target)) {RefreshPreview();return;}
     const int32 Recipe=HUD->RecipeAt(X,Y);
-    if(Recipe>=0) Inventory->LearnRecipe(Recipe);
+    if(Recipe>=0) {Inventory->LearnRecipe(Recipe);return;}
+    const int32 Cell=HUD->InventorySlotAt(X,Y);
+    if(Cell>=0) {MarkedSlot=-1;SelectSlot(Cell);UseSelected();}
 }
 /** Avoids turning the world camera while selecting items. */
 void ASurvivalCharacter::LookYaw(float Value) { if(!bInventoryOpen) AddControllerYawInput(Value); }
@@ -833,4 +858,19 @@ void ASurvivalCharacter::TrackWrist()
     const FVector Axis=Bounds.Origin.Z<0.?-FVector::UpVector:FVector::UpVector;
     const FQuat Aim=FQuat::FindBetweenNormals(Axis,Delta.GetSafeNormal());
     GripSleeve->SetRelativeTransform(FTransform(Aim,Wrist,FVector(Unit,Unit,Unit*Delta.Size()/40.)));
+}
+
+/** Validate the original target every frame. Releasing stops repeats but lets a committed blow finish. */
+void ASurvivalCharacter::ContinueGathering()
+{
+    auto* Node=Cast<ASurvivalHarvestActor>(HeldNode.Get());
+    if(!Node) return;
+    const auto* PC=Cast<APlayerController>(Controller);
+    if(!PC || !PC->IsInputKeyDown(EKeys::LeftMouseButton) || bInventoryOpen || bBuildMode ||
+       !Vitals || Vitals->GetVitals().Health<=0.f || !Node->CanContinue(ActiveHarvestTool()) ||
+       FindInteractionTarget()!=Node) {
+        HeldNode.Reset();
+        return;
+    }
+    if(StrokeState.Current==SurvivalHarvest::Tool::Hands) SwingTool();
 }

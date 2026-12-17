@@ -126,6 +126,10 @@ private:
     void MarkOrMove();
     /** Selects the slot under the mouse pointer. */
     void InventoryClick();
+    /** A held click is locked to the resource under the initial press. */
+    TWeakObjectPtr<AActor> HeldNode;
+    /** Repeat only after recovery while aim and equipment remain valid. */
+    void ContinueGathering();
     /** Right-click an occupied equipment slot to return its item to the backpack. */
     void InventoryUnequipClick();
     /** Rotates camera horizontally only outside inventory. */

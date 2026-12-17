@@ -134,6 +134,23 @@ namespace SurvivalEquipment
         auto Candidate=Pack; return Craft(Candidate,Index);
     }
 
+    /** Count successful transactions, including space freed by consumed inputs. */
+    inline int CraftBatch(Model& Pack,int Index,int Requested) {
+        int Made=0;
+        while(Made<std::min(5,Requested) && Craft(Pack,Index)) ++Made;
+        return Made;
+    }
+    /** Preview the same bounded batch without spending materials. */
+    inline int BatchCapacity(Model Pack,int Index) {return CraftBatch(Pack,Index,5);}
+    /** Distinguish missing ingredients from a full pack. */
+    inline bool HasCosts(const Model& Pack,int Index) {
+        const auto RecipeData=Definition(Index);
+        if(RecipeData.Count<=0) return false;
+        for(const auto& Part:RecipeData.Cost)
+            if(Part.Count>0 && Pack.Count(Part.Type)<Part.Count) return false;
+        return true;
+    }
+
     /** Owns worn items; each slot supports exactly one compatible item. */
     class Outfit
     {

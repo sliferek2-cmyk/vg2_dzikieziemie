@@ -49,7 +49,13 @@ public:
     /** Checks whether the complete personal crafting recipe can be made. */
     bool CanCraft(int32 Index) const {return Story.AllowsRecipe(Index) && SurvivalEquipment::CanCraft(Model,Index);}
     /** Crafts one item using a transactional recipe. */
-    bool Craft(int32 Index);
+    bool Craft(int32 Index,int32 Requested=1);
+    /** Preview legal output for a shift click. */
+    int32 CraftLimit(int32 Index) const {return Story.AllowsRecipe(Index)?SurvivalEquipment::BatchCapacity(Model,Index):0;}
+    /** Inspect costs independently from available slots. */
+    bool HasIngredients(int32 Index) const {return SurvivalEquipment::HasCosts(Model,Index);}
+    /** Merge duplicates without changing the quick bar assignments. */
+    void MergeBackpack();
     /** Studies one eligible recipe without changing inventory. */
     bool LearnRecipe(int32 Index);
     /** Equips the selected equipment stack, swapping an existing item safely. */
@@ -91,7 +97,9 @@ public:
     static FString ItemName(ESurvivalItem Type);
 
     /** Records last inventory action for the HUD. */
-    void SetNotice(const FString& Text) { Notice=Text; }
+    void SetNotice(const FString& Text);
+    /** Expire world feedback while keeping the last action inside the inventory. */
+    bool NoticeFresh() const;
 
     /** Reads feedback from the last inventory action. */
     const FString& GetNotice() const { return Notice; }
@@ -103,4 +111,5 @@ private:
     SurvivalInventory::Model Model;
     SurvivalEquipment::Outfit Outfit;
     FString Notice;
+    double NoticeUntil=0.;
 };

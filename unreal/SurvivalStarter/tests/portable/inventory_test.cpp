@@ -36,5 +36,13 @@ int main()
     for(int i=0;i<10;++i) {int j=0; while(j<Slots && S.Get(j).Count<2) ++j; assert(j<Slots && S.Split(j));}
     assert(S.Used()==Slots && S.Weight()==5000);
     assert(!S.Split(0) && S.Add(Item::Wood,1)==0);
-    std::cout << "26 assertion groups passed (portable inventory model)\n";
+    const int InitialMass=S.Weight();
+    assert(S.MergeSpareStacks()==8 && S.Used()==4);
+    assert(S.Weight()==InitialMass && S.Count(Item::Food)==20 && S.MergeSpareStacks()==0);
+    Model Quick;
+    assert(Quick.Add(Item::Water,5)==5 && Quick.Add(Item::Bark,6)==6);
+    assert(Quick.Move(1,5) && Quick.Split(5) && Quick.Move(1,7));
+    assert(Quick.MergeSpareStacks()==1 && Quick.Get(0).Type==Item::Water);
+    assert(!Quick.Get(1).Count && Quick.Get(5).Count==6);
+    std::cout << "Inventory and quick-slot conservation passed\n";
 }

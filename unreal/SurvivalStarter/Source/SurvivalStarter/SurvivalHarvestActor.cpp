@@ -179,7 +179,7 @@ FString ASurvivalHarvestActor::Collect(USurvivalInventoryComponent& Inventory)
     if(R==Result::Full) return TEXT("Backpack full - loot remains");
     if(R==Result::Wait) return TEXT("Wait for resource to settle");
     if(R==Result::Empty) return TEXT("Use the appropriate tool first");
-    return bRock?FString::Printf(TEXT("Collected %d %s"),Count,*ResourceName()):FString::Printf(TEXT("Collected %d wood, bark and branch"),Count);
+    return bRock?FString::Printf(TEXT("Collected %d %s"),Count,*ResourceName()):FString::Printf(TEXT("+%d Wood   +%d Bark   +%d Branch"),Count,Count,Count);
 }
 
 /** Reports actionable state rather than a misleading generic pickup prompt. */
@@ -187,9 +187,9 @@ FString ASurvivalHarvestActor::Describe() const
 {
     const FString Name=ResourceName();
     switch(Model.GetPhase()) {
-        case Phase::Standing: return FString::Printf(TEXT("%s | %d hits left"),*Name,Model.GetRemaining());
+        case Phase::Standing: return FString::Printf(TEXT("%s  %d/%d   |   %s   Hold LMB"),*Name,Hits-Model.GetRemaining(),Hits,bRock?TEXT("[6] Pickaxe"):TEXT("[5] Axe"));
         case Phase::Falling: return bRock?TEXT("Rock breaking..."):TEXT("Tree falling...");
-        case Phase::Fallen: return FString::Printf(TEXT("Fallen trunk | %d cuts left | %d bundles"),Model.GetRemaining(),Model.GetLoot());
+        case Phase::Fallen: return FString::Printf(TEXT("Hold LMB  |  %d cuts left  |  [E] %d bundles"),Model.GetRemaining(),Model.GetLoot());
         case Phase::Debris: return FString::Printf(TEXT("Debris | %d %s | E collect"),Model.GetLoot(),bRock?*Name:TEXT("bundles"));
         default: return TEXT("Regrowing");
     }

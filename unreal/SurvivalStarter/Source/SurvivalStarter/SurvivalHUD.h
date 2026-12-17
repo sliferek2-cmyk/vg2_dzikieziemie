@@ -27,6 +27,10 @@ public:
     bool ChangeRecipePageAt(float X,float Y);
     /** True when a click falls inside the 3D preview. */
     bool IsPreviewAt(float X,float Y) const;
+    /** Test the visible stack consolidation control. */
+    bool MergeAt(float X,float Y) const;
+    /** Pin or unpin one recipe for gathering. */
+    void ToggleTracked(int32 Recipe);
 
 private:
     /** Draws the active quest tracker and optional expanded journal. */
@@ -43,7 +47,13 @@ private:
     float GridX=0.f, GridY=0.f, CellW=0.f, CellH=0.f;
     bool bGridVisible=false;
     float EquipX=0,EquipY=0,EquipW=0,EquipH=0;
-    int32 CraftPage=0;
+    int32 CraftPage=0,Tracked=-1;
+    /** Build the live owned/needed line across all stacks. */
+    FString Ingredients(const ASurvivalCharacter& Character,int32 Recipe) const;
+    /** Draw a tracked recipe in the world HUD. */
+    void DrawTracker(const ASurvivalCharacter& Character);
+    /** Draw crafting rows and their explicit action labels. */
+    void DrawRecipes(const ASurvivalCharacter& Character,float Scale);
     float CraftX=0,CraftY=0,CraftW=0,CraftH=0;
     float PreviewX=0,PreviewY=0,PreviewW=0,PreviewH=0;
     /** Draws one labeled vital bar with a clamped fill width. */

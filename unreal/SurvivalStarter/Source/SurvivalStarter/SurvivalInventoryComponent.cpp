@@ -1,5 +1,19 @@
 #include "SurvivalInventoryComponent.h"
 #include "SurvivalVitalsComponent.h"
+#include "Engine/World.h"
+
+/** Restart the feedback window even when the same item was collected twice. */
+void USurvivalInventoryComponent::SetNotice(const FString& Text)
+{
+    Notice=Text;
+    NoticeUntil=GetWorld()?GetWorld()->GetTimeSeconds()+4.:0.;
+}
+
+/** Read the world clock without enabling component ticking. */
+bool USurvivalInventoryComponent::NoticeFresh() const
+{
+    return !Notice.IsEmpty() && GetWorld() && GetWorld()->GetTimeSeconds()<NoticeUntil;
+}
 
 /** Adds only items accepted by the bounded model and reports pickup result. */
 int32 USurvivalInventoryComponent::AddItem(ESurvivalItem Type,int32 Quantity)
@@ -109,18 +123,30 @@ bool USurvivalInventoryComponent::LearnRecipe(int32 Index)
 }
 
 /** Crafts one item while retaining all input resources if output cannot fit. */
-bool USurvivalInventoryComponent::Craft(int32 Index)
+bool USurvivalInventoryComponent::Craft(int32 Index,int32 Requested)
 {
     if(!Story.AllowsRecipe(Index)) {
         if(Story.CanLearnRecipe(Index)) SetNotice(TEXT("Right-click the recipe to learn it first"));
         else SetNotice(FString::Printf(TEXT("Learn %s through quests"),UTF8_TO_TCHAR(SurvivalStory::SkillName(SurvivalStory::RequiredForRecipe(Index)))));
         return false;
     }
-    const bool Done=SurvivalEquipment::Craft(Model,Index);
+    const int32 Made=SurvivalEquipment::CraftBatch(Model,Index,Requested);
     const auto Def=SurvivalEquipment::Definition(Index);
-    SetNotice(Done?FString::Printf(TEXT("Crafted %s"),*ItemName(static_cast<ESurvivalItem>(Def.Output))):TEXT("Missing materials or backpack space"));
-    if(Done) ReportProgress(Story.Crafted(Index));
-    return Done;
+    if(!Made) {
+        SetNotice(HasIngredients(Index)?TEXT("No room for output - free a slot or reduce weight"):TEXT("Missing ingredients - check owned / required"));
+        return false;
+    }
+    const bool Advanced=Story.Crafted(Index);
+    SetNotice(FString::Printf(TEXT("Crafted %d x %s%s"),Made*Def.Count,*ItemName(static_cast<ESurvivalItem>(Def.Output)),
+        Advanced?TEXT("  |  Quest updated [J]"):TEXT("")));
+    return true;
+}
+
+/** Preserve hotbar positions and report the number of slots actually freed. */
+void USurvivalInventoryComponent::MergeBackpack()
+{
+    const int32 Freed=Model.MergeSpareStacks();
+    SetNotice(FString::Printf(TEXT("Stacks combined   |   Slots freed: %d"),Freed));
 }
 
 /** Equips a equipment item with safe replacement of an existing item. */

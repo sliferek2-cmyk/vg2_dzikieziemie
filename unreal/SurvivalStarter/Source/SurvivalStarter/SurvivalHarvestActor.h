@@ -30,6 +30,11 @@ public:
     FString Collect(USurvivalInventoryComponent& Inventory);
     /** Describes type, phase and remaining work for the crosshair. */
     FString Describe() const;
+    /** Holding the mouse must stop on settlement, depletion or tool mismatch. */
+    bool CanContinue(SurvivalHarvest::Tool Tool) const {
+        return Tool==(bRock?SurvivalHarvest::Tool::Pickaxe:SurvivalHarvest::Tool::Axe) &&
+            (Model.GetPhase()==SurvivalHarvest::Phase::Standing || Model.GetPhase()==SurvivalHarvest::Phase::Fallen);
+    }
 protected:
     /** Initializes the resource according to designer settings. */
     virtual void BeginPlay() override;

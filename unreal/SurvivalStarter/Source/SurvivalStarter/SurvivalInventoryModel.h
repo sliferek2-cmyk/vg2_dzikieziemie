@@ -136,6 +136,17 @@ namespace SurvivalInventory
             return true;
         }
 
+        /** Consolidate duplicates outside the four fixed quick slots without reordering unlike stacks. */
+        int MergeSpareStacks() {
+            const int Before=Used();
+            for(int I=4;I<Slots;++I) {
+                if(!Data[I].Count) continue;
+                for(int J=0;J<I && Data[I].Count;++J)
+                    if(Data[J].Type==Data[I].Type) Move(I,J);
+            }
+            return Before-Used();
+        }
+
         /** Splits half a stack into the first empty slot without changing total mass. */
         bool Split(int Index) {
             if(Index<0 || Index>=Slots || Data[Index].Count<2) return false;

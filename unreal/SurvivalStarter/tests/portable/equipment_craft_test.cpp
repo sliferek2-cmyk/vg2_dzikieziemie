@@ -227,6 +227,27 @@ static void TestMovement()
 }
 
 /** Runs crafting, equipment and movement-gating regressions. */
+/** Simulate preview, partial batch, a blocked output and one newly available slot. */
+static void TestBatch(){
+    Model Pack;
+    assert(!HasCosts(Pack,-1) && !HasCosts(Pack,0) && BatchCapacity(Pack,-1)==0);
+    assert(Pack.Add(Item::Bark,17)==17 && Pack.Split(0));
+    assert(HasCosts(Pack,0) && BatchCapacity(Pack,0)==5 && Pack.Count(Item::Bark)==17);
+    assert(CraftBatch(Pack,0,0)==0 && CraftBatch(Pack,0,999)==5);
+    assert(BatchCapacity(Pack,0)==3 && CraftBatch(Pack,0,5)==3);
+    assert(Pack.Count(Item::Rope)==8 && Pack.Count(Item::Bark)==1 && !HasCosts(Pack,0));
+    Model Full;
+    assert(Full.Add(Item::Bark,3)==3 && Full.Add(Item::Food,20)==20);
+    while(Full.Used()<SurvivalInventory::Slots) {
+        int i=1;
+        while(i<SurvivalInventory::Slots && Full.Get(i).Count<2) ++i;
+        assert(Full.Split(i));
+    }
+    assert(HasCosts(Full,0) && BatchCapacity(Full,0)==0 && CraftBatch(Full,0,5)==0);
+    assert(Full.Count(Item::Bark)==3 && Full.Remove(0,1));
+    assert(BatchCapacity(Full,0)==1 && CraftBatch(Full,0,5)==1 && Full.Count(Item::Rope)==1);
+}
+
 int main()
 {
     using SurvivalEquipment::QuickGear;
@@ -235,6 +256,6 @@ int main()
     assert(QuickGear(5)==GearSlot::Axe && QuickGear(6)==GearSlot::Pickaxe);
     assert(QuickGear(7)==GearSlot::Weapon && QuickGear(8)==GearSlot::BackupWeapon);
 
-    TestCraft(); TestOutfit(); TestLoadout(); TestRecipePages(); TestCraftLoadout(); TestUniversalWeapons(); TestMovement();
+    TestBatch(); TestCraft(); TestOutfit(); TestLoadout(); TestRecipePages(); TestCraftLoadout(); TestUniversalWeapons(); TestMovement();
     std::cout<<"Crafting, 12 equipment slots, universal weapon routing, starter gear, recipe pages and crouch gating: PASS\n";
 }
