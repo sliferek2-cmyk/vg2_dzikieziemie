@@ -15,6 +15,12 @@ namespace SurvivalScenery
         X=((X>>((X>>28u)+4u))^X)*277803737u;
         return static_cast<double>((X>>22u)^X)/4294967296.;
     }
+    /** Reserve an open starting circle, a trail and three cabin sites. */
+    inline bool OpenGround(double X,double Y)
+    {
+        return X*X+Y*Y>180.*180. && std::abs(Y)>105. &&
+            !(std::abs(std::abs(X)-1350.)<390. && std::abs(std::abs(Y)-620.)<360.);
+    }
     /** Grass candidate positions in the local test area, independent of framerate. */
     inline Point Grass(int Index)
     {

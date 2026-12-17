@@ -261,7 +261,7 @@ void ASurvivalCharacter::UpdateHeldVisual()
     const auto Item=static_cast<SurvivalInventory::Item>(Type);
     // Near the lower-right of the local camera frustum rather than at the screen edge.
     const FVector Center(95,29,-25);
-    const FRotator Pose(0,0,-22);
+    const FRotator Pose(0,68,-22);
     if(SurvivalArt::ApplyEquipment(*HeldVisual,Item,Center,Pose,.62)) {
         HeldVisual->SetVisibility(true);
         UE_LOG(LogTemp,Display,TEXT("SurvivalEquipment: selected %s, imported static mesh component enabled"),*USurvivalInventoryComponent::ItemName(Type));

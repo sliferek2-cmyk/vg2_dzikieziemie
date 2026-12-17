@@ -60,3 +60,24 @@ bool SurvivalArt::ApplyEquipment(UStaticMeshComponent& Component,SurvivalInvento
     }
     return true;
 }
+
+/** Keep the existing primitive intact when the optional import is missing. */
+bool SurvivalArt::ApplyGlade(UStaticMeshComponent& Mesh,const TCHAR* Name,const TCHAR* Surface)
+{
+    const FString Path=FString::Printf(TEXT("/Game/SurvivalArt/EquipmentLibrary/SM_%s.SM_%s"),Name,Name);
+    UStaticMesh* Asset=LoadObject<UStaticMesh>(nullptr,*Path,nullptr,LOAD_NoWarn);
+    if(!Asset) return false;
+    Mesh.SetStaticMesh(Asset);
+    Mesh.EmptyOverrideMaterials();
+    const auto Slots=Mesh.GetMaterialSlotNames();
+    for(int32 I=0;I<Mesh.GetNumMaterials();++I) {
+        const TCHAR* Selected=Surface;
+        if(Slots.IsValidIndex(I)) {
+            const FString Slot=Slots[I].ToString();
+            for(const TCHAR* Candidate : {TEXT("Timber"),TEXT("Bark"),TEXT("Leaves")})
+                if(Slot.Contains(Candidate)) Selected=Candidate;
+        }
+        Apply(Mesh,Selected,I);
+    }
+    return true;
+}

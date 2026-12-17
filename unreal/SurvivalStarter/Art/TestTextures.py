@@ -165,11 +165,11 @@ class EquipmentLibraryTests(unittest.TestCase):
         with self.assertRaises(ValueError):library.box_obj([(0,0,0,1,1,1)],())
         self.assertTrue(all(len(f)==4 and min(f)>=1 and max(f)<=8 for f in faces))
     def test_export_e2e(self):
-        """All twenty-one models contain actual vertices/faces; repeat export is deterministic."""
+        """All twenty-nine models contain actual vertices/faces; repeat export is deterministic."""
         with tempfile.TemporaryDirectory() as temp:
             paths=library.export(temp)
-            self.assertEqual(len(paths),21)
-            self.assertEqual(len({p.name for p in paths}),21)
+            self.assertEqual(len(paths),29)
+            self.assertEqual(len({p.name for p in paths}),29)
             before={p.name:p.read_bytes() for p in paths}
             for p in paths:
                 lines=p.read_text().splitlines()
@@ -189,6 +189,18 @@ class EquipmentLibraryTests(unittest.TestCase):
             self.assertTrue(all(len(line.split())==4 for line in library.tool_obj(name).splitlines() if line.startswith("f ")))
         self.assertIsNone(library.tool_obj("not_a_tool"))
 
+    def test_glade(self):
+        """Check all scene meshes for deterministic output and valid face indices."""
+        for name in library.LAND:
+            data=library.landscape_obj(name)
+            self.assertEqual(data,library.landscape_obj(name))
+            lines=data.splitlines()
+            n=sum(line.startswith("v ") for line in lines)
+            self.assertGreater(n,30)
+            for line in lines:
+                if line.startswith("f "):
+                    self.assertTrue(all(0<int(v.split("/")[0])<=n for v in line.split()[1:]))
+
     def test_static_mesh_mock(self):
         """Actual asset names, class verification, idempotency and stale marker rejection."""
         with tempfile.TemporaryDirectory() as temp:
@@ -203,12 +215,12 @@ class EquipmentLibraryTests(unittest.TestCase):
             fake.import_asset_tasks=import_tasks
             stamp=Path(temp)/"SurvivalEquipmentImport.json"
             with patch.dict(sys.modules,{"unreal":fake.module}):
-                self.assertEqual(library.import_session(temp),21)
+                self.assertEqual(library.import_session(temp),29)
                 record=json.loads(stamp.read_text())
                 self.assertEqual(record["signature"],library.source_signature())
                 self.assertEqual(tuple(record["names"]),library.expected_names())
                 before=dict(fake.assets)
-                self.assertEqual(library.import_session(temp),21)
+                self.assertEqual(library.import_session(temp),29)
                 self.assertEqual(before,fake.assets)
                 # Replacing a model with a wrong class must fail, not preserve a false success marker.
                 fake.assets[next(iter(fake.assets))]=FakeTexture()

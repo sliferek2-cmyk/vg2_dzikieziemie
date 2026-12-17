@@ -34,6 +34,8 @@ protected:
     /** Initializes the resource according to designer settings. */
     virtual void BeginPlay() override;
 private:
+    /** Imported canopy follows the felling angle. */
+    bool bPine=false;
     /** Applies per-part material tints. */
     void UpdateMaterials();
     /** Resource label used in collection feedback. */

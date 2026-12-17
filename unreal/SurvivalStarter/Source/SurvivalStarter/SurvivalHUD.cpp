@@ -15,9 +15,10 @@
 void ASurvivalHUD::DrawVital(const FString& Label, float Value, float Y, const FLinearColor& Color)
 {
     const float SafeValue = FMath::Clamp(Value, 0.f, 100.f);
-    DrawRect(FLinearColor(0.03f, 0.06f, 0.07f, 0.82f), 24.f, Y, 244.f, 23.f);
-    DrawRect(Color, 26.f, Y + 2.f, 2.4f * SafeValue, 19.f);
-    DrawText(FString::Printf(TEXT("%s  %.0f/100"), *Label, SafeValue), FLinearColor::White, 30.f, Y + 3.f, nullptr, 1.f, false);
+    DrawRect(FLinearColor(0.042f, 0.027f, 0.016f, 0.91f), 24.f, Y, 244.f, 23.f);
+    DrawRect(FLinearColor(.71f,.49f,.2f),24.f,Y,2.f,23.f);
+    DrawRect(Color, 29.f, Y + 18.f, 2.34f * SafeValue, 4.f);
+    DrawText(FString::Printf(TEXT("%s  %.0f/100"), *Label, SafeValue), FLinearColor(.98f,.85f,.61f), 32.f, Y + 1.f, nullptr, 1.f, false);
 }
 
 /** Samples the local player's live component and displays four readable bars. */
@@ -74,14 +75,14 @@ void ASurvivalHUD::DrawStory(const ASurvivalCharacter& Character)
     const auto Step=Story.GetStage();
     const bool Expanded=Character.IsJournalOpen();
     if(Story.GetMode()==SurvivalStory::Mode::Sandbox) {
-        DrawRect(FLinearColor(.025f,.045f,.055f,.90f),X,Y,W,65.f);
+        DrawRect(FLinearColor(.043f,.029f,.019f,.90f),X,Y,W,65.f);
         DrawText(TEXT("SANDBOX | All recipes unlocked"),FLinearColor(.96f,.79f,.43f),X+10.f,Y+10.f,nullptr,Scale);
         DrawText(TEXT("Story paused. Restart Play to resume."),FLinearColor::White,X+10.f,Y+33.f,nullptr,.86f*Scale);
         return;
     }
     const float H=Expanded?FMath::Min(475.f,Canvas->SizeY-95.f):155.f;
     if(H<145.f) return;
-    DrawRect(FLinearColor(.025f,.045f,.055f,.94f),X,Y,W,H);
+    DrawRect(FLinearColor(.043f,.029f,.019f,.94f),X,Y,W,H);
     DrawRect(FLinearColor(.55f,.42f,.20f),X,Y,3.f,H);
     DrawText(TEXT("CHAPTER I | FIRST STEPS"),FLinearColor(.91f,.77f,.43f),X+11.f,Y+8.f,nullptr,Scale);
     DrawText(UTF8_TO_TCHAR(SurvivalStory::Title(Step)),FLinearColor::White,X+11.f,Y+30.f,nullptr,Scale);

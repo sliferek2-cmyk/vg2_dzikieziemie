@@ -45,6 +45,13 @@ void ASurvivalHarvestActor::BeginPlay()
     Super::BeginPlay();
     Model=Node(!bRock?Kind::Tree:Mineral==1?Kind::Iron:Mineral==2?Kind::Copper:Kind::Rock);
     UpdateMaterials();
+    // Keep the main sphere and trunk for reliable harvesting collision.
+    if(!bRock) bPine=SurvivalArt::ApplyGlade(*Crown,TEXT("GladePine"),TEXT("Leaves"));
+    else {
+        SurvivalArt::ApplyGlade(*RockA,TEXT("GladeRock"),TEXT("Stone"));
+        SurvivalArt::ApplyGlade(*RockB,Mineral?TEXT("GladeOre"):TEXT("GladeRock"),
+            Mineral==1?TEXT("IronOre"):Mineral==2?TEXT("CopperOre"):TEXT("Stone"));
+    }
     RefreshVisual();
 }
 
@@ -106,6 +113,14 @@ void ASurvivalHarvestActor::RefreshVisual()
         CrownB->SetRelativeScale3D(FVector(1.,1.15,1.));
         CrownA->SetRelativeRotation(FRotator(0,30,18));
         CrownB->SetRelativeRotation(FRotator(20,-30,0));
+        if(bPine) {
+            Crown->SetRelativeLocation(FVector(0,0,18.*Alpha));
+            Crown->SetRelativeScale3D(FVector(.9));
+            Crown->SetRelativeRotation(FQuat(FVector::YAxisVector,Angle));
+            Crown->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            SetMeshActive(*CrownA,false);
+            SetMeshActive(*CrownB,false);
+        }
     } else {
         const double Scale=P==Phase::Debris?.5:P==Phase::Falling?.75:1.;
         Rock->SetRelativeScale3D(FVector(1.2,1.1,.85)*Scale);

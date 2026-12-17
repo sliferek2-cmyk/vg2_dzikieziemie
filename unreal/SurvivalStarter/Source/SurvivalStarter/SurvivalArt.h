@@ -10,6 +10,8 @@ class UStaticMesh;
 /** Loads project-owned generated materials; missing art never prevents gameplay. */
 namespace SurvivalArt
 {
+    /** Bind a decorative mesh and its named surfaces if available. */
+    bool ApplyGlade(UStaticMeshComponent& Mesh,const TCHAR* Name,const TCHAR* Surface);
     /** Resolve a source material from the isolated generated-content namespace. */
     UMaterialInterface* Find(const TCHAR* Name);
     /** Normalizes imported static equipment to a target size and places it around Center; returns false if missing. */

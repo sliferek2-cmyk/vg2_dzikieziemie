@@ -73,6 +73,15 @@ void ASurvivalSceneryActor::TextureDemoGround()
 void ASurvivalSceneryActor::PlantGrass()
 {
     if(!GetWorld()) return;
+    if(SurvivalArt::ApplyGlade(*Grass,TEXT("GladeTuft"),TEXT("Grass"))) {
+        ScatterGlade(TEXT("GladeTuft"),TEXT("Grass"),2100,0);
+        ScatterGlade(TEXT("GladeFern"),TEXT("Leaves"),190,1);
+        ScatterGlade(TEXT("GladePine"),TEXT("Leaves"),125,2);
+        ScatterGlade(TEXT("GladeRidge"),TEXT("Ground"),16,3);
+        ScatterGlade(TEXT("GladeHut"),TEXT("Timber"),3,4);
+        ScatterGlade(TEXT("GladeRock"),TEXT("Stone"),45,5);
+        return;
+    }
     FCollisionQueryParams Params(SCENE_QUERY_STAT(GrassSurface),false,this);
     for(int32 I=0;I<SurvivalScenery::GrassSamples;++I) {
         const auto P=SurvivalScenery::Grass(I);
@@ -131,5 +140,41 @@ void ASurvivalSceneryActor::Tick(float DeltaSeconds)
         const auto P=SurvivalScenery::Particle(I,VisualTime,Mode);
         Particles->UpdateInstanceTransform(I,FTransform(FRotator(Mode==SurvivalScenery::Effect::Wind?45.:0.,0,0),
             Origin+FVector(P.X,P.Y,P.Z),Scale),true,I==SurvivalScenery::ParticleCount-1,true);
+    }
+}
+
+/** One shared instance component per species. Only hills extend past the template floor. */
+void ASurvivalSceneryActor::ScatterGlade(const TCHAR* Name,const TCHAR* Surface,int32 Count,int32 Band)
+{
+    UInstancedStaticMeshComponent* Group=Band==0?Grass.Get():NewObject<UInstancedStaticMeshComponent>(this);
+    if(Band!=0) {
+        Group->SetupAttachment(Root);
+        Group->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Group->SetCanEverAffectNavigation(false);
+        if(!SurvivalArt::ApplyGlade(*Group,Name,Surface)) return;
+        Group->RegisterComponent();
+    }
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(Glade),false,this);
+    if(auto* PC=GetWorld()->GetFirstPlayerController()) if(APawn* Pawn=PC->GetPawn()) Query.AddIgnoredActor(Pawn);
+    for(int32 I=0;I<Count;++I) {
+        const int32 Seed=Band*3000+I;
+        const double A=Band==3?6.2831853*I/Count:6.2831853*SurvivalScenery::Sample(Seed,41);
+        const double R=Band==3?2900.:Band==2?900.+1200.*SurvivalScenery::Sample(Seed,42):
+            1650.*FMath::Sqrt(SurvivalScenery::Sample(Seed,42));
+        const double X=Band==4?(I==2?-1350.:1350.):R*FMath::Cos(A);
+        const double Y=Band==4?(I==1?-620.:620.):R*FMath::Sin(A);
+        if(Band!=4 && Band!=3 && !SurvivalScenery::OpenGround(X,Y)) continue;
+        FVector Site=GetActorLocation()+FVector(X,Y,0);
+        FHitResult Hit;
+        if(Band!=3) {
+            if(!GetWorld()->LineTraceSingleByChannel(Hit,Site+FVector(0,0,240),Site-FVector(0,0,600),ECC_Visibility,Query)
+                || Hit.ImpactNormal.Z<.85 || Cast<ASurvivalHarvestActor>(Hit.GetActor()) ||
+                Cast<ASurvivalBuildActor>(Hit.GetActor()) || Cast<APawn>(Hit.GetActor())) continue;
+            Site=Hit.ImpactPoint;
+        }
+        const double Size=Band==4?1.:.74+.66*SurvivalScenery::Sample(Seed,43);
+        if(Band==5) Site.Z+=28.*Size;
+        const double Yaw=Band==4?(X<0.?180.:0.):360.*SurvivalScenery::Sample(Seed,44);
+        Group->AddInstance(FTransform(FRotator(0,Yaw,0),Site,FVector(Size)),true);
     }
 }

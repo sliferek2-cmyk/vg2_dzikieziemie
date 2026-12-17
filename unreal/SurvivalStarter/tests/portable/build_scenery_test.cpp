@@ -66,6 +66,8 @@ static void TestVisualModel()
 {
     using namespace SurvivalScenery;
     assert(Wrap(1.25)==.25 && Wrap(-.25)==.75 && Wrap(NAN)==0.);
+    assert(!OpenGround(0,0) && !OpenGround(400,50) && !OpenGround(-1350,620));
+    assert(OpenGround(350,350) && OpenGround(-600,-600));
     assert(Grass(-1).X==0. && Particle(-1,0.,Effect::Rain).Z==0.);
     assert(Particle(0,0.,Effect::Clear).Z==0.);
     for(int I=0;I<GrassSamples;++I) {
