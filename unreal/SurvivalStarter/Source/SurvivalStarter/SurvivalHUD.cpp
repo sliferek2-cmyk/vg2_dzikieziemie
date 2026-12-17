@@ -2,6 +2,8 @@
 #include "SurvivalCharacter.h"
 #include "SurvivalVitalsComponent.h"
 #include "SurvivalInventoryComponent.h"
+#include "SurvivalClimateDirector.h"
+#include "EngineUtils.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "GameFramework/PlayerController.h"
@@ -29,6 +31,17 @@ void ASurvivalHUD::DrawHUD()
     DrawVital(TEXT("FOOD"), Data.Hunger, 53.f, FLinearColor(0.85f, 0.56f, 0.12f));
     DrawVital(TEXT("WATER"), Data.Thirst, 81.f, FLinearColor(0.10f, 0.47f, 0.87f));
     DrawVital(TEXT("STAMINA"), Data.Stamina, 109.f, FLinearColor(0.17f, 0.76f, 0.36f));
+    /** Display the replicated world clock alongside the existing survival bars. */
+    for (TActorIterator<ASurvivalClimateDirector> It(GetWorld()); It; ++It)
+    {
+        const FSurvivalClimateView Climate = It->GetClimate();
+        const int32 Hour = FMath::FloorToInt(Climate.Hour);
+        const int32 Minute = FMath::FloorToInt((Climate.Hour - Hour) * 60.f);
+        DrawText(FString::Printf(TEXT("Year %d | Day %d/40 | %02d:%02d | %s | %s"),
+            Climate.Year, Climate.DayOfYear, Hour, Minute, *Climate.Season.ToString(),
+            *Climate.Weather.ToString()), FLinearColor(0.78f, 0.87f, 0.92f), 24.f, 145.f);
+        break;
+    }
     if(Character->Inventory) {
         DrawQuickBar(*Character);
         if(Character->IsInventoryOpen()) DrawInventory(*Character);
