@@ -1,11 +1,11 @@
-﻿SurvivalStarter — Instalator graficzny 1.1 (Windows 10/11, UE 5.9)
+﻿SurvivalStarter — Instalator graficzny 1.2 (Windows 10/11, UE 5.9)
 ================================================================
 
 1. Rozpakuj CAŁE archiwum ZIP do osobnego folderu. Nie uruchamiaj z podglądu ZIP.
 2. Uruchom START.bat. Otworzy się okno instalatora po polsku.
 3. Wskaż katalog zawierający SurvivalStarter.uproject oraz silnik D:\EPIC\UE_5.9.
-4. Kliknij „Sprawdź aktualizacje”. Przejrzyj listę ADD/REPLACE i commit GitHub.
-5. Kliknij „Aktualizuj i uruchom” i potwierdź komunikat. Aktualizacja użyje
+4. Kliknij „Aktualizuj i uruchom”. Jeśli nie ma planu, instalator sam go pobierze.
+5. Przejrzyj listę ADD/REPLACE i commit GitHub, następnie potwierdź komunikat. Aktualizacja użyje
    dokładnie sprawdzonego commitu i odrzuci zmianę planu na dysku.
 6. Kompilacja może trwać dłużej. Nie zamykaj okna podczas operacji.
 
@@ -24,8 +24,9 @@ START.bat przed uruchomieniem GUI zapisuje log i sprawdza składnię PowerShell.
 Folder: %LOCALAPPDATA%\SurvivalStarterInstaller\Startup
 Awaryjnie: %TEMP%\SurvivalStarterInstaller\Startup
 Logi operacji: %LOCALAPPDATA%\SurvivalStarterInstaller\Reports
+Log GUI: Reports\GUI-*.log (zapis kliknięć i usterek interfejsu).
 Z każdej operacji: stdout.log, stderr.log, Installer.log (jeśli worker
-rozpoczął pracę), Build.log (jeśli rozpoczęła się kompilacja).
+rozpoczął pracę), Preview.json po poprawnym planie, Build.log (jeśli rozpoczęła się kompilacja).
 Wyślij najnowszy startup-*.log lub cały folder raportu. Jeśli edytor
 zamyka się później, dołącz także Saved\Logs\SurvivalStarter.log.
 
