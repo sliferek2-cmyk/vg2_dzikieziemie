@@ -5,7 +5,7 @@
 namespace SurvivalInventory
 {
     /** Stable item identifiers; None is reserved for empty slots. */
-    enum class Item : int { None=0, Food=1, Water=2, Wood=3, Stone=4 };
+    enum class Item : int { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6 };
     constexpr int Slots = 12;
     constexpr int StackLimit = 20;
     constexpr int CapacityGrams = 30000;
@@ -21,6 +21,8 @@ namespace SurvivalInventory
             case Item::Water: return 500;
             case Item::Wood: return 1000;
             case Item::Stone: return 1500;
+            case Item::Bark: return 300;
+            case Item::Branch: return 500;
             default: return 0;
         }
     }
