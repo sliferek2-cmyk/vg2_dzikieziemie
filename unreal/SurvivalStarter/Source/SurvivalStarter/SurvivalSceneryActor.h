@@ -25,6 +25,8 @@ protected:
 private:
     /** Builds three blades per valid scatter candidate. */
     void PlantGrass();
+    /** Textures only recognised template grid floor components during play, never the saved map. */
+    void TextureDemoGround();
     /** Resolves the active calendar weather to a visual mode. */
     SurvivalScenery::Effect WeatherMode();
     /** Updates particle visibility and tint when weather changes. */

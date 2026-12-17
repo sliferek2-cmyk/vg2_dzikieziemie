@@ -347,6 +347,7 @@ void ASurvivalCharacter::DropSelected(bool bWholeStack)
     if(!IsValid(Pickup)) { Inventory->SetNotice(TEXT("Drop failed")); return; }
     Pickup->ItemType=static_cast<ESurvivalItem>(Stack.Type);
     Pickup->Quantity=Quantity;
+    Pickup->RefreshAppearance();
     if(!Inventory->RemoveItem(SelectedSlot,Quantity)) { Pickup->Destroy(); return; }
     Inventory->SetNotice(FString::Printf(TEXT("Dropped %d x %s"),Quantity,*USurvivalInventoryComponent::ItemName(Pickup->ItemType)));
 }

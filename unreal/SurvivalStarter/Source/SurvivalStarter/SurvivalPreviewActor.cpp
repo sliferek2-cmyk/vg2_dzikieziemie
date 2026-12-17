@@ -1,4 +1,5 @@
 #include "SurvivalPreviewActor.h"
+#include "SurvivalArt.h"
 #include "SurvivalCharacter.h"
 #include "SurvivalInventoryComponent.h"
 #include "Components/SceneComponent.h"
@@ -64,7 +65,7 @@ ASurvivalPreviewActor::ASurvivalPreviewActor()
     Clothing.Add(Part(TEXT("WeaponTwoDetailB"),Cube.Object,FVector(-24,17,40),FVector(.06,.22,.07)));
     for(auto& C:Clothing) C->SetVisibility(false);
     auto* Light=CreateDefaultSubobject<UPointLightComponent>(TEXT("PreviewLight"));
-    Light->SetupAttachment(Root); Light->SetRelativeLocation(FVector(160,70,230)); Light->SetIntensity(2500.f); Light->SetAttenuationRadius(600.f);
+    Light->SetupAttachment(Root); Light->SetRelativeLocation(FVector(160,70,230)); Light->SetIntensity(7500.f); Light->SetAttenuationRadius(600.f);
     Capture=CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("PreviewCapture")); Capture->SetupAttachment(Root);
     Capture->SetRelativeLocation(FVector(300,90,110));
     Capture->SetRelativeRotation((FVector(0,0,90)-FVector(300,90,110)).Rotation());
@@ -84,6 +85,13 @@ void ASurvivalPreviewActor::BeginPlay()
     Target->UpdateResourceImmediate(true);
     Capture->TextureTarget=Target;
     Capture->ShowOnlyActorComponents(this,false);
+    for(auto& C:Body) SurvivalArt::Apply(*C,TEXT("Leather"));
+    for(int32 I=0;I<Clothing.Num();++I) {
+        const TCHAR* Surface=(I<=7 || I==8)?TEXT("Cloth"):TEXT("Timber");
+        if(I==4 || I==5 || I==6 || I==7) Surface=TEXT("Leather");
+        if(I==12 || I==14) Surface=TEXT("Stone");
+        SurvivalArt::Apply(*Clothing[I],Surface);
+    }
 }
 
 /** Show clothing geometry only for the corresponding occupied slots on the fallback. */
@@ -113,6 +121,9 @@ void ASurvivalPreviewActor::SetWeaponPreview(const USurvivalInventoryComponent& 
     A->SetRelativeScale3D(FVector(.09,.25,.07));
     B->SetRelativeScale3D(FVector(.06,.14,.12));
     if(!bProxy) return;
+    SurvivalArt::Apply(*Shaft,Type==ESurvivalItem::StoneKnife?TEXT("Stone"):TEXT("Timber"));
+    SurvivalArt::Apply(*A,Type==ESurvivalItem::StoneSpear || Type==ESurvivalItem::BattleAxe?TEXT("Stone"):TEXT("Timber"));
+    SurvivalArt::Apply(*B,TEXT("Timber"));
     switch(Type) {
         case ESurvivalItem::StoneKnife:Shaft->SetRelativeScale3D(FVector(.045,.065,.30));break;
         case ESurvivalItem::WoodenSword:

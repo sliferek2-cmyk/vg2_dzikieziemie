@@ -1,4 +1,5 @@
 #include "SurvivalHarvestActor.h"
+#include "SurvivalArt.h"
 #include "SurvivalInventoryComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -50,15 +51,18 @@ void ASurvivalHarvestActor::BeginPlay()
 /** Assign distinct bark, foliage, stone and exposed ore colors using engine materials. */
 void ASurvivalHarvestActor::UpdateMaterials()
 {
-    const FLinearColor Ore=Mineral==1?FLinearColor(.62f,.19f,.10f):Mineral==2?FLinearColor(.16f,.60f,.38f):FLinearColor(.30f,.34f,.37f);
-    const auto Tint=[](UStaticMeshComponent& Mesh,const FLinearColor& Color) {
+    const TCHAR* Ore=Mineral==1?TEXT("IronOre"):Mineral==2?TEXT("CopperOre"):TEXT("Stone");
+    const auto Tint=[](UStaticMeshComponent& Mesh,const TCHAR* Surface,const FLinearColor& Color) {
+        if(SurvivalArt::Apply(Mesh,Surface)) return;
         if(auto* Mat=Mesh.CreateDynamicMaterialInstance(0)) Mat->SetVectorParameterValue(TEXT("Color"),Color);
     };
-    Tint(*Trunk,FLinearColor(.22f,.095f,.035f));
-    Tint(*Crown,FLinearColor(.08f,.28f,.075f));
-    Tint(*CrownA,FLinearColor(.12f,.40f,.085f));
-    Tint(*CrownB,FLinearColor(.055f,.19f,.055f));
-    Tint(*Rock,FLinearColor(.36f,.38f,.37f)); Tint(*RockA,Ore); Tint(*RockB,Ore);
+    Tint(*Trunk,TEXT("Bark"),FLinearColor(.22f,.095f,.035f));
+    Tint(*Crown,TEXT("Leaves"),FLinearColor(.08f,.28f,.075f));
+    Tint(*CrownA,TEXT("Leaves"),FLinearColor(.12f,.40f,.085f));
+    Tint(*CrownB,TEXT("Leaves"),FLinearColor(.055f,.19f,.055f));
+    Tint(*Rock,TEXT("Stone"),FLinearColor(.36f,.38f,.37f));
+    const FLinearColor Fallback=Mineral==1?FLinearColor(.62f,.19f,.10f):Mineral==2?FLinearColor(.16f,.60f,.38f):FLinearColor(.30f,.34f,.37f);
+    Tint(*RockA,Ore,Fallback); Tint(*RockB,Ore,Fallback);
 }
 
 /** Resource label remains consistent with the harvest model. */

@@ -1,4 +1,7 @@
 #include "SurvivalSceneryActor.h"
+#include "SurvivalArt.h"
+#include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "SurvivalClimateDirector.h"
 #include "SurvivalHarvestActor.h"
 #include "SurvivalBuildActor.h"
@@ -37,10 +40,33 @@ ASurvivalSceneryActor::ASurvivalSceneryActor()
 void ASurvivalSceneryActor::BeginPlay()
 {
     Super::BeginPlay();
-    if(auto* Mat=Grass->CreateDynamicMaterialInstance(0)) Mat->SetVectorParameterValue(TEXT("Color"),FLinearColor(.09f,.37f,.055f));
+    if(!SurvivalArt::Apply(*Grass,TEXT("Grass")))
+        if(auto* Mat=Grass->CreateDynamicMaterialInstance(0)) Mat->SetVectorParameterValue(TEXT("Color"),FLinearColor(.09f,.37f,.055f));
     ParticleMaterial=Particles->CreateDynamicMaterialInstance(0);
+    TextureDemoGround();
     PlantGrass();
     for(int32 I=0;I<SurvivalScenery::ParticleCount;++I) Particles->AddInstance(FTransform::Identity);
+}
+
+/** Changes a template grid floor only during Play; authored terrain/materials are untouched. */
+void ASurvivalSceneryActor::TextureDemoGround()
+{
+    if(!GetWorld()) return;
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(ArtGround),false,this);
+    if(auto* PC=GetWorld()->GetFirstPlayerController()) if(auto* Pawn=PC->GetPawn()) Params.AddIgnoredActor(Pawn);
+    FHitResult Floor;
+    const FVector Origin=GetActorLocation();
+    if(!GetWorld()->LineTraceSingleByChannel(Floor,Origin+FVector(0,0,40),Origin-FVector(0,0,500),ECC_Visibility,Params) ||
+        Floor.ImpactNormal.Z<.9f || Cast<APawn>(Floor.GetActor())) return;
+    auto* Mesh=Cast<UStaticMeshComponent>(Floor.GetComponent());
+    if(!Mesh || Cast<ASurvivalBuildActor>(Floor.GetActor()) || Cast<ASurvivalHarvestActor>(Floor.GetActor())) return;
+    for(int32 I=0;I<Mesh->GetNumMaterials();++I) {
+        auto* Existing=Mesh->GetMaterial(I);
+        if(!Existing) continue;
+        const FString Path=Existing->GetPathName();
+        if((Path.StartsWith(TEXT("/Engine/")) || Path.StartsWith(TEXT("/Game/LevelPrototyping/"))) && Path.Contains(TEXT("Grid")))
+            SurvivalArt::Apply(*Mesh,TEXT("Ground"),I);
+    }
 }
 
 /** Uses terrain surface tests and leaves paths through the starting area. */
@@ -81,6 +107,7 @@ void ASurvivalSceneryActor::SetWeather(SurvivalScenery::Effect Mode)
     using SurvivalScenery::Effect;
     Current=Mode;
     Particles->SetVisibility(Mode!=Effect::Clear);
+    if(Mode!=Effect::Clear && SurvivalArt::Apply(*Particles,Mode==Effect::Rain?TEXT("Rain"):Mode==Effect::Snow?TEXT("Snow"):TEXT("Wind"))) return;
     if(ParticleMaterial) ParticleMaterial->SetVectorParameterValue(TEXT("Color"),Mode==Effect::Rain?FLinearColor(.36f,.65f,.85f):
         Mode==Effect::Snow?FLinearColor::White:FLinearColor(.45f,.34f,.12f));
 }

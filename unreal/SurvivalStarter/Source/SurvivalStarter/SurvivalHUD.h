@@ -5,6 +5,7 @@
 #include "SurvivalHUD.generated.h"
 
 class ASurvivalCharacter;
+class UTexture2D;
 
 /** Draws an immediately usable survival HUD without external UMG assets. */
 UCLASS()
@@ -30,6 +31,9 @@ public:
 private:
     /** Draws the backpack overlay and permanent quick bar. */
     void DrawInventory(const ASurvivalCharacter& Character);
+    /** Loads and caches the original icon for an item (including missing-art results). */
+    UTexture2D* GetItemIcon(int32 ItemID);
+    UPROPERTY() TMap<int32,TObjectPtr<UTexture2D>> ItemIcons;
     /** Draws one slot at a screen position. */
     void DrawSlot(const ASurvivalCharacter& Character,int32 Index,float X,float Y,float W,float H);
     /** Draws the permanent quick bar. */

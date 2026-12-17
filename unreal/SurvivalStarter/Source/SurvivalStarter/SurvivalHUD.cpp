@@ -6,6 +6,8 @@
 #include "EngineUtils.h"
 #include "Engine/Canvas.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "Engine/Texture2D.h"
+#include "UObject/UObjectGlobals.h"
 #include "Engine/Engine.h"
 #include "GameFramework/PlayerController.h"
 
@@ -69,7 +71,18 @@ int32 ASurvivalHUD::InventorySlotAt(float X,float Y) const
     return Row*4+Col;
 }
 
-/** Draws item label, quantity, selection and color without external assets. */
+/** Resolves and caches optional generated inventory icons once per HUD. */
+UTexture2D* ASurvivalHUD::GetItemIcon(int32 ItemID)
+{
+    if(ItemID<=0) return nullptr;
+    if(const auto* Cached=ItemIcons.Find(ItemID)) return Cached->Get();
+    const FString Path=FString::Printf(TEXT("/Game/SurvivalArt/Textures/T_Icon_%d.T_Icon_%d"),ItemID,ItemID);
+    auto* Texture=LoadObject<UTexture2D>(nullptr,*Path,nullptr,LOAD_NoWarn);
+    ItemIcons.Add(ItemID,Texture);
+    return Texture;
+}
+
+/** Draws an item's original icon, label and quantity, with a color fallback if missing. */
 void ASurvivalHUD::DrawSlot(const ASurvivalCharacter& Character,int32 Index,float X,float Y,float W,float H)
 {
     const auto Stack=Character.Inventory->GetSlot(Index);
@@ -90,9 +103,17 @@ void ASurvivalHUD::DrawSlot(const ASurvivalCharacter& Character,int32 Index,floa
         case ESurvivalItem::Branch: Color=FLinearColor(.38f,.58f,.25f); break;
         default: break;
     }
-    DrawRect(Color,X+9.f,Y+H*0.38f,8.f,H*0.35f);
-    DrawText(USurvivalInventoryComponent::ItemName(Type),FLinearColor::White,X+22.f,Y+H*0.30f,nullptr,FMath::Min(.9f,W/115.f));
-    DrawText(FString::Printf(TEXT("x%d"),Stack.Count),FLinearColor(0.83f,0.88f,0.88f),X+22.f,Y+H*0.62f,nullptr,0.85f);
+    const float IconSize=FMath::Min3(28.f,W*.32f,H*.47f);
+    float LabelX=X+22.f;
+    if(auto* Icon=GetItemIcon(static_cast<int32>(Type))) {
+        DrawTexture(Icon,X+6.f,Y+H*.40f,IconSize,IconSize,0,0,1,1,FLinearColor::White);
+        LabelX=X+IconSize+9.f;
+    } else DrawRect(Color,X+9.f,Y+H*0.38f,8.f,H*0.35f);
+    const FString Name=USurvivalInventoryComponent::ItemName(Type);
+    const float LabelWidth=FMath::Max(10.f,X+W-8.f-LabelX);
+    const float NameScale=FMath::Min(.9f,LabelWidth/FMath::Max(1.f,Name.Len()*6.f));
+    DrawText(Name,FLinearColor::White,LabelX,Y+H*0.30f,nullptr,NameScale);
+    DrawText(FString::Printf(TEXT("x%d"),Stack.Count),FLinearColor(0.83f,0.88f,0.88f),LabelX,Y+H*0.62f,nullptr,0.80f);
 }
 
 /** Renders quick slots 1-4 near the bottom of the viewport. */

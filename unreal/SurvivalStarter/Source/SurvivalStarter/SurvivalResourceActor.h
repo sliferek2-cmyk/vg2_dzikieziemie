@@ -21,6 +21,8 @@ public:
     /** Transfers as many items as fit, leaving excess in the world. */
     UFUNCTION(BlueprintCallable, Category="Survival")
     void Collect(USurvivalInventoryComponent* Inventory);
+    /** Updates visual material after spawned item type is assigned. */
+    void RefreshAppearance();
 
     /** Items in this pickup; None infers the type from legacy restore fields. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Inventory")
@@ -38,6 +40,9 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Survival")
     float WaterRestore = 0.f;
 
+protected:
+    /** Textures authored pickups when play begins. */
+    virtual void BeginPlay() override;
 private:
     /** Visible collision-enabled collectible mesh. */
     UPROPERTY(VisibleAnywhere, Category="Survival")
