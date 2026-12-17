@@ -26,18 +26,24 @@ def source_signature():
 
 
 def import_texture(filename):
-    """Import a single texture without overwriting existing project assets."""
+    """Refresh only managed inventory sprites whose source digest changed."""
     name=filename.stem; package=f"{TEXTURES}/{name}"
+    sprite=name in {f"T_Icon_{i}" for i in range(1,35)}
+    tag="SurvivalIconSHA256"
+    digest=hashlib.sha256(filename.read_bytes()).hexdigest() if sprite else ""
     existing=unreal.EditorAssetLibrary.load_asset(package) if unreal.EditorAssetLibrary.does_asset_exist(package) else None
     if existing is not None:
         if not isinstance(existing,unreal.Texture2D):
             raise RuntimeError(f"Existing asset is not a Texture2D: {package}")
-        return existing
+        if not sprite or unreal.EditorAssetLibrary.get_metadata_tag(existing,tag)==digest:
+            return existing
     task=unreal.AssetImportTask()
     for key,value in {"filename":str(filename),"destination_path":TEXTURES,"destination_name":name,
-                      "automated":True,"replace_existing":False,"save":False}.items():
+                      "automated":True,"replace_existing":sprite,"save":False}.items():
         task.set_editor_property(key,value)
     unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+    if sprite and not task.get_editor_property("imported_object_paths"):
+        raise RuntimeError(f"Sprite import failed: {package}")
     texture=unreal.EditorAssetLibrary.load_asset(package)
     if not isinstance(texture,unreal.Texture2D):
         raise RuntimeError(f"Texture import failed: {package}")
@@ -49,6 +55,8 @@ def import_texture(filename):
         texture.set_editor_property("srgb",False)
     else:
         texture.set_editor_property("srgb",True)
+    if sprite:
+        unreal.EditorAssetLibrary.set_metadata_tag(texture,tag,digest)
     if not unreal.EditorAssetLibrary.save_loaded_asset(texture,False):
         raise RuntimeError(f"Texture save failed: {package}")
     return texture

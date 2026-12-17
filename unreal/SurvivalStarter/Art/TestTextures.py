@@ -64,9 +64,13 @@ class TextureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             paths=g.generate_icons(temp)
             self.assertEqual(len(paths),34)
-            pixels=[decode_png(p)[1] for p in paths]
+            pixels=[p.read_bytes() for p in paths]
+            for i,raw in enumerate(pixels,1):
+                self.assertEqual(raw,g.icon_png(i))
+                self.assertEqual(struct.unpack(">IIBB",raw[16:26]),(128,128,8,6))
+                self.assertTrue(raw.endswith(g.png_chunk(b"IEND",b"")))
             self.assertEqual(len(set(pixels)),34)
-            with self.assertRaises(ValueError):g.icon_pixels(35)
+            with self.assertRaises(ValueError):g.icon_png(35)
 
     def test_png_e2e(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -112,6 +116,8 @@ class FakeEditor:
         u.MaterialSamplerType=types.SimpleNamespace(SAMPLERTYPE_COLOR="color",SAMPLERTYPE_NORMAL="normal",SAMPLERTYPE_MASKS="mask")
         u.MaterialProperty=types.SimpleNamespace(MP_BASE_COLOR="base",MP_NORMAL="normal",MP_ROUGHNESS="roughness",MP_METALLIC="metallic")
         u.EditorAssetLibrary=types.SimpleNamespace(does_asset_exist=lambda p:p in self.assets,load_asset=self.assets.get,
+            get_metadata_tag=lambda obj,key:obj.properties.get(key,""),
+            set_metadata_tag=lambda obj,key,value:obj.properties.update({key:value}),
             does_directory_exist=lambda p:p in self.folders,make_directory=self.mkdir,save_loaded_asset=self.save)
         u.AssetToolsHelpers=types.SimpleNamespace(get_asset_tools=lambda:self)
         u.MaterialEditingLibrary=types.SimpleNamespace(create_material_expression=self.expression,
@@ -124,7 +130,12 @@ class FakeEditor:
     def save(self,*args):self.saves+=1;return True
     def import_asset_tasks(self,tasks):
         for t in tasks:
-            p=t.properties;self.assets[p["destination_path"]+"/"+p["destination_name"]]=FakeTexture()
+            p=t.properties
+            key=p["destination_path"]+"/"+p["destination_name"]
+            if key in self.assets and not p["replace_existing"]:
+                raise AssertionError(key)
+            self.assets[key]=FakeTexture()
+            p["imported_object_paths"]=[key]
     def create_asset(self,name,folder,*args):
         mat=FakeMaterial();self.assets[folder+"/"+name]=mat;return mat
     def expression(self,material,*args):
@@ -163,11 +174,14 @@ class ImportTests(unittest.TestCase):
                     old=fake.assets[importer.MATERIALS+"/M_Bark"]
                     nodes=list(old.nodes)
                     old.properties[key]=False
+                    # Simulate a previous install with untagged sprites.
+                    for i in range(1,35):
+                        fake.assets[f"{importer.TEXTURES}/T_Icon_{i}"].properties.clear()
                     before=fake.saves
                     importer.main()
                     self.assertTrue(old.properties[key])
                     self.assertEqual(old.nodes,nodes)
-                    self.assertEqual(fake.saves,before+1)
+                    self.assertEqual(fake.saves,before+35)
                     saved=fake.saves
                     importer.main()
                     self.assertEqual(saved,fake.saves)
