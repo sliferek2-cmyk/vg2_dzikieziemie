@@ -36,6 +36,8 @@ protected:
 private:
     /** Imported canopy follows the felling angle. */
     bool bPine=false;
+    /** Imported basis cached once before felling animation. */
+    FQuat GladeBasis=FQuat::Identity;
     /** Applies per-part material tints. */
     void UpdateMaterials();
     /** Resource label used in collection feedback. */

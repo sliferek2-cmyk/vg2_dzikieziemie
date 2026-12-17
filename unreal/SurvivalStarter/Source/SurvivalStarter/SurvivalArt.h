@@ -10,6 +10,8 @@ class UStaticMesh;
 /** Loads project-owned generated materials; missing art never prevents gameplay. */
 namespace SurvivalArt
 {
+    /** Return the shared OBJ import basis correction for this forest. */
+    FQuat GladeRotation();
     /** Bind a decorative mesh and its named surfaces if available. */
     bool ApplyGlade(UStaticMeshComponent& Mesh,const TCHAR* Name,const TCHAR* Surface);
     /** Resolve a source material from the isolated generated-content namespace. */

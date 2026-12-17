@@ -60,6 +60,21 @@ def checked_connect(from_expression,output,to_expression,input_name):
         raise RuntimeError(f"Material connection failed: {input_name}")
 
 
+INSTANCED={"Grass","Rain","Snow","Wind","Leaves","Bark","Ground","Stone","Timber","IronOre","CopperOre"}
+
+
+def upgrade_instancing(name,mat):
+    """Preserve existing shader graphs and save only a missing instance usage flag."""
+    key="used_with_instanced_static_meshes"
+    if name not in INSTANCED or not isinstance(mat,unreal.Material) or mat.get_editor_property(key):
+        return
+    mat.set_editor_property(key,True)
+    unreal.MaterialEditingLibrary.recompile_material(mat)
+    if not unreal.EditorAssetLibrary.save_loaded_asset(mat,False):
+        raise RuntimeError(f"Cannot save instance usage for {name}")
+    unreal.log(f"SurvivalArt: enabled instancing for {name}")
+
+
 def make_material(name,textures):
     """Create one original PBR material referencing its own color, normal and roughness maps."""
     asset_name=f"M_{name}"; package=f"{MATERIALS}/{asset_name}"
@@ -67,12 +82,13 @@ def make_material(name,textures):
         old=unreal.EditorAssetLibrary.load_asset(package)
         if not isinstance(old,unreal.MaterialInterface):
             raise RuntimeError(f"Unexpected asset type in {package}")
+        upgrade_instancing(name,old)
         unreal.log(f"SurvivalArt: preserving existing {package}")
         return
     mat=unreal.AssetToolsHelpers.get_asset_tools().create_asset(asset_name,MATERIALS,unreal.Material,unreal.MaterialFactoryNew())
     if not mat:
         raise RuntimeError(f"Material creation failed: {package}")
-    if name in ("Grass","Rain","Snow","Wind"):
+    if name in INSTANCED:
         mat.set_editor_property("used_with_instanced_static_meshes",True)
     edit=unreal.MaterialEditingLibrary
     coords=edit.create_material_expression(mat,unreal.MaterialExpressionTextureCoordinate,-740,0)

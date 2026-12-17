@@ -105,6 +105,13 @@ static void TestCabin()
 /** Executes the new construction/harvest/scenery regressions. */
 int main()
 {
+    using SurvivalScenery::PineUp;
+    assert(PineUp({0,214,1},{100,220,110}).Y==1);
+    assert(PineUp({0,-214,1},{100,220,110}).Y==-1);
+    assert(PineUp({0,0,214},{100,110,220}).Z==1);
+    assert(PineUp({0,0,-214},{100,110,220}).Z==-1);
+    assert(PineUp({-210,1,1},{220,110,110}).X==-1);
+    assert(PineUp({0,0,0},{1,1,1}).Z==1);
     TestCabin(); TestRecipes(); TestBuildFlow(); TestMinerals(); TestVisualModel();
     std::cout<<"Build resource transaction, ore and scenery model tests: PASS\n";
 }

@@ -155,6 +155,7 @@ void ASurvivalSceneryActor::ScatterGlade(const TCHAR* Name,const TCHAR* Surface,
         if(!SurvivalArt::ApplyGlade(*Group,Name,Surface)) return;
         Group->RegisterComponent();
     }
+    const FQuat Basis=SurvivalArt::GladeRotation();
     FCollisionQueryParams Query(SCENE_QUERY_STAT(Glade),false,this);
     if(auto* PC=GetWorld()->GetFirstPlayerController()) if(APawn* Pawn=PC->GetPawn()) Query.AddIgnoredActor(Pawn);
     for(int32 I=0;I<Count;++I) {
@@ -167,7 +168,12 @@ void ASurvivalSceneryActor::ScatterGlade(const TCHAR* Name,const TCHAR* Surface,
         if(Band!=4 && Band!=3 && !SurvivalScenery::OpenGround(X,Y)) continue;
         FVector Site=GetActorLocation()+FVector(X,Y,0);
         FHitResult Hit;
-        if(Band!=3) {
+        // The scenery actor starts at capsule height. Anchor the distant ridge to the floor.
+        if(Band==3) {
+            const FVector Origin=GetActorLocation();
+            if(GetWorld()->LineTraceSingleByChannel(Hit,Origin,Origin-FVector(0,0,600),ECC_Visibility,Query))
+                Site.Z=Hit.ImpactPoint.Z;
+        } else {
             if(!GetWorld()->LineTraceSingleByChannel(Hit,Site+FVector(0,0,240),Site-FVector(0,0,600),ECC_Visibility,Query)
                 || Hit.ImpactNormal.Z<.85 || Cast<ASurvivalHarvestActor>(Hit.GetActor()) ||
                 Cast<ASurvivalBuildActor>(Hit.GetActor()) || Cast<APawn>(Hit.GetActor())) continue;
@@ -177,7 +183,7 @@ void ASurvivalSceneryActor::ScatterGlade(const TCHAR* Name,const TCHAR* Surface,
         if(Band==5) Site.Z+=28.*Size;
         const double Yaw=Band==4?(X<0.?180.:0.):360.*SurvivalScenery::Sample(Seed,44);
         if(Band==4) BuildCabin(Site,Yaw);
-        else Group->AddInstance(FTransform(FRotator(0,Yaw,0),Site,FVector(Size)),true);
+        else Group->AddInstance(FTransform(FRotator(0,Yaw,0).Quaternion()*Basis,Site,FVector(Size)),true);
     }
 }
 

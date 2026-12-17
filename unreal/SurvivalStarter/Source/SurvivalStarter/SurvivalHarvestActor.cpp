@@ -45,6 +45,7 @@ void ASurvivalHarvestActor::BeginPlay()
     Super::BeginPlay();
     Model=Node(!bRock?Kind::Tree:Mineral==1?Kind::Iron:Mineral==2?Kind::Copper:Kind::Rock);
     UpdateMaterials();
+    GladeBasis=SurvivalArt::GladeRotation();
     // Keep the main sphere and trunk for reliable harvesting collision.
     if(!bRock) bPine=SurvivalArt::ApplyGlade(*Crown,TEXT("GladePine"),TEXT("Leaves"));
     else {
@@ -116,7 +117,7 @@ void ASurvivalHarvestActor::RefreshVisual()
         if(bPine) {
             Crown->SetRelativeLocation(FVector(0,0,18.*Alpha));
             Crown->SetRelativeScale3D(FVector(.9));
-            Crown->SetRelativeRotation(FQuat(FVector::YAxisVector,Angle));
+            Crown->SetRelativeRotation(FQuat(FVector::YAxisVector,Angle)*GladeBasis);
             Crown->SetCollisionEnabled(ECollisionEnabled::NoCollision);
             SetMeshActive(*CrownA,false);
             SetMeshActive(*CrownB,false);
@@ -128,10 +129,10 @@ void ASurvivalHarvestActor::RefreshVisual()
         Rock->SetRelativeRotation(FRotator(10,25,12));
         RockA->SetRelativeLocation(FVector(42,-22,35)*Scale);
         RockA->SetRelativeScale3D(FVector(.65,.55,.48)*Scale);
-        RockA->SetRelativeRotation(FRotator(25,65,20));
+        RockA->SetRelativeRotation(FRotator(25,65,20).Quaternion()*GladeBasis);
         RockB->SetRelativeLocation(FVector(-40,22,44)*Scale);
         RockB->SetRelativeScale3D(FVector(.48,.65,.42)*Scale);
-        RockB->SetRelativeRotation(FRotator(-25,40,22));
+        RockB->SetRelativeRotation(FRotator(-25,40,22).Quaternion()*GladeBasis);
     }
 }
 

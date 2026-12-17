@@ -86,6 +86,11 @@ class FakeObject:
     def set_editor_property(self,key,value):self.properties[key]=value
 
 
+    def get_editor_property(self,key):
+        """Read a reflected flag with Unreal's disabled default."""
+        return self.properties.get(key,False)
+
+
 class FakeTexture(FakeObject):
     """Texture stub for type checks."""
 
@@ -128,6 +133,18 @@ class FakeEditor:
 
 class ImportTests(unittest.TestCase):
     """Exercise all import operations and idempotence through a mocked editor API."""
+    def test_upgrade(self):
+        """Fail on save errors and skip unrelated materials."""
+        fake=FakeEditor(Path("."))
+        with patch.dict(sys.modules,{"unreal":fake.module}):
+            sys.modules.pop("ImportSurvivalArt",None)
+            importer=importlib.import_module("ImportSurvivalArt")
+            mat=FakeMaterial()
+            importer.upgrade_instancing("Steel",mat)
+            self.assertEqual(fake.saves,0)
+            fake.module.EditorAssetLibrary.save_loaded_asset=lambda *a:False
+            with self.assertRaises(RuntimeError):importer.upgrade_instancing("Leaves",mat)
+
     def test_import_e2e(self):
         with tempfile.TemporaryDirectory() as temp:
             fake=FakeEditor(Path(temp))
@@ -140,6 +157,17 @@ class ImportTests(unittest.TestCase):
                     stamp=Path(temp)/"SurvivalArtImport.json"
                     self.assertEqual(json.loads(stamp.read_text())["textures"],51)
                     self.assertEqual(len(importer.source_signature()),64)
+                    key="used_with_instanced_static_meshes"
+                    for name in ("Leaves","Bark","Stone","Ground","Grass"):
+                        self.assertTrue(fake.assets[importer.MATERIALS+"/M_"+name].properties[key])
+                    old=fake.assets[importer.MATERIALS+"/M_Bark"]
+                    nodes=list(old.nodes)
+                    old.properties[key]=False
+                    before=fake.saves
+                    importer.main()
+                    self.assertTrue(old.properties[key])
+                    self.assertEqual(old.nodes,nodes)
+                    self.assertEqual(fake.saves,before+1)
                     saved=fake.saves
                     importer.main()
                     self.assertEqual(saved,fake.saves)

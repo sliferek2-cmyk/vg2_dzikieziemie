@@ -4,9 +4,18 @@
 
 namespace SurvivalScenery
 {
+    struct Point { double X,Y,Z; };
+    /** Identify the signed height axis of a foot-pivoted pine, ignoring ambiguous bounds. */
+    inline Point PineUp(Point Center, Point Half)
+    {
+        if(Half.X>Half.Y && Half.X>Half.Z && std::abs(Center.X)>.65*Half.X)
+            return {Center.X>0?1.:-1.,0.,0.};
+        if(Half.Y>Half.X && Half.Y>Half.Z && std::abs(Center.Y)>.65*Half.Y)
+            return {0.,Center.Y>0?1.:-1.,0.};
+        return {0.,0.,Center.Z<-.65*Half.Z?-1.:1.};
+    }
     /** Local visual weather modes; no change to authoritative forecast. */
     enum class Effect { Clear, Rain, Snow, Wind };
-    struct Point { double X,Y,Z; };
     constexpr int GrassSamples=72, ParticleCount=96;
     /** Deterministic bounded pseudorandom unit value for geometry placement. */
     inline double Sample(std::uint32_t N,std::uint32_t Salt)

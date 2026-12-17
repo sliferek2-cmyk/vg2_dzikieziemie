@@ -1,4 +1,5 @@
 #include "SurvivalArt.h"
+#include "SurvivalSceneryModel.h"
 #include "Components/MeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -80,4 +81,17 @@ bool SurvivalArt::ApplyGlade(UStaticMeshComponent& Mesh,const TCHAR* Name,const 
         Apply(Mesh,Selected,I);
     }
     return true;
+}
+
+/** All glade models share an exporter. Use the tall pine as a reference even for flat rocks. */
+FQuat SurvivalArt::GladeRotation()
+{
+    const UStaticMesh* Pine=LoadObject<UStaticMesh>(nullptr,
+        TEXT("/Game/SurvivalArt/EquipmentLibrary/SM_GladePine.SM_GladePine"),nullptr,LOAD_NoWarn);
+    if(!Pine) return FQuat::Identity;
+    const auto Bounds=Pine->GetBounds();
+    const auto C=Bounds.Origin;
+    const auto H=Bounds.BoxExtent;
+    const auto Up=SurvivalScenery::PineUp({C.X,C.Y,C.Z},{H.X,H.Y,H.Z});
+    return FQuat::FindBetweenNormals(FVector(Up.X,Up.Y,Up.Z),FVector::UpVector);
 }
