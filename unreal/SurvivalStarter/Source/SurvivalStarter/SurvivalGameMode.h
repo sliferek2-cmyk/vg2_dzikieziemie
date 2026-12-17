@@ -4,13 +4,17 @@
 #include "GameFramework/GameModeBase.h"
 #include "SurvivalGameMode.generated.h"
 
-/** Wires the survival character and its native HUD into the default game mode. */
+/** Sets up player/HUD and automatically starts the world calendar. */
 UCLASS()
 class SURVIVALSTARTER_API ASurvivalGameMode : public AGameModeBase
 {
     GENERATED_BODY()
 
 public:
-    /** Registers the default pawn and its on-screen HUD. */
+    /** Registers the playable pawn and the native survival HUD. */
     ASurvivalGameMode();
+
+protected:
+    /** Spawns one server-owned climate director when a level starts. */
+    virtual void BeginPlay() override;
 };
