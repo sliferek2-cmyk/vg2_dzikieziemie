@@ -1,4 +1,4 @@
-# Unit and synthetic integration checks on Windows; does not contact GitHub or launch Unreal.
+﻿# Unit and synthetic integration checks on Windows; does not contact GitHub or launch Unreal.
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot\..\Installer-Core.ps1"
 $root=Join-Path ([IO.Path]::GetTempPath()) ('SurvivalInstallerTests-'+[Guid]::NewGuid().ToString('N'))
@@ -64,6 +64,16 @@ try {
     $remote=[pscustomobject]@{Commit=('a'*40);Files=$files}
     $changes=@(Get-Changes $remote $project)
     Assert-Test ($changes.Count -eq 2) 'preserves existing engine config'
+    $token=Get-PlanToken $remote.Commit $changes
+    Assert-Test ($token -cmatch '^[0-9a-f]{64}$') 'valid approval token'
+    Assert-Test ($token -ceq (Get-PlanToken $remote.Commit @($changes[1],$changes[0]))) 'token stable under reordering'
+    Assert-Test ($token -cne (Get-PlanToken ('b'*40) $changes)) 'token binds commit'
+    Write-Fixture (Join-Path $project 'Source\test.cpp') 'changed locally'
+    Assert-Test ($token -cne (Get-PlanToken $remote.Commit @(Get-Changes $remote $project))) 'token binds local content'
+    $attempt=New-Object 'System.Collections.Generic.List[object]'
+    Assert-Throws {Apply-Staged @($changes | Where-Object Path -eq 'Source/test.cpp') $stage $project $attempt} 'changed local file rejected'
+    Assert-Test ($attempt.Count -eq 0) 'local edit untouched'
+    Write-Fixture (Join-Path $project 'Source\test.cpp') 'old' 
     Assert-Throws {Copy-FullProject $project (Join-Path $project 'Nested')} 'backup inside root rejected'
     $backup=New-ProjectBackup $project $changes
     Assert-Test ((Get-Content -LiteralPath (Join-Path $backup 'Content\MyWorld.uasset') -Raw) -eq 'local map') 'map included in backup'
