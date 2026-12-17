@@ -45,3 +45,15 @@ W katalogu projektu: `g++ -std=c++17 -Wall -Wextra -Werror tests/portable/camera
 ## Testy przenosne ekwipunku
 
 W katalogu projektu: `g++ -std=c++17 -Wall -Wextra -Werror tests/portable/inventory_test.cpp -o inventory_test && ./inventory_test`. Model nie zapisuje danych na dysk; sesja solo w pamieci. Interfejs Canvas, bez dodatkowych assetow. Dwie nowe Automation i scenariusz E2E w powyzszych instrukcjach; wymagaja lokalnego UE.
+
+## Migracja mechanik z gry HTML: kalendarz i pogoda (etap 1)
+
+- Port z climate.js (main e1f600b): 48 minut rzeczywistych na dzien gry, cztery pory roku po 10 dni, 40 dni na rok i zmiana pogody co 6 godzin gry.
+- Deterministyczna prognoza (sun/rain/snow/wind/cloud/heat) zachowuje algorytm hash i progi oryginalnego JavaScript; nie uzywa czasu systemowego.
+- Serwerowy ASurvivalClimateDirector powstaje automatycznie w SurvivalGameMode. ElapsedSeconds jest replikowane, a GetClimate() udostepnia kalendarz w Blueprintach.
+- HUD pokazuje rok, dzien, godzine, sezon i pogode. Poczatkowy widok to Year 1 | Day 1/40 | 06:00 | summer | sun.
+- TimeScale=1. Aby szybko sprawdzic sezon: dodaj aktora SurvivalClimateDirector na mapie i ustaw ElapsedSeconds=57600 dla zimy; GameMode nie utworzy drugiego.
+- Test przenosny: g++ -std=c++17 -Wall -Wextra -Werror -pedantic tests/portable/climate_test.cpp -o climate_test && ./climate_test
+- Test Unreal Automation: Tools -> Test Automation -> SurvivalStarter.Climate. E2E: uruchom Play, sprawdz HUD, zmien ElapsedSeconds i przetestuj dwie instancje PIE, porownujac czas i pogode.
+- UWAGA: Ten etap przenosi tylko zegar i algorytm prognozy. Jeszcze NIE przenosi opadow/efektow wizualnych, temperatury, sniegu na terenie, rolnictwa, budowania, NPC, zapisu ani kompletnego multiplayer. Nie wprowadzono assetow 3D.
+- Instalator 1.2 moze pobrac nowe pliki C++, ale jego wczesniejszy problem weryfikacji backupu katalogu Intermediate wymaga osobnej poprawki. Nie scalac bez kompilacji i testu PIE na Windows.
