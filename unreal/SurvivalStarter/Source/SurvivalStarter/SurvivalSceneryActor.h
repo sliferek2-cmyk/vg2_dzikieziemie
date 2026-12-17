@@ -1,0 +1,41 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "SurvivalSceneryModel.h"
+#include "SurvivalSceneryActor.generated.h"
+
+class UInstancedStaticMeshComponent;
+class USceneComponent;
+class UMaterialInstanceDynamic;
+class ASurvivalClimateDirector;
+
+/** Bounded instanced test vegetation and local visible precipitation. */
+UCLASS()
+class SURVIVALSTARTER_API ASurvivalSceneryActor : public AActor
+{
+    GENERATED_BODY()
+public:
+    /** Configures instanced geometry with collision disabled. */
+    ASurvivalSceneryActor();
+    /** Animates only the visual weather mode around the local pawn. */
+    virtual void Tick(float DeltaSeconds) override;
+protected:
+    /** Places grass once by tracing valid floors and allocates particle instances. */
+    virtual void BeginPlay() override;
+private:
+    /** Builds three blades per valid scatter candidate. */
+    void PlantGrass();
+    /** Textures only recognised template grid floor components during play, never the saved map. */
+    void TextureDemoGround();
+    /** Resolves the active calendar weather to a visual mode. */
+    SurvivalScenery::Effect WeatherMode();
+    /** Updates particle visibility and tint when weather changes. */
+    void SetWeather(SurvivalScenery::Effect Mode);
+    UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Root;
+    UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> Grass;
+    UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> Particles;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> ParticleMaterial;
+    UPROPERTY() TObjectPtr<ASurvivalClimateDirector> Climate;
+    SurvivalScenery::Effect Current=SurvivalScenery::Effect::Clear;
+    double VisualTime=0.;
+};
