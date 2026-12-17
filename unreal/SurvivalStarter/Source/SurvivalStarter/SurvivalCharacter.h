@@ -7,6 +7,7 @@
 class UCameraComponent;
 class USpringArmComponent;
 class USurvivalVitalsComponent;
+class USurvivalInventoryComponent;
 
 /** Third-person player with movement, stamina-aware sprinting and ray-based item interaction. */
 UCLASS()
@@ -28,7 +29,66 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Survival")
     TObjectPtr<USurvivalVitalsComponent> Vitals;
 
+    /** Player backpack. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Inventory")
+    TObjectPtr<USurvivalInventoryComponent> Inventory;
+
+    /** Whether the inventory overlay is visible. */
+    bool IsInventoryOpen() const { return bInventoryOpen; }
+    /** Index of selected slot. */
+    int32 GetSelectedSlot() const { return SelectedSlot; }
+    /** Index of marked source, or -1. */
+    int32 GetMarkedSlot() const { return MarkedSlot; }
+    /** Select a valid slot from HUD or keyboard. */
+    void SelectSlot(int32 Index);
+
+protected:
+    /** Grants a small starter kit once for this spawned pawn. */
+    virtual void BeginPlay() override;
+
 private:
+    /** Opens and closes the backpack without pausing survival simulation. */
+    void ToggleInventory();
+    /** Selects the previous grid cell. */
+    void SelectLeft();
+    /** Selects the next grid cell. */
+    void SelectRight();
+    /** Selects the previous grid row. */
+    void SelectUp();
+    /** Selects the next grid row. */
+    void SelectDown();
+    /** Selects quick slot 1. */
+    void SelectOne();
+    /** Selects quick slot 2. */
+    void SelectTwo();
+    /** Selects quick slot 3. */
+    void SelectThree();
+    /** Selects quick slot 4. */
+    void SelectFour();
+    /** Uses one item from the selected slot. */
+    void UseSelected();
+    /** Drops one item. */
+    void DropOne();
+    /** Drops the entire selected stack. */
+    void DropStack();
+    /** Spawns the pickup before removing the exact quantity. */
+    void DropSelected(bool bWholeStack);
+    /** Splits the selected stack. */
+    void SplitSelected();
+    /** Marks a source or moves it to the currently selected slot. */
+    void MarkOrMove();
+    /** Selects the slot under the mouse pointer. */
+    void InventoryClick();
+    /** Rotates camera horizontally only outside inventory. */
+    void LookYaw(float Value);
+    /** Rotates camera vertically only outside inventory. */
+    void LookPitch(float Value);
+    /** Jumps only when the inventory is closed. */
+    void TryJump();
+    bool bInventoryOpen=false;
+    int32 SelectedSlot=0;
+    int32 MarkedSlot=-1;
+
     /** Moves on the camera's forward plane. */
     void MoveForward(float Value);
 
