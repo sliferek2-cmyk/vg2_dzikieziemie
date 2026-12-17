@@ -117,7 +117,7 @@ $script:RunDir=if ($ReportDirectory) {[IO.Path]::GetFullPath($ReportDirectory)} 
 New-Item -ItemType Directory -Force -Path $script:RunDir | Out-Null
 $script:LogFile=Join-Path $script:RunDir 'Installer.log'
 try {
-    Log-Message 'SurvivalStarter Installer 1.1'
+    Log-Message 'SurvivalStarter Installer 1.2'
     if ($Mode -eq 'Menu') {
         Write-Host '1 - Update, backup, compile and run'
         Write-Host '2 - Full backup only'
@@ -141,7 +141,12 @@ try {
         }
         Write-Host "Changes: $($changes.Count). Existing DefaultEngine.ini and local maps/saves preserved."
         Write-Output "PLAN_COMMIT=$($remote.Commit)"
-        Write-Output "PLAN_TOKEN=$(Get-PlanToken $remote.Commit $changes)"
+        $token=Get-PlanToken $remote.Commit $changes
+        Write-Output "PLAN_TOKEN=$token"
+        # Write an atomic success receipt after the plan has been fully computed.
+        $receipt=Join-Path $script:RunDir 'Preview.json'
+        @{Commit=$remote.Commit;Token=$token;Changes=$changes.Count} | ConvertTo-Json -Compress | Set-Content -LiteralPath ($receipt+'.tmp') -Encoding UTF8
+        Move-Item -LiteralPath ($receipt+'.tmp') -Destination $receipt
         exit 0
     }
     Assert-EditorClosed
