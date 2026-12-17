@@ -25,7 +25,7 @@ static void FillSlots(Model& Pack)
     }
 }
 
-/** Tests all thirteen recipes, invalid requests, and exact transaction conservation. */
+/** Tests all seventeen recipes, invalid requests, and exact transaction conservation. */
 static void TestCraft()
 {
     for(int I=0;I<Recipes;++I) {
@@ -127,10 +127,10 @@ static void TestLoadout()
 /** Tests visible recipe ranges so the last page cannot expose invalid recipes. */
 static void TestRecipePages()
 {
-    assert(RecipePages==2 && PageRows(0)==8 && PageRows(1)==5);
-    assert(PageRows(-1)==0 && PageRows(2)==0);
+    assert(RecipePages==3 && PageRows(0)==8 && PageRows(1)==8 && PageRows(2)==1);
+    assert(PageRows(-1)==0 && PageRows(3)==0);
     for(int I=0;I<Recipes;++I) assert(RecipeAtRow(I/RecipesPerPage,I%RecipesPerPage)==I);
-    assert(RecipeAtRow(0,8)==-1 && RecipeAtRow(1,5)==-1);
+    assert(RecipeAtRow(0,8)==-1 && RecipeAtRow(2,1)==-1);
     assert(RecipeAtRow(0,-1)==-1 && RecipeAtRow(-1,0)==-1);
 }
 
@@ -154,6 +154,64 @@ static void TestCraftLoadout()
     assert(Gear.Weight()==0 && Pack.Weight()==Mass);
 }
 
+/** Exhaustively exercises category routing, both weapon slots and deterministic click behavior. */
+static void TestUniversalWeapons()
+{
+    std::array<bool,SurvivalEquipment::Slots> Seen{};
+    for(int Row=0;Row<SurvivalEquipment::Slots;++Row) {
+        const int ID=static_cast<int>(SlotAtRow(Row));
+        assert(ID>=0 && ID<SurvivalEquipment::Slots && !Seen[ID]); Seen[ID]=true;
+    }
+    assert(SlotAtRow(6)==Slot::Weapon && SlotAtRow(7)==Slot::BackupWeapon);
+    assert(SlotAtRow(-1)==Slot::Count && SlotAtRow(SurvivalEquipment::Slots)==Slot::Count);
+    const std::array<Item,6> Weapons={Item::StoneKnife,Item::WoodenClub,Item::WoodenSword,Item::StoneSpear,Item::HuntingBow,Item::BattleAxe};
+    for(int ID=0;ID<=25;++ID) {
+        const auto Type=static_cast<Item>(ID);
+        const bool Weapon=std::find(Weapons.begin(),Weapons.end(),Type)!=Weapons.end();
+        assert(IsWeapon(Type)==Weapon);
+        assert(CanEquipInSlot(Type,Slot::Weapon)==Weapon);
+        assert(CanEquipInSlot(Type,Slot::BackupWeapon)==Weapon);
+        if(Weapon) assert(EquipmentSlot(Type)==Slot::Weapon && !CanEquipInSlot(Type,Slot::Axe));
+    }
+    assert(KindOfWeapon(Item::HuntingBow)==WeaponKind::Ranged);
+    assert(KindOfWeapon(Item::WoodenSword)==WeaponKind::Melee);
+    assert(KindOfWeapon(Item::StoneAxe)==WeaponKind::None);
+    assert(!IsWeapon(static_cast<Item>(999)));
+    assert(ActionForClick({Item::HuntingBow,1},Item::WoodenClub,Slot::Weapon)==ClickAction::Equip);
+    assert(ActionForClick({Item::StoneSpear,1},Item::None,Slot::BackupWeapon)==ClickAction::Equip);
+    assert(ActionForClick({Item::WoodenClub,1},Item::WoodenClub,Slot::Weapon)==ClickAction::Unequip);
+    assert(ActionForClick({Item::Wood,1},Item::HuntingBow,Slot::Weapon)==ClickAction::Unequip);
+    assert(ActionForClick({Item::Wood,1},Item::None,Slot::Weapon)==ClickAction::None);
+    assert(ActionForClick({},Item::HuntingBow,Slot::Weapon)==ClickAction::Unequip);
+    assert(ActionForClick({},Item::HuntingBow,Slot::Count)==ClickAction::None);
+    for(auto Type:Weapons) for(auto Target:{Slot::Weapon,Slot::BackupWeapon}) {
+        Model Pack; Outfit Gear;
+        assert(Pack.Add(Type,1)==1);
+        assert(Gear.EquipTo(Pack,Find(Pack,Type),Target));
+        assert(Gear.Get(static_cast<int>(Target))==Type);
+        assert(Gear.Unequip(Pack,static_cast<int>(Target)) && Pack.Count(Type)==1);
+    }
+    // Complete crafting, selection, exchange and inventory conservation with melee and ranged simultaneously.
+    Model Pack; Outfit Gear;
+    for(int ID:{13,14,15,16}) {
+        const auto R=Definition(ID);
+        for(auto C:R.Cost) if(C.Count) assert(Pack.Add(C.Type,C.Count)==C.Count);
+        assert(Craft(Pack,ID));
+    }
+    const int Mass=Pack.Weight();
+    assert(Gear.EquipTo(Pack,Find(Pack,Item::HuntingBow),Slot::Weapon));
+    assert(Gear.EquipTo(Pack,Find(Pack,Item::WoodenSword),Slot::BackupWeapon));
+    assert(Gear.EquipTo(Pack,Find(Pack,Item::StoneSpear),Slot::Weapon));
+    assert(Gear.Get(static_cast<int>(Slot::Weapon))==Item::StoneSpear);
+    assert(Gear.Get(static_cast<int>(Slot::BackupWeapon))==Item::WoodenSword);
+    assert(Pack.Count(Item::HuntingBow)==1 && Pack.Weight()+Gear.Weight()==Mass);
+    assert(Gear.EquipTo(Pack,Find(Pack,Item::HuntingBow),Slot::BackupWeapon));
+    assert(Pack.Count(Item::WoodenSword)==1 && Pack.Weight()+Gear.Weight()==Mass);
+    assert(Gear.Unequip(Pack,static_cast<int>(Slot::Weapon)));
+    assert(Gear.Unequip(Pack,static_cast<int>(Slot::BackupWeapon)));
+    assert(Pack.Weight()==Mass && Gear.Weight()==0);
+}
+
 /** Movement gating checks each independent restriction. */
 static void TestMovement()
 {
@@ -171,6 +229,6 @@ static void TestMovement()
 /** Runs crafting, equipment and movement-gating regressions. */
 int main()
 {
-    TestCraft(); TestOutfit(); TestLoadout(); TestRecipePages(); TestCraftLoadout(); TestMovement();
-    std::cout<<"Crafting, 12 equipment slots, starter gear, recipe pages and crouch gating: PASS\n";
+    TestCraft(); TestOutfit(); TestLoadout(); TestRecipePages(); TestCraftLoadout(); TestUniversalWeapons(); TestMovement();
+    std::cout<<"Crafting, 12 equipment slots, universal weapon routing, starter gear, recipe pages and crouch gating: PASS\n";
 }

@@ -48,7 +48,7 @@ void ASurvivalHUD::DrawHUD()
         if(Character->IsInventoryOpen()) DrawInventory(*Character);
         else {
             DrawText(TEXT("E Collect   I / Tab Backpack   F Use   Ctrl Crouch   Scroll Zoom"), FLinearColor::White, 24.f, Canvas->SizeY - 28.f);
-            DrawText(Character->IsBuildMode()?Character->GetBuildHint():FString::Printf(TEXT("Tool: %s | 5 Axe  6 Pickaxe  7/8 Melee  0 Hands | LMB Strike | B Build"),*Character->GetToolName()), FLinearColor::White,24.f,Canvas->SizeY-78.f);
+            DrawText(Character->IsBuildMode()?Character->GetBuildHint():FString::Printf(TEXT("Tool: %s | 5 Axe  6 Pickaxe  7/8 Weapon  0 Hands | LMB Strike | B Build"),*Character->GetToolName()), FLinearColor::White,24.f,Canvas->SizeY-78.f);
             const FString Prompt=Character->GetHarvestPrompt();
             if(!Prompt.IsEmpty()) DrawText(Prompt,FLinearColor(1.f,.9f,.65f),Canvas->SizeX*.5f-100.f,Canvas->SizeY*.5f+20.f);
             DrawText(Character->Inventory->GetNotice(),FLinearColor(0.9f,0.82f,0.50f),24.f,Canvas->SizeY-52.f);
@@ -108,8 +108,9 @@ void ASurvivalHUD::DrawQuickBar(const ASurvivalCharacter& Character)
 int32 ASurvivalHUD::EquipmentSlotAt(float X,float Y) const
 {
     if(!bGridVisible || EquipH<=0 || X<EquipX || X>=EquipX+EquipW || Y<EquipY) return -1;
-    const int32 Slot=FMath::FloorToInt((Y-EquipY)/EquipH);
-    return Slot>=0 && Slot<SurvivalEquipment::Slots?Slot:-1;
+    const int32 Row=FMath::FloorToInt((Y-EquipY)/EquipH);
+    const auto Slot=SurvivalEquipment::SlotAtRow(Row);
+    return Slot==SurvivalEquipment::Slot::Count?-1:static_cast<int32>(Slot);
 }
 
 /** Resolves a recipe row; no hidden or out-of-range action can be clicked. */
@@ -158,8 +159,8 @@ void ASurvivalHUD::DrawInventory(const ASurvivalCharacter& Character)
     bGridVisible=true;
     for(int32 I=0;I<SurvivalInventory::Slots;++I) DrawSlot(Character,I,GridX+(I%4)*CellW,GridY+(I/4)*CellH,CellW,CellH);
     const float Footer=GridY+3.f*CellH+6.f;
-    DrawText(TEXT("F: use / equip   G/H: drop"),FLinearColor::White,Left,Footer,nullptr,.88f*Scale);
-    DrawText(TEXT("M: move   N: split   I/Tab: close"),FLinearColor(.75f,.83f,.82f),Left,Footer+19.f,nullptr,.88f*Scale);
+    DrawText(TEXT("F: use / equip   G/H: drop   I: close"),FLinearColor::White,Left,Footer,nullptr,.88f*Scale);
+    DrawText(TEXT("M: move   N: split   RMB: unequip"),FLinearColor(.75f,.83f,.82f),Left,Footer+19.f,nullptr,.88f*Scale);
 
     DrawText(TEXT("CHARACTER"),FLinearColor::White,Mid,Y+14.f,nullptr,1.2f*Scale);
     PreviewX=Mid; PreviewY=Y+43.f; PreviewW=MiddleW; PreviewH=FMath::Min(H*.24f,MiddleW*1.25f);
@@ -174,10 +175,14 @@ void ASurvivalHUD::DrawInventory(const ASurvivalCharacter& Character)
     DrawText(FString::Printf(TEXT("EQUIPMENT | %.1f kg"),Inv->GetWornWeight()/1000.f),FLinearColor::White,Mid,WornY,nullptr,.92f*Scale);
     EquipX=Mid; EquipY=WornY+20.f; EquipW=MiddleW;
     EquipH=(Y+H-48.f-EquipY)/SurvivalEquipment::Slots;
+    const auto Selected=Inv->GetSlot(Character.GetSelectedSlot());
     for(int32 I=0;I<SurvivalEquipment::Slots;++I) {
-        const auto Type=Inv->GetWorn(I); const float Row=EquipY+I*EquipH;
-        DrawRect(FLinearColor(.09f,.14f,.15f),EquipX,Row,EquipW,EquipH-2.f);
-        DrawText(USurvivalInventoryComponent::EquipmentSlotName(I)+TEXT(": ")+USurvivalInventoryComponent::ItemName(Type),
+        const auto Slot=SurvivalEquipment::SlotAtRow(I);
+        const int32 SlotID=static_cast<int32>(Slot);
+        const auto Type=Inv->GetWorn(SlotID); const float Row=EquipY+I*EquipH;
+        const bool Compatible=Selected.Count>0 && SurvivalEquipment::CanEquipInSlot(Selected.Type,Slot);
+        DrawRect(Compatible?FLinearColor(.15f,.34f,.23f):FLinearColor(.09f,.14f,.15f),EquipX,Row,EquipW,EquipH-2.f);
+        DrawText(USurvivalInventoryComponent::EquipmentSlotName(SlotID)+TEXT(": ")+USurvivalInventoryComponent::ItemName(Type),
             Type==ESurvivalItem::None?FLinearColor(.60f,.68f,.68f):FLinearColor(.87f,.94f,.84f),EquipX+6.f,Row+1.f,nullptr,.84f*Scale);
     }
 

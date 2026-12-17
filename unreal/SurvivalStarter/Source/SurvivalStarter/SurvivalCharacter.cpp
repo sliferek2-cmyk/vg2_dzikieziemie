@@ -98,6 +98,7 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
     PlayerInputComponent->BindAction(TEXT("RotateBuild"), IE_Pressed, this, &ASurvivalCharacter::RotateBuild);
     PlayerInputComponent->BindAction(TEXT("DemolishBuild"), IE_Pressed, this, &ASurvivalCharacter::DemolishBuild);
     PlayerInputComponent->BindAction(TEXT("InventoryClick"), IE_Pressed, this, &ASurvivalCharacter::InventoryClick);
+    PlayerInputComponent->BindAction(TEXT("InventoryUnequipClick"), IE_Pressed, this, &ASurvivalCharacter::InventoryUnequipClick);
 }
 
 /** Applies sprint movement speed only if the energy system permits it. */
@@ -192,7 +193,7 @@ void ASurvivalCharacter::EquipHands()
 {
     if(!bInventoryOpen) {ActiveWeaponSlot=-1; EquippedTool=SurvivalHarvest::Tool::Hands;}
 }
-/** Selects the actual melee equipment; combat damage is a later system. */
+/** Selects the actual weapon equipment; combat damage is a later system. */
 void ASurvivalCharacter::EquipWeapon()
 {
     SelectWeaponSlot(static_cast<int>(SurvivalEquipment::Slot::Weapon));
@@ -208,7 +209,7 @@ void ASurvivalCharacter::SelectWeaponSlot(int32 Slot)
     if(bInventoryOpen || !Inventory) return;
     if(Inventory->GetWorn(Slot)!=ESurvivalItem::None) {
         ActiveWeaponSlot=Slot; EquippedTool=SurvivalHarvest::Tool::Hands;
-    } else Inventory->SetNotice(TEXT("Equip a melee weapon first"));
+    } else Inventory->SetNotice(TEXT("Equip a weapon first"));
 }
 /** Validates the selected tool against current equipment, including after unequip. */
 SurvivalHarvest::Tool ASurvivalCharacter::ActiveHarvestTool() const
@@ -244,7 +245,7 @@ void ASurvivalCharacter::SwingTool()
 {
     if(bInventoryOpen || !HasAuthority() || !GetWorld() || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     if(ActiveWeaponSlot>=0 && Inventory->GetWorn(ActiveWeaponSlot)!=ESurvivalItem::None) {
-        Inventory->SetNotice(TEXT("Melee equipped - combat not implemented yet")); return;
+        Inventory->SetNotice(TEXT("Weapon equipped - combat not implemented yet")); return;
     }
     auto* Node=Cast<ASurvivalHarvestActor>(FindInteractionTarget());
     if(!Node) return;
@@ -376,17 +377,33 @@ void ASurvivalCharacter::InventoryClick()
     if(HUD->ChangeRecipePageAt(X,Y)) return;
     const int32 Recipe=HUD->RecipeAt(X,Y);
     if(Recipe>=0) {Inventory->Craft(Recipe); return;}
-    const int32 Clothing=HUD->EquipmentSlotAt(X,Y);
-    if(Clothing>=0) {
-        if(Inventory->GetWorn(Clothing)!=ESurvivalItem::None) {if(Inventory->Unequip(Clothing)) RefreshPreview();}
-        else if(SurvivalEquipment::CanEquipInSlot(Inventory->GetSlot(SelectedSlot).Type,static_cast<SurvivalEquipment::Slot>(Clothing))) {
-            if(Inventory->EquipTo(SelectedSlot,Clothing)) RefreshPreview();
+    const int32 Target=HUD->EquipmentSlotAt(X,Y);
+    if(Target>=0) {
+        const auto Stack=Inventory->GetSlot(SelectedSlot);
+        const auto Existing=Inventory->GetWorn(Target);
+        switch(SurvivalEquipment::ActionForClick(Stack,static_cast<SurvivalInventory::Item>(Existing),static_cast<SurvivalEquipment::Slot>(Target))) {
+            case SurvivalEquipment::ClickAction::Equip:
+                if(Inventory->EquipTo(SelectedSlot,Target)) RefreshPreview(); break;
+            case SurvivalEquipment::ClickAction::Unequip:
+                if(Inventory->Unequip(Target)) RefreshPreview(); break;
+            default: Inventory->SetNotice(TEXT("Select compatible item, then click equipment slot")); break;
         }
-        else Inventory->SetNotice(TEXT("Select matching equipment, then F or click this slot"));
         return;
     }
     if(HUD->IsPreviewAt(X,Y)) {RotatePreview();return;}
     SelectSlot(HUD->InventorySlotAt(X,Y));
+}
+/** Right-click always unequips, independently of the currently selected backpack item. */
+void ASurvivalCharacter::InventoryUnequipClick()
+{
+    if(!bInventoryOpen || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
+    auto* PC=Cast<APlayerController>(Controller);
+    if(!PC) return;
+    auto* HUD=Cast<ASurvivalHUD>(PC->GetHUD());
+    float X=0.f,Y=0.f;
+    if(!HUD || !PC->GetMousePosition(X,Y)) return;
+    const int32 Target=HUD->EquipmentSlotAt(X,Y);
+    if(Target>=0 && Inventory->Unequip(Target)) RefreshPreview();
 }
 /** Avoids turning the world camera while selecting items. */
 void ASurvivalCharacter::LookYaw(float Value) { if(!bInventoryOpen) AddControllerYawInput(Value); }

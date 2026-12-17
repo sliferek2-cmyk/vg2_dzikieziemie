@@ -9,7 +9,13 @@ namespace SurvivalEquipment
     /** Fixed equipment slots, distinct from the twelve backpack slots. */
     enum class Slot : int { Head=0, Chest, Legs, Feet, Hands, Cloak, Weapon, Shield, Axe, Pickaxe, Utility, BackupWeapon, Count };
     constexpr int Slots=static_cast<int>(Slot::Count);
-    constexpr int Recipes=13;
+    constexpr int Recipes=17;
+    /** Keep both weapon slots adjacent in the HUD without renumbering persisted item slots. */
+    inline Slot SlotAtRow(int Row) {
+        constexpr std::array<Slot,Slots> Order={Slot::Head,Slot::Chest,Slot::Legs,Slot::Feet,Slot::Hands,Slot::Cloak,
+            Slot::Weapon,Slot::BackupWeapon,Slot::Shield,Slot::Axe,Slot::Pickaxe,Slot::Utility};
+        return Row>=0 && Row<Slots?Order[Row]:Slot::Count;
+    }
     /** An ingredient with exact item and quantity. */
     struct Ingredient { Item Type=Item::None; int Count=0; };
     /** One portable personal-crafting recipe. */
@@ -18,6 +24,7 @@ namespace SurvivalEquipment
     /** Item to equipment slot; non-equippable items return Count (invalid). */
     inline Slot EquipmentSlot(Item Type)
     {
+        if(SurvivalInventory::IsWeapon(Type)) return Slot::Weapon;
         switch(Type) {
             case Item::Cap:return Slot::Head;
             case Item::Tunic:return Slot::Chest;
@@ -25,8 +32,6 @@ namespace SurvivalEquipment
             case Item::Boots:return Slot::Feet;
             case Item::Gloves:return Slot::Hands;
             case Item::Cloak:return Slot::Cloak;
-            case Item::StoneKnife:
-            case Item::WoodenClub:return Slot::Weapon;
             case Item::WoodenShield:return Slot::Shield;
             case Item::StoneAxe:return Slot::Axe;
             case Item::StonePickaxe:return Slot::Pickaxe;
@@ -35,11 +40,22 @@ namespace SurvivalEquipment
         }
     }
 
-    /** Allows either melee slot to hold the same weapon class; all other slots are strict. */
+    /** Allows every weapon family in either universal weapon slot; all other slots are strict. */
     inline bool CanEquipInSlot(Item Type,Slot Target)
     {
+        if(Target==Slot::Weapon || Target==Slot::BackupWeapon) return SurvivalInventory::IsWeapon(Type);
         const auto Default=EquipmentSlot(Type);
-        return Default!=Slot::Count && (Default==Target || (Default==Slot::Weapon && Target==Slot::BackupWeapon));
+        return Default!=Slot::Count && Default==Target;
+    }
+
+    /** Predictable left-click behavior; right-click always requests unequip independently. */
+    enum class ClickAction { None, Equip, Unequip };
+    /** Computes the action for a selected backpack stack and the clicked equipment slot. */
+    inline ClickAction ActionForClick(SurvivalInventory::Stack Selected,Item Existing,Slot Target)
+    {
+        if(Target<Slot::Head || Target>=Slot::Count) return ClickAction::None;
+        if(Selected.Count>0 && Selected.Type!=Existing && CanEquipInSlot(Selected.Type,Target)) return ClickAction::Equip;
+        return Existing!=Item::None ? ClickAction::Unequip : ClickAction::None;
     }
 
     /** Early-game recipes use currently harvestable materials, not yet textile stations. */
@@ -59,6 +75,10 @@ namespace SurvivalEquipment
             case 10:return {Item::WoodenShield,1,{{{Item::Wood,3},{Item::Rope,2},{}}}};
             case 11:return {Item::StoneAxe,1,{{{Item::Stone,2},{Item::Branch,1},{Item::Rope,1}}}};
             case 12:return {Item::StonePickaxe,1,{{{Item::Stone,3},{Item::Branch,1},{Item::Rope,1}}}};
+            case 13:return {Item::WoodenSword,1,{{{Item::Wood,2},{Item::Rope,1},{}}}};
+            case 14:return {Item::StoneSpear,1,{{{Item::Branch,2},{Item::Stone,1},{Item::Rope,1}}}};
+            case 15:return {Item::HuntingBow,1,{{{Item::Branch,2},{Item::Rope,2},{}}}};
+            case 16:return {Item::BattleAxe,1,{{{Item::Stone,3},{Item::Wood,1},{Item::Rope,1}}}};
             default:return {};
         }
     }

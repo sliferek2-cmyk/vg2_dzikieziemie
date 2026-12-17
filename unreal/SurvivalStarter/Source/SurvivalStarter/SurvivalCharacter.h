@@ -108,6 +108,8 @@ private:
     void MarkOrMove();
     /** Selects the slot under the mouse pointer. */
     void InventoryClick();
+    /** Right-click an occupied equipment slot to return its item to the backpack. */
+    void InventoryUnequipClick();
     /** Rotates camera horizontally only outside inventory. */
     void LookYaw(float Value);
     /** Rotates camera vertically only outside inventory. */
@@ -165,15 +167,15 @@ private:
     void EquipAxe();
     void EquipPickaxe();
     void EquipHands();
-    /** Selects a melee item if the weapon slot is occupied. */
+    /** Selects a weapon if the weapon slot is occupied. */
     void EquipWeapon();
-    /** Selects the second melee slot. */
+    /** Selects the second weapon slot. */
     void EquipBackupWeapon();
-    /** Resolves either active melee slot and validates its current contents. */
+    /** Resolves either active weapon slot and validates its current contents. */
     void SelectWeaponSlot(int32 Slot);
     /** Resolves held harvesting tool against the actual equipped inventory. */
     SurvivalHarvest::Tool ActiveHarvestTool() const;
-    /** Whether the equipped melee slot is selected. */
+    /** Whether the equipped weapon slot is selected. */
     int32 ActiveWeaponSlot=-1;
     /** Swings the selected tool against a reachable node with a cooldown. */
     void SwingTool();

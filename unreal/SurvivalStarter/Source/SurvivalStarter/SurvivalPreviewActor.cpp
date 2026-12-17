@@ -58,6 +58,10 @@ ASurvivalPreviewActor::ASurvivalPreviewActor()
     Clothing.Add(Part(TEXT("PickHead"),Cube.Object,FVector(-20,26,113),FVector(.12,.30,.055)));
     Clothing.Add(Part(TEXT("Torch"),Cube.Object,FVector(-19,0,56),FVector(.08,.08,.42)));
     Clothing.Add(Part(TEXT("BackupWeapon"),Cube.Object,FVector(-24,17,60),FVector(.08,.08,.56)));
+    Clothing.Add(Part(TEXT("WeaponOneDetailA"),Cube.Object,FVector(8,43,90),FVector(.06,.22,.07)));
+    Clothing.Add(Part(TEXT("WeaponOneDetailB"),Cube.Object,FVector(8,43,40),FVector(.06,.22,.07)));
+    Clothing.Add(Part(TEXT("WeaponTwoDetailA"),Cube.Object,FVector(-24,17,90),FVector(.06,.22,.07)));
+    Clothing.Add(Part(TEXT("WeaponTwoDetailB"),Cube.Object,FVector(-24,17,40),FVector(.06,.22,.07)));
     for(auto& C:Clothing) C->SetVisibility(false);
     auto* Light=CreateDefaultSubobject<UPointLightComponent>(TEXT("PreviewLight"));
     Light->SetupAttachment(Root); Light->SetRelativeLocation(FVector(160,70,230)); Light->SetIntensity(2500.f); Light->SetAttenuationRadius(600.f);
@@ -85,14 +89,49 @@ void ASurvivalPreviewActor::BeginPlay()
 /** Show clothing geometry only for the corresponding occupied slots on the fallback. */
 void ASurvivalPreviewActor::SetClothes(const USurvivalInventoryComponent& Inventory,bool bProxy)
 {
-    const int32 SlotForPart[]={0,1,2,2,3,3,4,4,5,6,7,8,8,9,9,10,11};
+    const int32 SlotForPart[]={0,1,2,2,3,3,4,4,5,6,7,8,8,9,9,10,11,6,6,11,11};
     for(int32 I=0;I<Clothing.Num();++I)
         Clothing[I]->SetVisibility(bProxy && Inventory.GetWorn(SlotForPart[I])!=ESurvivalItem::None);
-    // The knife shares the melee slot, but uses smaller geometry than the club.
-    Clothing[9]->SetRelativeScale3D(Inventory.GetWorn(6)==ESurvivalItem::StoneKnife ?
-        FVector(.045,.065,.30) : FVector(.10,.10,.65));
-    Clothing[16]->SetRelativeScale3D(Inventory.GetWorn(11)==ESurvivalItem::StoneKnife ?
-        FVector(.045,.065,.30) : FVector(.08,.08,.56));
+    SetWeaponPreview(Inventory,6,9,17,18,bProxy);
+    SetWeaponPreview(Inventory,11,16,19,20,bProxy);
+}
+
+/** Draws distinct schematic silhouettes for the supported weapon types. */
+void ASurvivalPreviewActor::SetWeaponPreview(const USurvivalInventoryComponent& Inventory,int32 Slot,int32 Main,int32 DetailA,int32 DetailB,bool bProxy)
+{
+    const auto Type=Inventory.GetWorn(Slot);
+    auto* Shaft=Clothing[Main].Get();
+    auto* A=Clothing[DetailA].Get();
+    auto* B=Clothing[DetailB].Get();
+    FVector Center=Shaft->GetRelativeLocation(); Center.Z=70.f;
+    Shaft->SetRelativeLocation(Center);
+    Shaft->SetRelativeRotation(FRotator::ZeroRotator);
+    Shaft->SetRelativeScale3D(FVector(.10,.10,.65));
+    A->SetVisibility(false); B->SetVisibility(false);
+    A->SetRelativeRotation(FRotator::ZeroRotator); B->SetRelativeRotation(FRotator::ZeroRotator);
+    A->SetRelativeLocation(Center+FVector(0,0,30));
+    A->SetRelativeScale3D(FVector(.09,.25,.07));
+    B->SetRelativeScale3D(FVector(.06,.14,.12));
+    if(!bProxy) return;
+    switch(Type) {
+        case ESurvivalItem::StoneKnife:Shaft->SetRelativeScale3D(FVector(.045,.065,.30));break;
+        case ESurvivalItem::WoodenSword:
+            Shaft->SetRelativeScale3D(FVector(.045,.10,.76));
+            A->SetRelativeLocation(Center-FVector(0,0,24)); A->SetVisibility(true);break;
+        case ESurvivalItem::StoneSpear:
+            Shaft->SetRelativeScale3D(FVector(.055,.055,1.10));
+            A->SetRelativeLocation(Center+FVector(0,0,55)); A->SetRelativeScale3D(FVector(.065,.14,.18)); A->SetVisibility(true);break;
+        case ESurvivalItem::BattleAxe:
+            Shaft->SetRelativeScale3D(FVector(.06,.06,.75));
+            A->SetRelativeScale3D(FVector(.10,.28,.18)); A->SetVisibility(true);break;
+        case ESurvivalItem::HuntingBow:
+            Shaft->SetRelativeScale3D(FVector(.055,.055,.64));
+            A->SetRelativeLocation(Center+FVector(0,-11,31)); A->SetRelativeRotation(FRotator(0,0,45));
+            B->SetRelativeLocation(Center+FVector(0,-11,-31)); B->SetRelativeRotation(FRotator(0,0,-45));
+            A->SetRelativeScale3D(FVector(.055,.055,.32)); B->SetRelativeScale3D(FVector(.055,.055,.32));
+            A->SetVisibility(true); B->SetVisibility(true);break;
+        default: break;
+    }
 }
 
 /** Uses the actual pawn skeletal mesh if available, otherwise shows the 3D mannequin. */

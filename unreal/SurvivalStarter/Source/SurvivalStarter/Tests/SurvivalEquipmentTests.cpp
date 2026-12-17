@@ -45,8 +45,21 @@ bool FSurvivalEquipmentTransaction::RunTest(const FString& Parameters)
     TestTrue(TEXT("Equip second weapon"),Pack->EquipTo(Club,static_cast<int32>(SurvivalEquipment::Slot::BackupWeapon)));
     TestTrue(TEXT("Primary remains knife"),Pack->GetWorn(static_cast<int32>(SurvivalEquipment::Slot::Weapon))==ESurvivalItem::StoneKnife);
     TestTrue(TEXT("Secondary is club"),Pack->GetWorn(static_cast<int32>(SurvivalEquipment::Slot::BackupWeapon))==ESurvivalItem::WoodenClub);
-    TestEqual(TEXT("Last page rows"),SurvivalEquipment::PageRows(1),5);
-    TestEqual(TEXT("Hidden recipe not clickable"),SurvivalEquipment::RecipeAtRow(1,5),-1);
+    auto* Universal=NewObject<USurvivalInventoryComponent>();
+    for(auto Type:{ESurvivalItem::StoneKnife,ESurvivalItem::WoodenClub,ESurvivalItem::WoodenSword,ESurvivalItem::StoneSpear,ESurvivalItem::HuntingBow,ESurvivalItem::BattleAxe}) {
+        TestEqual(TEXT("Add weapon"),Universal->AddItem(Type,1),1);
+        for(auto Target:{SurvivalEquipment::Slot::Weapon,SurvivalEquipment::Slot::BackupWeapon}) {
+            int32 Index=-1;
+            for(int32 I=0;I<SurvivalInventory::Slots;++I)
+                if(Universal->GetSlot(I).Type==static_cast<SurvivalInventory::Item>(Type)) {Index=I;break;}
+            TestTrue(TEXT("Either weapon slot accepts type"),Universal->EquipTo(Index,static_cast<int32>(Target)));
+            TestTrue(TEXT("Correct occupied weapon slot"),Universal->GetWorn(static_cast<int32>(Target))==Type);
+            TestTrue(TEXT("Return weapon"),Universal->Unequip(static_cast<int32>(Target)));
+        }
+    }
+    TestFalse(TEXT("Tool is not combat weapon"),SurvivalEquipment::CanEquipInSlot(SurvivalInventory::Item::StoneAxe,SurvivalEquipment::Slot::Weapon));
+    TestEqual(TEXT("Last page rows"),SurvivalEquipment::PageRows(2),1);
+    TestEqual(TEXT("Hidden recipe not clickable"),SurvivalEquipment::RecipeAtRow(2,1),-1);
     TestFalse(TEXT("Crouch prevents sprint"),SurvivalMovement::CanSprint(true,true,false,false,true,true));
     return true;
 }

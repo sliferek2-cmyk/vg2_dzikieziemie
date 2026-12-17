@@ -62,6 +62,10 @@ FString USurvivalInventoryComponent::ItemName(ESurvivalItem Type)
         case ESurvivalItem::WoodenShield: return TEXT("Wooden shield");
         case ESurvivalItem::StoneAxe: return TEXT("Stone axe");
         case ESurvivalItem::StonePickaxe: return TEXT("Stone pickaxe");
+        case ESurvivalItem::WoodenSword: return TEXT("Wooden sword");
+        case ESurvivalItem::StoneSpear: return TEXT("Stone spear");
+        case ESurvivalItem::HuntingBow: return TEXT("Hunting bow");
+        case ESurvivalItem::BattleAxe: return TEXT("Battle axe");
         default: return TEXT("Empty");
     }
 }
@@ -126,8 +130,8 @@ FString USurvivalInventoryComponent::EquipmentSlotName(int32 Slot)
         case SurvivalEquipment::Slot::Feet:return TEXT("Feet");
         case SurvivalEquipment::Slot::Hands:return TEXT("Hands");
         case SurvivalEquipment::Slot::Cloak:return TEXT("Cloak");
-        case SurvivalEquipment::Slot::Weapon:return TEXT("Melee 1");
-        case SurvivalEquipment::Slot::BackupWeapon:return TEXT("Melee 2");
+        case SurvivalEquipment::Slot::Weapon:return TEXT("Weapon 1");
+        case SurvivalEquipment::Slot::BackupWeapon:return TEXT("Weapon 2");
         case SurvivalEquipment::Slot::Shield:return TEXT("Shield");
         case SurvivalEquipment::Slot::Axe:return TEXT("Axe");
         case SurvivalEquipment::Slot::Pickaxe:return TEXT("Pickaxe");

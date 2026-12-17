@@ -5,7 +5,23 @@
 namespace SurvivalInventory
 {
     /** Stable item identifiers; None is reserved for empty slots. */
-    enum class Item : int { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8, Rope=9, Torch=10, StoneKnife=11, Cap=12, Tunic=13, Trousers=14, Boots=15, Gloves=16, Cloak=17, WoodenClub=18, WoodenShield=19, StoneAxe=20, StonePickaxe=21 };
+    enum class Item : int { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8, Rope=9, Torch=10, StoneKnife=11, Cap=12, Tunic=13, Trousers=14, Boots=15, Gloves=16, Cloak=17, WoodenClub=18, WoodenShield=19, StoneAxe=20, StonePickaxe=21, WoodenSword=22, StoneSpear=23, HuntingBow=24, BattleAxe=25 };
+    /** Weapon family is metadata; either equipped weapon slot accepts every weapon family. */
+    enum class WeaponKind { None, Melee, Ranged };
+    /** Classifies combat items independently from the slots they can occupy. */
+    inline WeaponKind KindOfWeapon(Item Type) {
+        switch(Type) {
+            case Item::StoneKnife:
+            case Item::WoodenClub:
+            case Item::WoodenSword:
+            case Item::StoneSpear:
+            case Item::BattleAxe:return WeaponKind::Melee;
+            case Item::HuntingBow:return WeaponKind::Ranged;
+            default:return WeaponKind::None;
+        }
+    }
+    /** A combat item of any family can use any weapon slot. */
+    inline bool IsWeapon(Item Type) {return KindOfWeapon(Type)!=WeaponKind::None;}
     constexpr int Slots = 12;
     constexpr int StackLimit = 20;
     constexpr int CapacityGrams = 30000;
@@ -38,6 +54,10 @@ namespace SurvivalInventory
             case Item::WoodenShield: return 2400;
             case Item::StoneAxe: return 1500;
             case Item::StonePickaxe: return 1800;
+            case Item::WoodenSword: return 1100;
+            case Item::StoneSpear: return 1700;
+            case Item::HuntingBow: return 900;
+            case Item::BattleAxe: return 2100;
             default: return 0;
         }
     }
