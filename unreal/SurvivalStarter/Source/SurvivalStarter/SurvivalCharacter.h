@@ -14,6 +14,7 @@ class USurvivalInventoryComponent;
 class ASurvivalPreviewActor;
 class ASurvivalMentorActor;
 class UTextureRenderTarget2D;
+class UStaticMeshComponent;
 
 /** Third-person player with movement, stamina-aware sprinting and ray-based item interaction. */
 UCLASS()
@@ -187,6 +188,12 @@ private:
     void EquipBackupWeapon();
     /** Resolves either active weapon slot and validates its current contents. */
     void SelectWeaponSlot(int32 Slot);
+    /** Refreshes selected static equipment only on an actual item or view-state change. */
+    void UpdateHeldVisual();
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> HeldVisual;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> HeldFallback;
+    int32 LastVisualItem=-1;
+    bool bLastVisualVisible=false;
     /** Resolves held harvesting tool against the actual equipped inventory. */
     SurvivalHarvest::Tool ActiveHarvestTool() const;
     /** Whether the equipped weapon slot is selected. */

@@ -25,8 +25,10 @@ bool FSurvivalEquipmentTransaction::RunTest(const FString& Parameters)
     TestFalse(TEXT("Do not duplicate tools"),Pack->GrantStarterTools());
     const int32 Axe=static_cast<int32>(SurvivalEquipment::Slot::Axe);
     TestTrue(TEXT("Axe equipped"),Pack->GetWorn(Axe)==ESurvivalItem::StoneAxe);
+    TestTrue(TEXT("Active visual reads equipped axe"),Pack->GetActiveVisualItem(-1,SurvivalHarvest::Tool::Axe)==ESurvivalItem::StoneAxe);
     TestTrue(TEXT("Axe returned"),Pack->Unequip(Axe));
     TestTrue(TEXT("Axe slot empty"),Pack->GetWorn(Axe)==ESurvivalItem::None);
+    TestTrue(TEXT("Unequipped visual clears"),Pack->GetActiveVisualItem(-1,SurvivalHarvest::Tool::Axe)==ESurvivalItem::None);
     TestFalse(TEXT("Cannot regain free tools"),Pack->GrantStarterTools());
     for(int32 ID:{8,9,10,11,12,2,1}) {
         auto Recipe=SurvivalEquipment::Definition(ID);
@@ -54,7 +56,9 @@ bool FSurvivalEquipmentTransaction::RunTest(const FString& Parameters)
                 if(Universal->GetSlot(I).Type==static_cast<SurvivalInventory::Item>(Type)) {Index=I;break;}
             TestTrue(TEXT("Either weapon slot accepts type"),Universal->EquipTo(Index,static_cast<int32>(Target)));
             TestTrue(TEXT("Correct occupied weapon slot"),Universal->GetWorn(static_cast<int32>(Target))==Type);
+            TestTrue(TEXT("Correct selected visual"),Universal->GetActiveVisualItem(static_cast<int32>(Target),SurvivalHarvest::Tool::Hands)==Type);
             TestTrue(TEXT("Return weapon"),Universal->Unequip(static_cast<int32>(Target)));
+            TestTrue(TEXT("Returned weapon not rendered"),Universal->GetActiveVisualItem(static_cast<int32>(Target),SurvivalHarvest::Tool::Hands)==ESurvivalItem::None);
         }
     }
     TestFalse(TEXT("Tool is not combat weapon"),SurvivalEquipment::CanEquipInSlot(SurvivalInventory::Item::StoneAxe,SurvivalEquipment::Slot::Weapon));

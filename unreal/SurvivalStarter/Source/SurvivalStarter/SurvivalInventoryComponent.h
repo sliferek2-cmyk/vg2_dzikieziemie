@@ -6,6 +6,7 @@
 #include "SurvivalBuildModel.h"
 #include "SurvivalEquipmentModel.h"
 #include "SurvivalStoryModel.h"
+#include "SurvivalEquipmentVisualModel.h"
 #include "SurvivalInventoryComponent.generated.h"
 
 class USurvivalVitalsComponent;
@@ -71,6 +72,8 @@ public:
     bool EnterSandbox();
     /** Mentor conversation; rewards are knowledge milestones, not duplicated items. */
     void TalkToMentor();
+    /** Resolves the selected item against authoritative worn slots. */
+    ESurvivalItem GetActiveVisualItem(int32 Slot,SurvivalHarvest::Tool Tool) const {return static_cast<ESurvivalItem>(SurvivalEquipmentVisual::ActiveItem(Outfit,Slot,Tool));}
     /** Current quest/knowledge state for HUD and integration tests. */
     const SurvivalStory::Model& GetStory() const {return Story;}
     /** Current carried count of a material. */

@@ -158,15 +158,18 @@ class EquipmentLibraryTests(unittest.TestCase):
         """Every box has eight vertices and six faces, with valid one-based indices."""
         lines=library.box_obj([(0,0,0,1,1,1)]).splitlines()
         self.assertEqual(sum(v.startswith("v ") for v in lines),8)
-        faces=[list(map(int,v.split()[1:])) for v in lines if v.startswith("f ")]
+        faces=[[int(x.split("/")[0]) for x in v.split()[1:]] for v in lines if v.startswith("f ")]
         self.assertEqual(len(faces),6)
+        self.assertEqual(library.proxy_mtl().count("newmtl "),5)
+        self.assertIn("usemtl Timber",library.box_obj([(0,0,0,1,1,1)],("Timber",),"box.mtl"))
+        with self.assertRaises(ValueError):library.box_obj([(0,0,0,1,1,1)],())
         self.assertTrue(all(len(f)==4 and min(f)>=1 and max(f)<=8 for f in faces))
     def test_export_e2e(self):
-        """All sixteen models contain actual vertices/faces; repeat export is deterministic."""
+        """All twenty-one models contain actual vertices/faces; repeat export is deterministic."""
         with tempfile.TemporaryDirectory() as temp:
             paths=library.export(temp)
-            self.assertEqual(len(paths),16)
-            self.assertEqual(len({p.name for p in paths}),16)
+            self.assertEqual(len(paths),21)
+            self.assertEqual(len({p.name for p in paths}),21)
             before={p.name:p.read_bytes() for p in paths}
             for p in paths:
                 lines=p.read_text().splitlines()
@@ -174,6 +177,43 @@ class EquipmentLibraryTests(unittest.TestCase):
                 self.assertTrue(any(v.startswith("f ") for v in lines),p.name)
             self.assertTrue((Path(temp)/"LICENSE-SOURCES.txt").is_file())
             self.assertEqual(before,{p.name:p.read_bytes() for p in library.export(temp)})
+
+
+    def test_tool_geometry(self):
+        """Shaped low-poly tools have valid triangles, named materials and nonzero bounds."""
+        for name in ("StoneAxe","StonePickaxe","StoneHammer","WoodenShovel","WoodenHoe","StoneMace","Torch","WoodenStaff"):
+            verts,faces=library.tool_geometry(name)
+            self.assertGreaterEqual(len(verts),32)
+            self.assertTrue(all(1<=i<=len(verts) for _,face in faces for i in face))
+            self.assertIn("usemtl Timber",library.tool_obj(name))
+            self.assertTrue(all(len(line.split())==4 for line in library.tool_obj(name).splitlines() if line.startswith("f ")))
+        self.assertIsNone(library.tool_obj("not_a_tool"))
+
+    def test_static_mesh_mock(self):
+        """Actual asset names, class verification, idempotency and stale marker rejection."""
+        with tempfile.TemporaryDirectory() as temp:
+            fake=FakeEditor(Path(temp))
+            class FakeMesh(FakeObject):pass
+            fake.module.StaticMesh=FakeMesh
+            def import_tasks(tasks):
+                for task in tasks:
+                    props=task.properties
+                    name=Path(props["filename"]).stem
+                    fake.assets[props["destination_path"]+"/"+name]=FakeMesh()
+            fake.import_asset_tasks=import_tasks
+            stamp=Path(temp)/"SurvivalEquipmentImport.json"
+            with patch.dict(sys.modules,{"unreal":fake.module}):
+                self.assertEqual(library.import_session(temp),21)
+                record=json.loads(stamp.read_text())
+                self.assertEqual(record["signature"],library.source_signature())
+                self.assertEqual(tuple(record["names"]),library.expected_names())
+                before=dict(fake.assets)
+                self.assertEqual(library.import_session(temp),21)
+                self.assertEqual(before,fake.assets)
+                # Replacing a model with a wrong class must fail, not preserve a false success marker.
+                fake.assets[next(iter(fake.assets))]=FakeTexture()
+                with self.assertRaises(RuntimeError):library.import_session(temp)
+                self.assertFalse(stamp.exists())
 
 
 if __name__=="__main__":

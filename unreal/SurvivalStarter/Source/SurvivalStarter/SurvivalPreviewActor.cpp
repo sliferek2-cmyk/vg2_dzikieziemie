@@ -63,6 +63,11 @@ ASurvivalPreviewActor::ASurvivalPreviewActor()
     Clothing.Add(Part(TEXT("WeaponOneDetailB"),Cube.Object,FVector(8,43,40),FVector(.06,.22,.07)));
     Clothing.Add(Part(TEXT("WeaponTwoDetailA"),Cube.Object,FVector(-24,17,90),FVector(.06,.22,.07)));
     Clothing.Add(Part(TEXT("WeaponTwoDetailB"),Cube.Object,FVector(-24,17,40),FVector(.06,.22,.07)));
+    ImportedEquipment.Add(Part(TEXT("ImportedWeaponOne"),Cube.Object,FVector::ZeroVector,FVector(1)));
+    ImportedEquipment.Add(Part(TEXT("ImportedWeaponTwo"),Cube.Object,FVector::ZeroVector,FVector(1)));
+    ImportedEquipment.Add(Part(TEXT("ImportedAxe"),Cube.Object,FVector::ZeroVector,FVector(1)));
+    ImportedEquipment.Add(Part(TEXT("ImportedPickaxe"),Cube.Object,FVector::ZeroVector,FVector(1)));
+    for(auto& C:ImportedEquipment) C->SetVisibility(false);
     for(auto& C:Clothing) C->SetVisibility(false);
     auto* Light=CreateDefaultSubobject<UPointLightComponent>(TEXT("PreviewLight"));
     Light->SetupAttachment(Root); Light->SetRelativeLocation(FVector(160,70,230)); Light->SetIntensity(7500.f); Light->SetAttenuationRadius(600.f);
@@ -102,6 +107,17 @@ void ASurvivalPreviewActor::SetClothes(const USurvivalInventoryComponent& Invent
         Clothing[I]->SetVisibility(bProxy && Inventory.GetWorn(SlotForPart[I])!=ESurvivalItem::None);
     SetWeaponPreview(Inventory,6,9,17,18,bProxy);
     SetWeaponPreview(Inventory,11,16,19,20,bProxy);
+    const int32 Slots[]={6,11,8,9};
+    const int32 Hidden[][3]={{9,17,18},{16,19,20},{11,12,-1},{13,14,-1}};
+    const FVector Centers[]={FVector(8,43,66),FVector(-24,17,76),FVector(-20,-26,82),FVector(-20,26,82)};
+    for(int32 I=0;I<ImportedEquipment.Num();++I) {
+        auto* PartMesh=ImportedEquipment[I].Get();
+        PartMesh->SetVisibility(false);
+        if(bProxy && SurvivalArt::ApplyEquipment(*PartMesh,static_cast<SurvivalInventory::Item>(Inventory.GetWorn(Slots[I])),Centers[I],FRotator::ZeroRotator,.72)) {
+            for(int32 Index:Hidden[I]) if(Index>=0) Clothing[Index]->SetVisibility(false);
+            PartMesh->SetVisibility(true);
+        }
+    }
 }
 
 /** Draws distinct schematic silhouettes for the supported weapon types. */

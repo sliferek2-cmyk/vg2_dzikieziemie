@@ -43,4 +43,5 @@ private:
     UPROPERTY() TObjectPtr<UTextureRenderTarget2D> Target;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Body;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Clothing;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ImportedEquipment;
 };

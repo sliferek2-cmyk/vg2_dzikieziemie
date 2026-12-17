@@ -13,6 +13,11 @@
 #include "EngineUtils.h"
 #include "SurvivalInventoryComponent.h"
 #include "SurvivalHUD.h"
+#include "SurvivalArt.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "UObject/ConstructorHelpers.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -34,6 +39,16 @@ ASurvivalCharacter::ASurvivalCharacter()
     FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
     FollowCamera->SetupAttachment(CameraBoom);
     FollowCamera->bUsePawnControlRotation = false;
+    HeldVisual=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeldEquipmentVisual"));
+    HeldFallback=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeldEquipmentFallback"));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+    if(Cube.Succeeded()) {HeldVisual->SetStaticMesh(Cube.Object);HeldFallback->SetStaticMesh(Cube.Object);}
+    for(UStaticMeshComponent* Visual:{HeldVisual.Get(),HeldFallback.Get()}) {
+        Visual->SetupAttachment(FollowCamera);
+        Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Visual->SetGenerateOverlapEvents(false);Visual->SetCastShadow(false);
+        Visual->SetOnlyOwnerSee(true);Visual->SetVisibility(false);
+    }
     GetCharacterMovement()->MaxWalkSpeed = SurvivalMovement::WalkSpeed;
     GetCharacterMovement()->MaxWalkSpeedCrouched=SurvivalMovement::CrouchSpeed;
     GetCharacterMovement()->GetNavAgentPropertiesRef().bCanCrouch=true;
@@ -111,6 +126,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     UpdateCameraZoom(DeltaSeconds);
+    UpdateHeldVisual();
     if(bBuildMode && !bInventoryOpen) DrawBuildPreview();
     const bool bActiveSprint=SurvivalMovement::CanSprint(bSprintHeld,bCrouchHeld,bIsCrouched,bInventoryOpen,Vitals && Vitals->CanSprint(),GetVelocity().SizeSquared2D()>25.f);
     if (Vitals) Vitals->SetWantsSprint(bActiveSprint);
@@ -230,6 +246,37 @@ SurvivalHarvest::Tool ASurvivalCharacter::ActiveHarvestTool() const
         Inventory->GetWorn(static_cast<int>(SurvivalEquipment::Slot::Pickaxe))==ESurvivalItem::StonePickaxe) return EquippedTool;
     return SurvivalHarvest::Tool::Hands;
 }
+/** Displays the selected item without altering hit traces, inventory or collision. */
+void ASurvivalCharacter::UpdateHeldVisual()
+{
+    if(!HeldVisual || !HeldFallback || !Inventory || !Vitals) return;
+    const auto Type=Inventory->GetActiveVisualItem(ActiveWeaponSlot,EquippedTool);
+    const bool Visible=IsLocallyControlled() && !bInventoryOpen && !bBuildMode && Vitals->GetVitals().Health>0.f && Type!=ESurvivalItem::None;
+    const int32 ID=static_cast<int32>(Type);
+    if(LastVisualItem==ID && bLastVisualVisible==Visible) return;
+    LastVisualItem=ID;bLastVisualVisible=Visible;
+    HeldVisual->SetVisibility(false);HeldFallback->SetVisibility(false);
+    if(!Visible) return;
+    const auto Item=static_cast<SurvivalInventory::Item>(Type);
+    const FVector Center(105,43,-35);
+    const FRotator Pose(0,0,-22);
+    if(SurvivalArt::ApplyEquipment(*HeldVisual,Item,Center,Pose,.62)) {
+        HeldVisual->SetVisibility(true);return;
+    }
+    // Readable two-part placeholder if the optional import has failed.
+    HeldFallback->SetRelativeLocation(Center);
+    HeldFallback->SetRelativeRotation(Pose);
+    HeldFallback->SetRelativeScale3D(FVector(.045,.045,.45));
+    SurvivalArt::Apply(*HeldFallback,TEXT("Timber"));
+    HeldFallback->SetVisibility(true);
+    HeldVisual->SetStaticMesh(HeldFallback->GetStaticMesh());
+    HeldVisual->SetRelativeLocation(Center+FVector(0,0,20));
+    HeldVisual->SetRelativeRotation(Pose);
+    HeldVisual->SetRelativeScale3D(FVector(.12,.22,.11));
+    SurvivalArt::Apply(*HeldVisual,TEXT("Stone"));
+    HeldVisual->SetVisibility(true);
+}
+
 /** Exposes the selected and still-equipped item in readable form. */
 FString ASurvivalCharacter::GetToolName() const
 {

@@ -4,6 +4,9 @@ Clothing meshes are unrigged proxies, not wearable skeletal assets.
 """
 import base64
 import io
+import hashlib
+import json
+import shutil
 import sys
 import zipfile
 from pathlib import Path
@@ -658,6 +661,11 @@ PACK = (
 )
 NAMES = ("Club","Dagger","Katana","LongSword","ShortSword","SimpleAxe","Spear")
 PROXIES = {
+    "StoneAxe": [(0,0,0,0.055,0.055,0.65),(0.10,0,0.28,0.24,0.12,0.17)],
+    "StonePickaxe": [(0,0,0,0.055,0.055,0.74),(0,0,0.32,0.42,0.08,0.10)],
+    "WoodenShield": [(0,0,0,0.55,0.08,0.60),(0,0.045,0,0.14,0.09,0.14)],
+    "HuntingBow": [(0,0,0,0.035,0.035,0.70),(0.13,0,0.33,0.27,0.035,0.035),(0.13,0,-0.33,0.27,0.035,0.035),(0.26,0,0,0.02,0.02,0.67)],
+    "Torch": [(0,0,0,0.045,0.045,0.45),(0,0,0.22,0.13,0.13,0.13)],
     "WoodenStaff": [(0,0,0,0.07,0.07,1.5)],
     "StoneMace": [(0,0,0,0.06,0.06,0.7),(0,0,0.36,0.23,0.20,0.19)],
     "Sling": [(-0.09,0,0.03,0.025,0.025,0.32),(0.09,0,0.03,0.025,0.025,0.32),(0,0,-0.13,0.19,0.035,0.10)],
@@ -669,17 +677,95 @@ PROXIES = {
     "BarkSandals": [(0,-0.12,0,0.31,0.12,0.045),(0,0.12,0,0.31,0.12,0.045),(0,-0.12,0.05,0.08,0.12,0.06),(0,0.12,0.05,0.08,0.12,0.06)],
 }
 
-def box_obj(parts):
+PROXY_SURFACES={
+    "StoneAxe":("Timber","Stone"),"StonePickaxe":("Timber","Stone"),
+    "WoodenShield":("Timber","Steel"),"HuntingBow":("Timber","Timber","Timber","Cloth"),
+    "Torch":("Timber","Cloth"),"WoodenStaff":("Timber",),"StoneMace":("Timber","Stone"),
+    "Sling":("Cloth","Cloth","Leather"),"StoneHammer":("Timber","Stone"),
+    "WoodenHoe":("Timber","Timber"),"WoodenShovel":("Timber","Timber"),
+    "WovenHood":("Cloth",)*4,"FiberVest":("Cloth",)*3,"BarkSandals":("Leather",)*4
+}
+COLORS={"Timber":(.36,.20,.09),"Stone":(.35,.38,.38),"Steel":(.45,.48,.50),
+        "Cloth":(.55,.43,.27),"Leather":(.27,.15,.07)}
+
+def proxy_mtl():
+    """Each imported material slot retains a readable semantic surface name."""
+    return "".join(f"newmtl {name}\nKd {r} {g} {b}\nKa 0.1 0.1 0.1\nillum 1\n" for name,(r,g,b) in COLORS.items())
+
+def box_obj(parts,surfaces=None,material_file=None):
     """Build a simple static proxy from closed boxes with outward-facing quads."""
     lines=["# Original SurvivalStarter schematic proxy, meters"]
     faces=((1,4,3,2),(5,6,7,8),(1,2,6,5),(2,3,7,6),(3,4,8,7),(4,1,5,8))
+    if material_file:lines.append("mtllib "+material_file)
+    if surfaces is not None and len(surfaces)!=len(parts):raise ValueError("Surface count mismatch")
     corners=((-1,-1,-1),(1,-1,-1),(1,1,-1),(-1,1,-1),(-1,-1,1),(1,-1,1),(1,1,1),(-1,1,1))
+    lines.extend(["vt 0 0","vt 1 0","vt 1 1","vt 0 1"])
     for i,(x,y,z,w,d,h) in enumerate(parts):
         for a,b,c in corners:
             lines.append(f"v {x+a*w/2:.6f} {y+b*d/2:.6f} {z+c*h/2:.6f}")
+        if surfaces:lines.append("usemtl "+surfaces[i])
         for face in faces:
-            lines.append("f "+" ".join(str(i*8+j) for j in face))
+            lines.append("f "+" ".join(f"{i*8+j}/{k+1}" for k,j in enumerate(face)))
     return "\n".join(lines)+"\n"
+
+def tool_geometry(name):
+    """Produce more natural stylized tool geometry using closed tapered shafts and faceted heads."""
+    # Each tuple is (surface, outline in X/Z, extrusion width). Axes are model-local.
+    profiles={
+        "StoneAxe":("Stone",[(-.035,.20),(.13,.16),(.23,.20),(.26,.32),(.19,.39),(-.035,.34)],.09),
+        "StonePickaxe":("Stone",[(-.22,.27),(-.11,.34),(.02,.36),(.17,.33),(.27,.26),(.17,.29),(.01,.30),(-.12,.29)],.055),
+        "StoneHammer":("Stone",[(-.16,.22),(.14,.22),(.18,.28),(.13,.37),(-.14,.36),(-.18,.30)],.15),
+        "WoodenShovel":("Timber",[(-.12,-.32),(.12,-.32),(.13,-.45),(.08,-.57),(0,-.60),(-.08,-.57),(-.13,-.45)],.055),
+        "WoodenHoe":("Timber",[(-.05,.40),(.22,.40),(.24,.32),(.20,.25),(.11,.29),(.11,.35),(-.05,.35)],.065),
+        "StoneMace":("Stone",[(-.11,.25),(.10,.24),(.15,.32),(.11,.42),(-.09,.43),(-.15,.33)],.19),
+        "Torch":("Cloth",[(-.07,.15),(.07,.15),(.085,.28),(.05,.34),(-.05,.34),(-.085,.28)],.12),
+    }
+    lengths={"StoneAxe":.66,"StonePickaxe":.75,"StoneHammer":.65,"WoodenShovel":.86,"WoodenHoe":.95,"StoneMace":.65,"Torch":.46,"WoodenStaff":1.5}
+    if name not in lengths:return None
+    h=lengths[name]
+    vertices=[];faces=[]
+    def add_part(surface,vs,fs):
+        """Offset local face indices into a shared OBJ geometry buffer."""
+        first=len(vertices);vertices.extend(vs)
+        faces.extend((surface,tuple(first+i+1 for i in f)) for f in fs)
+    # A tapered octagonal wooden shaft in three bands rather than a rectangular prism.
+    import math
+    rings=[(-h/2,.026),(-h*.2,.022),(h*.21,.031),(h/2,.025)]
+    vs=[(r*math.cos(2*math.pi*k/8),r*math.sin(2*math.pi*k/8),z) for z,r in rings for k in range(8)]
+    fs=[tuple(reversed(range(8))),tuple(range(24,32))]
+    for band in range(3):
+        for k in range(8):
+            a=band*8+k;b=band*8+(k+1)%8
+            fs.append((a,b,b+8,a+8))
+    add_part("Timber",vs,fs)
+    if name in profiles:
+        surface,outline,depth=profiles[name];n=len(outline)
+        # Beveled rim: broad inner faces taper to the rough outline at the center.
+        cx=sum(x for x,z in outline)/n;cz=sum(z for x,z in outline)/n
+        vs=[(cx+(x-cx)*scale,y,cz+(z-cz)*scale) for y,scale in ((-depth*.5,.78),(0,1),(depth*.5,.78)) for x,z in outline]
+        fs=[tuple(range(n)),tuple(reversed(range(n*2,n*3)))]
+        for band in range(2):
+            for k in range(n):
+                a=band*n+k;b=band*n+(k+1)%n;fs.append((b,a,a+n,b+n))
+        add_part(surface,vs,fs)
+    return vertices,faces
+
+
+def tool_obj(name):
+    """Serialize closed tool geometry with simple per-face UVs and semantic material groups."""
+    geometry=tool_geometry(name)
+    if geometry is None:return None
+    verts,faces=geometry
+    lines=[f"# Original SurvivalStarter shaped low-poly proxy: {name}",f"mtllib {name}.mtl",
+           "vt 0 0","vt 1 0","vt 1 1","vt 0 1"]
+    lines.extend(f"v {x:.6f} {y:.6f} {z:.6f}" for x,y,z in verts)
+    for surface,face in faces:
+        # Fan triangulation makes n-gon caps deterministic for importers.
+        lines.append("usemtl "+surface)
+        for k in range(1,len(face)-1):
+            lines.append(f"f {face[0]}/1 {face[k]}/2 {face[k+1]}/3")
+    return "\n".join(lines)+"\n"
+
 
 def export(directory):
     """Write known, allowlisted source assets only; never extract arbitrary ZIP paths."""
@@ -690,36 +776,73 @@ def export(directory):
                 filename=name+ext
                 (root/filename).write_bytes(archive.read("MedievalPack/OBJ/"+filename))
     for name,parts in PROXIES.items():
-        (root/(name+".obj")).write_text(box_obj(parts),encoding="ascii")
+        (root/(name+".mtl")).write_text(proxy_mtl(),encoding="ascii")
+        (root/(name+".obj")).write_text(tool_obj(name) or box_obj(parts,PROXY_SURFACES[name],name+".mtl"),encoding="ascii")
     (root/"LICENSE-SOURCES.txt").write_text(
         "Quaternius — Low poly medieval weapons, CC0 1.0; OBJ/MTL from https://opengameart.org/content/low-poly-medieval-weapons\n"
         "Original SurvivalStarter proxy meshes: generated by box_obj; unrigged, not production quality.\n"
         "Quaternius original OBJ materials are plain; textures and rigging are not automatically attached.\n",encoding="utf-8")
     return [root/(name+".obj") for name in (*NAMES,*PROXIES)]
 
+def source_signature():
+    """Fingerprint exactly the equipment generator and embedded third-party source."""
+    return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+
+
+def expected_names():
+    """Return canonical object names shared by imports and diagnostic markers."""
+    return tuple("SM_"+name for name in (*NAMES,*PROXIES))
+
+
 def import_into_unreal(directory):
-    """Import static meshes in an isolated content folder; preserve all existing assets."""
+    """Import static meshes without replacing assets; verify exact names and actual class."""
     import unreal
     destination="/Game/SurvivalArt/EquipmentLibrary"
     paths=export(directory)
+    source_dir=Path(directory)/"Canonical"
+    source_dir.mkdir(exist_ok=True)
+    if not unreal.EditorAssetLibrary.does_directory_exist(destination):
+        if not unreal.EditorAssetLibrary.make_directory(destination):
+            raise RuntimeError("Cannot create equipment folder")
     for path in paths:
-        package=f"{destination}/SM_{path.stem}"
+        name=f"SM_{path.stem}"
+        package=f"{destination}/{name}"
         if unreal.EditorAssetLibrary.does_asset_exist(package):
+            if not isinstance(unreal.EditorAssetLibrary.load_asset(package),unreal.StaticMesh):
+                raise RuntimeError(f"Existing asset is not StaticMesh: {package}")
             continue
+        # Interchange may ignore destination_name; use the canonical filename as well.
+        canonical=source_dir/(name+".obj")
+        shutil.copyfile(path,canonical)
+        mtl=path.with_suffix(".mtl")
+        if mtl.exists():shutil.copyfile(mtl,source_dir/mtl.name)
         task=unreal.AssetImportTask()
-        for key,value in {"filename":str(path),"destination_path":destination,"destination_name":f"SM_{path.stem}","automated":True,"replace_existing":False,"save":True}.items():
+        for key,value in {"filename":str(canonical),"destination_path":destination,"destination_name":name,"automated":True,"replace_existing":False,"save":True}.items():
             task.set_editor_property(key,value)
         unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
-        # Some Interchange importers choose their own name; require an actual static mesh at intended path.
         mesh=unreal.EditorAssetLibrary.load_asset(package)
         if not isinstance(mesh,unreal.StaticMesh):
             raise RuntimeError(f"Static mesh import not verified: {package}")
     return len(paths)
 
+
+def import_session(saved):
+    """Publish a success marker only after every expected mesh was validated."""
+    saved=Path(saved);saved.mkdir(parents=True,exist_ok=True)
+    stamp=saved/"SurvivalEquipmentImport.json"
+    if stamp.exists():stamp.unlink()
+    count=import_into_unreal(saved/"EquipmentSources")
+    if count!=len(expected_names()):raise RuntimeError("Incomplete equipment import")
+    stamp.write_text(json.dumps({"signature":source_signature(),"meshes":count,"names":expected_names()},indent=2),encoding="utf-8")
+    return count
+
+
 if __name__=="__main__":
-    if len(sys.argv)>1:
+    try:
+        import unreal
+    except ImportError:
+        if len(sys.argv)!=2:raise SystemExit("Usage: python EquipmentLibrary.py OUTPUT_DIRECTORY")
         print(f"Exported {len(export(sys.argv[1]))} OBJ files")
     else:
-        import unreal
-        target=Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()))/"EquipmentSources"
-        unreal.log(f"Equipment library: {import_into_unreal(target)} static meshes verified")
+        saved=Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()))
+        unreal.log(f"Equipment library: {import_session(saved)} static meshes verified")

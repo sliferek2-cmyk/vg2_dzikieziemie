@@ -1,14 +1,21 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "SurvivalEquipmentVisualModel.h"
 
 class UMeshComponent;
 class UMaterialInterface;
+class UStaticMeshComponent;
+class UStaticMesh;
 
 /** Loads project-owned generated materials; missing art never prevents gameplay. */
 namespace SurvivalArt
 {
     /** Resolve a source material from the isolated generated-content namespace. */
     UMaterialInterface* Find(const TCHAR* Name);
+    /** Normalizes imported static equipment to a target size and places it around Center; returns false if missing. */
+    bool ApplyEquipment(UStaticMeshComponent& Component,SurvivalInventory::Item Type,const FVector& Center,const FRotator& Pose,double SizeFactor=1.0);
+    /** Resolve imported equipment or return null without a warning. */
+    UStaticMesh* FindEquipment(SurvivalInventory::Item Type);
     /** Bind a generated material without changing collisions or mesh transforms. */
     bool Apply(UMeshComponent& Mesh,const TCHAR* Name,int32 Index=0);
 }

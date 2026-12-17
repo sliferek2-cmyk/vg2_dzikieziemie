@@ -1,5 +1,7 @@
 #include "SurvivalArt.h"
 #include "Components/MeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/UObjectGlobals.h"
 
@@ -16,4 +18,45 @@ bool SurvivalArt::Apply(UMeshComponent& Mesh,const TCHAR* Name,int32 Index)
     if(Index<0 || Index>=Mesh.GetNumMaterials()) return false;
     if(auto* Material=Find(Name)) {Mesh.SetMaterial(Index,Material); return true;}
     return false;
+}
+
+
+/** Resolve only a model from the dedicated static equipment namespace. */
+UStaticMesh* SurvivalArt::FindEquipment(SurvivalInventory::Item Type)
+{
+    const auto Def=SurvivalEquipmentVisual::Definition(Type);
+    if(!Def.Mesh) return nullptr;
+    const FString Name=UTF8_TO_TCHAR(Def.Mesh);
+    const FString Asset=FString::Printf(TEXT("/Game/SurvivalArt/EquipmentLibrary/SM_%s.SM_%s"),*Name,*Name);
+    return LoadObject<UStaticMesh>(nullptr,*Asset,nullptr,LOAD_NoWarn);
+}
+
+/** Centers a static model at the requested position and aligns its major axis vertically. */
+bool SurvivalArt::ApplyEquipment(UStaticMeshComponent& Component,SurvivalInventory::Item Type,const FVector& Center,const FRotator& Pose,double SizeFactor)
+{
+    auto* Mesh=FindEquipment(Type);
+    if(!Mesh) return false;
+    const auto Def=SurvivalEquipmentVisual::Definition(Type);
+    const auto Bounds=Mesh->GetBounds();
+    const auto E=Bounds.BoxExtent;
+    const double Scale=SurvivalEquipmentVisual::Scale(E.GetMax(),Def.Length*SizeFactor);
+    if(Scale<=0) return false;
+    const int32 Axis=SurvivalEquipmentVisual::LongAxis(E.X,E.Y,E.Z);
+    const FVector Long=Axis==0?FVector::ForwardVector:Axis==1?FVector::RightVector:FVector::UpVector;
+    const FQuat Rotation=Pose.Quaternion()*FQuat::FindBetweenNormals(Long,FVector::UpVector);
+    Component.SetStaticMesh(Mesh);
+    Component.EmptyOverrideMaterials();
+    Component.SetRelativeScale3D(FVector(Scale));
+    Component.SetRelativeRotation(Rotation);
+    Component.SetRelativeLocation(Center-Rotation.RotateVector(Bounds.Origin*Scale));
+    const auto Names=Component.GetMaterialSlotNames();
+    if(Def.Surface) for(int32 I=0;I<Component.GetNumMaterials();++I) {
+        const FString Slot=Names.IsValidIndex(I)?Names[I].ToString():FString();
+        const TCHAR* Selected=nullptr;
+        for(const TCHAR* Candidate:{TEXT("Timber"),TEXT("Stone"),TEXT("Steel"),TEXT("Cloth"),TEXT("Leather")})
+            if(Slot.Contains(Candidate)) {Selected=Candidate;break;}
+        if(Selected) Apply(Component,Selected,I);
+        else Apply(Component,UTF8_TO_TCHAR(Def.Surface),I);
+    }
+    return true;
 }
