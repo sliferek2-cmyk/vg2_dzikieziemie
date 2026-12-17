@@ -46,7 +46,10 @@ void ASurvivalHUD::DrawHUD()
         DrawQuickBar(*Character);
         if(Character->IsInventoryOpen()) DrawInventory(*Character);
         else {
-            DrawText(TEXT("E Pick up   I / Tab Backpack   F Use   Scroll Zoom"), FLinearColor::White, 24.f, Canvas->SizeY - 28.f);
+            DrawText(TEXT("E Collect   I / Tab Backpack   F Use   Scroll Zoom"), FLinearColor::White, 24.f, Canvas->SizeY - 28.f);
+            DrawText(FString::Printf(TEXT("Tool: %s | 5 Axe  6 Pickaxe  0 Hands | LMB Strike"),*Character->GetToolName()), FLinearColor::White,24.f,Canvas->SizeY-78.f);
+            const FString Prompt=Character->GetHarvestPrompt();
+            if(!Prompt.IsEmpty()) DrawText(Prompt,FLinearColor(1.f,.9f,.65f),Canvas->SizeX*.5f-100.f,Canvas->SizeY*.5f+20.f);
             DrawText(Character->Inventory->GetNotice(),FLinearColor(0.9f,0.82f,0.50f),24.f,Canvas->SizeY-52.f);
             const float X=Canvas->SizeX*0.5f,Y=Canvas->SizeY*0.5f;
             DrawRect(FLinearColor::White,X-5.f,Y,11.f,1.f);
@@ -82,6 +85,8 @@ void ASurvivalHUD::DrawSlot(const ASurvivalCharacter& Character,int32 Index,floa
         case ESurvivalItem::Food: Color=FLinearColor(0.85f,0.28f,0.32f); break;
         case ESurvivalItem::Water: Color=FLinearColor(0.18f,0.55f,0.9f); break;
         case ESurvivalItem::Wood: Color=FLinearColor(0.65f,0.38f,0.18f); break;
+        case ESurvivalItem::Bark: Color=FLinearColor(.45f,.26f,.13f); break;
+        case ESurvivalItem::Branch: Color=FLinearColor(.38f,.58f,.25f); break;
         default: break;
     }
     DrawRect(Color,X+9.f,Y+H*0.38f,8.f,H*0.35f);
