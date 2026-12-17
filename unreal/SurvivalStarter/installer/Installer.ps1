@@ -1,8 +1,14 @@
-# Entry point: update, full backup, build+launch, or restore a backup to a separate directory.
+﻿# Entry point: update, full backup, build+launch, or restore a backup to a separate directory.
 param(
-    [ValidateSet('Menu','Update','Backup','Launch','Restore')][string]$Mode='Menu',
+    [ValidateSet('Menu','Preview','Update','Backup','Launch','Restore')][string]$Mode='Menu',
     [string]$ProjectPath='',
-    [string]$EnginePath='D:\EPIC\UE_5.9'
+    [string]$EnginePath='D:\EPIC\UE_5.9',
+    [string]$PinnedCommit='',
+    [string]$ApprovedPlan='',
+    [string]$ReportDirectory='',
+    [string]$RestoreSource='',
+    [string]$RestoreDestination='',
+    [switch]$Approved
 )
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot\Installer-Core.ps1"
@@ -38,14 +44,17 @@ function Assert-EditorClosed {
 # Request explicit consent for the exact update and build.
 function Confirm-Action([string]$Description) {
     Write-Host $Description
+    if ($Approved) {Log-Message 'Explicit graphical confirmation accepted'; return}
     if ((Read-Host 'Type TAK to continue') -cne 'TAK') {throw 'Cancelled by user; no update applied'}
 }
 
 # Copy backup into a NEW destination; never overwrite existing map/save files.
 function Restore-BackupCopy {
-    $source=(Read-Host 'Full path of backup folder').Trim().Trim('"')
+    $source=$RestoreSource
+    if (-not $source) {if ($Approved) {throw 'Restore source required'}; $source=(Read-Host 'Full path of backup folder').Trim().Trim('"')}
     if (-not $source -or -not (Test-Path -LiteralPath (Join-Path $source 'SurvivalStarter.uproject') -PathType Leaf)) {throw 'Backup project not found'}
-    $target=(Read-Host 'New empty folder for restored project').Trim().Trim('"')
+    $target=$RestoreDestination
+    if (-not $target) {if ($Approved) {throw 'Restore destination required'}; $target=(Read-Host 'New empty folder for restored project').Trim().Trim('"')}
     if (-not $target) {throw 'Destination required'}
     Confirm-Action "Copy backup from $source to $target (non-destructive)."
     Copy-FullProject $source $target
@@ -58,11 +67,13 @@ function Update-AndLaunch([string]$Root,$Engine) {
     $applied=New-Object 'System.Collections.Generic.List[object]'
     $backup=$null
     try {
-        $remote=Get-RemotePlan
+        if ($Approved -and (-not $PinnedCommit -or $ApprovedPlan -cnotmatch '^[0-9a-f]{64}$')) {throw 'Preview and approve a pinned update first'}
+        $remote=Get-RemotePlan $PinnedCommit
         Log-Message "Pinned GitHub revision: $($remote.Commit) (test branch $script:Branch)"
         New-Item -ItemType Directory -Path $stage | Out-Null
         Stage-RemoteFiles $remote $stage
         $changes=@(Get-Changes $remote $Root)
+        if ($Approved -and (Get-PlanToken $remote.Commit $changes) -cne $ApprovedPlan) {throw "Local or remote plan changed; preview again"}
         Write-Host "Project: $Root"
         Write-Host "Commit: $($remote.Commit)"
         foreach ($change in $changes) {
@@ -102,11 +113,11 @@ function Update-AndLaunch([string]$Root,$Engine) {
 }
 
 # Create diagnostics outside the project (and outside its backup).
-$script:RunDir=Join-Path $env:LOCALAPPDATA ('SurvivalStarterInstaller\Reports\'+(Get-Date -Format yyyyMMdd-HHmmss)+'-'+[Guid]::NewGuid().ToString('N').Substring(0,6))
+$script:RunDir=if ($ReportDirectory) {[IO.Path]::GetFullPath($ReportDirectory)} else {Join-Path $env:LOCALAPPDATA ('SurvivalStarterInstaller\Reports\'+(Get-Date -Format yyyyMMdd-HHmmss)+'-'+[Guid]::NewGuid().ToString('N').Substring(0,6))}
 New-Item -ItemType Directory -Force -Path $script:RunDir | Out-Null
 $script:LogFile=Join-Path $script:RunDir 'Installer.log'
 try {
-    Log-Message 'SurvivalStarter Installer 1.0'
+    Log-Message 'SurvivalStarter Installer 1.1'
     if ($Mode -eq 'Menu') {
         Write-Host '1 - Update, backup, compile and run'
         Write-Host '2 - Full backup only'
@@ -120,6 +131,19 @@ try {
     }
     if ($Mode -eq 'Restore') {Restore-BackupCopy;exit 0}
     $root=Resolve-ProjectRoot $ProjectPath
+    if ($Mode -eq 'Preview') {
+        $remote=Get-RemotePlan
+        $changes=@(Get-Changes $remote $root)
+        Log-Message "Project: $root"
+        foreach ($change in $changes) {
+            $kind=if ($change.Existing) {'REPLACE'} else {'ADD'}
+            Write-Host "$kind $($change.Path)"
+        }
+        Write-Host "Changes: $($changes.Count). Existing DefaultEngine.ini and local maps/saves preserved."
+        Write-Output "PLAN_COMMIT=$($remote.Commit)"
+        Write-Output "PLAN_TOKEN=$(Get-PlanToken $remote.Commit $changes)"
+        exit 0
+    }
     Assert-EditorClosed
     if ($Mode -eq 'Backup') {
         if (-not (Test-Path -LiteralPath (Join-Path $root 'SurvivalStarter.uproject') -PathType Leaf)) {throw 'Existing project required'}
