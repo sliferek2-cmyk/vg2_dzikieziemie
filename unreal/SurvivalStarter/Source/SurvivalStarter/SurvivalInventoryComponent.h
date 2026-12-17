@@ -2,13 +2,14 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "SurvivalInventoryModel.h"
+#include "SurvivalHarvestModel.h"
 #include "SurvivalInventoryComponent.generated.h"
 
 class USurvivalVitalsComponent;
 
 /** Item definitions exposed to level designers. */
 UENUM(BlueprintType)
-enum class ESurvivalItem : uint8 { None=0, Food=1, Water=2, Wood=3, Stone=4 };
+enum class ESurvivalItem : uint8 { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6 };
 
 /** Owns the inventory and exposes safe operations to character, HUD and pickups. */
 UCLASS(ClassGroup=(Survival), meta=(BlueprintSpawnableComponent))
@@ -31,6 +32,9 @@ public:
 
     /** Moves, merges or swaps stacks. */
     bool MoveItem(int32 From,int32 To);
+
+    /** Atomically receives the resource node loot, retaining materials on failure. */
+    SurvivalHarvest::Result CollectHarvest(SurvivalHarvest::Node& Node);
 
     /** Provides a read-only copy of the slot for the HUD. */
     SurvivalInventory::Stack GetSlot(int32 Slot) const { return Model.Get(Slot); }
