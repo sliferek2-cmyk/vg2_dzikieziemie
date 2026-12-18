@@ -1,5 +1,6 @@
 #include "SurvivalCharacter.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Kismet/GameplayStatics.h"
 #include "SurvivalCameraZoom.h"
 #include "SurvivalVitalsComponent.h"
 #include "SurvivalResourceActor.h"
@@ -88,14 +89,40 @@ void ASurvivalCharacter::BeginPlay()
         bool Exists=false; for(TActorIterator<ASurvivalSceneryActor> It(GetWorld()); It; ++It) {Exists=true;break;}
         if(!Exists) GetWorld()->SpawnActor<ASurvivalSceneryActor>(GetActorLocation(),FRotator::ZeroRotator);
     }
+    StartCreator();
+}
+
+/** Retry from Tick if possession happens after BeginPlay. */
+void ASurvivalCharacter::StartCreator()
+{
+    if(bStyleStarted || GetNetMode()!=NM_Standalone || !Cast<APlayerController>(Controller)) return;
+    ToggleStyle();
+    if(StyleRow<0) return;
+    bStyleStarted=true;
+    bStartingStyle=true;
+    bStylePaused=!UGameplayStatics::IsGamePaused(this) && UGameplayStatics::SetGamePaused(this,true);
+}
+
+/** Save before restoring movement and the game input mode. */
+void ASurvivalCharacter::EnterWorld()
+{
+    if(!bStartingStyle) return;
+    StyleConfig(true);
+    StyleRow=-1;
+    bPortrait=false;
+    bStartingStyle=false;
+    ToggleInventory();
+    if(bStylePaused) UGameplayStatics::SetGamePaused(this,false);
+    bStylePaused=false;
 }
 
 /** Registers movement, mouse, sprint, and interaction bindings. */
 void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
     Super::SetupPlayerInputComponent(PlayerInputComponent);
+    PlayerInputComponent->BindKey(EKeys::Enter,IE_Pressed,this,&ASurvivalCharacter::EnterWorld).bExecuteWhenPaused=true;
     PlayerInputComponent->BindKey(EKeys::P,IE_Pressed,this,&ASurvivalCharacter::ToggleStyle);
-    PlayerInputComponent->BindKey(EKeys::Z,IE_Pressed,this,&ASurvivalCharacter::TogglePortrait);
+    PlayerInputComponent->BindKey(EKeys::Z,IE_Pressed,this,&ASurvivalCharacter::TogglePortrait).bExecuteWhenPaused=true;
     PlayerInputComponent->BindAxis(TEXT("MoveForward"), this, &ASurvivalCharacter::MoveForward);
     PlayerInputComponent->BindAxis(TEXT("MoveRight"), this, &ASurvivalCharacter::MoveRight);
     PlayerInputComponent->BindAxis(TEXT("Turn"), this, &ASurvivalCharacter::LookYaw);
@@ -103,7 +130,7 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
     PlayerInputComponent->BindAxis(TEXT("CameraZoom"), this, &ASurvivalCharacter::ZoomCamera);
     PlayerInputComponent->BindAction(TEXT("Crouch"), IE_Pressed, this, &ASurvivalCharacter::StartCrouch);
     PlayerInputComponent->BindAction(TEXT("Crouch"), IE_Released, this, &ASurvivalCharacter::StopCrouch);
-    PlayerInputComponent->BindAction(TEXT("RotatePreview"), IE_Pressed, this, &ASurvivalCharacter::RotatePreview);
+    PlayerInputComponent->BindAction(TEXT("RotatePreview"), IE_Pressed, this, &ASurvivalCharacter::RotatePreview).bExecuteWhenPaused=true;
     PlayerInputComponent->BindAction(TEXT("Sprint"), IE_Pressed, this, &ASurvivalCharacter::StartSprint);
     PlayerInputComponent->BindAction(TEXT("Sprint"), IE_Released, this, &ASurvivalCharacter::StopSprint);
     PlayerInputComponent->BindAction(TEXT("Interact"), IE_Pressed, this, &ASurvivalCharacter::Interact);
@@ -112,10 +139,10 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
     PlayerInputComponent->BindAction(TEXT("QuestJournal"), IE_Pressed, this, &ASurvivalCharacter::ToggleJournal);
     PlayerInputComponent->BindAction(TEXT("QuestSandbox"), IE_Pressed, this, &ASurvivalCharacter::EnableSandbox);
     PlayerInputComponent->BindAction(TEXT("Inventory"), IE_Pressed, this, &ASurvivalCharacter::ToggleInventory);
-    PlayerInputComponent->BindAction(TEXT("InventoryLeft"), IE_Pressed, this, &ASurvivalCharacter::SelectLeft);
-    PlayerInputComponent->BindAction(TEXT("InventoryRight"), IE_Pressed, this, &ASurvivalCharacter::SelectRight);
-    PlayerInputComponent->BindAction(TEXT("InventoryUp"), IE_Pressed, this, &ASurvivalCharacter::SelectUp);
-    PlayerInputComponent->BindAction(TEXT("InventoryDown"), IE_Pressed, this, &ASurvivalCharacter::SelectDown);
+    PlayerInputComponent->BindAction(TEXT("InventoryLeft"), IE_Pressed, this, &ASurvivalCharacter::SelectLeft).bExecuteWhenPaused=true;
+    PlayerInputComponent->BindAction(TEXT("InventoryRight"), IE_Pressed, this, &ASurvivalCharacter::SelectRight).bExecuteWhenPaused=true;
+    PlayerInputComponent->BindAction(TEXT("InventoryUp"), IE_Pressed, this, &ASurvivalCharacter::SelectUp).bExecuteWhenPaused=true;
+    PlayerInputComponent->BindAction(TEXT("InventoryDown"), IE_Pressed, this, &ASurvivalCharacter::SelectDown).bExecuteWhenPaused=true;
     PlayerInputComponent->BindKey(EKeys::K,IE_Pressed,this,&ASurvivalCharacter::OpenArmory);
     PlayerInputComponent->BindKey(EKeys::Nine,IE_Pressed,this,&ASurvivalCharacter::EquipHammer);
     PlayerInputComponent->BindAction(TEXT("Slot1"), IE_Pressed, this, &ASurvivalCharacter::SelectOne);
@@ -136,7 +163,7 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
     PlayerInputComponent->BindAction(TEXT("NextBuild"), IE_Pressed, this, &ASurvivalCharacter::NextBuild);
     PlayerInputComponent->BindAction(TEXT("RotateBuild"), IE_Pressed, this, &ASurvivalCharacter::RotateBuild);
     PlayerInputComponent->BindAction(TEXT("DemolishBuild"), IE_Pressed, this, &ASurvivalCharacter::DemolishBuild);
-    PlayerInputComponent->BindAction(TEXT("InventoryClick"), IE_Pressed, this, &ASurvivalCharacter::InventoryClick);
+    PlayerInputComponent->BindAction(TEXT("InventoryClick"), IE_Pressed, this, &ASurvivalCharacter::InventoryClick).bExecuteWhenPaused=true;
     PlayerInputComponent->BindAction(TEXT("InventoryUnequipClick"), IE_Pressed, this, &ASurvivalCharacter::InventoryUnequipClick);
 }
 
@@ -144,6 +171,8 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 void ASurvivalCharacter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if(!bStyleStarted) StartCreator();
+    if(bStartingStyle) return;
     UpdateCameraZoom(DeltaSeconds);
     UpdateHeldVisual();
     AnimateTools(DeltaSeconds);
@@ -452,6 +481,7 @@ void ASurvivalCharacter::EnableSandbox()
 /** Switches input focus and mouse visibility for backpack navigation. */
 void ASurvivalCharacter::ToggleInventory()
 {
+    if(bStartingStyle) return;
     if(StyleRow>=0) {Appearance=PreviousStyle;StyleRow=-1;bPortrait=false;}
     bInventoryOpen=!bInventoryOpen;
     if(bInventoryOpen) {HeldNode.Reset();bBuildMode=false;bJournalOpen=false;}
@@ -767,6 +797,7 @@ UTextureRenderTarget2D* ASurvivalCharacter::GetPreviewTexture() const
 /** Ensures no orphan preview actor after pawn destruction or map exit. */
 void ASurvivalCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    if(bStylePaused) UGameplayStatics::SetGamePaused(this,false);
     ClosePreview(); Super::EndPlay(EndPlayReason);
 }
 
@@ -923,6 +954,7 @@ void ASurvivalCharacter::StyleConfig(bool Save)
 /** P opens from play or the backpack. Tab discards the working copy. */
 void ASurvivalCharacter::ToggleStyle()
 {
+    if(bStartingStyle) return;
     if(!Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     if(StyleRow<0) {
         if(!bInventoryOpen) ToggleInventory();

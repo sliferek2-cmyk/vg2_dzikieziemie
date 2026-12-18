@@ -76,11 +76,20 @@ protected:
     /** Working profile for the HUD and its isolated scene capture. */
     const SurvivalAvatar::Profile& AvatarStyle() const {return Appearance;}
     /** Selected slider, or -1 outside the editor. */
+    /** True until the initial appearance is accepted. */
+    bool IsCreatingPlayer() const {return bStartingStyle;}
     int32 AvatarRow() const {return StyleRow;}
     /** Camera zoom is deliberately excluded from the saved profile. */
     bool FaceView() const {return bPortrait;}
 private:
     SurvivalAvatar::Profile Appearance,PreviousStyle;
+    /** Open once when the local player controller is ready. */
+    void StartCreator();
+    /** Commit the initial profile and release our pause. */
+    void EnterWorld();
+    bool bStyleStarted=false;
+    bool bStartingStyle=false;
+    bool bStylePaused=false;
     int32 StyleRow=-1;
     bool bPortrait=false;
     /** Open the editor or commit a local profile. */

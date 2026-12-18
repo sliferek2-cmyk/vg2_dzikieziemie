@@ -425,6 +425,7 @@ int32 ASurvivalHUD::StyleAt(float X,float Y) const
 /** Scale a two-column profile editor to the available viewport. */
 void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
 {
+    if(Character.IsCreatingPlayer()) DrawRect(FLinearColor(.015f,.021f,.02f,1.f),0,0,Canvas->SizeX,Canvas->SizeY);
     const float S=FMath::Min3(1.3f,Canvas->SizeX/950.f,Canvas->SizeY/690.f);
     const float X=(Canvas->SizeX-904*S)*.5f,Y=(Canvas->SizeY-650*S)*.5f;
     const FLinearColor Gold(.98f,.77f,.41f);
@@ -455,5 +456,5 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
         DrawText(TEXT(">"),Gold,StyleX+399*S,Top+4*S,nullptr,1.12f*S);
     }
     DrawText(TEXT("V  Rotate     Z  Face / body"),Gold,X+22*S,Y+600*S,nullptr,1.05f*S);
-    DrawText(TEXT("Arrows  Adjust     P  Save     Tab  Cancel"),Gold,StyleX,Y+600*S,nullptr,1.02f*S);
+    DrawText(Character.IsCreatingPlayer()?TEXT("Arrows  Adjust     ENTER  Enter world"):TEXT("Arrows  Adjust     P  Save     Tab  Cancel"),Gold,StyleX,Y+600*S,nullptr,1.02f*S);
 }
