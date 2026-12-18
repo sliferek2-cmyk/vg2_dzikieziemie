@@ -26,6 +26,9 @@ class SURVIVALSTARTER_API ASurvivalCharacter : public ACharacter
 {
     GENERATED_BODY()
 
+    /** Test-only access to the actual creator acceptance action. */
+    friend class FDZWorldVisualCommand;
+
 public:
     /** Creates camera, spring arm, and vital component. */
     ASurvivalCharacter();
