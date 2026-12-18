@@ -7,6 +7,6 @@ public class SurvivalStarter : ModuleRules
     public SurvivalStarter(ReadOnlyTargetRules Target) : base(Target)
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
-        PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "PhysicsCore", "InputCore", "UMG", "Slate", "SlateCore", "ProceduralMeshComponent" });
+        PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "PhysicsCore", "InputCore", "UMG", "Slate", "SlateCore", "ProceduralMeshComponent", "Json" });
     }
 }

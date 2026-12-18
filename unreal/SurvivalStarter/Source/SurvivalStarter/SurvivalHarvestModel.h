@@ -1,4 +1,5 @@
 #pragma once
+namespace DzWorld { struct Codec; }
 #include "SurvivalInventoryModel.h"
 #include <cmath>
 
@@ -83,6 +84,7 @@ namespace SurvivalHarvest
     /** Single authoritative node. Loot is held here until an atomic inventory deposit. */
     class Node
     {
+        friend struct DzWorld::Codec;
         Kind Type;
         Phase State=Phase::Standing;
         int Remaining=Hits;

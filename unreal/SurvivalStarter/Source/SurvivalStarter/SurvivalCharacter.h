@@ -4,8 +4,10 @@
 #include "GameFramework/Character.h"
 #include "SurvivalHarvestModel.h"
 #include "SurvivalBuildModel.h"
+#include "SurvivalIntent.h"
 #include "SurvivalMovementModel.h"
 #include "SurvivalAvatarModel.h"
+#include "SurvivalVitalsComponent.h"
 #include "SurvivalCharacter.generated.h"
 
 class USceneComponent;
@@ -82,7 +84,53 @@ public:
     int32 AvatarRow() const {return StyleRow;}
     /** Camera zoom is deliberately excluded from the saved profile. */
     bool FaceView() const {return bPortrait;}
+    /** Settlement overlay text is derived from the authoritative clock actor. */
+    FString TownText() const;
 private:
+    /** Owner-only replication keeps inventory private. */
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+    UPROPERTY(ReplicatedUsing=OnRepPack)
+    TArray<int32> NetPack;
+    UPROPERTY(ReplicatedUsing=OnRepBars)
+    FSurvivalVitals NetBars;
+    /** Decode an authoritative pack after it changes. */
+    UFUNCTION()
+    void OnRepPack();
+    /** Refresh normalized survival values. */
+    UFUNCTION()
+    void OnRepBars();
+    /** Submit input when a remote player owns this pawn. */
+    bool ForwardIntent(DzWorld::Intent Op,int32 A=0,int32 B=0);
+    /** Recheck action parameters and spend resources only on the server. */
+    UFUNCTION(Server,Reliable)
+    void ServerIntent(int32 Code,int32 A,int32 B);
+    /** Sample replicated data at a bounded cadence. */
+    void SyncOwner(float Seconds);
+    double SyncDelay=0.,NextIntent=0.;
+    /** Write a rotating solo checkpoint. */
+    void SaveWorld();
+    /** Restore only from the startup screen. */
+    void LoadWorld();
+    /** Import an optional legacy solo JSON without replacing any checkpoints. */
+    void ImportLegacy();
+    /** Stage validated data before committing it to the active world. */
+    void ApplyCheckpoint(const DzWorld::Snapshot& State);
+    /** Open or close the settlement command panel. */
+    void ToggleTown();
+    /** Select a command. */
+    void NextTown();
+    /** Select inventory type or seed. */
+    void NextGoods();
+    /** Request one action from the authority. */
+    void UseTown();
+    /** Validate and apply one settlement command on the server. */
+    UFUNCTION(Server,Reliable)
+    void ServerTown(int32 CommandId,int32 GoodsId);
+    bool bTownPanel=false;
+    int32 TownAction=0;
+    int32 TownGoods=1;
+    double NextTownUse=0.;
+
     SurvivalAvatar::Profile Appearance,PreviousStyle;
     /** Open once when the local player controller is ready. */
     void StartCreator();

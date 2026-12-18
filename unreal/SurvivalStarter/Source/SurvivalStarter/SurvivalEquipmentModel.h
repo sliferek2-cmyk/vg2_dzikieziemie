@@ -1,4 +1,5 @@
 #pragma once
+namespace DzWorld { struct Codec; }
 #include "SurvivalInventoryModel.h"
 #include <array>
 
@@ -154,6 +155,7 @@ namespace SurvivalEquipment
     /** Owns worn items; each slot supports exactly one compatible item. */
     class Outfit
     {
+        friend struct DzWorld::Codec;
         std::array<Item,Slots> Worn{};
         bool StarterGranted=false;
     public:

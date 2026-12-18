@@ -12,6 +12,13 @@ class SURVIVALSTARTER_API ASurvivalBuildActor : public AActor
 {
     GENERATED_BODY()
 public:
+    /** Register authoritative world state. */
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+    UPROPERTY(ReplicatedUsing=OnRepPiece)
+    int32 NetPiece=-1;
+    /** Apply dimensions on each peer. */
+    UFUNCTION()
+    void OnRepPiece();
     /** Creates the blocking construction mesh. */
     ASurvivalBuildActor();
     /** Sets the recipe before FinishSpawning; only constructed pieces can be refunded. */
@@ -27,6 +34,10 @@ public:
     /** Readable name of the selected recipe. */
     static FString PieceName(SurvivalBuild::Piece Type);
 private:
+    /** Build visual detail independently of the single blocking hull. */
+    void RefreshStation();
+    UPROPERTY()
+    TArray<TObjectPtr<UStaticMeshComponent>> Details;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Mesh;
     SurvivalBuild::Piece Piece=SurvivalBuild::Piece::Floor;
     bool bPlayerBuilt=false;

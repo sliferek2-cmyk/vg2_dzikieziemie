@@ -31,6 +31,18 @@ void ASurvivalHUD::DrawHUD()
     const ASurvivalCharacter* Character = PC ? Cast<ASurvivalCharacter>(PC->GetPawn()) : nullptr;
     if (!Character || !Character->Vitals) return;
     if(Character->AvatarRow()>=0) {DrawStyle(*Character);return;}
+    const FString Panel=Character->TownText();
+    if(!Panel.IsEmpty()){
+        DrawRect(FLinearColor(.025f,.03f,.025f,.96f),16,40,Canvas->SizeX-32,260);
+        float LineY=55;
+        TArray<FString> Rows;
+        Panel.ParseIntoArrayLines(Rows);
+        for(const FString& Row:Rows){
+            DrawText(Row,FLinearColor(.94f,.84f,.62f),32,LineY,nullptr,1.05f);
+            LineY+=26;
+        }
+        return;
+    }
     const FSurvivalVitals Data = Character->Vitals->GetVitals();
     DrawVital(TEXT("HEALTH"), Data.Health, 25.f, FLinearColor(0.75f, 0.16f, 0.17f));
     DrawVital(TEXT("FOOD"), Data.Hunger, 53.f, FLinearColor(0.85f, 0.56f, 0.12f));
@@ -455,6 +467,9 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
         DrawText(Choice,Gold,StyleX+275*S,Top+4*S,nullptr,1.08f*S);
         DrawText(TEXT(">"),Gold,StyleX+399*S,Top+4*S,nullptr,1.12f*S);
     }
+    if(Character.IsCreatingPlayer() && Character.Inventory && Character.Inventory->NoticeFresh())
+        DrawText(Character.Inventory->GetNotice(),Gold,X+22*S,Y+628*S,nullptr,.82f*S);
+    if(Character.IsCreatingPlayer()) DrawText(TEXT("F2 Settlement    F5 Save in world"),Gold,X+470*S,Y+18*S,nullptr,.94f*S);
     DrawText(TEXT("V  Rotate     Z  Face / body"),Gold,X+22*S,Y+600*S,nullptr,1.05f*S);
-    DrawText(Character.IsCreatingPlayer()?TEXT("Arrows  Adjust     ENTER  Enter world"):TEXT("Arrows  Adjust     P  Save     Tab  Cancel"),Gold,StyleX,Y+600*S,nullptr,1.02f*S);
+    DrawText(Character.IsCreatingPlayer()?TEXT("ENTER New    F6 Load    Home Import"):TEXT("Arrows  Adjust     P  Save     Tab  Cancel"),Gold,StyleX,Y+600*S,nullptr,1.02f*S);
 }

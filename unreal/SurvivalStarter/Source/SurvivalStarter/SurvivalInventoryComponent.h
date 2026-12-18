@@ -107,6 +107,7 @@ public:
     const FString& GetNotice() const { return Notice; }
 
 private:
+    friend class ASurvivalCharacter;
     /** Adds a completion notice only when a real objective changed. */
     void ReportProgress(bool Changed);
     SurvivalStory::Model Story;

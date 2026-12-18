@@ -1,4 +1,6 @@
 #include "SurvivalHarvestActor.h"
+#include "Net/UnrealNetwork.h"
+#include "SurvivalWorldModel.h"
 #include "SurvivalArt.h"
 #include "SurvivalInventoryComponent.h"
 #include "Components/SceneComponent.h"
@@ -15,6 +17,8 @@ using namespace SurvivalHarvest;
 /** Sets up a trunk, crown and rock using engine primitives only. */
 ASurvivalHarvestActor::ASurvivalHarvestActor()
 {
+    bReplicates=true;
+    SetReplicateMovement(true);
     PrimaryActorTick.bCanEverTick=true;
     Base=CreateDefaultSubobject<USceneComponent>(TEXT("Base"));
     SetRootComponent(Base);
@@ -43,6 +47,7 @@ ASurvivalHarvestActor::ASurvivalHarvestActor()
 void ASurvivalHarvestActor::BeginPlay()
 {
     Super::BeginPlay();
+    if(!HasAuthority() && NetNode.Num()){GladeBasis=SurvivalArt::GladeRotation();OnRepNode();return;}
     Model=Node(!bRock?Kind::Tree:Mineral==1?Kind::Iron:Mineral==2?Kind::Copper:Kind::Rock);
     UpdateMaterials();
     GladeBasis=SurvivalArt::GladeRotation();
@@ -153,6 +158,12 @@ void ASurvivalHarvestActor::Tick(float DeltaSeconds)
     const Phase Before=Model.GetPhase();
     Model.Advance(DeltaSeconds,Before==Phase::Depleted && IsOccupied());
     if(Before==Phase::Falling || Before!=Model.GetPhase()) RefreshVisual();
+    if(GetNetMode()!=NM_Standalone){
+        DzWorld::Stream Data;
+        DzWorld::Codec::Resource(Data,Model);
+        NetNode.Reset();
+        for(int N:Data.Words) NetNode.Add(N);
+    }
 }
 
 /** Performs a legal tool action, with no direct inventory credit. */
@@ -193,4 +204,23 @@ FString ASurvivalHarvestActor::Describe() const
         case Phase::Debris: return FString::Printf(TEXT("Debris | %d %s | E collect"),Model.GetLoot(),bRock?*Name:TEXT("bundles"));
         default: return TEXT("Regrowing");
     }
+}
+
+/** Register authoritative world state. */
+void ASurvivalHarvestActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const {
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(ASurvivalHarvestActor,NetNode);
+}
+/** Apply the server lifecycle, including remaining loot and tool requirements. */
+void ASurvivalHarvestActor::OnRepNode(){
+    DzWorld::Stream Input;
+    Input.Reading=true;
+    for(int32 N:NetNode) Input.Words.push_back(N);
+    SurvivalHarvest::Node NextNode;
+    DzWorld::Codec::Resource(Input,NextNode);
+    if(!Input.Good || Input.Offset!=Input.Words.size()) return;
+    Model=NextNode;
+    bRock=Model.GetKind()!=Kind::Tree;
+    Mineral=Model.GetKind()==Kind::Iron?1:Model.GetKind()==Kind::Copper?2:0;
+    UpdateMaterials();RefreshVisual();
 }

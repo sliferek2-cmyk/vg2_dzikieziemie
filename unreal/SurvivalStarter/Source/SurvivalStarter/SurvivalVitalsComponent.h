@@ -63,6 +63,7 @@ protected:
     virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* TickFunction) override;
 
 private:
+    friend class ASurvivalCharacter;
     /** Maintains the valid 0..100 range of every vital. */
     static float Bounded(float Value);
 
