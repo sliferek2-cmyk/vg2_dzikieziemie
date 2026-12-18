@@ -35,6 +35,7 @@ bool FSurvivalStoryFlow::RunTest(const FString& Parameters)
     TestTrue(TEXT("Chapter completed"),Pack->GetStory().GetStage()==Stage::Complete);
     const int32 Weight=Pack->GetWeight();
     Pack->TalkToMentor();
+    TestTrue(TEXT("Second chapter starts"),Pack->GetStory().GetStage()==Stage::LearnHammer);
     TestEqual(TEXT("No duplicate rewards"),Pack->GetWeight(),Weight);
     TestTrue(TEXT("Advanced study available"),Pack->GetStory().CanLearnRecipe(16));
     TestFalse(TEXT("Not learned automatically"),Pack->GetStory().AllowsRecipe(16));
@@ -49,4 +50,50 @@ bool FSurvivalStoryFlow::RunTest(const FString& Parameters)
     TestTrue(TEXT("Sandbox freezes progress"),Free->GetStory().GetStage()==Stage::MeetMentor);
     return true;
 }
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSurvivalStoryChapterTwo,"Survival.Story.SecondChapter",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** Drives actual inventory transactions, including rejected equipment and construction. */
+bool FSurvivalStoryChapterTwo::RunTest(const FString& Parameters)
+{
+    using SurvivalStory::Stage;
+    using SurvivalStory::HammerRecipe;
+    using SurvivalBuild::Piece;
+    auto* Pack=NewObject<USurvivalInventoryComponent>();
+    if(!TestTrue(TEXT("Begin"),Pack->BeginStory())) return false;
+    Pack->TalkToMentor();
+    Pack->AddItem(ESurvivalItem::Wood,6);Pack->AddItem(ESurvivalItem::Bark,6);
+    if(!TestTrue(TEXT("Craft tutorial rope"),Pack->Craft(0)) ||
+       !TestTrue(TEXT("Craft tutorial cap"),Pack->Craft(3))) return false;
+    int32 Cap=-1;
+    for(int32 I=0;I<SurvivalInventory::Slots;++I)
+        if(Pack->GetSlot(I).Type==SurvivalInventory::Item::Cap) Cap=I;
+    if(!TestTrue(TEXT("Equip tutorial cap"),Pack->Equip(Cap)) ||
+       !TestTrue(TEXT("Pay for floor"),Pack->SpendBuild(Piece::Floor))) return false;
+    Pack->TalkToMentor();Pack->TalkToMentor();
+    TestTrue(TEXT("Chapter II lesson"),Pack->GetStory().GetStage()==Stage::LearnHammer);
+    TestFalse(TEXT("Cannot craft before study"),Pack->Craft(HammerRecipe));
+    TestTrue(TEXT("Learn hammer"),Pack->LearnRecipe(HammerRecipe));
+    TestFalse(TEXT("No repeat study"),Pack->LearnRecipe(HammerRecipe));
+    TestFalse(TEXT("Missing ingredients"),Pack->Craft(HammerRecipe));
+    Pack->AddItem(ESurvivalItem::Stone,2);Pack->AddItem(ESurvivalItem::Branch,1);
+    if(!TestTrue(TEXT("Craft another rope"),Pack->Craft(0)) ||
+       !TestTrue(TEXT("Craft hammer"),Pack->Craft(HammerRecipe))) return false;
+    int32 Hammer=-1;
+    for(int32 I=0;I<SurvivalInventory::Slots;++I)
+        if(Pack->GetSlot(I).Type==SurvivalInventory::Item::StoneHammer) Hammer=I;
+    TestFalse(TEXT("Wrong slot fails"),Pack->EquipTo(Hammer,static_cast<int32>(SurvivalEquipment::Slot::Head)));
+    TestTrue(TEXT("Equip objective unchanged"),Pack->GetStory().GetStage()==Stage::EquipHammer);
+    if(!TestTrue(TEXT("Equip utility"),Pack->Equip(Hammer))) return false;
+    TestFalse(TEXT("Workshop materials missing"),Pack->SpendBuild(Piece::Workshop));
+    Pack->AddItem(ESurvivalItem::Wood,5);Pack->AddItem(ESurvivalItem::Stone,4);
+    if(!TestTrue(TEXT("Pay workshop cost"),Pack->SpendBuild(Piece::Workshop))) return false;
+    TestTrue(TEXT("Report active"),Pack->GetStory().GetStage()==Stage::ReportWorkshop);
+    const int32 Weight=Pack->GetWeight();
+    Pack->TalkToMentor();Pack->TalkToMentor();
+    TestTrue(TEXT("Second chapter finished"),Pack->GetStory().GetStage()==Stage::ChapterTwoComplete);
+    TestEqual(TEXT("Mentor grants no duplicate items"),Pack->GetWeight(),Weight);
+    return true;
+}
 #endif
+

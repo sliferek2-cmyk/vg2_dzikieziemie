@@ -109,7 +109,7 @@ void ASurvivalHUD::DrawStory(const ASurvivalCharacter& Character)
     if(H<145.f) return;
     DrawRect(FLinearColor(.043f,.029f,.019f,.94f),X,Y,W,H);
     DrawRect(FLinearColor(.55f,.42f,.20f),X,Y,3.f,H);
-    DrawText(TEXT("CHAPTER I | FIRST STEPS"),FLinearColor(.91f,.77f,.43f),X+11.f,Y+8.f,nullptr,Scale);
+    DrawText(SurvivalStory::IsChapterTwo(Step)?TEXT("CHAPTER II | CRAFTSMANSHIP"):TEXT("CHAPTER I | FIRST STEPS"),FLinearColor(.91f,.77f,.43f),X+11.f,Y+8.f,nullptr,Scale);
     DrawText(UTF8_TO_TCHAR(SurvivalStory::Title(Step)),FLinearColor::White,X+11.f,Y+30.f,nullptr,Scale);
     DrawText(UTF8_TO_TCHAR(SurvivalStory::Objective(Step)),FLinearColor(.80f,.88f,.84f),X+11.f,Y+51.f,nullptr,.90f*Scale);
     FString Detail;
@@ -117,7 +117,7 @@ void ASurvivalHUD::DrawStory(const ASurvivalCharacter& Character)
         Detail=FString::Printf(TEXT("Wood %d/%d | Bark %d/%d"),
             FMath::Min(Inv->CountItem(ESurvivalItem::Wood),SurvivalStory::WoodGoal),SurvivalStory::WoodGoal,
             FMath::Min(Inv->CountItem(ESurvivalItem::Bark),SurvivalStory::BarkGoal),SurvivalStory::BarkGoal);
-    } else if(Step==SurvivalStory::Stage::MeetMentor || Step==SurvivalStory::Stage::Report) {
+    } else if(SurvivalStory::NeedsMentor(Step)) {
         FVector Mentor;
         if(Character.GetMentorLocation(Mentor)) {
             const FVector Offset=Mentor-Character.GetActorLocation();
@@ -131,7 +131,14 @@ void ASurvivalHUD::DrawStory(const ASurvivalCharacter& Character)
             if(Projected.Z>0.f && Projected.X>10.f && Projected.X<Canvas->SizeX-100.f && Projected.Y>10.f && Projected.Y<Canvas->SizeY-30.f)
                 DrawText(TEXT("MENTOR"),FLinearColor(.98f,.80f,.38f),Projected.X-25.f,Projected.Y,nullptr,.90f);
         } else Detail=TEXT("Mentor missing - place NPC or use F9 sandbox.");
-    } else Detail=FString::Printf(TEXT("Objectives completed: %d / %d"),static_cast<int32>(Step),SurvivalStory::Objectives);
+    } else if(Step==SurvivalStory::Stage::CraftHammer) {
+        Detail=FString::Printf(TEXT("Stone %d/2 | Branch %d/1 | Rope %d/1"),
+            FMath::Min(Inv->CountItem(ESurvivalItem::Stone),2),FMath::Min(Inv->CountItem(ESurvivalItem::Branch),1),FMath::Min(Inv->CountItem(ESurvivalItem::Rope),1));
+    } else if(Step==SurvivalStory::Stage::BuildWorkshop) {
+        Detail=FString::Printf(TEXT("Wood %d/8 | Stone %d/4"),
+            FMath::Min(Inv->CountItem(ESurvivalItem::Wood),8),FMath::Min(Inv->CountItem(ESurvivalItem::Stone),4));
+    } else Detail=FString::Printf(TEXT("Objectives completed: %d / %d"),SurvivalStory::JournalProgress(Step),
+        SurvivalStory::JournalEnd(Step)-SurvivalStory::JournalFirst(Step));
     DrawText(Detail,FLinearColor(.84f,.92f,.65f),X+11.f,Y+74.f,nullptr,.88f*Scale);
     DrawText(TEXT("J Journal | F9 Sandbox (session only) | K Armory"),FLinearColor(.66f,.74f,.72f),X+11.f,Y+99.f,nullptr,.83f*Scale);
     if(!Expanded) return;
@@ -139,7 +146,7 @@ void ASurvivalHUD::DrawStory(const ASurvivalCharacter& Character)
     const float Row=FMath::Min(22.f,Room/14.f);
     float Line=Y+123.f;
     DrawText(TEXT("OBJECTIVES"),FLinearColor(.90f,.77f,.46f),X+11.f,Line,nullptr,.85f*Scale);Line+=Row;
-    for(int32 I=0;I<SurvivalStory::Objectives;++I) {
+    for(int32 I=SurvivalStory::JournalFirst(Step);I<SurvivalStory::JournalEnd(Step);++I) {
         const auto Target=static_cast<SurvivalStory::Stage>(I);
         const bool Done=Story.Completed(Target),Active=Target==Step;
         const FString Text=FString(Done?TEXT("[x] "):Active?TEXT("> "):TEXT("[ ] "))+UTF8_TO_TCHAR(SurvivalStory::Title(Target));
@@ -473,3 +480,4 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
     DrawText(TEXT("V  Rotate     Z  Face / body"),Gold,X+22*S,Y+600*S,nullptr,1.05f*S);
     DrawText(Character.IsCreatingPlayer()?TEXT("ENTER New    F6 Load    Home Import"):TEXT("Arrows  Adjust     P  Save     Tab  Cancel"),Gold,StyleX,Y+600*S,nullptr,1.02f*S);
 }
+
