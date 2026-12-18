@@ -21,13 +21,13 @@ function Write-GuiLog([string]$Message) {
 }
  . (Join-Path $PSScriptRoot 'Installer-Core.ps1')
 $script:LogFile=$script:GuiLog
-Write-GuiLog 'GUI 2.4.2 initialized' 
+Write-GuiLog 'GUI 2.5.0 initialized' 
 $script:PowerShell=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 
 # Set flat colors consistently for a native desktop UI.
 function Color([string]$Hex) { [Drawing.ColorTranslator]::FromHtml($Hex) }
 $form=New-Object Windows.Forms.Form
-$form.Text='SurvivalStarter • Installer 2.4.2'
+$form.Text='SurvivalStarter • Installer 2.5.0'
 $form.StartPosition='CenterScreen'
 $form.ClientSize=[Drawing.Size]::new(900,660)
 $form.MinimumSize=[Drawing.Size]::new(916,699)

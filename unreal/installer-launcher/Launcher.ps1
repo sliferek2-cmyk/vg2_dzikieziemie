@@ -42,17 +42,19 @@ $startup=''
 try {
     $dir=Get-StartupDirectory
     $startup=Join-Path $dir ('startup-'+(Get-Date -Format yyyyMMdd-HHmmss)+'-'+[Guid]::NewGuid().ToString('N').Substring(0,8)+'.log')
-    $env:SS_GUI_ROOT=$PSScriptRoot
+    . (Join-Path $PSScriptRoot 'Update.ps1')
+    $active=Resolve-Installer $PSScriptRoot (-not ($ForceOffline -or $SelfTest -or $PreflightOnly))
+    $env:SS_GUI_ROOT=$active
     $env:SS_GUI_STARTUP=$startup
     "Startup $(Get-Date -Format o) (hidden launcher)" | Set-Content -LiteralPath $startup -Encoding UTF8
-    Test-InstallerScriptSyntax $PSScriptRoot
+    Test-InstallerScriptSyntax $active
     'PowerShell syntax preflight OK' | Add-Content -LiteralPath $startup -Encoding UTF8
     if(-not $PreflightOnly) {
         $guiArgs=@{}
         if($AutoPreview){$guiArgs.AutoPreview=$true}
         if($ForceOffline){$guiArgs.ForceOffline=$true}
         if($SelfTest){$guiArgs.SelfTest=$true}
-        & (Join-Path $PSScriptRoot 'Installer-GUI.ps1') @guiArgs *>> $startup
+        & (Join-Path $active 'Installer-GUI.ps1') @guiArgs *>> $startup
     }
     if($PreflightOnly){'Preflight exit code: 0' | Add-Content -LiteralPath $startup -Encoding UTF8}
     else{'GUI exit code: 0' | Add-Content -LiteralPath $startup -Encoding UTF8}

@@ -112,7 +112,7 @@ function Assert-GitSha([string]$Sha) {
 # Retrieve JSON from the fixed GitHub API, with TLS and no credential collection.
 function Get-GitJson([string]$Suffix) {
     [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
-    return Invoke-RestMethod -Uri ($script:GitApi+$Suffix) -Headers @{'User-Agent'='SurvivalStarter-Installer/2.4.2';'Accept'='application/vnd.github+json'} -TimeoutSec 60
+    return Invoke-RestMethod -Uri ($script:GitApi+$Suffix) -Headers @{'User-Agent'='SurvivalStarter-Installer/2.5.0';'Accept'='application/vnd.github+json'} -TimeoutSec 60
 }
 
 # Resolve a pinned commit then descend to only the SurvivalStarter subtree.
