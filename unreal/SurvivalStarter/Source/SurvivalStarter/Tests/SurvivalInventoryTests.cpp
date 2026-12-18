@@ -1,5 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
 #include "../SurvivalInventoryComponent.h"
 #include "../SurvivalVitalsComponent.h"
 
@@ -33,19 +35,46 @@ bool FSurvivalInventoryLimitsTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSurvivalInventoryLoopTest, "SurvivalStarter.Inventory.PickupUseDrop", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FSurvivalInventoryLoopTest::RunTest(const FString& Parameters)
 {
-    auto* Inv=NewObject<USurvivalInventoryComponent>();
-    auto* Vitals=NewObject<USurvivalVitalsComponent>();
+    // An unowned component must not consume resources without an authoritative world clock.
+    auto* DetachedInv=NewObject<USurvivalInventoryComponent>();
+    auto* DetachedVitals=NewObject<USurvivalVitalsComponent>();
+    DetachedInv->AddItem(ESurvivalItem::Food,1);
+    DetachedVitals->AdvanceVitals(240.f,false);
+    TestFalse(TEXT("No meal without a world"),DetachedInv->UseItem(0,DetachedVitals));
+    TestEqual(TEXT("Detached food preserved"),DetachedInv->GetSlot(0).Count,1);
+    TestEqual(TEXT("Detached hunger unchanged"),DetachedVitals->GetVitals().Hunger,80.f);
+
+    // Spawn a real owner in an isolated transient world; never weaken the runtime guard.
+    UWorld* World=UWorld::CreateWorld(EWorldType::Game,false);
+    if(!TestNotNull(TEXT("Transient test world"),World)) return false;
+    AActor* Owner=World->SpawnActor<AActor>();
+    if(!TestNotNull(TEXT("Inventory owner"),Owner)) {
+        World->DestroyWorld(false);
+        return false;
+    }
+    auto* Inv=NewObject<USurvivalInventoryComponent>(Owner);
+    auto* Vitals=NewObject<USurvivalVitalsComponent>(Owner);
+    Owner->AddInstanceComponent(Inv);
+    Owner->AddInstanceComponent(Vitals);
+    Inv->RegisterComponent();
+    Vitals->RegisterComponent();
+    TestTrue(TEXT("Components use test world"),Inv->GetWorld()==World && Vitals->GetWorld()==World);
     TestEqual(TEXT("Pickup"),Inv->AddItem(ESurvivalItem::Food,2),2);
     TestFalse(TEXT("No waste at full"),Inv->UseItem(0,Vitals));
     Vitals->AdvanceVitals(240.f,false);
     TestTrue(TEXT("Eat"),Inv->UseItem(0,Vitals));
     TestEqual(TEXT("Restored"),Vitals->GetVitals().Hunger,100.f);
     TestEqual(TEXT("One remains"),Inv->GetSlot(0).Count,1);
+    Vitals->AdvanceVitals(120.f,false);
+    TestFalse(TEXT("Immediate second meal blocked by cooldown"),Inv->UseItem(0,Vitals));
+    TestEqual(TEXT("Cooldown preserves food"),Inv->GetSlot(0).Count,1);
+    TestEqual(TEXT("Cooldown preserves hunger"),Vitals->GetVitals().Hunger,90.f);
     TestTrue(TEXT("Move"),Inv->MoveItem(0,3));
     TestTrue(TEXT("Drop"),Inv->RemoveItem(3,1));
     TestEqual(TEXT("Pickup dropped"),Inv->AddItem(ESurvivalItem::Food,1),1);
     TestEqual(TEXT("No duplicated units"),Inv->GetSlot(0).Count,1);
     TestEqual(TEXT("Weight conserved"),Inv->GetWeight(),250);
+    World->DestroyWorld(false);
     return true;
 }
 #endif
