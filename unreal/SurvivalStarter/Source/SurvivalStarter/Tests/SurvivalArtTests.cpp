@@ -18,6 +18,10 @@ bool FSurvivalImportedArt::RunTest(const FString& Parameters)
         TEXT("Steel"),TEXT("Berry"),TEXT("Water"),TEXT("Snow"),TEXT("Rain"),TEXT("Wind")};
     for(const TCHAR* Surface:Surfaces)
         TestNotNull(FString::Printf(TEXT("Material %s"),Surface),SurvivalArt::Find(Surface));
+    auto* AvatarPreview=SurvivalArt::Find(TEXT("AvatarPreviewV2"));
+    if(TestNotNull(TEXT("Dedicated avatar preview shader"),AvatarPreview))
+        TestTrue(TEXT("Preview shading is independent of scene lighting"),
+                 AvatarPreview->GetShadingModels().HasShadingModel(MSM_Unlit));
     for(int32 ID=1;ID<=34;++ID) {
         const FString Path=FString::Printf(TEXT("/Game/SurvivalArt/Textures/T_Icon_%d.T_Icon_%d"),ID,ID);
         TestNotNull(FString::Printf(TEXT("Icon %d"),ID),LoadObject<UTexture2D>(nullptr,*Path,nullptr,LOAD_NoWarn));
