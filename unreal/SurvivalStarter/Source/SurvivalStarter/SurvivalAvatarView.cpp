@@ -19,7 +19,8 @@ namespace SurvivalAvatar {
         const int* V=Style.Value;
         const uint32 Colors[]={Shades[0][V[Skin]],Shades[1][V[Tunic]],0x353035,Shades[2][V[Leather]],
             0xeee5cd,Shades[3][V[Eyes]],0x120e0c,Shades[4][V[Dye]],0x994a40,0xcb9349};
-        const uint32 C=Colors[Material<10?Material:7];
+        const uint32 C=Material==14?0xc2b59b:Material==15?0x827665:
+            Material==16?0xaaa18d:Material==2?0x353035:Colors[Material<10?Material:7];
         return FLinearColor::FromSRGBColor(FColor((C>>16)&255,(C>>8)&255,C&255)).ToFColor(false);
     }
 
@@ -30,6 +31,7 @@ namespace SurvivalAvatar {
         TArray<FVector> Positions,Normals;
         TArray<int32> Indices,Lookup;
         TArray<FColor> Colors;
+        TArray<int32> Layers;
         Lookup.Init(INDEX_NONE,static_cast<int32>(N)*14);
         Positions.Reserve(N); Indices.Reserve(3*F);
         for(const auto& FaceData:Faces) {
@@ -44,7 +46,11 @@ namespace SurvivalAvatar {
                     const Point B=Fit(Style,A[0]*.01,A[1]*.01,A[2]*.01);
                     Index=Positions.Add(FVector(B.X,B.Y,B.Z));
                     Normals.Add(FVector::ZeroVector);
-                    Colors.Add(Tint(M,Style));
+                    const double T=B.Z/Style.Cm();
+                    const int FabricId=Style.Fabric(M,A[0]*.01,T);
+                    Colors.Add(Tint(FabricId,Style));
+                    if(FabricId==1 || FabricId==2 || (M==0 && FabricId==3) ||
+                       (FabricId==3 && T<.26)) Layers.Add(Index);
                 }
                 Id[I]=Index;
             }
@@ -54,6 +60,8 @@ namespace SurvivalAvatar {
             Indices.Add(Id[0]); Indices.Add(Id[2]); Indices.Add(Id[1]);
         }
         for(auto& Normal:Normals) Normal.Normalize();
+        // Offset fitted layers along their own surface, including the fingers.
+        for(int32 I:Layers) Positions[I]+=Normals[I]*.45;
         Mesh.CreateMeshSection(0,Positions,Indices,Normals,TArray<FVector2D>(),Colors,TArray<FProcMeshTangent>(),false);
     }
 

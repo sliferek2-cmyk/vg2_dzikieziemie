@@ -178,21 +178,30 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
 {
     auto* Source=Character.GetMesh();
     const bool bProxy=!Source || !Source->GetSkeletalMeshAsset();
-    Skeletal->SetVisibility(!bProxy);
-    if(!bProxy) {
+    // Both views prefer the same profile. Keep the skeletal mesh as a material fallback.
+    auto Style=Character.AvatarStyle();
+    for(int32 Slot=0;Slot<6;++Slot) Style.Worn[Slot]=Inventory.GetWorn(Slot)!=ESurvivalItem::None;
+    const bool Custom=SurvivalAvatar::Rebuild(*Avatar,Style);
+    if(!Custom && !bProxy) {
         Skeletal->SetSkeletalMeshAsset(Source->GetSkeletalMeshAsset());
         Skeletal->SetRelativeTransform(Source->GetRelativeTransform());
         Skeletal->AddRelativeLocation(FVector(0,0,90));
         for(int32 I=0;I<Source->GetNumMaterials();++I) Skeletal->SetMaterial(I,Source->GetMaterial(I));
     }
-    const bool Custom=(bProxy || Character.AvatarRow()>=0) && SurvivalAvatar::Rebuild(*Avatar,Character.AvatarStyle());
     Avatar->SetVisibility(Custom);
     Skeletal->SetVisibility(!bProxy && !Custom);
     for(auto& C:Body) C->SetVisibility(bProxy && !Custom);
     SetClothes(Inventory,(bProxy || Custom) && Character.AvatarRow()<0);
-    if(Custom) for(int32 I=0;I<9;++I) Clothing[I]->SetVisibility(false);
+    if(Custom) {
+        for(int32 I=1;I<8;++I) Clothing[I]->SetVisibility(false);
+        const double H=Style.Cm();
+        Clothing[0]->SetRelativeLocation(FVector(3,0,H*.984));
+        Clothing[0]->SetRelativeScale3D(FVector(.29,.26,.15)*(H/175.));
+        Clothing[8]->SetRelativeLocation(FVector(-17,0,H*.49));
+        Clothing[8]->SetRelativeScale3D(FVector(.055,.54,1.10)*(H/175.));
+    }
     const bool Close=Character.FaceView();
-    const double Focus=Close?Character.AvatarStyle().Cm()*.93:94.;
+    const double Focus=Close?Character.AvatarStyle().Cm()*.93:(Custom?Character.AvatarStyle().Cm()*.5:94.);
     Capture->SetRelativeLocation(FVector(Close?91.:340.,0,Focus));
     Capture->SetRelativeRotation(FRotator(0,180,0));
     Capture->FOVAngle=Close?27.f:35.f;
