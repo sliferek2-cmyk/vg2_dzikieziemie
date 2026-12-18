@@ -1,6 +1,6 @@
 ﻿# Windows PowerShell 5.1+; reusable operations, no side effects on import.
 $script:Repository='sliferek2-cmyk/vg2_dzikieziemie'
-$script:Branch='chatgpt/ue59-forest'
+$script:Branch='codex/ue59-avatar-outfit'
 $script:RemoteRoot='unreal/SurvivalStarter'
 $script:GitApi='https://api.github.com/repos/'+$script:Repository
 $script:BundledRoot=Join-Path $PSScriptRoot 'OfflineRelease'
@@ -112,7 +112,7 @@ function Assert-GitSha([string]$Sha) {
 # Retrieve JSON from the fixed GitHub API, with TLS and no credential collection.
 function Get-GitJson([string]$Suffix) {
     [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
-    return Invoke-RestMethod -Uri ($script:GitApi+$Suffix) -Headers @{'User-Agent'='SurvivalStarter-Installer/2.4.2';'Accept'='application/vnd.github+json'} -TimeoutSec 60
+    return Invoke-RestMethod -Uri ($script:GitApi+$Suffix) -Headers @{'User-Agent'='SurvivalStarter-Installer/2.5.0';'Accept'='application/vnd.github+json'} -TimeoutSec 60
 }
 
 # Resolve a pinned commit then descend to only the SurvivalStarter subtree.

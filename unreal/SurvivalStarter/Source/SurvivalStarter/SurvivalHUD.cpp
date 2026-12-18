@@ -315,7 +315,7 @@ void ASurvivalHUD::DrawInventory(const ASurvivalCharacter& Character)
     DrawText(TEXT("G  Drop one     H  Drop stack     Tab  Close"),FLinearColor(.8f,.78f,.7f),Left,Footer+40.f,nullptr,.92f*Scale);
 
     DrawText(TEXT("CHARACTER"),FLinearColor::White,Mid,Y+14.f,nullptr,1.2f*Scale);
-    PreviewX=Mid; PreviewY=Y+43.f; PreviewW=MiddleW; PreviewH=FMath::Min(H*.24f,MiddleW*1.25f);
+    PreviewX=Mid; PreviewY=Y+43.f; PreviewW=MiddleW; PreviewH=FMath::Min(H*.31f,MiddleW*1.25f);
     DrawRect(FLinearColor(.04f,.07f,.075f),PreviewX,PreviewY,PreviewW,PreviewH);
     if(auto* Texture=Character.GetPreviewTexture()) {
         // Fit the 320:400 camera image without changing its aspect ratio.
@@ -425,6 +425,7 @@ int32 ASurvivalHUD::StyleAt(float X,float Y) const
 /** Scale a two-column profile editor to the available viewport. */
 void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
 {
+    if(Character.IsCreatingPlayer()) DrawRect(FLinearColor(.015f,.021f,.02f,1.f),0,0,Canvas->SizeX,Canvas->SizeY);
     const float S=FMath::Min3(1.3f,Canvas->SizeX/950.f,Canvas->SizeY/690.f);
     const float X=(Canvas->SizeX-904*S)*.5f,Y=(Canvas->SizeY-650*S)*.5f;
     const FLinearColor Gold(.98f,.77f,.41f);
@@ -434,12 +435,13 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
     PreviewX=X+20*S; PreviewY=Y+60*S; PreviewW=420*S; PreviewH=525*S;
     if(auto* Image=Character.GetPreviewTexture())
         DrawTexture(Image,PreviewX,PreviewY,PreviewW,PreviewH,0,0,1,1,FLinearColor::White);
-    StyleX=X+460*S;StyleY=Y+60*S;StyleW=424*S;StyleH=35*S;
+    StyleX=X+460*S;StyleY=Y+60*S;StyleW=424*S;StyleH=525.f*S/SurvivalAvatar::Count;
     const auto& A=Character.AvatarStyle();
     for(int32 I=0;I<SurvivalAvatar::Count;++I) {
         const float Top=StyleY+I*StyleH;
         const int32 N=A.Value[I];
         FString Choice=FString::Printf(TEXT("%d / %d"),N+1,SurvivalAvatar::Options[I]);
+        if(I>=SurvivalAvatar::Proportion) Choice=FString::Printf(TEXT("%+d"),N-4);
         if(I==SurvivalAvatar::Body) Choice=N?TEXT("Man"):TEXT("Woman");
         if(I==SurvivalAvatar::Height) Choice=FString::Printf(TEXT("%d cm"),A.Cm());
         if(I==SurvivalAvatar::Beard) Choice=N?TEXT("On"):TEXT("Off");
@@ -448,11 +450,11 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
             Choice=Cuts[N];
         }
         DrawRect(Character.AvatarRow()==I?FLinearColor(.3f,.18f,.066f):FLinearColor(.075f,.058f,.044f),StyleX,Top,StyleW,StyleH-2*S);
-        DrawText(TEXT("<"),Gold,StyleX+10*S,Top+6*S,nullptr,1.12f*S);
-        DrawText(UTF8_TO_TCHAR(SurvivalAvatar::Labels[I]),FLinearColor::White,StyleX+40*S,Top+6*S,nullptr,1.08f*S);
-        DrawText(Choice,Gold,StyleX+275*S,Top+6*S,nullptr,1.08f*S);
-        DrawText(TEXT(">"),Gold,StyleX+399*S,Top+6*S,nullptr,1.12f*S);
+        DrawText(TEXT("<"),Gold,StyleX+10*S,Top+4*S,nullptr,1.12f*S);
+        DrawText(UTF8_TO_TCHAR(SurvivalAvatar::Labels[I]),FLinearColor::White,StyleX+40*S,Top+4*S,nullptr,1.08f*S);
+        DrawText(Choice,Gold,StyleX+275*S,Top+4*S,nullptr,1.08f*S);
+        DrawText(TEXT(">"),Gold,StyleX+399*S,Top+4*S,nullptr,1.12f*S);
     }
     DrawText(TEXT("V  Rotate     Z  Face / body"),Gold,X+22*S,Y+600*S,nullptr,1.05f*S);
-    DrawText(TEXT("Arrows  Adjust     P  Save     Tab  Cancel"),Gold,StyleX,Y+600*S,nullptr,1.02f*S);
+    DrawText(Character.IsCreatingPlayer()?TEXT("Arrows  Adjust     ENTER  Enter world"):TEXT("Arrows  Adjust     P  Save     Tab  Cancel"),Gold,StyleX,Y+600*S,nullptr,1.02f*S);
 }

@@ -1,0 +1,64 @@
+"""Exercise production startup methods with portable controller and pause doubles."""
+from pathlib import Path
+import subprocess
+import tempfile
+import re
+import unittest
+
+SOURCE = (Path(__file__).resolve().parents[2] / "Source/SurvivalStarter/SurvivalCharacter.cpp").read_text(encoding="utf-8")
+
+
+class StartupTest(unittest.TestCase):
+    """Cover late possession, duplicate input, save and pause ownership."""
+
+    def test_entry(self):
+        """Drive the original C++ methods from initial possession through confirmation."""
+        methods = "\n".join(re.search(r"void ASurvivalCharacter::"+name+r"\(\)\n\{.*?\n\}", SOURCE, re.S).group(0).replace("ASurvivalCharacter::","") for name in ("StartCreator","EnterWorld"))
+        stub = """
+#include <cassert>
+constexpr int NM_Standalone=0;
+using APlayerController=int;
+/** Model a nullable controller. */
+template<class T> bool Cast(bool value){return value;}
+struct UGameplayStatics {
+    static inline bool paused=false;
+    /** Report the current pause state. */
+    static bool IsGamePaused(void*){return paused;}
+    /** Simulate a successful pause request. */
+    static bool SetGamePaused(void*,bool on){paused=on;return true;}
+};
+struct Session {
+    bool Controller=false,bStartingStyle=false,bStyleStarted=false,bStylePaused=false,bPortrait=false;
+    int StyleRow=-1,mode=0,saves=0,opens=0;
+    /** Select standalone or network mode. */
+    int GetNetMode(){return mode;}
+    /** Simulate opening the existing editor. */
+    void ToggleStyle(){StyleRow=0;++opens;}
+    /** Count writes only. */
+    void StyleConfig(bool save){saves+=save;}
+    /** Confirm closure happens after the editor releases input. */
+    void ToggleInventory(){assert(!bStartingStyle && StyleRow==-1 && saves==1);}
+""" + methods + """
+};
+/** Simulate one session and repeated input. */
+int main(){
+    Session s;
+    s.StartCreator();s.EnterWorld();assert(!s.opens && !s.saves);
+    s.Controller=true;s.mode=1;s.StartCreator();assert(!s.opens);
+    s.mode=0;s.StartCreator();s.StartCreator();
+    assert(s.opens==1 && s.bStartingStyle && UGameplayStatics::paused);
+    s.bPortrait=true;s.EnterWorld();s.EnterWorld();s.StartCreator();
+    assert(s.saves==1 && !s.bPortrait && !UGameplayStatics::paused && s.opens==1);
+    UGameplayStatics::paused=true;
+    Session other;other.Controller=true;other.StartCreator();other.EnterWorld();
+    assert(UGameplayStatics::paused);
+}
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            exe = Path(folder) / "startup"
+            subprocess.run(["g++", "-std=c++17", "-x", "c++", "-", "-o", str(exe)], input=stub, text=True, check=True)
+            subprocess.run([str(exe)], check=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -127,7 +127,7 @@ $script:RunDir=if ($ReportDirectory) {[IO.Path]::GetFullPath($ReportDirectory)} 
 New-Item -ItemType Directory -Force -Path $script:RunDir | Out-Null
 $script:LogFile=Join-Path $script:RunDir 'Installer.log'
 try {
-    Log-Message 'SurvivalStarter Installer 2.4.2'
+    Log-Message 'SurvivalStarter Installer 2.5.0'
     if ($Mode -eq 'Menu') {
         Write-Host '1 - Update, backup, compile and run'
         Write-Host '2 - Full backup only'
