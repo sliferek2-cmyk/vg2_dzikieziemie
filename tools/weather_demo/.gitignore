@@ -1,0 +1,9 @@
+ahead/
+*.so
+*.mp4
+*.wav
+*.jpg
+*.bin
+parts.txt
+testduo
+__pycache__/
