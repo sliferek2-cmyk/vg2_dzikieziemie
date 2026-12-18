@@ -10,7 +10,7 @@ ASurvivalClimateDirector::ASurvivalClimateDirector()
     PrimaryActorTick.bCanEverTick = true;
     bReplicates = true;
     bAlwaysRelevant=true;
-    NetUpdateFrequency = 2.f;
+    SetNetUpdateFrequency(2.f);
 }
 
 /** Update only the server clock, preventing independent client weather timelines. */
