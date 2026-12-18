@@ -7,6 +7,9 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "UnrealClient.h"
 #include "../SurvivalCharacter.h"
 #include "../SurvivalGameMode.h"
@@ -20,6 +23,8 @@ class FDZWorldVisualCommand final : public IAutomationLatentCommand
     double ReadyAt=0.;
     float StartedWorldTime=0.f;
     int32 Phase=0;
+    const bool bRig;
+    TWeakObjectPtr<USkeletalMesh> FemaleMesh;
 
     /** Fails explicitly instead of treating a missing world or screenshot as a successful test. */
     bool Fail(const TCHAR* Message)
@@ -42,8 +47,8 @@ class FDZWorldVisualCommand final : public IAutomationLatentCommand
 
 public:
     /** Initializes a fresh output directory and a wall-clock timeout valid even in paused gameplay. */
-    FDZWorldVisualCommand(FAutomationTestBase* InTest,const FString& InFolder)
-        : Test(InTest), Folder(InFolder) {}
+    FDZWorldVisualCommand(FAutomationTestBase* InTest,const FString& InFolder,bool bInRig=false)
+        : Test(InTest), Folder(InFolder), bRig(bInRig) {}
 
     /** Drives the same creator acceptance action as Enter and waits for simulated world time. */
     bool Update() override
@@ -84,6 +89,42 @@ public:
         case 3:
             if(!HasCapture(Gameplay)) return false;
             Test->AddInfo(TEXT("Captured creator and resumed standalone game viewport"));
+            if(!bRig)return true;
+            // Do not save an artificial profile; exercise the real local rig switch in test checkout.
+            Pawn->Appearance.Set(SurvivalAvatar::Body,0);
+            Pawn->ZoomCamera(-10.f);
+            Pawn->ToggleHumanoid();
+            Pawn->EquipAxe();
+            if(!Pawn->bHumanoidMode)return Fail(TEXT("F10 could not load imported humanoid and animations"));
+            ReadyAt=Now+3.;Phase=4;return false;
+        case 4:
+            if(Now<ReadyAt)return false;
+            if(!Pawn->bHumanoidVisible || !Pawn->HumanoidVisual->IsVisible() ||
+                !Pawn->HumanoidTool->IsVisible() || Pawn->HumanoidClips.Num()!=24)
+                return Fail(TEXT("Female skeleton or equipped axe not visible in actual game"));
+            if(Pawn->HumanoidTool->GetAttachSocketName()!=FName(TEXT("grip_r")))
+                return Fail(TEXT("Axe is not attached to right-hand grip"));
+            FemaleMesh=Pawn->HumanoidVisual->GetSkeletalMeshAsset();
+            if(!FemaleMesh.IsValid())return Fail(TEXT("No female skeletal mesh"));
+            Capture(Folder/TEXT("humanoid_female.png"));Phase=5;return false;
+        case 5:
+            if(!HasCapture(Folder/TEXT("humanoid_female.png")))return false;
+            Pawn->Appearance.Set(SurvivalAvatar::Body,1);
+            Pawn->EquipPickaxe();ReadyAt=Now+3.;Phase=6;return false;
+        case 6:
+            if(Now<ReadyAt)return false;
+            if(!Pawn->bHumanoidVisible || !Pawn->HumanoidTool->IsVisible() ||
+                !Pawn->HumanoidVisual->GetSkeletalMeshAsset() ||
+                Pawn->HumanoidVisual->GetSkeletalMeshAsset()==FemaleMesh.Get() ||
+                Pawn->HumanoidClips.Num()!=24)
+                return Fail(TEXT("Male body switch, animation set or pickaxe failed"));
+            Capture(Folder/TEXT("humanoid_male.png"));Phase=7;return false;
+        case 7:
+            if(!HasCapture(Folder/TEXT("humanoid_male.png")))return false;
+            Pawn->ToggleHumanoid();
+            if(Pawn->bHumanoidMode || Pawn->HumanoidVisual->IsVisible() || Pawn->HumanoidTool->IsVisible())
+                return Fail(TEXT("F10 did not restore original player visuals"));
+            Test->AddInfo(TEXT("Captured both actual in-game skeletal bodies with attached tools; F10 restored original mode"));
             return true;
         default:
             return Fail(TEXT("Invalid visual test phase"));
@@ -112,4 +153,21 @@ bool FDZWorldVisualSmoke::RunTest(const FString& Parameters)
     ADD_LATENT_AUTOMATION_COMMAND(FDZWorldVisualCommand(this,Folder));
     return true;
 }
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDZHumanoidVisualSmoke,"DZVisual.World.HumanoidCapture",
+    EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+
+/** Opt-in: verify both imported bodies in the live game, not a Blender preview. */
+bool FDZHumanoidVisualSmoke::RunTest(const FString& Parameters)
+{
+    const FString Folder=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("DZHumanoidVisual"));
+    if(IFileManager::Get().DirectoryExists(*Folder)) {
+        AddError(TEXT("Refusing to reuse stale humanoid visual captures"));return false;
+    }
+    if(!IFileManager::Get().MakeDirectory(*Folder,true)) {
+        AddError(TEXT("Could not create humanoid capture directory"));return false;
+    }
+    ADD_LATENT_AUTOMATION_COMMAND(FDZWorldVisualCommand(this,Folder,true));
+    return true;
+}
 #endif
+
