@@ -137,6 +137,59 @@ def create_avatar_material():
         raise RuntimeError("Avatar shader save failed")
 
 
+def create_avatar_preview_material():
+    """Create a dedicated, light-independent, vertex-colour preview shader.
+
+    The isolated scene capture may receive limited lighting on a fresh machine.
+    Use an ambient term plus a fixed directional diffuse term; keep the world
+    and original AvatarV1 material unchanged.
+    """
+    name="M_AvatarPreviewV2"
+    package=f"{MATERIALS}/{name}"
+    if unreal.EditorAssetLibrary.does_asset_exist(package):
+        old=unreal.EditorAssetLibrary.load_asset(package)
+        if not isinstance(old,unreal.Material):
+            raise RuntimeError(f"Unexpected avatar preview asset type: {package}")
+        return
+    mat=unreal.AssetToolsHelpers.get_asset_tools().create_asset(name,MATERIALS,unreal.Material,unreal.MaterialFactoryNew())
+    if not mat:
+        raise RuntimeError("Avatar preview shader creation failed")
+    mat.set_editor_property("two_sided",True)
+    mat.set_editor_property("shading_model",unreal.MaterialShadingModel.MSM_UNLIT)
+    edit=unreal.MaterialEditingLibrary
+    def node(kind,x,y):
+        """Create a material node with a deterministic editor position."""
+        return edit.create_material_expression(mat,kind,x,y)
+    def scalar(value,x,y):
+        """Create an explicit scalar constant for the ambient/diffuse terms."""
+        result=node(unreal.MaterialExpressionConstant,x,y)
+        result.set_editor_property("r",value)
+        return result
+    color=node(unreal.MaterialExpressionVertexColor,-740,-260)
+    normal=node(unreal.MaterialExpressionPixelNormalWS,-1120,0)
+    light=node(unreal.MaterialExpressionConstant3Vector,-1120,220)
+    light.set_editor_property("constant",unreal.LinearColor(.70,-.35,.62,1.0))
+    dot=node(unreal.MaterialExpressionDotProduct,-900,40)
+    checked_connect(normal,"",dot,"A")
+    checked_connect(light,"",dot,"B")
+    saturate=node(unreal.MaterialExpressionSaturate,-700,40)
+    checked_connect(dot,"",saturate,"")
+    diffuse=node(unreal.MaterialExpressionMultiply,-480,70)
+    checked_connect(saturate,"",diffuse,"A")
+    checked_connect(scalar(.45,-700,220),"",diffuse,"B")
+    ambient=node(unreal.MaterialExpressionAdd,-260,60)
+    checked_connect(diffuse,"",ambient,"A")
+    checked_connect(scalar(.55,-480,280),"",ambient,"B")
+    lit_color=node(unreal.MaterialExpressionMultiply,-40,-120)
+    checked_connect(color,"",lit_color,"A")
+    checked_connect(ambient,"",lit_color,"B")
+    if not edit.connect_material_property(lit_color,"",unreal.MaterialProperty.MP_EMISSIVE_COLOR):
+        raise RuntimeError("Avatar preview shader emissive connection failed")
+    edit.recompile_material(mat)
+    if not unreal.EditorAssetLibrary.save_loaded_asset(mat,False):
+        raise RuntimeError("Avatar preview shader save failed")
+
+
 def main():
     """Generate sources, import every map, build every material and publish a success marker."""
     saved=Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir())).resolve()
@@ -154,7 +207,9 @@ def main():
     for name in (*SURFACES,*FORGE):
         make_material(name,textures)
     create_avatar_material()
+    create_avatar_preview_material()
     expected=[f"{MATERIALS}/M_{name}" for name in (*SURFACES,*FORGE)]+[f"{TEXTURES}/{f.stem}" for f in files+icons+extra]
+    expected.extend([f"{MATERIALS}/M_AvatarV1",f"{MATERIALS}/M_AvatarPreviewV2"])
     if not all(unreal.EditorAssetLibrary.does_asset_exist(asset) for asset in expected):
         raise RuntimeError("SurvivalArt import incomplete")
     stamp.write_text(json.dumps({"signature":source_signature(),"materials":len(SURFACES),"textures":len(files),"icons":len(icons),"forgeMaps":len(extra),"forgeMaterials":len(FORGE)},indent=2),encoding="utf-8")
