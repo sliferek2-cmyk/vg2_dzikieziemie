@@ -99,5 +99,19 @@ static void Cooking(){
     for(int I=0;I<22;++I) Copy.Cook();
     assert(Copy.Stock[1]==2 && !Copy.Eggs && !Copy.Fire.Read().HasEgg);
 }
+/** Verify housing loss, additional workers and reduced pen capacity. */
+static void CapacityChanges(){
+    Town T; Sites B;
+    B.Add(Piece::Storage); B.Add(Piece::Well);
+    T.Workers=2; T.Role=1;
+    for(int I=0;I<20;++I) T.Tick(B,false);
+    assert(T.Stock[2]==0);
+    B.Add(Piece::Bed); B.Add(Piece::Bed);
+    for(int I=0;I<10;++I) T.Tick(B,false);
+    assert(T.Stock[2]==1);
+    B.Add(Piece::Pen); T.Hens=8; T.Stock[1]=2;
+    for(int I=0;I<30;++I) T.Tick(B,false);
+    assert(T.Eggs==4 && T.Stock[1]==1);
+}
 /** Execute portable unit and cross-system tests. */
-int main(){Cooking();Construction();Transfers();Farming();RoundTrip();std::cout<<"World PASS\n";}
+int main(){CapacityChanges();Cooking();Construction();Transfers();Farming();RoundTrip();std::cout<<"World PASS\n";}
