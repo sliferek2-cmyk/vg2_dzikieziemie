@@ -65,6 +65,8 @@ bool FSurvivalHumanoidOptional::RunTest(const FString& Parameters)
             Previous=Mesh;
             TestEqual(TEXT("Only non-procedural channels loaded"),Clips.Num(),20);
             for (const TCHAR* Name : {TEXT("thigh_l"), TEXT("calf_l"), TEXT("foot_l"), TEXT("thigh_r"), TEXT("calf_r"), TEXT("foot_r"),
+                TEXT("pelvis"), TEXT("spine_01"), TEXT("spine_02"), TEXT("neck_01"), TEXT("head"),
+                TEXT("ball_l"), TEXT("ball_r"), TEXT("middle_01_l"), TEXT("middle_01_r"),
                 TEXT("spine_03"), TEXT("upperarm_l"), TEXT("lowerarm_l"), TEXT("hand_l"),
                 TEXT("upperarm_r"), TEXT("lowerarm_r"), TEXT("hand_r")}) {
                 TestTrue(FString::Printf(TEXT("IK bone %s"), Name), Visual->GetBoneIndex(FName(Name)) != INDEX_NONE);

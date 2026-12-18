@@ -50,3 +50,35 @@ strafing, turning, harvesting and landing. UE compilation and playback pending.
 The preview used the C++ leg solver and Blender-specific chest, arm and ankle
 orientation. The runtime port uses the idle reference and preserves wrist poses.
 This is asset footage, not a UE gameplay recording.
+
+## R1 joint limits
+
+During F10 locomotion, SurvivalGaitComponent aligns the thigh roll with the solved
+knee plane, then projects local rotations from pelvis to extremities. The R1
+presets in SurvivalJointLimits.h are animation tuning in degrees, not clinical
+measurements. The flexion axis comes from the shaft and forward direction.
+Knees and elbows use the cross product of adjacent rest segments instead and
+include the measured bind bend. A straight bind hinge needs an explicit pole
+before reuse on another rig. Missing or degenerate links are skipped.
+
+Hip, shoulder, spine, neck, pelvis, ankle and wrist use elliptical swing and
+axial twist. Knees and elbows use a hinge, with forearm roll allowed. The
+soft band eases velocity near the hard stop. Preferred is the fallback angle
+for invalid flexion. Held items bypass the upper-body pass. Authored actions,
+jumps and idle are outside this locomotion component's constraint pass.
+Creature presets are examples for three joints, not complete rig mappings.
+Plan returns a forward reach budget and a residual step request only. It does
+not change character position or drive gameplay interactions.
+
+Run from unreal/SurvivalStarter:
+`g++ -std=c++17 -Wall -Wextra -Werror -I Source/SurvivalStarter tests/joint_limits_test.cpp -o joint_limits && ./joint_limits`.
+UE verification pending: compile, run Survival.Humanoid, compare both bodies
+during crouch/strafe and check ankle drift, shoulder roll, tools and landing.
+
+[Offline R1 skeletal comparison](https://github.com/sliferek2-cmyk/vg2_dzikieziemie/blob/2110231277d2d83a339e3b5114af64e86276d4db/Preview/R1/R1-Limity-IK.mp4)
+— 2026-12-18, Blender 4.3.2 pose export + C++ projection, 720 frames at 30 fps.
+The first segment samples the R1 walk. The remaining segments are synthetic
+stress tests. The final reach overlay is a budget, not an executed step.
+Replaying 504 source frames per body offline gave maximum ankle displacement
+from input of 3.06 mm (female) and below 0.01 mm (male) after hinge alignment.
+This measures correction of the source pose, not ground contact in UE.
