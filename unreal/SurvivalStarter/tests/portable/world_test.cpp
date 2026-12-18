@@ -113,5 +113,17 @@ static void CapacityChanges(){
     for(int I=0;I<30;++I) T.Tick(B,false);
     assert(T.Eggs==4 && T.Stock[1]==1);
 }
+/** Verify fractional work carry and prevent progress transfer between roles. */
+static void WorkerThroughput(){
+    Town T; Sites B;
+    B.Add(Piece::Storage); B.Add(Piece::Well);
+    for(int I=0;I<32;++I) B.Add(Piece::Bed);
+    T.Workers=32; T.Role=1;
+    for(int I=0;I<5;++I) T.Tick(B,false);
+    assert(T.Stock[2]==8 && T.WorkTime==0);
+    T.Tick(B,false);
+    assert(T.Stock[2]==9 && T.WorkTime==12);
+    assert(T.Village(Action::Assign,B) && T.Role==2 && T.WorkTime==0);
+}
 /** Execute portable unit and cross-system tests. */
-int main(){CapacityChanges();Cooking();Construction();Transfers();Farming();RoundTrip();std::cout<<"World PASS\n";}
+int main(){WorkerThroughput();CapacityChanges();Cooking();Construction();Transfers();Farming();RoundTrip();std::cout<<"World PASS\n";}
