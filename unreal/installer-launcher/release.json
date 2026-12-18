@@ -1,0 +1,9 @@
+{
+  "version": "2.5.0",
+  "files": {
+    "Installer-Core.ps1": "6bc7e67c917c852a61610eea12cd5702ce8356292d57a26811b48320d4eb2944",
+    "Installer-GUI.ps1": "1bb76fdd4d234e7adb46dcc1451e6ec9d613263581358458f866b52ba2f2bd7e",
+    "Installer-Reports.ps1": "9e91448385437cc21d38de8765997df8023ea9e103d8c3ce7c2cb1b9fc1c46ea",
+    "Installer.ps1": "1da01eea90ee4c31996eec7833e0abce43f1a638b035e029b0e7c0053bf68c42"
+  }
+}
