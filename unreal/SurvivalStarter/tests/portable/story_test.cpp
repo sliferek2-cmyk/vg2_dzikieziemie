@@ -18,7 +18,7 @@ static int Find(const SurvivalInventory::Model& Pack,Item Type)
 /** Exercises every recipe requirement and every milestone's nonempty UI copy. */
 static void TestCatalog()
 {
-    for(int I=0;I<SurvivalStory::Objectives+1;++I) {
+    for(int I=0;I<=SurvivalStory::LastStage;++I) {
         const auto Step=static_cast<Stage>(I);
         assert(std::strlen(SurvivalStory::Title(Step))>0);
         assert(std::strlen(SurvivalStory::Objective(Step))>0);
@@ -78,7 +78,8 @@ static void TestChapter()
     assert(!Story.Built(SurvivalBuild::Piece::Floor));
     const auto Before=Pack.Weight()+Gear.Weight();
     assert(Story.Talk(Pack) && Story.GetStage()==Stage::Complete);
-    assert(!Story.Talk(Pack) && Pack.Weight()+Gear.Weight()==Before);
+    assert(Story.Talk(Pack) && Story.GetStage()==Stage::LearnHammer && Pack.Weight()+Gear.Weight()==Before);
+    assert(!Story.Talk(Pack));
     for(int I=0;I<SurvivalStory::Objectives;++I) assert(Story.Completed(static_cast<Stage>(I)));
     assert(!Story.Completed(Stage::Complete));
     for(int I=0;I<SurvivalEquipment::Recipes;++I) {
@@ -125,3 +126,4 @@ int main()
     TestCatalog(); TestChapter(); TestSandboxAndPrecollection(); TestFailedTransactions();
     std::cout<<"Quest progression, skill gates, harvest/craft/equip/build E2E and sandbox: PASS\n";
 }
+

@@ -28,7 +28,7 @@ struct Stream {
 struct Codec {
     /** Retain slot order, learned recipes, equipped gear and appearance. */
     static void Player(Stream& S,Model& Pack,SurvivalEquipment::Outfit& Gear,
-                       SurvivalStory::Model& Story,SurvivalAvatar::Profile& Look) {
+                       SurvivalStory::Model& Story,SurvivalAvatar::Profile& Look,int MaxStage=SurvivalStory::LastStage) {
         for(auto& Stack:Pack.Data){
             S.Field(Stack.Type,0,34); S.Field(Stack.Count,0,SurvivalInventory::StackLimit);
             if((Stack.Type==Item::None)!=(Stack.Count==0)) S.Good=false;
@@ -41,8 +41,10 @@ struct Codec {
             ++Index;
         }
         S.Field(Gear.StarterGranted,0,1);
-        S.Field(Story.CurrentMode,1,2); S.Field(Story.Step,0,SurvivalStory::Objectives);
+        S.Field(Story.CurrentMode,1,2); S.Field(Story.Step,0,MaxStage);
         for(auto& Known:Story.Learned) S.Field(Known,0,1);
+        // Later milestones cannot be restored without the required recipe knowledge.
+        if(Story.Step>=SurvivalStory::Stage::CraftHammer && !Story.Learned[SurvivalStory::HammerRecipe]) S.Good=false;
         for(int I=0;I<SurvivalAvatar::Count;++I) S.Field(Look.Value[I],0,SurvivalAvatar::Options[I]-1);
     }
     /** Preserve pending loot and regrowth clocks to millisecond precision. */
@@ -241,9 +243,10 @@ struct Snapshot {
     std::vector<Record> Objects[3];
     /** Reject wrong versions, unbounded allocations, truncation and trailing data. */
     bool Save(Stream& S){
-        int Version=1;
-        S.Field(Version,1,1);
-        Codec::Player(S,Pack,Gear,Story,Look);
+        // Keep the exact v1 layout for old chapters; v2 only extends valid stage IDs.
+        int Version=SurvivalStory::IsChapterTwo(Story.GetStage())?2:1;
+        S.Field(Version,1,2);
+        Codec::Player(S,Pack,Gear,Story,Look,Version==1?SurvivalStory::Objectives:SurvivalStory::LastStage);
         Player.Save(S);
         for(int& Value:Bars) S.Field(Value,0,100000);
         S.Field(Seconds,0,1000000000);
@@ -260,3 +263,4 @@ struct Snapshot {
     }
 };
 }
+
