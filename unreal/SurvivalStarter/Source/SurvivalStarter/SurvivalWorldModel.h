@@ -182,8 +182,10 @@ struct Town {
             MillTime=0;--MillJobs;Boards+=2;
         }
         if(B[Piece::Hearth]) Cook();
-        if(Hens && B[Piece::Pen] && Stock[1] && Mass()+60*Hens-250<=Limit && ++EggTime>=30){
-            EggTime=0;--Stock[1];Eggs+=Hens;
+        const int Capacity=4*B[Piece::Pen];
+        const int ActiveHens=Hens<Capacity?Hens:Capacity;
+        if(ActiveHens>0 && Stock[1] && Eggs<=4000-ActiveHens && Mass()+60*ActiveHens-250<=Limit && ++EggTime>=30){
+            EggTime=0;--Stock[1];Eggs+=ActiveHens;
         }
     }
     /** Advance one simulation second. Idle, water collection and farming are shared priorities. */
@@ -191,7 +193,9 @@ struct Town {
         if(!B[Piece::Storage]) return;
         Jobs(B);
         if(Training && Workers<B[Piece::Bed] && --Training==0) ++Workers;
-        if(Workers && Role && ++WorkTime>=20){
+        // Only housed workers can operate; additional workers shorten the shared work cycle.
+        const int ActiveWorkers=Workers<B[Piece::Bed]?Workers:B[Piece::Bed];
+        if(ActiveWorkers>0 && Role && (WorkTime+=ActiveWorkers)>=20){
             WorkTime=0;
             if(Role==1 && B[Piece::Well] && Mass()+500<=Limit) ++Stock[2];
             if(Role==2 && B[Piece::Field]) Farm(Ready()?Action::Harvest:Crop?Action::Irrigate:Action::Sow,1);
