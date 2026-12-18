@@ -1,0 +1,5571 @@
+{
+  "schema_version": 1,
+  "status": "design_only_not_ue_runtime",
+  "units": "meters",
+  "module_rules": {
+    "grid_tile_m": 3,
+    "nominal_wall_thickness_m": 0.28,
+    "door_width_m": 1.8,
+    "door_height_m": 2.4,
+    "low_tunnel_clearance_m": 1.4,
+    "stair_reservation_length_m": 6,
+    "max_ladder_span_m": 6,
+    "design_note": "Stair reserve indicates both endpoint floors; collision and functional climbing not tested. Deep layouts require authored terrain excavation."
+  },
+  "variants": [
+    {
+      "id": "R01",
+      "name": "Strażnica leśna",
+      "description": "Lokalny posterunek z galerią i izbą strażnika",
+      "tile_m": 3,
+      "levels": [
+        {
+          "elevation_m": 3,
+          "cells": [
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                3,
+                1
+              ],
+              "type": "cache"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": 0,
+          "cells": [
+            {
+              "xy": [
+                0,
+                0
+              ],
+              "type": "entrance"
+            },
+            {
+              "xy": [
+                0,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                0,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                3,
+                1
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "cache"
+            }
+          ],
+          "secret_edges": []
+        }
+      ],
+      "vertical_links": [
+        {
+          "id": "V1",
+          "high_m": 3,
+          "low_m": 0,
+          "xy": [
+            2,
+            0
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            3,
+            0
+          ],
+          "rest_platform_m": null
+        }
+      ],
+      "min_floor_m": 0,
+      "max_floor_m": 3
+    },
+    {
+      "id": "R02",
+      "name": "Kaplica w lesie",
+      "description": "Nawa, zakrystia i krypta pod ołtarzem",
+      "tile_m": 3,
+      "levels": [
+        {
+          "elevation_m": 0,
+          "cells": [
+            {
+              "xy": [
+                0,
+                1
+              ],
+              "type": "entrance"
+            },
+            {
+              "xy": [
+                1,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                3,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "clue"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -3,
+          "cells": [
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "low_tunnel"
+            },
+            {
+              "xy": [
+                2,
+                3
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                3,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "secret_cache"
+            }
+          ],
+          "secret_edges": [
+            [
+              [
+                4,
+                1
+              ],
+              [
+                3,
+                1
+              ]
+            ]
+          ]
+        }
+      ],
+      "vertical_links": [
+        {
+          "id": "V1",
+          "high_m": 0,
+          "low_m": -3,
+          "xy": [
+            2,
+            1
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            3,
+            1
+          ],
+          "rest_platform_m": null
+        }
+      ],
+      "min_floor_m": -3,
+      "max_floor_m": 0
+    },
+    {
+      "id": "R03",
+      "name": "Spalony dwór",
+      "description": "Pokoje mieszkalne, piwnica i ukryty zapas",
+      "tile_m": 3,
+      "levels": [
+        {
+          "elevation_m": 0,
+          "cells": [
+            {
+              "xy": [
+                0,
+                0
+              ],
+              "type": "entrance"
+            },
+            {
+              "xy": [
+                0,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                0,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                3
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -3,
+          "cells": [
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "low_tunnel"
+            },
+            {
+              "xy": [
+                2,
+                3
+              ],
+              "type": "secret_cache"
+            },
+            {
+              "xy": [
+                3,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "cache"
+            }
+          ],
+          "secret_edges": [
+            [
+              [
+                2,
+                3
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          ]
+        }
+      ],
+      "vertical_links": [
+        {
+          "id": "V1",
+          "high_m": 0,
+          "low_m": -3,
+          "xy": [
+            2,
+            0
+          ],
+          "kind": "ladder",
+          "stair_reserve_xy": null,
+          "rest_platform_m": null
+        }
+      ],
+      "min_floor_m": -3,
+      "max_floor_m": 0
+    },
+    {
+      "id": "R04",
+      "name": "Fort graniczny",
+      "description": "Zewnętrzny obwód, galeria i magazyn pod fortem",
+      "tile_m": 3,
+      "levels": [
+        {
+          "elevation_m": 3,
+          "cells": [
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                5,
+                1
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                5,
+                2
+              ],
+              "type": "corridor"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": 0,
+          "cells": [
+            {
+              "xy": [
+                0,
+                0
+              ],
+              "type": "entrance"
+            },
+            {
+              "xy": [
+                0,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                0,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                0,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                0,
+                4
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                4
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                3
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                2,
+                4
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                3,
+                1
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                4
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                4
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                5,
+                1
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                5,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                4
+              ],
+              "type": "corridor"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -3,
+          "cells": [
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                2
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                3,
+                3
+              ],
+              "type": "clue"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                1
+              ],
+              "type": "cache"
+            }
+          ],
+          "secret_edges": []
+        }
+      ],
+      "vertical_links": [
+        {
+          "id": "V1",
+          "high_m": 3,
+          "low_m": 0,
+          "xy": [
+            3,
+            0
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            4,
+            0
+          ],
+          "rest_platform_m": null
+        },
+        {
+          "id": "V2",
+          "high_m": 0,
+          "low_m": -3,
+          "xy": [
+            1,
+            0
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            2,
+            0
+          ],
+          "rest_platform_m": null
+        }
+      ],
+      "min_floor_m": -3,
+      "max_floor_m": 3
+    },
+    {
+      "id": "R05",
+      "name": "Stare katakumby",
+      "description": "Zejście do galerii grobowych i niszy pamięci",
+      "tile_m": 3,
+      "levels": [
+        {
+          "elevation_m": 0,
+          "cells": [
+            {
+              "xy": [
+                0,
+                0
+              ],
+              "type": "entrance"
+            },
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -3,
+          "cells": [
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "low_tunnel"
+            },
+            {
+              "xy": [
+                4,
+                3
+              ],
+              "type": "clue"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -6,
+          "cells": [
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "low_tunnel"
+            },
+            {
+              "xy": [
+                2,
+                3
+              ],
+              "type": "secret_cache"
+            },
+            {
+              "xy": [
+                3,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "corridor"
+            }
+          ],
+          "secret_edges": [
+            [
+              [
+                2,
+                3
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          ]
+        }
+      ],
+      "vertical_links": [
+        {
+          "id": "V1",
+          "high_m": 0,
+          "low_m": -3,
+          "xy": [
+            2,
+            0
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            2,
+            1
+          ],
+          "rest_platform_m": null
+        },
+        {
+          "id": "V2",
+          "high_m": -3,
+          "low_m": -6,
+          "xy": [
+            4,
+            0
+          ],
+          "kind": "ladder",
+          "stair_reserve_xy": null,
+          "rest_platform_m": null
+        }
+      ],
+      "min_floor_m": -6,
+      "max_floor_m": 0
+    },
+    {
+      "id": "R06",
+      "name": "Sanktuarium kamienia",
+      "description": "Kaplica obwodowa prowadząca do dolnej sali",
+      "tile_m": 3,
+      "levels": [
+        {
+          "elevation_m": 0,
+          "cells": [
+            {
+              "xy": [
+                0,
+                1
+              ],
+              "type": "entrance"
+            },
+            {
+              "xy": [
+                1,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "clue"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                4
+              ],
+              "type": "cache"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -3,
+          "cells": [
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                3
+              ],
+              "type": "clue"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -6,
+          "cells": [
+            {
+              "xy": [
+                3,
+                1
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                3,
+                3
+              ],
+              "type": "secret_cache"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "clue"
+            }
+          ],
+          "secret_edges": [
+            [
+              [
+                3,
+                3
+              ],
+              [
+                3,
+                2
+              ]
+            ]
+          ]
+        }
+      ],
+      "vertical_links": [
+        {
+          "id": "V1",
+          "high_m": 0,
+          "low_m": -3,
+          "xy": [
+            2,
+            1
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            2,
+            2
+          ],
+          "rest_platform_m": null
+        },
+        {
+          "id": "V2",
+          "high_m": -3,
+          "low_m": -6,
+          "xy": [
+            4,
+            0
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            4,
+            1
+          ],
+          "rest_platform_m": null
+        }
+      ],
+      "min_floor_m": -6,
+      "max_floor_m": 0
+    },
+    {
+      "id": "R07",
+      "name": "Wieża obserwacyjna",
+      "description": "Wąskie kondygnacje i podest na szczycie",
+      "tile_m": 3,
+      "levels": [
+        {
+          "elevation_m": 9,
+          "cells": [
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                1,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": 6,
+          "cells": [
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                1
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "clue"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": 3,
+          "cells": [
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                1,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "cache"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": 0,
+          "cells": [
+            {
+              "xy": [
+                0,
+                0
+              ],
+              "type": "entrance"
+            },
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "cache"
+            }
+          ],
+          "secret_edges": []
+        }
+      ],
+      "vertical_links": [
+        {
+          "id": "V1",
+          "high_m": 9,
+          "low_m": 6,
+          "xy": [
+            1,
+            0
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            2,
+            0
+          ],
+          "rest_platform_m": null
+        },
+        {
+          "id": "V2",
+          "high_m": 6,
+          "low_m": 3,
+          "xy": [
+            1,
+            1
+          ],
+          "kind": "ladder",
+          "stair_reserve_xy": null,
+          "rest_platform_m": null
+        },
+        {
+          "id": "V3",
+          "high_m": 3,
+          "low_m": 0,
+          "xy": [
+            1,
+            0
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            2,
+            0
+          ],
+          "rest_platform_m": null
+        }
+      ],
+      "min_floor_m": 0,
+      "max_floor_m": 9
+    },
+    {
+      "id": "R08",
+      "name": "Ruiny młyna",
+      "description": "Zachowana komora mechanizmu i tunel odpływowy",
+      "tile_m": 3,
+      "levels": [
+        {
+          "elevation_m": 0,
+          "cells": [
+            {
+              "xy": [
+                0,
+                0
+              ],
+              "type": "entrance"
+            },
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "room"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -3,
+          "cells": [
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "low_tunnel"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                3
+              ],
+              "type": "cache"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -6,
+          "cells": [
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "low_tunnel"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "secret_cache"
+            },
+            {
+              "xy": [
+                3,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "corridor"
+            }
+          ],
+          "secret_edges": [
+            [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                1
+              ]
+            ]
+          ]
+        }
+      ],
+      "vertical_links": [
+        {
+          "id": "V1",
+          "high_m": 0,
+          "low_m": -3,
+          "xy": [
+            2,
+            0
+          ],
+          "kind": "ladder",
+          "stair_reserve_xy": null,
+          "rest_platform_m": null
+        },
+        {
+          "id": "V2",
+          "high_m": -3,
+          "low_m": -6,
+          "xy": [
+            4,
+            0
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            4,
+            1
+          ],
+          "rest_platform_m": null
+        }
+      ],
+      "min_floor_m": -6,
+      "max_floor_m": 0
+    },
+    {
+      "id": "R09",
+      "name": "Ufortyfikowany most",
+      "description": "Dwie komory kontrolne, przejście pod nawierzchnią",
+      "tile_m": 3,
+      "levels": [
+        {
+          "elevation_m": 0,
+          "cells": [
+            {
+              "xy": [
+                0,
+                0
+              ],
+              "type": "entrance"
+            },
+            {
+              "xy": [
+                0,
+                1
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                0,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                0
+              ],
+              "type": "clue"
+            },
+            {
+              "xy": [
+                6,
+                1
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                6,
+                2
+              ],
+              "type": "room"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -3,
+          "cells": [
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "low_tunnel"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                2
+              ],
+              "type": "clue"
+            }
+          ],
+          "secret_edges": []
+        }
+      ],
+      "vertical_links": [
+        {
+          "id": "V1",
+          "high_m": 0,
+          "low_m": -3,
+          "xy": [
+            2,
+            0
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            3,
+            0
+          ],
+          "rest_platform_m": null
+        }
+      ],
+      "min_floor_m": -3,
+      "max_floor_m": 0
+    },
+    {
+      "id": "R10",
+      "name": "Grobowiec rodowy",
+      "description": "Zejście z małego mauzoleum do dwóch krypt",
+      "tile_m": 3,
+      "levels": [
+        {
+          "elevation_m": 0,
+          "cells": [
+            {
+              "xy": [
+                0,
+                0
+              ],
+              "type": "entrance"
+            },
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "clue"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -3,
+          "cells": [
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                3
+              ],
+              "type": "secret_cache"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "cache"
+            }
+          ],
+          "secret_edges": [
+            [
+              [
+                3,
+                3
+              ],
+              [
+                3,
+                2
+              ]
+            ]
+          ]
+        },
+        {
+          "elevation_m": -9,
+          "cells": [
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                3,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "clue"
+            }
+          ],
+          "secret_edges": []
+        }
+      ],
+      "vertical_links": [
+        {
+          "id": "V1",
+          "high_m": 0,
+          "low_m": -3,
+          "xy": [
+            2,
+            0
+          ],
+          "kind": "ladder",
+          "stair_reserve_xy": null,
+          "rest_platform_m": null
+        },
+        {
+          "id": "V2",
+          "high_m": -3,
+          "low_m": -9,
+          "xy": [
+            2,
+            1
+          ],
+          "kind": "ladder",
+          "stair_reserve_xy": null,
+          "rest_platform_m": -6
+        }
+      ],
+      "min_floor_m": -9,
+      "max_floor_m": 0
+    },
+    {
+      "id": "R11",
+      "name": "Stara kopalnia",
+      "description": "Szyb główny oraz dwie bocznice wydobywcze",
+      "tile_m": 3,
+      "levels": [
+        {
+          "elevation_m": 0,
+          "cells": [
+            {
+              "xy": [
+                0,
+                0
+              ],
+              "type": "entrance"
+            },
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "room"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -3,
+          "cells": [
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "low_tunnel"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "clue"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                1
+              ],
+              "type": "cache"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -9,
+          "cells": [
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "low_tunnel"
+            },
+            {
+              "xy": [
+                2,
+                3
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                3,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                3
+              ],
+              "type": "clue"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -15,
+          "cells": [
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "low_tunnel"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                3
+              ],
+              "type": "secret_cache"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                3
+              ],
+              "type": "cache"
+            }
+          ],
+          "secret_edges": [
+            [
+              [
+                2,
+                3
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          ]
+        }
+      ],
+      "vertical_links": [
+        {
+          "id": "V1",
+          "high_m": 0,
+          "low_m": -3,
+          "xy": [
+            4,
+            0
+          ],
+          "kind": "ladder",
+          "stair_reserve_xy": null,
+          "rest_platform_m": null
+        },
+        {
+          "id": "V2",
+          "high_m": -3,
+          "low_m": -9,
+          "xy": [
+            2,
+            0
+          ],
+          "kind": "ladder",
+          "stair_reserve_xy": null,
+          "rest_platform_m": -6
+        },
+        {
+          "id": "V3",
+          "high_m": -9,
+          "low_m": -15,
+          "xy": [
+            4,
+            2
+          ],
+          "kind": "ladder",
+          "stair_reserve_xy": null,
+          "rest_platform_m": -12
+        }
+      ],
+      "min_floor_m": -15,
+      "max_floor_m": 0
+    },
+    {
+      "id": "R12",
+      "name": "Klasztor górski",
+      "description": "Krużganki, cele, kaplica i piwnica pod sanktuarium",
+      "tile_m": 3,
+      "levels": [
+        {
+          "elevation_m": 3,
+          "cells": [
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                5,
+                1
+              ],
+              "type": "cache"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": 0,
+          "cells": [
+            {
+              "xy": [
+                0,
+                0
+              ],
+              "type": "entrance"
+            },
+            {
+              "xy": [
+                0,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                0,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                0,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                2,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                4
+              ],
+              "type": "clue"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                4,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                5,
+                1
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                5,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                3
+              ],
+              "type": "corridor"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -3,
+          "cells": [
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "low_tunnel"
+            },
+            {
+              "xy": [
+                3,
+                3
+              ],
+              "type": "clue"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                1
+              ],
+              "type": "cache"
+            }
+          ],
+          "secret_edges": []
+        }
+      ],
+      "vertical_links": [
+        {
+          "id": "V1",
+          "high_m": 3,
+          "low_m": 0,
+          "xy": [
+            4,
+            0
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            5,
+            0
+          ],
+          "rest_platform_m": null
+        },
+        {
+          "id": "V2",
+          "high_m": 0,
+          "low_m": -3,
+          "xy": [
+            3,
+            0
+          ],
+          "kind": "ladder",
+          "stair_reserve_xy": null,
+          "rest_platform_m": null
+        }
+      ],
+      "min_floor_m": -3,
+      "max_floor_m": 3
+    },
+    {
+      "id": "R13",
+      "name": "Podziemna cysterna",
+      "description": "Zbiornik, obejście i kanał inspekcyjny",
+      "tile_m": 3,
+      "levels": [
+        {
+          "elevation_m": 0,
+          "cells": [
+            {
+              "xy": [
+                0,
+                0
+              ],
+              "type": "entrance"
+            },
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "clue"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -3,
+          "cells": [
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                3
+              ],
+              "type": "cache"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -9,
+          "cells": [
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "low_tunnel"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "low_tunnel"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                3
+              ],
+              "type": "secret_cache"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                2
+              ],
+              "type": "corridor"
+            }
+          ],
+          "secret_edges": [
+            [
+              [
+                2,
+                3
+              ],
+              [
+                2,
+                2
+              ]
+            ]
+          ]
+        }
+      ],
+      "vertical_links": [
+        {
+          "id": "V1",
+          "high_m": 0,
+          "low_m": -3,
+          "xy": [
+            2,
+            0
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            2,
+            1
+          ],
+          "rest_platform_m": null
+        },
+        {
+          "id": "V2",
+          "high_m": -3,
+          "low_m": -9,
+          "xy": [
+            2,
+            2
+          ],
+          "kind": "ladder",
+          "stair_reserve_xy": null,
+          "rest_platform_m": -6
+        }
+      ],
+      "min_floor_m": -9,
+      "max_floor_m": 0
+    },
+    {
+      "id": "R14",
+      "name": "Karczma na trakcie",
+      "description": "Piwnica z tajnym przejściem za magazynem",
+      "tile_m": 3,
+      "levels": [
+        {
+          "elevation_m": 0,
+          "cells": [
+            {
+              "xy": [
+                0,
+                0
+              ],
+              "type": "entrance"
+            },
+            {
+              "xy": [
+                0,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                0,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -3,
+          "cells": [
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "low_tunnel"
+            },
+            {
+              "xy": [
+                4,
+                3
+              ],
+              "type": "secret_cache"
+            }
+          ],
+          "secret_edges": [
+            [
+              [
+                4,
+                3
+              ],
+              [
+                4,
+                2
+              ]
+            ]
+          ]
+        }
+      ],
+      "vertical_links": [
+        {
+          "id": "V1",
+          "high_m": 0,
+          "low_m": -3,
+          "xy": [
+            2,
+            0
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            3,
+            0
+          ],
+          "rest_platform_m": null
+        }
+      ],
+      "min_floor_m": -3,
+      "max_floor_m": 0
+    },
+    {
+      "id": "R15",
+      "name": "Zatopiona strażnica",
+      "description": "Wieża, krypty i głęboka sala inskrypcji (bez wody w projekcie)",
+      "tile_m": 3,
+      "levels": [
+        {
+          "elevation_m": 3,
+          "cells": [
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "cache"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": 0,
+          "cells": [
+            {
+              "xy": [
+                0,
+                0
+              ],
+              "type": "entrance"
+            },
+            {
+              "xy": [
+                0,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                0,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                3,
+                1
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -3,
+          "cells": [
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                1
+              ],
+              "type": "low_tunnel"
+            },
+            {
+              "xy": [
+                1,
+                2
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "clue"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -9,
+          "cells": [
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "low_tunnel"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                3,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "corridor"
+            }
+          ],
+          "secret_edges": []
+        }
+      ],
+      "vertical_links": [
+        {
+          "id": "V1",
+          "high_m": 3,
+          "low_m": 0,
+          "xy": [
+            3,
+            0
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            4,
+            0
+          ],
+          "rest_platform_m": null
+        },
+        {
+          "id": "V2",
+          "high_m": 0,
+          "low_m": -3,
+          "xy": [
+            1,
+            0
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            2,
+            0
+          ],
+          "rest_platform_m": null
+        },
+        {
+          "id": "V3",
+          "high_m": -3,
+          "low_m": -9,
+          "xy": [
+            4,
+            0
+          ],
+          "kind": "ladder",
+          "stair_reserve_xy": null,
+          "rest_platform_m": -6
+        }
+      ],
+      "min_floor_m": -9,
+      "max_floor_m": 3
+    },
+    {
+      "id": "R16",
+      "name": "Twierdza na skale",
+      "description": "Rozbudowana forteca z dwiema galeriami i przejściem pod murami",
+      "tile_m": 3,
+      "levels": [
+        {
+          "elevation_m": 6,
+          "cells": [
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                6,
+                1
+              ],
+              "type": "cache"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": 3,
+          "cells": [
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                5,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                6,
+                1
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                6,
+                2
+              ],
+              "type": "corridor"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": 0,
+          "cells": [
+            {
+              "xy": [
+                0,
+                0
+              ],
+              "type": "entrance"
+            },
+            {
+              "xy": [
+                0,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                0,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                0,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                2,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                4
+              ],
+              "type": "clue"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                4,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                5,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                6,
+                1
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                6,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                3
+              ],
+              "type": "corridor"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -3,
+          "cells": [
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                3
+              ],
+              "type": "cache"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -9,
+          "cells": [
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                1
+              ],
+              "type": "low_tunnel"
+            },
+            {
+              "xy": [
+                1,
+                2
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "clue"
+            }
+          ],
+          "secret_edges": []
+        }
+      ],
+      "vertical_links": [
+        {
+          "id": "V1",
+          "high_m": 6,
+          "low_m": 3,
+          "xy": [
+            5,
+            0
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            6,
+            0
+          ],
+          "rest_platform_m": null
+        },
+        {
+          "id": "V2",
+          "high_m": 3,
+          "low_m": 0,
+          "xy": [
+            4,
+            0
+          ],
+          "kind": "ladder",
+          "stair_reserve_xy": null,
+          "rest_platform_m": null
+        },
+        {
+          "id": "V3",
+          "high_m": 0,
+          "low_m": -3,
+          "xy": [
+            1,
+            3
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            2,
+            3
+          ],
+          "rest_platform_m": null
+        },
+        {
+          "id": "V4",
+          "high_m": -3,
+          "low_m": -9,
+          "xy": [
+            1,
+            0
+          ],
+          "kind": "ladder",
+          "stair_reserve_xy": null,
+          "rest_platform_m": -6
+        }
+      ],
+      "min_floor_m": -9,
+      "max_floor_m": 6
+    },
+    {
+      "id": "R17",
+      "name": "Archiwum podziemne",
+      "description": "Przedsionek, skrzydła dokumentów i skarbiec",
+      "tile_m": 3,
+      "levels": [
+        {
+          "elevation_m": 0,
+          "cells": [
+            {
+              "xy": [
+                0,
+                0
+              ],
+              "type": "entrance"
+            },
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "clue"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -3,
+          "cells": [
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                2,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                3
+              ],
+              "type": "corridor"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -6,
+          "cells": [
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                2
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                5,
+                3
+              ],
+              "type": "clue"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -12,
+          "cells": [
+            {
+              "xy": [
+                3,
+                1
+              ],
+              "type": "low_tunnel"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                3,
+                3
+              ],
+              "type": "secret_cache"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                1
+              ],
+              "type": "corridor"
+            }
+          ],
+          "secret_edges": [
+            [
+              [
+                3,
+                3
+              ],
+              [
+                3,
+                2
+              ]
+            ]
+          ]
+        }
+      ],
+      "vertical_links": [
+        {
+          "id": "V1",
+          "high_m": 0,
+          "low_m": -3,
+          "xy": [
+            2,
+            0
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            2,
+            1
+          ],
+          "rest_platform_m": null
+        },
+        {
+          "id": "V2",
+          "high_m": -3,
+          "low_m": -6,
+          "xy": [
+            2,
+            3
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            3,
+            3
+          ],
+          "rest_platform_m": null
+        },
+        {
+          "id": "V3",
+          "high_m": -6,
+          "low_m": -12,
+          "xy": [
+            5,
+            0
+          ],
+          "kind": "ladder",
+          "stair_reserve_xy": null,
+          "rest_platform_m": -9
+        }
+      ],
+      "min_floor_m": -12,
+      "max_floor_m": 0
+    },
+    {
+      "id": "R18",
+      "name": "Labirynt pod wzgórzem",
+      "description": "Pętle, niski tunel, skrytki i bezpieczny powrót",
+      "tile_m": 3,
+      "levels": [
+        {
+          "elevation_m": 0,
+          "cells": [
+            {
+              "xy": [
+                0,
+                0
+              ],
+              "type": "entrance"
+            },
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "room"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -3,
+          "cells": [
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                4
+              ],
+              "type": "secret_cache"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                3
+              ],
+              "type": "cache"
+            }
+          ],
+          "secret_edges": [
+            [
+              [
+                4,
+                4
+              ],
+              [
+                4,
+                3
+              ]
+            ]
+          ]
+        },
+        {
+          "elevation_m": -9,
+          "cells": [
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                3
+              ],
+              "type": "low_tunnel"
+            },
+            {
+              "xy": [
+                2,
+                4
+              ],
+              "type": "clue"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                3
+              ],
+              "type": "cache"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -15,
+          "cells": [
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                4
+              ],
+              "type": "clue"
+            },
+            {
+              "xy": [
+                5,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                3
+              ],
+              "type": "cache"
+            }
+          ],
+          "secret_edges": []
+        }
+      ],
+      "vertical_links": [
+        {
+          "id": "V1",
+          "high_m": 0,
+          "low_m": -3,
+          "xy": [
+            2,
+            0
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            3,
+            0
+          ],
+          "rest_platform_m": null
+        },
+        {
+          "id": "V2",
+          "high_m": -3,
+          "low_m": -9,
+          "xy": [
+            2,
+            2
+          ],
+          "kind": "ladder",
+          "stair_reserve_xy": null,
+          "rest_platform_m": -6
+        },
+        {
+          "id": "V3",
+          "high_m": -9,
+          "low_m": -15,
+          "xy": [
+            3,
+            2
+          ],
+          "kind": "ladder",
+          "stair_reserve_xy": null,
+          "rest_platform_m": -12
+        }
+      ],
+      "min_floor_m": -15,
+      "max_floor_m": 0
+    },
+    {
+      "id": "R19",
+      "name": "Miasto pod ruinami",
+      "description": "Wielka sala, kilka pierścieni komunikacyjnych i skarbiec",
+      "tile_m": 3,
+      "levels": [
+        {
+          "elevation_m": 3,
+          "cells": [
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                5,
+                1
+              ],
+              "type": "cache"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": 0,
+          "cells": [
+            {
+              "xy": [
+                0,
+                0
+              ],
+              "type": "entrance"
+            },
+            {
+              "xy": [
+                0,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                0,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                5,
+                1
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                5,
+                2
+              ],
+              "type": "corridor"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -3,
+          "cells": [
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                3,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                4
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                4,
+                4
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                4
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                4
+              ],
+              "type": "corridor"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -9,
+          "cells": [
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                1,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                4
+              ],
+              "type": "clue"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                3
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                3
+              ],
+              "type": "cache"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -15,
+          "cells": [
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                3
+              ],
+              "type": "secret_cache"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                6,
+                2
+              ],
+              "type": "cache"
+            }
+          ],
+          "secret_edges": [
+            [
+              [
+                3,
+                3
+              ],
+              [
+                3,
+                2
+              ]
+            ]
+          ]
+        }
+      ],
+      "vertical_links": [
+        {
+          "id": "V1",
+          "high_m": 3,
+          "low_m": 0,
+          "xy": [
+            4,
+            0
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            5,
+            0
+          ],
+          "rest_platform_m": null
+        },
+        {
+          "id": "V2",
+          "high_m": 0,
+          "low_m": -3,
+          "xy": [
+            1,
+            0
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            2,
+            0
+          ],
+          "rest_platform_m": null
+        },
+        {
+          "id": "V3",
+          "high_m": -3,
+          "low_m": -9,
+          "xy": [
+            1,
+            1
+          ],
+          "kind": "ladder",
+          "stair_reserve_xy": null,
+          "rest_platform_m": -6
+        },
+        {
+          "id": "V4",
+          "high_m": -9,
+          "low_m": -15,
+          "xy": [
+            3,
+            0
+          ],
+          "kind": "ladder",
+          "stair_reserve_xy": null,
+          "rest_platform_m": -12
+        }
+      ],
+      "min_floor_m": -15,
+      "max_floor_m": 3
+    },
+    {
+      "id": "R20",
+      "name": "Głębia portalu",
+      "description": "Wielopoziomowe sanktuarium, finałowa komnata i opcjonalne nisze",
+      "tile_m": 3,
+      "levels": [
+        {
+          "elevation_m": 0,
+          "cells": [
+            {
+              "xy": [
+                0,
+                0
+              ],
+              "type": "entrance"
+            },
+            {
+              "xy": [
+                1,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "clue"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -3,
+          "cells": [
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                1
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                5,
+                2
+              ],
+              "type": "clue"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -6,
+          "cells": [
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "room"
+            },
+            {
+              "xy": [
+                5,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                3
+              ],
+              "type": "secret_cache"
+            }
+          ],
+          "secret_edges": [
+            [
+              [
+                5,
+                3
+              ],
+              [
+                5,
+                2
+              ]
+            ]
+          ]
+        },
+        {
+          "elevation_m": -12,
+          "cells": [
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "low_tunnel"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "cache"
+            },
+            {
+              "xy": [
+                3,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                5,
+                2
+              ],
+              "type": "clue"
+            }
+          ],
+          "secret_edges": []
+        },
+        {
+          "elevation_m": -18,
+          "cells": [
+            {
+              "xy": [
+                2,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                1
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                2,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                3,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                0
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                2
+              ],
+              "type": "corridor"
+            },
+            {
+              "xy": [
+                4,
+                3
+              ],
+              "type": "secret_cache"
+            },
+            {
+              "xy": [
+                5,
+                0
+              ],
+              "type": "clue"
+            },
+            {
+              "xy": [
+                5,
+                2
+              ],
+              "type": "portal"
+            }
+          ],
+          "secret_edges": [
+            [
+              [
+                4,
+                3
+              ],
+              [
+                4,
+                2
+              ]
+            ]
+          ]
+        }
+      ],
+      "vertical_links": [
+        {
+          "id": "V1",
+          "high_m": 0,
+          "low_m": -3,
+          "xy": [
+            2,
+            0
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            3,
+            0
+          ],
+          "rest_platform_m": null
+        },
+        {
+          "id": "V2",
+          "high_m": -3,
+          "low_m": -6,
+          "xy": [
+            2,
+            1
+          ],
+          "kind": "stairs",
+          "stair_reserve_xy": [
+            2,
+            2
+          ],
+          "rest_platform_m": null
+        },
+        {
+          "id": "V3",
+          "high_m": -6,
+          "low_m": -12,
+          "xy": [
+            5,
+            0
+          ],
+          "kind": "ladder",
+          "stair_reserve_xy": null,
+          "rest_platform_m": -9
+        },
+        {
+          "id": "V4",
+          "high_m": -12,
+          "low_m": -18,
+          "xy": [
+            4,
+            0
+          ],
+          "kind": "ladder",
+          "stair_reserve_xy": null,
+          "rest_platform_m": -15
+        }
+      ],
+      "min_floor_m": -18,
+      "max_floor_m": 0
+    }
+  ]
+}
