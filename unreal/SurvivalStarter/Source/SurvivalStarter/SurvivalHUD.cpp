@@ -1,0 +1,194 @@
+#include "SurvivalHUD.h"
+#include "SurvivalCharacter.h"
+#include "SurvivalVitalsComponent.h"
+#include "SurvivalInventoryComponent.h"
+#include "SurvivalClimateDirector.h"
+#include "EngineUtils.h"
+#include "Engine/Canvas.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Engine/Engine.h"
+#include "GameFramework/PlayerController.h"
+
+/** Draws one HUD progress bar with a contrasting background and value label. */
+void ASurvivalHUD::DrawVital(const FString& Label, float Value, float Y, const FLinearColor& Color)
+{
+    const float SafeValue = FMath::Clamp(Value, 0.f, 100.f);
+    DrawRect(FLinearColor(0.03f, 0.06f, 0.07f, 0.82f), 24.f, Y, 244.f, 23.f);
+    DrawRect(Color, 26.f, Y + 2.f, 2.4f * SafeValue, 19.f);
+    DrawText(FString::Printf(TEXT("%s  %.0f/100"), *Label, SafeValue), FLinearColor::White, 30.f, Y + 3.f, nullptr, 1.f, false);
+}
+
+/** Samples the local player's live component and displays four readable bars. */
+void ASurvivalHUD::DrawHUD()
+{
+    Super::DrawHUD();
+    bGridVisible=false;
+    if(!Canvas) return;
+    const APlayerController* PC = GetOwningPlayerController();
+    const ASurvivalCharacter* Character = PC ? Cast<ASurvivalCharacter>(PC->GetPawn()) : nullptr;
+    if (!Character || !Character->Vitals) return;
+    const FSurvivalVitals Data = Character->Vitals->GetVitals();
+    DrawVital(TEXT("HEALTH"), Data.Health, 25.f, FLinearColor(0.75f, 0.16f, 0.17f));
+    DrawVital(TEXT("FOOD"), Data.Hunger, 53.f, FLinearColor(0.85f, 0.56f, 0.12f));
+    DrawVital(TEXT("WATER"), Data.Thirst, 81.f, FLinearColor(0.10f, 0.47f, 0.87f));
+    DrawVital(TEXT("STAMINA"), Data.Stamina, 109.f, FLinearColor(0.17f, 0.76f, 0.36f));
+    /** Display the replicated world clock alongside the existing survival bars. */
+    for (TActorIterator<ASurvivalClimateDirector> It(GetWorld()); It; ++It)
+    {
+        const FSurvivalClimateView Climate = It->GetClimate();
+        const int32 Hour = FMath::FloorToInt(Climate.Hour);
+        const int32 Minute = FMath::FloorToInt((Climate.Hour - Hour) * 60.f);
+        DrawText(FString::Printf(TEXT("Year %d | Day %d/40 | %02d:%02d | %s | %s"),
+            Climate.Year, Climate.DayOfYear, Hour, Minute, *Climate.Season.ToString(),
+            *Climate.Weather.ToString()), FLinearColor(0.78f, 0.87f, 0.92f), 24.f, 145.f);
+        break;
+    }
+    if(Character->Inventory) {
+        DrawQuickBar(*Character);
+        if(Character->IsInventoryOpen()) DrawInventory(*Character);
+        else {
+            DrawText(TEXT("E Collect   I / Tab Backpack   F Use   Ctrl Crouch   Scroll Zoom"), FLinearColor::White, 24.f, Canvas->SizeY - 28.f);
+            DrawText(Character->IsBuildMode()?Character->GetBuildHint():FString::Printf(TEXT("Tool: %s | 5 Axe  6 Pickaxe  0 Hands | LMB Strike | B Build"),*Character->GetToolName()), FLinearColor::White,24.f,Canvas->SizeY-78.f);
+            const FString Prompt=Character->GetHarvestPrompt();
+            if(!Prompt.IsEmpty()) DrawText(Prompt,FLinearColor(1.f,.9f,.65f),Canvas->SizeX*.5f-100.f,Canvas->SizeY*.5f+20.f);
+            DrawText(Character->Inventory->GetNotice(),FLinearColor(0.9f,0.82f,0.50f),24.f,Canvas->SizeY-52.f);
+            const float X=Canvas->SizeX*0.5f,Y=Canvas->SizeY*0.5f;
+            DrawRect(FLinearColor::White,X-5.f,Y,11.f,1.f);
+            DrawRect(FLinearColor::White,X,Y-5.f,1.f,11.f);
+        }
+    }
+}
+
+/** Uses the same cell geometry for selection and rendering. */
+int32 ASurvivalHUD::InventorySlotAt(float X,float Y) const
+{
+    if(!bGridVisible || CellW<=0.f || CellH<=0.f || X<GridX || Y<GridY) return -1;
+    const int32 Col=FMath::FloorToInt((X-GridX)/CellW);
+    const int32 Row=FMath::FloorToInt((Y-GridY)/CellH);
+    if(Col<0 || Col>=4 || Row<0 || Row>=3) return -1;
+    return Row*4+Col;
+}
+
+/** Draws item label, quantity, selection and color without external assets. */
+void ASurvivalHUD::DrawSlot(const ASurvivalCharacter& Character,int32 Index,float X,float Y,float W,float H)
+{
+    const auto Stack=Character.Inventory->GetSlot(Index);
+    const bool Selected=Character.GetSelectedSlot()==Index;
+    const bool Marked=Character.GetMarkedSlot()==Index;
+    const FLinearColor Border=Marked?FLinearColor(0.20f,0.85f,0.6f):Selected?FLinearColor(0.95f,0.72f,0.28f):FLinearColor(0.17f,0.23f,0.24f);
+    DrawRect(Border,X,Y,W-4.f,H-4.f);
+    DrawRect(FLinearColor(0.075f,0.10f,0.11f,0.96f),X+2.f,Y+2.f,W-8.f,H-8.f);
+    DrawText(FString::FromInt(Index+1),FLinearColor(0.58f,0.68f,0.68f),X+7.f,Y+5.f,nullptr,0.85f);
+    if(Stack.Count<=0) { DrawText(TEXT("-"),FLinearColor(0.42f,0.48f,0.48f),X+W*0.5f,Y+H*0.44f); return; }
+    const ESurvivalItem Type=static_cast<ESurvivalItem>(Stack.Type);
+    FLinearColor Color(0.62f,0.60f,0.55f);
+    switch(Type) {
+        case ESurvivalItem::Food: Color=FLinearColor(0.85f,0.28f,0.32f); break;
+        case ESurvivalItem::Water: Color=FLinearColor(0.18f,0.55f,0.9f); break;
+        case ESurvivalItem::Wood: Color=FLinearColor(0.65f,0.38f,0.18f); break;
+        case ESurvivalItem::Bark: Color=FLinearColor(.45f,.26f,.13f); break;
+        case ESurvivalItem::Branch: Color=FLinearColor(.38f,.58f,.25f); break;
+        default: break;
+    }
+    DrawRect(Color,X+9.f,Y+H*0.38f,8.f,H*0.35f);
+    DrawText(USurvivalInventoryComponent::ItemName(Type),FLinearColor::White,X+22.f,Y+H*0.30f,nullptr,FMath::Min(.9f,W/115.f));
+    DrawText(FString::Printf(TEXT("x%d"),Stack.Count),FLinearColor(0.83f,0.88f,0.88f),X+22.f,Y+H*0.62f,nullptr,0.85f);
+}
+
+/** Renders quick slots 1-4 near the bottom of the viewport. */
+void ASurvivalHUD::DrawQuickBar(const ASurvivalCharacter& Character)
+{
+    const float W=FMath::Min(108.f,Canvas->SizeX*0.22f);
+    const float X=(Canvas->SizeX-W*4.f)*0.5f;
+    const float Y=Canvas->SizeY-120.f;
+    for(int32 I=0;I<4;++I) DrawSlot(Character,I,X+I*W,Y,W,58.f);
+}
+
+/** Resolves a clothing row with exactly the same geometry used to draw it. */
+int32 ASurvivalHUD::EquipmentSlotAt(float X,float Y) const
+{
+    if(!bGridVisible || EquipH<=0 || X<EquipX || X>=EquipX+EquipW || Y<EquipY) return -1;
+    const int32 Slot=FMath::FloorToInt((Y-EquipY)/EquipH);
+    return Slot>=0 && Slot<SurvivalEquipment::Slots?Slot:-1;
+}
+
+/** Resolves a recipe row; no hidden or out-of-range action can be clicked. */
+int32 ASurvivalHUD::RecipeAt(float X,float Y) const
+{
+    if(!bGridVisible || CraftH<=0 || X<CraftX || X>=CraftX+CraftW || Y<CraftY) return -1;
+    const int32 Recipe=FMath::FloorToInt((Y-CraftY)/CraftH);
+    return Recipe>=0 && Recipe<SurvivalEquipment::Recipes?Recipe:-1;
+}
+
+/** Hit-tests the picture so clicking rotates the model instead of selecting a slot. */
+bool ASurvivalHUD::IsPreviewAt(float X,float Y) const
+{
+    return bGridVisible && X>=PreviewX && X<PreviewX+PreviewW && Y>=PreviewY && Y<PreviewY+PreviewH;
+}
+
+/** Renders backpack, actual preview texture, five clothing slots and eight recipe rows. */
+void ASurvivalHUD::DrawInventory(const ASurvivalCharacter& Character)
+{
+    const float W=FMath::Min(1080.f,Canvas->SizeX*.94f);
+    const float H=FMath::Min(570.f,Canvas->SizeY*.86f);
+    if(W<560.f || H<320.f) return;
+    const float X=(Canvas->SizeX-W)*.5f,Y=(Canvas->SizeY-H)*.5f;
+    const float Pad=14.f,Gap=10.f,LeftW=(W-2*Pad-2*Gap)*.40f,MiddleW=(W-2*Pad-2*Gap)*.24f;
+    const float RightW=W-2*Pad-2*Gap-LeftW-MiddleW;
+    const float Left=X+Pad,Mid=Left+LeftW+Gap,Right=Mid+MiddleW+Gap;
+    const float Scale=FMath::Min(1.f,W/1000.f);
+    auto* Inv=Character.Inventory.Get();
+    if(!Inv) return;
+    DrawRect(FLinearColor(.015f,.025f,.032f,.97f),X,Y,W,H);
+    DrawRect(FLinearColor(.19f,.52f,.40f),X,Y,W,3.f);
+    DrawText(TEXT("BACKPACK"),FLinearColor::White,Left,Y+14.f,nullptr,1.3f*Scale);
+    const float Mass=Inv->GetWeight()/1000.f;
+    DrawText(FString::Printf(TEXT("%d/12 slots | %.2f / 30 kg"),Inv->GetUsedSlots(),Mass),FLinearColor(.81f,.87f,.85f),Left,Y+43.f,nullptr,Scale);
+    DrawRect(FLinearColor(.13f,.19f,.20f),Left,Y+64.f,LeftW,6.f);
+    DrawRect(FLinearColor(.21f,.65f,.42f),Left,Y+64.f,LeftW*FMath::Clamp(Mass/30.f,0.f,1.f),6.f);
+    GridX=Left; GridY=Y+81.f; CellW=LeftW/4.f; CellH=(H-190.f)/3.f;
+    bGridVisible=true;
+    for(int32 I=0;I<SurvivalInventory::Slots;++I) DrawSlot(Character,I,GridX+(I%4)*CellW,GridY+(I/4)*CellH,CellW,CellH);
+    const float Footer=GridY+3.f*CellH+6.f;
+    DrawText(TEXT("F: use / equip   G/H: drop"),FLinearColor::White,Left,Footer,nullptr,.88f*Scale);
+    DrawText(TEXT("M: move   N: split   I/Tab: close"),FLinearColor(.75f,.83f,.82f),Left,Footer+19.f,nullptr,.88f*Scale);
+
+    DrawText(TEXT("CHARACTER"),FLinearColor::White,Mid,Y+14.f,nullptr,1.2f*Scale);
+    PreviewX=Mid; PreviewY=Y+43.f; PreviewW=MiddleW; PreviewH=FMath::Min(FMath::Min(H*.40f,MiddleW*1.25f),H-240.f);
+    DrawRect(FLinearColor(.04f,.07f,.075f),PreviewX,PreviewY,PreviewW,PreviewH);
+    if(auto* Texture=Character.GetPreviewTexture()) {
+        // Fit the 320:400 camera image without changing its aspect ratio.
+        const float TW=FMath::Min(PreviewW,PreviewH*.8f),TH=TW*1.25f;
+        DrawTexture(Texture,PreviewX+(PreviewW-TW)*.5f,PreviewY+(PreviewH-TH)*.5f,TW,TH,0,0,1,1,FLinearColor::White);
+    } else DrawText(TEXT("Model unavailable"),FLinearColor(.7f,.76f,.75f),PreviewX+8.f,PreviewY+10.f,nullptr,.85f*Scale);
+    DrawText(TEXT("Click model / V: rotate"),FLinearColor(.72f,.81f,.78f),Mid,PreviewY+PreviewH+3.f,nullptr,.82f*Scale);
+    const float WornY=PreviewY+PreviewH+23.f;
+    DrawText(FString::Printf(TEXT("CLOTHING | %.1f kg"),Inv->GetWornWeight()/1000.f),FLinearColor::White,Mid,WornY,nullptr,.92f*Scale);
+    EquipX=Mid; EquipY=WornY+20.f; EquipW=MiddleW;
+    EquipH=FMath::Max(18.f,(Y+H-58.f-EquipY)/SurvivalEquipment::Slots);
+    for(int32 I=0;I<SurvivalEquipment::Slots;++I) {
+        const auto Type=Inv->GetWorn(I); const float Row=EquipY+I*EquipH;
+        DrawRect(FLinearColor(.09f,.14f,.15f),EquipX,Row,EquipW,EquipH-3.f);
+        DrawText(USurvivalInventoryComponent::ClothingSlotName(I)+TEXT(": ")+USurvivalInventoryComponent::ItemName(Type),
+            Type==ESurvivalItem::None?FLinearColor(.60f,.68f,.68f):FLinearColor(.87f,.94f,.84f),EquipX+6.f,Row+3.f,nullptr,.87f*Scale);
+    }
+
+    DrawText(TEXT("PERSONAL CRAFTING"),FLinearColor::White,Right,Y+14.f,nullptr,1.15f*Scale);
+    DrawText(TEXT("Click recipe to craft one item"),FLinearColor(.75f,.83f,.82f),Right,Y+43.f,nullptr,.85f*Scale);
+    CraftX=Right; CraftY=Y+69.f; CraftW=RightW; CraftH=(H-125.f)/SurvivalEquipment::Recipes;
+    for(int32 I=0;I<SurvivalEquipment::Recipes;++I) {
+        const bool Available=Inv->CanCraft(I);
+        const float Row=CraftY+I*CraftH;
+        DrawRect(Available?FLinearColor(.10f,.26f,.20f):FLinearColor(.075f,.10f,.11f),CraftX,Row,CraftW,CraftH-4.f);
+        const auto Recipe=SurvivalEquipment::Definition(I);
+        DrawText(USurvivalInventoryComponent::ItemName(static_cast<ESurvivalItem>(Recipe.Output)),
+            Available?FLinearColor(.88f,1.f,.9f):FLinearColor(.65f,.71f,.72f),CraftX+7.f,Row+3.f,nullptr,Scale);
+        FString Cost;
+        for(const auto& Ingredient:Recipe.Cost) if(Ingredient.Count>0) {
+            if(!Cost.IsEmpty()) Cost+=TEXT(" + ");
+            Cost+=FString::Printf(TEXT("%d %s"),Ingredient.Count,*USurvivalInventoryComponent::ItemName(static_cast<ESurvivalItem>(Ingredient.Type)));
+        }
+        DrawText(Cost,FLinearColor(.72f,.78f,.77f),CraftX+7.f,Row+FMath::Min(19.f,CraftH*.52f),nullptr,.80f*Scale);
+    }
+    DrawText(Inv->GetNotice(),FLinearColor(.95f,.78f,.38f),Left,Y+H-34.f,nullptr,.95f*Scale);
+}
