@@ -1,0 +1,106 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "SurvivalInventoryModel.h"
+#include "SurvivalHarvestModel.h"
+#include "SurvivalBuildModel.h"
+#include "SurvivalEquipmentModel.h"
+#include "SurvivalStoryModel.h"
+#include "SurvivalEquipmentVisualModel.h"
+#include "SurvivalInventoryComponent.generated.h"
+
+class USurvivalVitalsComponent;
+
+/** Item definitions exposed to level designers. */
+UENUM(BlueprintType)
+enum class ESurvivalItem : uint8 { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8, Rope=9, Torch=10, StoneKnife=11, Cap=12, Tunic=13, Trousers=14, Boots=15, Gloves=16, Cloak=17, WoodenClub=18, WoodenShield=19, StoneAxe=20, StonePickaxe=21, WoodenSword=22, StoneSpear=23, HuntingBow=24, BattleAxe=25, WoodenStaff=26, StoneMace=27, Sling=28, StoneHammer=29, WoodenHoe=30, WoodenShovel=31, WovenHood=32, FiberVest=33, BarkSandals=34 };
+
+/** Owns the inventory and exposes safe operations to character, HUD and pickups. */
+UCLASS(ClassGroup=(Survival), meta=(BlueprintSpawnableComponent))
+class SURVIVALSTARTER_API USurvivalInventoryComponent : public UActorComponent
+{
+    GENERATED_BODY()
+public:
+    /** Adds items and returns actual accepted quantity. */
+    UFUNCTION(BlueprintCallable, Category="Inventory")
+    int32 AddItem(ESurvivalItem Type, int32 Quantity);
+
+    /** Consumes one useful item only when it can restore a depleted vital. */
+    bool UseItem(int32 Slot, USurvivalVitalsComponent* Vitals);
+
+    /** Removes items after another action succeeds. */
+    bool RemoveItem(int32 Slot,int32 Count);
+
+    /** Splits a stack into an empty slot. */
+    bool SplitItem(int32 Slot);
+
+    /** Moves, merges or swaps stacks. */
+    bool MoveItem(int32 From,int32 To);
+
+    /** Atomically receives the resource node loot, retaining materials on failure. */
+    SurvivalHarvest::Result CollectHarvest(SurvivalHarvest::Node& Node);
+
+    /** Checks whether the complete construction recipe is available. */
+    bool CanBuild(SurvivalBuild::Piece Type) const {return Story.AllowsBuild() && SurvivalBuild::CanBuild(Model,Type);}
+    /** Pays the complete construction recipe only if possible. */
+    bool SpendBuild(SurvivalBuild::Piece Type);
+    /** Refunds half the cost only if the whole refund fits. */
+    bool RefundBuild(SurvivalBuild::Piece Type) {return SurvivalBuild::Refund(Model,Type);}
+    /** Checks whether the complete personal crafting recipe can be made. */
+    bool CanCraft(int32 Index) const {return Story.AllowsRecipe(Index) && SurvivalEquipment::CanCraft(Model,Index);}
+    /** Crafts one item using a transactional recipe. */
+    bool Craft(int32 Index);
+    /** Studies one eligible recipe without changing inventory. */
+    bool LearnRecipe(int32 Index);
+    /** Equips the selected equipment stack, swapping an existing item safely. */
+    bool Equip(int32 Slot);
+    /** Equips a selected item into a compatible explicit equipment slot. */
+    bool EquipTo(int32 Slot,int32 Target);
+    /** Unequips a garment into the backpack. */
+    bool Unequip(int32 Slot);
+    /** Returns the current item for an equipment slot. */
+    ESurvivalItem GetWorn(int32 Slot) const {return static_cast<ESurvivalItem>(Outfit.Get(Slot));}
+    /** Grants the original starter tools once, preserving existing key controls. */
+    bool GrantStarterTools() {return Outfit.GrantStarterTools();}
+    /** Returns the separate worn mass. */
+    int32 GetWornWeight() const {return Outfit.Weight();}
+    /** Name of a equipment slot. */
+    static FString EquipmentSlotName(int32 Slot);
+    /** Starts the narrative once after the starter inventory is created. */
+    bool BeginStory() {return Story.Begin();}
+    /** Enables an irreversible test mode for this pawn session. */
+    bool EnterSandbox();
+    /** Mentor conversation; rewards are knowledge milestones, not duplicated items. */
+    void TalkToMentor();
+    /** Resolves the selected item against authoritative worn slots. */
+    ESurvivalItem GetActiveVisualItem(int32 Slot,SurvivalHarvest::Tool Tool) const {return static_cast<ESurvivalItem>(SurvivalEquipmentVisual::ActiveItem(Outfit,Slot,Tool));}
+    /** Current quest/knowledge state for HUD and integration tests. */
+    const SurvivalStory::Model& GetStory() const {return Story;}
+    /** Current carried count of a material. */
+    int32 CountItem(ESurvivalItem Type) const {return Model.Count(static_cast<SurvivalInventory::Item>(Type));}
+    /** Provides a read-only copy of the slot for the HUD. */
+    SurvivalInventory::Stack GetSlot(int32 Slot) const { return Model.Get(Slot); }
+
+    /** Total mass in grams. */
+    int32 GetWeight() const { return Model.Weight(); }
+
+    /** Number of occupied slots. */
+    int32 GetUsedSlots() const { return Model.Used(); }
+
+    /** Human-readable item name. */
+    static FString ItemName(ESurvivalItem Type);
+
+    /** Records last inventory action for the HUD. */
+    void SetNotice(const FString& Text) { Notice=Text; }
+
+    /** Reads feedback from the last inventory action. */
+    const FString& GetNotice() const { return Notice; }
+
+private:
+    /** Adds a completion notice only when a real objective changed. */
+    void ReportProgress(bool Changed);
+    SurvivalStory::Model Story;
+    SurvivalInventory::Model Model;
+    SurvivalEquipment::Outfit Outfit;
+    FString Notice;
+};
