@@ -1,4 +1,5 @@
 #include "SurvivalCharacter.h"
+#include "Misc/ConfigCacheIni.h"
 #include "SurvivalCameraZoom.h"
 #include "SurvivalVitalsComponent.h"
 #include "SurvivalResourceActor.h"
@@ -73,6 +74,7 @@ ASurvivalCharacter::ASurvivalCharacter()
 void ASurvivalCharacter::BeginPlay()
 {
     Super::BeginPlay();
+    StyleConfig(false);
     if(Inventory) {
         Inventory->AddItem(ESurvivalItem::Food,2);
         Inventory->AddItem(ESurvivalItem::Water,2);
@@ -92,6 +94,8 @@ void ASurvivalCharacter::BeginPlay()
 void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
     Super::SetupPlayerInputComponent(PlayerInputComponent);
+    PlayerInputComponent->BindKey(EKeys::P,IE_Pressed,this,&ASurvivalCharacter::ToggleStyle);
+    PlayerInputComponent->BindKey(EKeys::Z,IE_Pressed,this,&ASurvivalCharacter::TogglePortrait);
     PlayerInputComponent->BindAxis(TEXT("MoveForward"), this, &ASurvivalCharacter::MoveForward);
     PlayerInputComponent->BindAxis(TEXT("MoveRight"), this, &ASurvivalCharacter::MoveRight);
     PlayerInputComponent->BindAxis(TEXT("Turn"), this, &ASurvivalCharacter::LookYaw);
@@ -432,6 +436,7 @@ void ASurvivalCharacter::ToggleJournal()
 /** Restrict free supplies to the living authoritative pawn. */
 void ASurvivalCharacter::OpenArmory()
 {
+    if(StyleRow>=0) return;
     if(!HasAuthority() || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     Inventory->RequestArsenal();
     if(bInventoryOpen) RefreshPreview();
@@ -440,12 +445,14 @@ void ASurvivalCharacter::OpenArmory()
 /** Switches to session-only free test mode; restart Play for a fresh story. */
 void ASurvivalCharacter::EnableSandbox()
 {
+    if(StyleRow>=0) return;
     if(Inventory) Inventory->EnterSandbox();
 }
 
 /** Switches input focus and mouse visibility for backpack navigation. */
 void ASurvivalCharacter::ToggleInventory()
 {
+    if(StyleRow>=0) {Appearance=PreviousStyle;StyleRow=-1;bPortrait=false;}
     bInventoryOpen=!bInventoryOpen;
     if(bInventoryOpen) {HeldNode.Reset();bBuildMode=false;bJournalOpen=false;}
     bSprintHeld=false;
@@ -462,13 +469,13 @@ void ASurvivalCharacter::ToggleInventory()
 /** Selects valid indices only. */
 void ASurvivalCharacter::SelectSlot(int32 Index) { if(Index>=0 && Index<SurvivalInventory::Slots) SelectedSlot=Index; }
 /** Navigation wraps across grid slots while the panel is open. */
-void ASurvivalCharacter::SelectLeft() { if(bInventoryOpen) SelectSlot((SelectedSlot+11)%12); }
+void ASurvivalCharacter::SelectLeft() { if(StyleRow>=0) {EditStyle(0,-1);return;} if(bInventoryOpen) SelectSlot((SelectedSlot+11)%12); }
 /** Moves the grid selection right. */
-void ASurvivalCharacter::SelectRight() { if(bInventoryOpen) SelectSlot((SelectedSlot+1)%12); }
+void ASurvivalCharacter::SelectRight() { if(StyleRow>=0) {EditStyle(0,1);return;} if(bInventoryOpen) SelectSlot((SelectedSlot+1)%12); }
 /** Moves the grid selection up by one row. */
-void ASurvivalCharacter::SelectUp() { if(bInventoryOpen) SelectSlot((SelectedSlot+8)%12); }
+void ASurvivalCharacter::SelectUp() { if(StyleRow>=0) {EditStyle(-1,0);return;} if(bInventoryOpen) SelectSlot((SelectedSlot+8)%12); }
 /** Moves the grid selection down by one row. */
-void ASurvivalCharacter::SelectDown() { if(bInventoryOpen) SelectSlot((SelectedSlot+4)%12); }
+void ASurvivalCharacter::SelectDown() { if(StyleRow>=0) {EditStyle(1,0);return;} if(bInventoryOpen) SelectSlot((SelectedSlot+4)%12); }
 /** Quick slot one. */
 void ASurvivalCharacter::SelectOne() { SelectSlot(0); }
 /** Quick slot two. */
@@ -481,6 +488,7 @@ void ASurvivalCharacter::SelectFour() { SelectSlot(3); }
 /** Uses the selected consumable, including from the quick bar. */
 void ASurvivalCharacter::UseSelected()
 {
+    if(StyleRow>=0) return;
     if(!Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     if(bInventoryOpen && SurvivalEquipment::EquipmentSlot(Inventory->GetSlot(SelectedSlot).Type)!=SurvivalEquipment::Slot::Count) {
         if(Inventory->Equip(SelectedSlot)) RefreshPreview();
@@ -496,6 +504,7 @@ void ASurvivalCharacter::DropStack() { if(bInventoryOpen) DropSelected(true); }
 /** Finds floor ahead, creates the exact pickup, then removes the stack quantity. */
 void ASurvivalCharacter::DropSelected(bool bWholeStack)
 {
+    if(StyleRow>=0) return;
     if(!Inventory || !GetWorld()) return;
     const auto Stack=Inventory->GetSlot(SelectedSlot);
     if(Stack.Count<=0) { Inventory->SetNotice(TEXT("Empty slot")); return; }
@@ -525,6 +534,7 @@ void ASurvivalCharacter::DropSelected(bool bWholeStack)
 /** First press marks a stack; second moves it or cancels the mark. */
 void ASurvivalCharacter::MarkOrMove()
 {
+    if(StyleRow>=0) return;
     if(!bInventoryOpen || !Inventory) return;
     if(MarkedSlot<0) {
         if(Inventory->GetSlot(SelectedSlot).Count>0) { MarkedSlot=SelectedSlot; Inventory->SetNotice(TEXT("Choose destination and press M")); }
@@ -552,6 +562,12 @@ void ASurvivalCharacter::InventoryClick()
     float X=0.f,Y=0.f;
     if(!HUD || !PC->GetMousePosition(X,Y)) return;
     if(!Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
+    if(StyleRow>=0) {
+        const int32 Row=HUD->StyleAt(X,Y);
+        if(Row>=0) {StyleRow=Row;EditStyle(0,HUD->StyleDirection(X));}
+        else if(HUD->IsPreviewAt(X,Y)) RotatePreview();
+        return;
+    }
     if(HUD->ChangeRecipePageAt(X,Y)) return;
     const int32 Recipe=HUD->RecipeAt(X,Y);
     if(Recipe>=0) {
@@ -583,6 +599,7 @@ void ASurvivalCharacter::InventoryClick()
 /** Right-click studies an eligible recipe or unequips an occupied equipment slot. */
 void ASurvivalCharacter::InventoryUnequipClick()
 {
+    if(StyleRow>=0) return;
     if(!bInventoryOpen || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     auto* PC=Cast<APlayerController>(Controller);
     if(!PC) return;
@@ -604,7 +621,7 @@ void ASurvivalCharacter::LookPitch(float Value) { if(!bInventoryOpen) AddControl
 void ASurvivalCharacter::TryJump() { if(!bInventoryOpen && !bCrouchHeld && !bIsCrouched) Jump(); }
 
 /** Splits a selected stack while the backpack is open. */
-void ASurvivalCharacter::SplitSelected() { if(bInventoryOpen && Inventory) Inventory->SplitItem(SelectedSlot); }
+void ASurvivalCharacter::SplitSelected() { if(StyleRow<0 && bInventoryOpen && Inventory) Inventory->SplitItem(SelectedSlot); }
 
 
 /** Toggles construction without interfering with inventory selection. */
@@ -888,4 +905,45 @@ void ASurvivalCharacter::ContinueGathering()
         return;
     }
     if(StrokeState.Current==SurvivalHarvest::Tool::Hands) SwingTool();
+}
+
+/** Keep the appearance outside the files replaced by project updates. */
+void ASurvivalCharacter::StyleConfig(bool Save)
+{
+    if(!GConfig) return;
+    for(int32 I=0;I<SurvivalAvatar::Count;++I) {
+        const FString Key=FString::Printf(TEXT("Option%d"),I);
+        int32 Number=Appearance.Value[I];
+        if(Save) GConfig->SetInt(TEXT("SurvivalAppearance"),*Key,Number,GGameUserSettingsIni);
+        else if(GConfig->GetInt(TEXT("SurvivalAppearance"),*Key,Number,GGameUserSettingsIni)) Appearance.Set(I,Number);
+    }
+    if(Save) GConfig->Flush(false,GGameUserSettingsIni);
+}
+
+/** P opens from play or the backpack. Tab discards the working copy. */
+void ASurvivalCharacter::ToggleStyle()
+{
+    if(!Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
+    if(StyleRow<0) {
+        if(!bInventoryOpen) ToggleInventory();
+        PreviousStyle=Appearance;StyleRow=0;
+    } else {
+        StyleConfig(true);StyleRow=-1;bPortrait=false;
+        Inventory->SetNotice(TEXT("Character appearance saved"));
+    }
+    RefreshPreview();
+}
+
+/** Toggle face framing only while the creator owns the preview. */
+void ASurvivalCharacter::TogglePortrait()
+{
+    if(StyleRow>=0) {bPortrait=!bPortrait;RefreshPreview();}
+}
+
+/** Arrow navigation and mouse actions share the same bounded selector. */
+void ASurvivalCharacter::EditStyle(int32 RowDelta,int32 ValueDelta)
+{
+    const int32 Rows=SurvivalAvatar::Count;
+    StyleRow=(StyleRow+Rows+RowDelta)%Rows;
+    if(ValueDelta) {Appearance.Set(StyleRow,Appearance.Value[StyleRow]+ValueDelta);RefreshPreview();}
 }

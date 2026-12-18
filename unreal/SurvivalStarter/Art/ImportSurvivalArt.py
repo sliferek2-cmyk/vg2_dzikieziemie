@@ -121,6 +121,22 @@ def make_material(name,textures):
         raise RuntimeError(f"Material save failed: {package}")
 
 
+def create_avatar_material():
+    """Create the lit vertex-color shader used by the local appearance preview."""
+    name="M_AvatarV1"
+    if unreal.EditorAssetLibrary.does_asset_exist(f"{MATERIALS}/{name}"):
+        return
+    mat=unreal.AssetToolsHelpers.get_asset_tools().create_asset(name,MATERIALS,unreal.Material,unreal.MaterialFactoryNew())
+    mat.set_editor_property("two_sided",True)
+    edit=unreal.MaterialEditingLibrary
+    node=edit.create_material_expression(mat,unreal.MaterialExpressionVertexColor,-320,0)
+    if not edit.connect_material_property(node,"",unreal.MaterialProperty.MP_BASE_COLOR):
+        raise RuntimeError("Avatar palette connection failed")
+    edit.recompile_material(mat)
+    if not unreal.EditorAssetLibrary.save_loaded_asset(mat,False):
+        raise RuntimeError("Avatar shader save failed")
+
+
 def main():
     """Generate sources, import every map, build every material and publish a success marker."""
     saved=Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir())).resolve()
@@ -137,6 +153,7 @@ def main():
     textures={file.stem:import_texture(file) for file in files+icons+extra}
     for name in (*SURFACES,*FORGE):
         make_material(name,textures)
+    create_avatar_material()
     expected=[f"{MATERIALS}/M_{name}" for name in (*SURFACES,*FORGE)]+[f"{TEXTURES}/{f.stem}" for f in files+icons+extra]
     if not all(unreal.EditorAssetLibrary.does_asset_exist(asset) for asset in expected):
         raise RuntimeError("SurvivalArt import incomplete")

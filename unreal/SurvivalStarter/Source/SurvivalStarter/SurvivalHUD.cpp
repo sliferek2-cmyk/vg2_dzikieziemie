@@ -25,11 +25,12 @@ void ASurvivalHUD::DrawVital(const FString& Label, float Value, float Y, const F
 void ASurvivalHUD::DrawHUD()
 {
     Super::DrawHUD();
-    bGridVisible=false;
+    bGridVisible=false;StyleH=0;
     if(!Canvas) return;
     const APlayerController* PC = GetOwningPlayerController();
     const ASurvivalCharacter* Character = PC ? Cast<ASurvivalCharacter>(PC->GetPawn()) : nullptr;
     if (!Character || !Character->Vitals) return;
+    if(Character->AvatarRow()>=0) {DrawStyle(*Character);return;}
     const FSurvivalVitals Data = Character->Vitals->GetVitals();
     DrawVital(TEXT("HEALTH"), Data.Health, 25.f, FLinearColor(0.75f, 0.16f, 0.17f));
     DrawVital(TEXT("FOOD"), Data.Hunger, 53.f, FLinearColor(0.85f, 0.56f, 0.12f));
@@ -263,7 +264,7 @@ bool ASurvivalHUD::ChangeRecipePageAt(float X,float Y)
 /** Hit-tests the picture so clicking rotates the model instead of selecting a slot. */
 bool ASurvivalHUD::IsPreviewAt(float X,float Y) const
 {
-    return bGridVisible && X>=PreviewX && X<PreviewX+PreviewW && Y>=PreviewY && Y<PreviewY+PreviewH;
+    return (bGridVisible || StyleH>0) && X>=PreviewX && X<PreviewX+PreviewW && Y>=PreviewY && Y<PreviewY+PreviewH;
 }
 
 /** Renders backpack, actual preview texture, five equipment slots and eight recipe rows. */
@@ -321,7 +322,7 @@ void ASurvivalHUD::DrawInventory(const ASurvivalCharacter& Character)
         const float TW=FMath::Min(PreviewW,PreviewH*.8f),TH=TW*1.25f;
         DrawTexture(Texture,PreviewX+(PreviewW-TW)*.5f,PreviewY+(PreviewH-TH)*.5f,TW,TH,0,0,1,1,FLinearColor::White);
     } else DrawText(TEXT("Model unavailable"),FLinearColor(.7f,.76f,.75f),PreviewX+8.f,PreviewY+10.f,nullptr,.85f*Scale);
-    DrawText(TEXT("Click model / V: rotate"),FLinearColor(.72f,.81f,.78f),Mid,PreviewY+PreviewH+3.f,nullptr,.82f*Scale);
+    DrawText(TEXT("V Rotate   P Character creator"),FLinearColor(.72f,.81f,.78f),Mid,PreviewY+PreviewH+3.f,nullptr,.82f*Scale);
     const float WornY=PreviewY+PreviewH+23.f;
     DrawText(FString::Printf(TEXT("EQUIPMENT | %.1f kg"),Inv->GetWornWeight()/1000.f),FLinearColor::White,Mid,WornY,nullptr,.92f*Scale);
     EquipX=Mid; EquipY=WornY+20.f; EquipW=MiddleW;
@@ -411,4 +412,47 @@ void ASurvivalHUD::DrawRecipes(const ASurvivalCharacter& Character,float Scale)
         const FString Detail=Known || Learn?Ingredients(Character,ID):FString(TEXT("Learn: "))+UTF8_TO_TCHAR(SurvivalStory::SkillName(SurvivalStory::RequiredForRecipe(ID)));
         DrawText(Detail,Muted,TX,Row+CraftH*.49f,nullptr,FMath::Min(.95f*Scale,(CraftW-Icon-22)/(Detail.Len()*7.f+1)));
     }
+}
+
+/** The row bounds exactly match the canvas layout. */
+int32 ASurvivalHUD::StyleAt(float X,float Y) const
+{
+    if(StyleH<=0 || X<StyleX || X>=StyleX+StyleW || Y<StyleY) return -1;
+    const int32 Index=FMath::FloorToInt((Y-StyleY)/StyleH);
+    return Index<SurvivalAvatar::Count?Index:-1;
+}
+
+/** Scale a two-column profile editor to the available viewport. */
+void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
+{
+    const float S=FMath::Min3(1.3f,Canvas->SizeX/950.f,Canvas->SizeY/690.f);
+    const float X=(Canvas->SizeX-904*S)*.5f,Y=(Canvas->SizeY-650*S)*.5f;
+    const FLinearColor Gold(.98f,.77f,.41f);
+    DrawRect(FLinearColor(.018f,.014f,.012f,.98f),X,Y,904*S,650*S);
+    DrawRect(Gold,X,Y,904*S,2*S);
+    DrawText(TEXT("CHARACTER   /   APPEARANCE"),Gold,X+22*S,Y+17*S,nullptr,1.35f*S);
+    PreviewX=X+20*S; PreviewY=Y+60*S; PreviewW=420*S; PreviewH=525*S;
+    if(auto* Image=Character.GetPreviewTexture())
+        DrawTexture(Image,PreviewX,PreviewY,PreviewW,PreviewH,0,0,1,1,FLinearColor::White);
+    StyleX=X+460*S;StyleY=Y+60*S;StyleW=424*S;StyleH=35*S;
+    const auto& A=Character.AvatarStyle();
+    for(int32 I=0;I<SurvivalAvatar::Count;++I) {
+        const float Top=StyleY+I*StyleH;
+        const int32 N=A.Value[I];
+        FString Choice=FString::Printf(TEXT("%d / %d"),N+1,SurvivalAvatar::Options[I]);
+        if(I==SurvivalAvatar::Body) Choice=N?TEXT("Man"):TEXT("Woman");
+        if(I==SurvivalAvatar::Height) Choice=FString::Printf(TEXT("%d cm"),A.Cm());
+        if(I==SurvivalAvatar::Beard) Choice=N?TEXT("On"):TEXT("Off");
+        if(I==SurvivalAvatar::Hair) {
+            const TCHAR* Cuts[]={TEXT("Bald"),TEXT("Short"),TEXT("Bun"),TEXT("Long")};
+            Choice=Cuts[N];
+        }
+        DrawRect(Character.AvatarRow()==I?FLinearColor(.3f,.18f,.066f):FLinearColor(.075f,.058f,.044f),StyleX,Top,StyleW,StyleH-2*S);
+        DrawText(TEXT("<"),Gold,StyleX+10*S,Top+6*S,nullptr,1.12f*S);
+        DrawText(UTF8_TO_TCHAR(SurvivalAvatar::Labels[I]),FLinearColor::White,StyleX+40*S,Top+6*S,nullptr,1.08f*S);
+        DrawText(Choice,Gold,StyleX+275*S,Top+6*S,nullptr,1.08f*S);
+        DrawText(TEXT(">"),Gold,StyleX+399*S,Top+6*S,nullptr,1.12f*S);
+    }
+    DrawText(TEXT("V  Rotate     Z  Face / body"),Gold,X+22*S,Y+600*S,nullptr,1.05f*S);
+    DrawText(TEXT("Arrows  Adjust     P  Save     Tab  Cancel"),Gold,StyleX,Y+600*S,nullptr,1.02f*S);
 }

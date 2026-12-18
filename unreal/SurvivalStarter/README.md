@@ -128,3 +128,13 @@ W katalogu projektu: `g++ -std=c++17 -Wall -Wextra -Werror tests/portable/invent
 - User report attached a successful 2.2 build log (0 UBT actions, commit 034f260990d9f647ffef22fb08bda0cabae38edb), with no equipment importer. The material import failed at M_Bark recompile because renderer was disabled in the Python commandlet. Fix installer 2.3.1 uses -AllowCommandletRendering for both art and equipment commandlets; this is a new installer requirement, not just a source update.
 - Held view fallback is centered closer to the camera, with explicit visibility and logging for selected imported mesh or primitive fallback. The local pawn already controls visibility; owner-only view filtering is not needed. This is a precaution, not a confirmed cause of the 2.2 report.
 - Install the NEW 2.3.1 ZIP (not the older launcher); close Unreal before update. Verify Build.log, ArtImport.log, EquipmentImport.log and in Play press 5/6/0. If a model is not visible, send the latest project Saved/Logs/SurvivalStarter.log and the three installer reports. Look for SurvivalEquipment: selected ... in the project log. Actual Windows rendering test pending.
+
+## Local appearance editor
+
+Press P to open the editor. Choose a row with Up/Down and adjust with Left/Right, or click the left or right half of a row. V turns the model, Z toggles a portrait, P saves to the local GameUserSettings.ini and Tab cancels. Profiles affect the inventory preview and do not change collision, stats, the first person arms or the gameplay skeleton. The detailed models wear a base outfit. Gear slots still control equipment and the weapon preview. Use an online update to install the ProceduralMeshComponent dependency and generate M_AvatarV1. The previous mannequin is a fallback if the shader is missing.
+
+Anatomical data adapted from MakeHuman Community under CC0, with original clothing, accessories and profile controls. Source files at https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data
+
+- 3dobjs/base.obj (d26635e9326e3cca30778fd7b9c00062b03cce09)
+- targets/macrodetails/caucasian-female-young.target (9d1f0cbeedc9a6a51abe33f1ebb5fa7c5a7edbf1)
+- targets/macrodetails/caucasian-male-young.target (c3b82f92c5ced85599199cd184b0faf3b3fc6881)

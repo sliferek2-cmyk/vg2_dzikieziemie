@@ -111,7 +111,7 @@ class FakeEditor:
         u=types.ModuleType("unreal")
         u.Texture2D=FakeTexture;u.MaterialInterface=FakeMaterial;u.Material=FakeMaterial
         u.AssetImportTask=FakeObject;u.MaterialFactoryNew=FakeObject
-        u.MaterialExpressionTextureCoordinate=FakeObject;u.MaterialExpressionTextureSample=FakeObject;u.MaterialExpressionConstant=FakeObject
+        u.MaterialExpressionTextureCoordinate=FakeObject;u.MaterialExpressionTextureSample=FakeObject;u.MaterialExpressionConstant=FakeObject;u.MaterialExpressionVertexColor=FakeObject
         u.TextureCompressionSettings=types.SimpleNamespace(TC_NORMALMAP="normal",TC_MASKS="mask")
         u.MaterialSamplerType=types.SimpleNamespace(SAMPLERTYPE_COLOR="color",SAMPLERTYPE_NORMAL="normal",SAMPLERTYPE_MASKS="mask")
         u.MaterialProperty=types.SimpleNamespace(MP_BASE_COLOR="base",MP_NORMAL="normal",MP_ROUGHNESS="roughness",MP_METALLIC="metallic")
@@ -164,7 +164,8 @@ class ImportTests(unittest.TestCase):
                 importer=importlib.import_module("ImportSurvivalArt")
                 with patch.object(importer,"generate",lambda path:g.generate(path,32)), patch.object(importer,"forge_maps",lambda path,size:g.forge_maps(path,32)):
                     importer.main()
-                    self.assertEqual(len(fake.assets),130)
+                    self.assertEqual(len(fake.assets),131)
+                    self.assertTrue(fake.assets[importer.MATERIALS+"/M_AvatarV1"].properties["two_sided"])
                     stamp=Path(temp)/"SurvivalArtImport.json"
                     self.assertEqual(json.loads(stamp.read_text())["textures"],51)
                     self.assertEqual(len(importer.source_signature()),64)

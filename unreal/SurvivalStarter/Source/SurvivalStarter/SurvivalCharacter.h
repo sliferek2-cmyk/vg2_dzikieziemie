@@ -5,6 +5,7 @@
 #include "SurvivalHarvestModel.h"
 #include "SurvivalBuildModel.h"
 #include "SurvivalMovementModel.h"
+#include "SurvivalAvatarModel.h"
 #include "SurvivalCharacter.generated.h"
 
 class USceneComponent;
@@ -72,7 +73,24 @@ protected:
     /** Releases the temporary preview when the pawn leaves play. */
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
+    /** Working profile for the HUD and its isolated scene capture. */
+    const SurvivalAvatar::Profile& AvatarStyle() const {return Appearance;}
+    /** Selected slider, or -1 outside the editor. */
+    int32 AvatarRow() const {return StyleRow;}
+    /** Camera zoom is deliberately excluded from the saved profile. */
+    bool FaceView() const {return bPortrait;}
 private:
+    SurvivalAvatar::Profile Appearance,PreviousStyle;
+    int32 StyleRow=-1;
+    bool bPortrait=false;
+    /** Open the editor or commit a local profile. */
+    void ToggleStyle();
+    /** Turn on portrait framing without altering gameplay FOV. */
+    void TogglePortrait();
+    /** Move between fields or adjust the selected value. */
+    void EditStyle(int32 RowDelta,int32 ValueDelta);
+    /** Persist only validated numeric preferences. */
+    void StyleConfig(bool Save);
     /** Opens the passive journal panel, mutually exclusive with the backpack. */
     void ToggleJournal();
     /** Enables free testing and freezes the narrative until restarting Play. */

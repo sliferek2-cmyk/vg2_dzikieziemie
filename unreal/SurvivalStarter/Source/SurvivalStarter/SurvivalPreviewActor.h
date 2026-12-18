@@ -3,6 +3,7 @@
 #include "GameFramework/Actor.h"
 #include "SurvivalPreviewActor.generated.h"
 
+class UProceduralMeshComponent;
 class USceneComponent;
 class USceneCaptureComponent2D;
 class USkeletalMeshComponent;
@@ -36,6 +37,7 @@ private:
     void SetClothes(const USurvivalInventoryComponent& Inventory,bool bProxy);
     /** Displays a stylized weapon silhouette in either identical preview holder. */
     void SetWeaponPreview(const USurvivalInventoryComponent& Inventory,int32 Slot,int32 Main,int32 DetailA,int32 DetailB,bool bProxy);
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> Avatar;
     UPROPERTY() TObjectPtr<USceneComponent> Root;
     UPROPERTY() TObjectPtr<USceneComponent> ModelRoot;
     UPROPERTY() TObjectPtr<USceneCaptureComponent2D> Capture;

@@ -1,5 +1,7 @@
 #include "SurvivalPreviewActor.h"
 #include "SurvivalArt.h"
+#include "ProceduralMeshComponent.h"
+#include "SurvivalAvatarView.h"
 #include "SurvivalCharacter.h"
 #include "SurvivalInventoryComponent.h"
 #include "Components/SceneComponent.h"
@@ -30,6 +32,10 @@ ASurvivalPreviewActor::ASurvivalPreviewActor()
     SetActorEnableCollision(false);
     Root=CreateDefaultSubobject<USceneComponent>(TEXT("PreviewRoot")); SetRootComponent(Root);
     ModelRoot=CreateDefaultSubobject<USceneComponent>(TEXT("ModelRoot")); ModelRoot->SetupAttachment(Root);
+    Avatar=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("ClothedAvatar"));
+    Avatar->SetupAttachment(ModelRoot);
+    Avatar->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Avatar->SetCastShadow(false);
     Skeletal=CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("CurrentCharacterMesh")); Skeletal->SetupAttachment(ModelRoot);
     Skeletal->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
@@ -88,7 +94,7 @@ void ASurvivalPreviewActor::BeginPlay()
     Target=NewObject<UTextureRenderTarget2D>(this);
     Target->ClearColor=FLinearColor(.025f,.045f,.055f,1.f);
     Target->RenderTargetFormat=RTF_RGBA8;
-    Target->InitAutoFormat(320,400);
+    Target->InitAutoFormat(640,800);
     Target->UpdateResourceImmediate(true);
     Capture->TextureTarget=Target;
     Capture->ShowOnlyActorComponents(this,false);
@@ -179,8 +185,19 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
         Skeletal->AddRelativeLocation(FVector(0,0,90));
         for(int32 I=0;I<Source->GetNumMaterials();++I) Skeletal->SetMaterial(I,Source->GetMaterial(I));
     }
-    for(auto& C:Body) C->SetVisibility(bProxy);
-    SetClothes(Inventory,bProxy);
+    const bool Custom=(bProxy || Character.AvatarRow()>=0) && SurvivalAvatar::Rebuild(*Avatar,Character.AvatarStyle());
+    Avatar->SetVisibility(Custom);
+    Skeletal->SetVisibility(!bProxy && !Custom);
+    for(auto& C:Body) C->SetVisibility(bProxy && !Custom);
+    SetClothes(Inventory,(bProxy || Custom) && Character.AvatarRow()<0);
+    if(Custom) for(int32 I=0;I<9;++I) Clothing[I]->SetVisibility(false);
+    const bool Close=Character.FaceView();
+    const double Focus=Close?Character.AvatarStyle().Cm()*.93:94.;
+    Capture->SetRelativeLocation(FVector(Close?91.:340.,0,Focus));
+    Capture->SetRelativeRotation(FRotator(0,180,0));
+    Capture->FOVAngle=Close?27.f:35.f;
+    Capture->ShowFlags.SetAtmosphere(false);
+    Capture->ShowFlags.SetFog(false);
     if(Target) Capture->CaptureScene();
 }
 

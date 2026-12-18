@@ -32,7 +32,14 @@ public:
     /** Pin or unpin one recipe for gathering. */
     void ToggleTracked(int32 Recipe);
 
+    /** Return the clicked profile row or -1 outside the controls. */
+    int32 StyleAt(float X,float Y) const;
+    /** Left and right halves decrement and increment respectively. */
+    int32 StyleDirection(float X) const {return X<StyleX+StyleW*.5f?-1:1;}
 private:
+    float StyleX=0,StyleY=0,StyleW=0,StyleH=0;
+    /** Draw a full-size model alongside the appearance controls. */
+    void DrawStyle(const ASurvivalCharacter& Character);
     /** Draws the active quest tracker and optional expanded journal. */
     void DrawStory(const ASurvivalCharacter& Character);
     /** Draws the backpack overlay and permanent quick bar. */
