@@ -27,10 +27,19 @@ void ASurvivalCharacter::ServerTown_Implementation(int32 CommandId,int32 GoodsId
     NextTownUse=Now+.15;
 
     for(TActorIterator<ASurvivalClimateDirector> It(GetWorld());It;++It){
-        const bool Ok=It->Settlement.Apply(static_cast<DzWorld::Action>(CommandId),GoodsId,Inventory->Model,It->Stations());
-        Inventory->SetNotice(Ok?TEXT("Settlement updated"):TEXT("Check station, costs and capacity"));
+        const auto Before=Inventory->Story.GetStage();
+        const bool Ok=It->Settlement.ApplyForStory(static_cast<DzWorld::Action>(CommandId),GoodsId,Inventory->Model,It->Stations(),Inventory->Story);
+        if(Ok && Before!=Inventory->Story.GetStage()) Inventory->ReportProgress(true);
+        else Inventory->SetNotice(Ok?TEXT("Settlement updated"):TEXT("Check station, costs and capacity"));
         return;
     }
+}
+/** Update only living, active authoritative players, using facts already counted by the world. */
+void ASurvivalCharacter::ObserveSettlement(const DzWorld::Town& Town,const DzWorld::Sites& Sites)
+{
+    if(!HasAuthority() || bStartingStyle || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f ||
+       !SurvivalStory::NeedsTownObservation(Inventory->Story.GetStage())) return;
+    Inventory->ReportProgress(Town.ObserveStory(Inventory->Story,Sites));
 }
 /** Show queue, growth and role information using the replicated status. */
 FString ASurvivalCharacter::TownText() const
@@ -48,6 +57,8 @@ FString ASurvivalCharacter::TownText() const
     const FString Goods=TownAction==static_cast<int>(DzWorld::Action::Sow)?
         FString(Seeds[(TownGoods-1)%3]):USurvivalInventoryComponent::ItemName(static_cast<ESurvivalItem>(TownGoods));
     return FString::Printf(TEXT("SETTLEMENT   F2 Close    F3 Action    F4 Goods    F7 Execute    F5 Save solo\n")
-        TEXT("Build storage first. Shared stock.\n%s\n> %s    %s\n%s"),
-        *Summary,Actions[TownAction],*Goods,*Inventory->GetNotice());
+        TEXT("Shared stock | F3 action, F4 goods, F7 execute\n%s\n> %s    %s\n%s\n%s"),
+        *Summary,Actions[TownAction],*Goods,*Inventory->GetNotice(),
+        UTF8_TO_TCHAR(SurvivalStory::Objective(Inventory->GetStory().GetStage())));
 }
+

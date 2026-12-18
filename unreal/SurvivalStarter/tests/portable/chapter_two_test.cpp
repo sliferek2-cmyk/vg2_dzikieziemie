@@ -43,13 +43,13 @@ static Snapshot Restart(Snapshot S,int Version) {
 /** Exercises chapter journal boundaries and mentor prompts for every valid milestone. */
 static void Journal() {
     using namespace SurvivalStory;
-    for(int I=0;I<=LastStage;++I) {
+    for(int I=0;I<=ChapterTwoEnd;++I) {
         const auto Step=static_cast<Stage>(I);
         assert(IsChapterTwo(Step)==(I>=8));
         assert(JournalFirst(Step)==(I>=8?8:0));
         assert(JournalEnd(Step)==(I>=8?13:7));
         assert(JournalProgress(Step)==(I>=8?I-8:I));
-        assert(NeedsMentor(Step)==(I==0 || I==6 || I==7 || I==12));
+        assert(NeedsMentor(Step)==(I==0 || I==6 || I==7 || I==12 || I==13));
         assert(*Title(Step) && *Objective(Step) && *Dialogue(Step));
     }
 }
@@ -85,11 +85,13 @@ static void SecondChapter() {
     S=Restart(S,2);
     const int EndWeight=S.Pack.Weight()+S.Gear.Weight();
     assert(Q.Talk(S.Pack) && Q.GetStage()==Stage::ChapterTwoComplete);
-    assert(!Q.Talk(S.Pack) && S.Pack.Weight()+S.Gear.Weight()==EndWeight);
+    assert(S.Pack.Weight()+S.Gear.Weight()==EndWeight);
     S=Restart(S,2);
     assert(Q.GetStage()==Stage::ChapterTwoComplete && Q.Knows(SurvivalStory::Skill::AdvancedCraft));
     for(int I=8;I<13;++I) assert(Q.Completed(static_cast<Stage>(I)));
     assert(!Q.Completed(Stage::Complete) && !Q.Completed(Stage::ChapterTwoComplete));
+    assert(Q.Talk(S.Pack) && Q.GetStage()==Stage::PrepareStorage);
+    assert(!Q.Talk(S.Pack) && S.Pack.Weight()+S.Gear.Weight()==EndWeight);
 }
 
 /** Existing players who already studied the hammer cannot get stuck or receive free equipment. */

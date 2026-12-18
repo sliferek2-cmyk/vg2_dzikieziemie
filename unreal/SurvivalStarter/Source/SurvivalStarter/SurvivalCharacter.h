@@ -89,6 +89,8 @@ public:
     bool FaceView() const {return bPortrait;}
     /** Settlement overlay text is derived from the authoritative clock actor. */
     FString TownText() const;
+    /** Observe shared world facts once per settlement tick on the server. */
+    void ObserveSettlement(const DzWorld::Town& Town,const DzWorld::Sites& Sites);
 private:
     /** Owner-only replication keeps inventory private. */
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
@@ -329,3 +331,4 @@ private:
     UPROPERTY(VisibleAnywhere, Category="Camera")
     TObjectPtr<UCameraComponent> FollowCamera;
 };
+
