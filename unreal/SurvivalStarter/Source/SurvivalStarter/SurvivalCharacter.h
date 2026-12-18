@@ -1,0 +1,168 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "SurvivalHarvestModel.h"
+#include "SurvivalBuildModel.h"
+#include "SurvivalCharacter.generated.h"
+
+class UCameraComponent;
+class USpringArmComponent;
+class USurvivalVitalsComponent;
+class USurvivalInventoryComponent;
+
+/** Third-person player with movement, stamina-aware sprinting and ray-based item interaction. */
+UCLASS()
+class SURVIVALSTARTER_API ASurvivalCharacter : public ACharacter
+{
+    GENERATED_BODY()
+
+public:
+    /** Creates camera, spring arm, and vital component. */
+    ASurvivalCharacter();
+
+    /** Configures key bindings. */
+    virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+
+    /** Keeps actual movement speed consistent with the energy state. */
+    virtual void Tick(float DeltaSeconds) override;
+
+    /** Current survival resources (accessible to native HUD and Blueprints). */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Survival")
+    TObjectPtr<USurvivalVitalsComponent> Vitals;
+
+    /** Player backpack. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Inventory")
+    TObjectPtr<USurvivalInventoryComponent> Inventory;
+
+    /** Whether the inventory overlay is visible. */
+    bool IsInventoryOpen() const { return bInventoryOpen; }
+    /** Index of selected slot. */
+    int32 GetSelectedSlot() const { return SelectedSlot; }
+    /** Index of marked source, or -1. */
+    int32 GetMarkedSlot() const { return MarkedSlot; }
+    /** True when click input is used to place constructions. */
+    bool IsBuildMode() const {return bBuildMode;}
+    /** Current recipe and control hints for the HUD. */
+    FString GetBuildHint() const;
+    /** Current starter tool name shown on the HUD. */
+    FString GetToolName() const;
+    /** Context prompt for a reachable harvest node, empty otherwise. */
+    FString GetHarvestPrompt() const;
+    /** Select a valid slot from HUD or keyboard. */
+    void SelectSlot(int32 Index);
+
+protected:
+    /** Grants a small starter kit once for this spawned pawn. */
+    virtual void BeginPlay() override;
+
+private:
+    /** Opens and closes the backpack without pausing survival simulation. */
+    void ToggleInventory();
+    /** Selects the previous grid cell. */
+    void SelectLeft();
+    /** Selects the next grid cell. */
+    void SelectRight();
+    /** Selects the previous grid row. */
+    void SelectUp();
+    /** Selects the next grid row. */
+    void SelectDown();
+    /** Selects quick slot 1. */
+    void SelectOne();
+    /** Selects quick slot 2. */
+    void SelectTwo();
+    /** Selects quick slot 3. */
+    void SelectThree();
+    /** Selects quick slot 4. */
+    void SelectFour();
+    /** Uses one item from the selected slot. */
+    void UseSelected();
+    /** Drops one item. */
+    void DropOne();
+    /** Drops the entire selected stack. */
+    void DropStack();
+    /** Spawns the pickup before removing the exact quantity. */
+    void DropSelected(bool bWholeStack);
+    /** Splits the selected stack. */
+    void SplitSelected();
+    /** Marks a source or moves it to the currently selected slot. */
+    void MarkOrMove();
+    /** Selects the slot under the mouse pointer. */
+    void InventoryClick();
+    /** Rotates camera horizontally only outside inventory. */
+    void LookYaw(float Value);
+    /** Rotates camera vertically only outside inventory. */
+    void LookPitch(float Value);
+    /** Jumps only when the inventory is closed. */
+    void TryJump();
+    bool bInventoryOpen=false;
+    int32 SelectedSlot=0;
+    int32 MarkedSlot=-1;
+
+    /** Moves on the camera's forward plane. */
+    void MoveForward(float Value);
+
+    /** Moves on the camera's right plane. */
+    void MoveRight(float Value);
+
+    /** Adjusts the requested camera distance using the mouse wheel. */
+    void ZoomCamera(float Value);
+
+    /** Smoothly moves the spring arm toward the requested distance. */
+    void UpdateCameraZoom(float DeltaSeconds);
+
+    /** Desired arm length, initialized from the actual camera at construction. */
+    float TargetCameraDistance = 340.f;
+
+    /** Maximum collection distance from the character, independent of zoom. */
+    static constexpr float InteractionReach = 150.f;
+
+    /** Activates requested sprint input. */
+    void StartSprint();
+
+    /** Deactivates requested sprint input. */
+    void StopSprint();
+
+    /** Toggle construction, cycle recipe or rotate the piece by 90 degrees. */
+    void ToggleBuild();
+    /** Cycle the selected build recipe. */
+    void NextBuild();
+    /** Rotate a build piece one quarter turn. */
+    void RotateBuild();
+    /** Locate a valid grid cell and reject occupied/unsupported sites. */
+    bool FindBuildSite(FVector& Center,FVector& Extent,FQuat& Rotation) const;
+    /** Draw a one-frame valid/invalid build outline. */
+    void DrawBuildPreview() const;
+    /** Spawn and pay for a valid construction, atomically in the solo game. */
+    void PlaceBuild();
+    /** Refund and remove a player-built targeted piece; no duplicate refunds. */
+    void DemolishBuild();
+    bool bBuildMode=false;
+    SurvivalBuild::Piece BuildPiece=SurvivalBuild::Piece::Floor;
+    int32 BuildQuarter=0;
+    /** Locate the first visible actor in interaction range. */
+    AActor* FindInteractionTarget() const;
+    /** Select starter axe, pickaxe or empty hands. */
+    void EquipAxe();
+    void EquipPickaxe();
+    void EquipHands();
+    /** Swings the selected tool against a reachable node with a cooldown. */
+    void SwingTool();
+    /** Creates two test nodes on valid floors when no authored nodes exist. */
+    void SpawnHarvestDemo();
+    SurvivalHarvest::Tool EquippedTool=SurvivalHarvest::Tool::Hands;
+    SurvivalHarvest::SwingGate SwingCooldown;
+    /** Traces toward the camera center to collect a usable resource. */
+    void Interact();
+
+    /** Whether the sprint key is held. */
+    bool bSprintHeld = false;
+
+    /** Camera follow arm. */
+    UPROPERTY(VisibleAnywhere, Category="Camera")
+    TObjectPtr<USpringArmComponent> CameraBoom;
+
+    /** Perspective camera. */
+    UPROPERTY(VisibleAnywhere, Category="Camera")
+    TObjectPtr<UCameraComponent> FollowCamera;
+};
