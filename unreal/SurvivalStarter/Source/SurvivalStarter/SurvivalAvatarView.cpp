@@ -68,7 +68,9 @@ namespace SurvivalAvatar {
     /** Rebuild only when the preview explicitly refreshes, never on a frame tick. */
     bool Rebuild(UProceduralMeshComponent& Mesh,const Profile& Style)
     {
-        auto* Shader=SurvivalArt::Find(TEXT("AvatarV1"));
+        // The dedicated preview shader keeps the palette legible without world lighting.
+        auto* Shader=SurvivalArt::Find(TEXT("AvatarPreviewV2"));
+        if(!Shader) Shader=SurvivalArt::Find(TEXT("AvatarV1"));
         if(!Shader) return false;
         if(Style.Value[Body]) Assemble(Mesh,Style,malePoints,maleFaces);
         else Assemble(Mesh,Style,femalePoints,femaleFaces);
