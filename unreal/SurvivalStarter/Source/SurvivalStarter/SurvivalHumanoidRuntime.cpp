@@ -64,6 +64,9 @@ namespace SurvivalHumanoid {
         const auto Paths=Body->GetObjectField(TEXT("clips"));
         TMap<FName,TObjectPtr<UAnimSequence>> Loaded;
         for(int32 I=0;I<static_cast<int32>(Clip::Count);++I) {
+            // The procedural gait has no dependency on baked movement sequences.
+            const Clip Channel = static_cast<Clip>(I);
+            if (Channel==Clip::Walk || Channel==Clip::Run || Channel==Clip::Sprint || Channel==Clip::CrouchWalk) continue;
             const FString Key=UTF8_TO_TCHAR(Info(static_cast<Clip>(I)).Name);
             if(!AssetPath(Paths,Key,Path)) {Reason=TEXT("Missing animation: ")+Key;return false;}
             auto* Anim=LoadObject<UAnimSequence>(nullptr,*Path,nullptr,LOAD_NoWarn);

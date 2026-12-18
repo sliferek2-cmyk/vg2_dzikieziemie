@@ -63,7 +63,10 @@ bool FSurvivalHumanoidOptional::RunTest(const FString& Parameters)
             if(!Mesh)return false;
             TestTrue(TEXT("Both body choices use distinct assets"),Mesh!=Previous);
             Previous=Mesh;
-            TestEqual(TEXT("All clip channels loaded"),Clips.Num(),24);
+            TestEqual(TEXT("Only non-procedural channels loaded"),Clips.Num(),20);
+            for (const TCHAR* Name : {TEXT("thigh_l"), TEXT("calf_l"), TEXT("foot_l"), TEXT("thigh_r"), TEXT("calf_r"), TEXT("foot_r")}) {
+                TestTrue(FString::Printf(TEXT("IK bone %s"), Name), Visual->GetBoneIndex(FName(Name)) != INDEX_NONE);
+            }
             TestTrue(TEXT("Right grip bone"),Visual->DoesSocketExist(FName(TEXT("grip_r"))));
             TestTrue(TEXT("Left grip bone"),Visual->DoesSocketExist(FName(TEXT("grip_l"))));
             TestNotNull(TEXT("Imported shoulder morph"),Mesh->FindMorphTarget(FName(TEXT("shoulders_max"))));
