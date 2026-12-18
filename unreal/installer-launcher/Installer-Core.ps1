@@ -1,6 +1,6 @@
 ﻿# Windows PowerShell 5.1+; reusable operations, no side effects on import.
 $script:Repository='sliferek2-cmyk/vg2_dzikieziemie'
-$script:Branch='chatgpt/ue59-forest'
+$script:Branch='codex/ue59-avatar-outfit'
 $script:RemoteRoot='unreal/SurvivalStarter'
 $script:GitApi='https://api.github.com/repos/'+$script:Repository
 $script:BundledRoot=Join-Path $PSScriptRoot 'OfflineRelease'

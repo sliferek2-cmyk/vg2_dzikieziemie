@@ -73,11 +73,12 @@ protected:
     /** Releases the temporary preview when the pawn leaves play. */
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
+public:
     /** Working profile for the HUD and its isolated scene capture. */
     const SurvivalAvatar::Profile& AvatarStyle() const {return Appearance;}
-    /** Selected slider, or -1 outside the editor. */
     /** True until the initial appearance is accepted. */
     bool IsCreatingPlayer() const {return bStartingStyle;}
+    /** Selected slider, or -1 outside the editor. */
     int32 AvatarRow() const {return StyleRow;}
     /** Camera zoom is deliberately excluded from the saved profile. */
     bool FaceView() const {return bPortrait;}

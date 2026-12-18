@@ -265,7 +265,18 @@ function Poll-Worker {
             Reset-Plan
             throw "Operacja nie powiodła się lub brak kodu zakończenia ($code). Sprawdź raporty."
         }
-    } catch {Reset-Plan;Show-Failure $_.Exception.Message}
+    } catch {
+        Reset-Plan
+        Show-Failure $_.Exception.Message
+        if(-not $SelfTest -and $script:JobDir){
+            $timer.Stop()
+            try {
+                . (Join-Path $PSScriptRoot 'Installer-Reports.ps1')
+                Request-InstallerReport $script:JobDir $mode
+            } catch { Write-GuiLog 'Report unavailable. Original logs retained.' }
+            finally { $timer.Start() }
+        }
+    }
     finally {
         $script:Worker.Dispose();$script:Worker=$null
         Set-Busy $false
