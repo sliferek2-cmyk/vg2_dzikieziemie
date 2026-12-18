@@ -1,0 +1,49 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/HUD.h"
+#include "SurvivalHUD.generated.h"
+
+class ASurvivalCharacter;
+class UTexture2D;
+
+/** Draws an immediately usable survival HUD without external UMG assets. */
+UCLASS()
+class SURVIVALSTARTER_API ASurvivalHUD : public AHUD
+{
+    GENERATED_BODY()
+
+public:
+    /** Renders labeled survival bars and input hints. */
+    virtual void DrawHUD() override;
+
+    /** Resolves a mouse position into a backpack slot. */
+    int32 InventorySlotAt(float X,float Y) const;
+    /** Resolves a click in the clothing panel or -1. */
+    int32 EquipmentSlotAt(float X,float Y) const;
+    /** Resolves a click in the crafting panel or -1. */
+    int32 RecipeAt(float X,float Y) const;
+    /** Cycles the recipe page only when the visible page control is clicked. */
+    bool ChangeRecipePageAt(float X,float Y);
+    /** True when a click falls inside the 3D preview. */
+    bool IsPreviewAt(float X,float Y) const;
+
+private:
+    /** Draws the backpack overlay and permanent quick bar. */
+    void DrawInventory(const ASurvivalCharacter& Character);
+    /** Loads and caches the original icon for an item (including missing-art results). */
+    UTexture2D* GetItemIcon(int32 ItemID);
+    UPROPERTY() TMap<int32,TObjectPtr<UTexture2D>> ItemIcons;
+    /** Draws one slot at a screen position. */
+    void DrawSlot(const ASurvivalCharacter& Character,int32 Index,float X,float Y,float W,float H);
+    /** Draws the permanent quick bar. */
+    void DrawQuickBar(const ASurvivalCharacter& Character);
+    float GridX=0.f, GridY=0.f, CellW=0.f, CellH=0.f;
+    bool bGridVisible=false;
+    float EquipX=0,EquipY=0,EquipW=0,EquipH=0;
+    int32 CraftPage=0;
+    float CraftX=0,CraftY=0,CraftW=0,CraftH=0;
+    float PreviewX=0,PreviewY=0,PreviewW=0,PreviewH=0;
+    /** Draws one labeled vital bar with a clamped fill width. */
+    void DrawVital(const FString& Label, float Value, float Y, const FLinearColor& Color);
+};
