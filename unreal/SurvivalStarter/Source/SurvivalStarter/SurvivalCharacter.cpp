@@ -1,4 +1,5 @@
 #include "SurvivalCharacter.h"
+#include "SurvivalGaitComponent.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Kismet/GameplayStatics.h"
 #include "SurvivalCameraZoom.h"
@@ -47,7 +48,7 @@ ASurvivalCharacter::ASurvivalCharacter()
     FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
     FollowCamera->SetupAttachment(CameraBoom);
     FollowCamera->bUsePawnControlRotation = false;
-    HumanoidVisual=CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("ExperimentalHumanoid"));
+    HumanoidVisual=CreateDefaultSubobject<USurvivalGaitComponent>(TEXT("ExperimentalHumanoid"));
     HumanoidVisual->SetupAttachment(GetRootComponent());
     HumanoidVisual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     HumanoidVisual->SetGenerateOverlapEvents(false);HumanoidVisual->SetCanEverAffectNavigation(false);
@@ -1039,6 +1040,7 @@ void ASurvivalCharacter::ToggleHumanoid()
     if(!IsLocallyControlled() || GetNetMode()!=NM_Standalone || bInventoryOpen || !Inventory ||
        !Vitals || Vitals->GetVitals().Health<=0.f) return;
     if(bHumanoidMode) {
+        CastChecked<USurvivalGaitComponent>(HumanoidVisual.Get())->SetStride(0.,0.);
         bHumanoidMode=bHumanoidVisible=false;HumanoidVisual->SetVisibility(false);
         HumanoidVisual->SetComponentTickEnabled(false);HumanoidTool->SetVisibility(false);
         HumanoidDemoStart=-1.;LastHumanoidItem=-1;
@@ -1090,7 +1092,10 @@ void ASurvivalCharacter::UpdateHumanoid()
         HumanoidVisual->SetVisibility(Visible);HumanoidTool->SetVisibility(false);
         bHumanoidVisible=Visible;LastHumanoidItem=-1;
     }
-    if(!Visible)return;
+    if(!Visible) {
+        CastChecked<USurvivalGaitComponent>(HumanoidVisual.Get())->SetStride(0.,0.);
+        return;
+    }
     if(FMemory::Memcmp(HumanoidStyle.Value,Appearance.Value,sizeof(Appearance.Value))!=0) {
         if(HumanoidStyle.Value[SurvivalAvatar::Body]!=Appearance.Value[SurvivalAvatar::Body]) {
             FString Reason;
@@ -1125,6 +1130,16 @@ void ASurvivalCharacter::UpdateHumanoid()
         const double Age=Now-HumanoidDemoStart;
         if(Age<Info(HumanoidDemo).Frames/30.) {Next=HumanoidDemo;Position=FMath::Max(0.,Age);}
         else HumanoidDemoStart=-1.;
+    }
+    // Idle supplies a reference pose. Preserve equipped grips during locomotion.
+    auto& Gait = *CastChecked<USurvivalGaitComponent>(HumanoidVisual.Get());
+    const bool FreeHands = Item == ESurvivalItem::None;
+    switch (Next) {
+        case Clip::Walk: Gait.SetStride(19., 9., .05, FreeHands ? .33 : 0.); Next=Clip::Idle; break;
+        case Clip::Run: Gait.SetStride(26., 15., .14, FreeHands ? .81 : 0.); Next=Clip::Idle; break;
+        case Clip::Sprint: Gait.SetStride(31., 21., .21, FreeHands ? 1.05 : 0.); Next=Clip::Idle; break;
+        case Clip::CrouchWalk: Gait.SetStride(14., 5., .33, FreeHands ? .48 : 0.); Next=Clip::CrouchIdle; break;
+        default: Gait.SetStride(0., 0.); break;
     }
     if(Next!=HumanoidCurrent) {
         const auto* Found=HumanoidClips.Find(FName(UTF8_TO_TCHAR(Info(Next).Name)));
