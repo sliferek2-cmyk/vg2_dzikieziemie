@@ -16,6 +16,9 @@
 #include "SurvivalInventoryComponent.h"
 #include "SurvivalHUD.h"
 #include "SurvivalArt.h"
+#include "SurvivalHumanoidRuntime.h"
+#include "Animation/AnimSequence.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -44,6 +47,16 @@ ASurvivalCharacter::ASurvivalCharacter()
     FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
     FollowCamera->SetupAttachment(CameraBoom);
     FollowCamera->bUsePawnControlRotation = false;
+    HumanoidVisual=CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("ExperimentalHumanoid"));
+    HumanoidVisual->SetupAttachment(GetRootComponent());
+    HumanoidVisual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    HumanoidVisual->SetGenerateOverlapEvents(false);HumanoidVisual->SetCanEverAffectNavigation(false);
+    HumanoidVisual->SetVisibility(false);HumanoidVisual->SetComponentTickEnabled(false);
+    HumanoidTool=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ExperimentalHumanoidTool"));
+    HumanoidTool->SetupAttachment(HumanoidVisual.Get());
+    HumanoidTool->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    HumanoidTool->SetGenerateOverlapEvents(false);HumanoidTool->SetCanEverAffectNavigation(false);
+    HumanoidTool->SetVisibility(false);
     ToolRoot=CreateDefaultSubobject<USceneComponent>(TEXT("ToolMotion"));
     ToolRoot->SetupAttachment(FollowCamera);
     OffhandShield=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("OffhandShield"));
@@ -121,6 +134,7 @@ void ASurvivalCharacter::EnterWorld()
 void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
     Super::SetupPlayerInputComponent(PlayerInputComponent);
+    PlayerInputComponent->BindKey(EKeys::F10,IE_Pressed,this,&ASurvivalCharacter::ToggleHumanoid);
     PlayerInputComponent->BindKey(EKeys::F5,IE_Pressed,this,&ASurvivalCharacter::SaveWorld);
     PlayerInputComponent->BindKey(EKeys::F6,IE_Pressed,this,&ASurvivalCharacter::LoadWorld).bExecuteWhenPaused=true;
     PlayerInputComponent->BindKey(EKeys::Home,IE_Pressed,this,&ASurvivalCharacter::ImportLegacy).bExecuteWhenPaused=true;
@@ -183,6 +197,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     if(!bStyleStarted) StartCreator();
     if(bStartingStyle) return;
     UpdateCameraZoom(DeltaSeconds);
+    UpdateHumanoid();
     UpdateHeldVisual();
     AnimateTools(DeltaSeconds);
     TrackWrist();
@@ -325,7 +340,7 @@ void ASurvivalCharacter::UpdateHeldVisual()
 {
     if(!HeldVisual || !HeldFallback || !Inventory || !Vitals) return;
     const auto Type=Inventory->GetActiveVisualItem(ActiveWeaponSlot,EquippedTool);
-    const bool Visible=IsLocallyControlled() && !bInventoryOpen && !bBuildMode && Vitals->GetVitals().Health>0.f && Type!=ESurvivalItem::None;
+    const bool Visible=IsLocallyControlled() && !bHumanoidVisible && !bInventoryOpen && !bBuildMode && Vitals->GetVitals().Health>0.f && Type!=ESurvivalItem::None;
     const int32 ID=static_cast<int32>(Type);
     const bool ShowShield=Visible && SurvivalEquipmentVisual::AllowsShield(static_cast<SurvivalInventory::Item>(Type)) &&
         Inventory->GetWorn(static_cast<int>(SurvivalEquipment::Slot::Shield))==ESurvivalItem::WoodenShield;
@@ -397,7 +412,9 @@ void ASurvivalCharacter::SwingTool()
     }
     if(bInventoryOpen || !HasAuthority() || !GetWorld() || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     if(ActiveWeaponSlot>=0 && Inventory->GetWorn(ActiveWeaponSlot)!=ESurvivalItem::None) {
-        Inventory->SetNotice(TEXT("Weapon equipped - combat not implemented yet")); return;
+        if(bHumanoidMode) PreviewHumanoidAction(SurvivalHumanoid::Direction::RightToLeft);
+        else Inventory->SetNotice(TEXT("Weapon equipped - combat not implemented yet"));
+        return;
     }
     const auto Tool=ActiveHarvestTool();
     auto* Node=Cast<ASurvivalHarvestActor>(FindInteractionTarget());
@@ -518,13 +535,17 @@ void ASurvivalCharacter::ToggleInventory()
 /** Selects valid indices only. */
 void ASurvivalCharacter::SelectSlot(int32 Index) { if(Index>=0 && Index<SurvivalInventory::Slots) SelectedSlot=Index; }
 /** Navigation wraps across grid slots while the panel is open. */
-void ASurvivalCharacter::SelectLeft() { if(StyleRow>=0) {EditStyle(0,-1);return;} if(bInventoryOpen) SelectSlot((SelectedSlot+11)%12); }
+/** Retain inventory/creator arrows; outside UI use only the opt-in cosmetic motion preview. */
+void ASurvivalCharacter::SelectLeft() { if(StyleRow>=0) {EditStyle(0,-1);return;} if(bInventoryOpen) SelectSlot((SelectedSlot+11)%12); else PreviewHumanoidAction(SurvivalHumanoid::Direction::RightToLeft); }
 /** Moves the grid selection right. */
-void ASurvivalCharacter::SelectRight() { if(StyleRow>=0) {EditStyle(0,1);return;} if(bInventoryOpen) SelectSlot((SelectedSlot+1)%12); }
+/** Retain inventory/creator arrows; outside UI use only the opt-in cosmetic motion preview. */
+void ASurvivalCharacter::SelectRight() { if(StyleRow>=0) {EditStyle(0,1);return;} if(bInventoryOpen) SelectSlot((SelectedSlot+1)%12); else PreviewHumanoidAction(SurvivalHumanoid::Direction::LeftToRight); }
 /** Moves the grid selection up by one row. */
-void ASurvivalCharacter::SelectUp() { if(StyleRow>=0) {EditStyle(-1,0);return;} if(bInventoryOpen) SelectSlot((SelectedSlot+8)%12); }
+/** Retain inventory/creator arrows; outside UI use only the opt-in cosmetic motion preview. */
+void ASurvivalCharacter::SelectUp() { if(StyleRow>=0) {EditStyle(-1,0);return;} if(bInventoryOpen) SelectSlot((SelectedSlot+8)%12); else PreviewHumanoidAction(SurvivalHumanoid::Direction::Up); }
 /** Moves the grid selection down by one row. */
-void ASurvivalCharacter::SelectDown() { if(StyleRow>=0) {EditStyle(1,0);return;} if(bInventoryOpen) SelectSlot((SelectedSlot+4)%12); }
+/** Retain inventory/creator arrows; outside UI use only the opt-in cosmetic motion preview. */
+void ASurvivalCharacter::SelectDown() { if(StyleRow>=0) {EditStyle(1,0);return;} if(bInventoryOpen) SelectSlot((SelectedSlot+4)%12); else PreviewHumanoidAction(SurvivalHumanoid::Direction::Down); }
 /** Quick slot one. */
 void ASurvivalCharacter::SelectOne() { SelectSlot(0); }
 /** Quick slot two. */
@@ -544,7 +565,12 @@ void ASurvivalCharacter::UseSelected()
         if(Inventory->Equip(SelectedSlot)) RefreshPreview();
         return;
     }
-    Inventory->UseItem(SelectedSlot,Vitals);
+    const auto Item=Inventory->GetSlot(SelectedSlot).Type;
+    if(Inventory->UseItem(SelectedSlot,Vitals) && bHumanoidMode && !bInventoryOpen) {
+        const auto Visual=SurvivalHumanoid::Action(Item,SurvivalHumanoid::Direction::Down);
+        if(Visual==SurvivalHumanoid::Clip::Eat || Visual==SurvivalHumanoid::Clip::Drink)
+            StartHumanoidDemo(Visual);
+    }
 }
 /** Drops a single unit. */
 void ASurvivalCharacter::DropOne() { if(bInventoryOpen) DropSelected(false); }
@@ -1005,3 +1031,107 @@ void ASurvivalCharacter::EditStyle(int32 RowDelta,int32 ValueDelta)
     StyleRow=(StyleRow+Rows+RowDelta)%Rows;
     if(ValueDelta) {Appearance.Set(StyleRow,Appearance.Value[StyleRow]+ValueDelta);RefreshPreview();}
 }
+
+
+/** F10 enables an explicitly local, standalone third-person art test. */
+void ASurvivalCharacter::ToggleHumanoid()
+{
+    if(!IsLocallyControlled() || GetNetMode()!=NM_Standalone || bInventoryOpen || !Inventory ||
+       !Vitals || Vitals->GetVitals().Health<=0.f) return;
+    if(bHumanoidMode) {
+        bHumanoidMode=bHumanoidVisible=false;HumanoidVisual->SetVisibility(false);
+        HumanoidVisual->SetComponentTickEnabled(false);HumanoidTool->SetVisibility(false);
+        HumanoidDemoStart=-1.;LastHumanoidItem=-1;
+        Inventory->SetNotice(TEXT("Humanoid test disabled"));
+        return;
+    }
+    FString Reason;
+    if(!SurvivalHumanoid::Load(*HumanoidVisual,HumanoidClips,Appearance,
+                             GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight(),Reason)) {
+        Inventory->SetNotice(Reason);return;
+    }
+    HumanoidStyle=Appearance;HumanoidCurrent=SurvivalHumanoid::Clip::Count;
+    bHumanoidMode=true;LastHumanoidItem=-1;HumanoidVisual->SetComponentTickEnabled(true);
+    Inventory->SetNotice(TEXT("Experimental humanoid | arrows: cosmetic motions | F10 off"));
+}
+
+/** Directional actions here are animation tests, never a new combat mechanic. */
+void ASurvivalCharacter::PreviewHumanoidAction(SurvivalHumanoid::Direction Direction)
+{
+    if(!bHumanoidMode || !Inventory || bInventoryOpen || bBuildMode || !Vitals ||
+       Vitals->GetVitals().Health<=0.f || StrokeState.Current!=SurvivalHarvest::Tool::Hands) return;
+    const auto Item=Inventory->GetActiveVisualItem(ActiveWeaponSlot,EquippedTool);
+    auto Clip=SurvivalHumanoid::Action(static_cast<SurvivalInventory::Item>(Item),Direction);
+    if(Clip==SurvivalHumanoid::Clip::Idle &&
+       Inventory->GetWorn(static_cast<int32>(SurvivalEquipment::Slot::Shield))==ESurvivalItem::WoodenShield)
+        Clip=SurvivalHumanoid::Clip::ShieldBlock;
+    if(Clip==SurvivalHumanoid::Clip::Idle)return;
+    StartHumanoidDemo(Clip);
+    Inventory->SetNotice(TEXT("Animation preview only; no combat damage"));
+}
+
+/** Avoid restarting a finite visual action on every repeated press. */
+void ASurvivalCharacter::StartHumanoidDemo(SurvivalHumanoid::Clip Clip)
+{
+    if(!bHumanoidMode || !GetWorld() || Clip==SurvivalHumanoid::Clip::Idle)return;
+    const double Now=GetWorld()->GetTimeSeconds();
+    if(HumanoidDemoStart>=0. && Now-HumanoidDemoStart<SurvivalHumanoid::Info(HumanoidDemo).Frames/30.)return;
+    HumanoidDemo=Clip;HumanoidDemoStart=Now;HumanoidCurrent=SurvivalHumanoid::Clip::Count;
+}
+
+/** Compose cosmetic locomotion and action playback with original harvest timing. */
+void ASurvivalCharacter::UpdateHumanoid()
+{
+    using namespace SurvivalHumanoid;
+    if(!bHumanoidMode || !GetWorld() || !Inventory || !Vitals || !FollowCamera)return;
+    const bool Visible=!bInventoryOpen && !bBuildMode && Vitals->GetVitals().Health>0.f &&
+        FVector::Dist(FollowCamera->GetComponentLocation(),GetActorLocation())>180.;
+    if(Visible!=bHumanoidVisible) {
+        HumanoidVisual->SetVisibility(Visible);HumanoidTool->SetVisibility(false);
+        bHumanoidVisible=Visible;LastHumanoidItem=-1;
+    }
+    if(!Visible)return;
+    if(FMemory::Memcmp(HumanoidStyle.Value,Appearance.Value,sizeof(Appearance.Value))!=0) {
+        if(HumanoidStyle.Value[SurvivalAvatar::Body]!=Appearance.Value[SurvivalAvatar::Body]) {
+            FString Reason;
+            if(!Load(*HumanoidVisual,HumanoidClips,Appearance,GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight(),Reason)) {
+                bHumanoidMode=bHumanoidVisible=false;HumanoidVisual->SetVisibility(false);
+                HumanoidVisual->SetComponentTickEnabled(false);HumanoidTool->SetVisibility(false);
+                Inventory->SetNotice(Reason);return;
+            }
+            LastHumanoidItem=-1;HumanoidCurrent=Clip::Count;
+        }
+        ApplyProfile(*HumanoidVisual,Appearance,GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight());
+        HumanoidStyle=Appearance;
+    }
+    HumanoidVisual->SetRelativeLocation(FVector(0,0,-GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()));
+    const bool Consuming=HumanoidDemoStart>=0. && (HumanoidDemo==Clip::Eat || HumanoidDemo==Clip::Drink) &&
+        GetWorld()->GetTimeSeconds()-HumanoidDemoStart<Info(HumanoidDemo).Frames/30. &&
+        StrokeState.Current==SurvivalHarvest::Tool::Hands;
+    const auto Item=Consuming?ESurvivalItem::None:Inventory->GetActiveVisualItem(ActiveWeaponSlot,EquippedTool);
+    const int32 ID=static_cast<int32>(Item);
+    if(LastHumanoidItem!=ID) {
+        LastHumanoidItem=ID;AttachTool(*HumanoidTool,*HumanoidVisual,static_cast<SurvivalInventory::Item>(Item));
+    }
+    const double Now=GetWorld()->GetTimeSeconds(),Speed=GetVelocity().Size2D();
+    const bool Sprint=SurvivalMovement::CanSprint(bSprintHeld,bCrouchHeld,bIsCrouched,bInventoryOpen,
+                                                Vitals->CanSprint(),Speed>5.);
+    Clip Next=Locomotion(Speed,Sprint,bIsCrouched,GetCharacterMovement()->IsFalling());
+    double Position=-1.;
+    if(StrokeState.Current!=SurvivalHarvest::Tool::Hands && StrokeState.Current==ActiveHarvestTool()) {
+        Next=Harvest(StrokeState.Current);
+        Position=HarvestPosition(StrokeState.Current,HarvestSample(StrokeState,Now));
+    } else if(HumanoidDemoStart>=0.) {
+        const double Age=Now-HumanoidDemoStart;
+        if(Age<Info(HumanoidDemo).Frames/30.) {Next=HumanoidDemo;Position=FMath::Max(0.,Age);}
+        else HumanoidDemoStart=-1.;
+    }
+    if(Next!=HumanoidCurrent) {
+        const auto* Found=HumanoidClips.Find(FName(UTF8_TO_TCHAR(Info(Next).Name)));
+        if(!Found || !Found->Get())return;
+        HumanoidVisual->PlayAnimation(Found->Get(),Info(Next).Loop);HumanoidCurrent=Next;
+    }
+    HumanoidVisual->SetPlayRate(Position>=0.?0.f:1.f);
+    if(Position>=0.)HumanoidVisual->SetPosition(static_cast<float>(Position),false);
+}
+

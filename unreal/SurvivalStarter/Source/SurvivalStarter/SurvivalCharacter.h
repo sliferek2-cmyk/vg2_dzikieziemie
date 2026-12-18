@@ -7,6 +7,7 @@
 #include "SurvivalIntent.h"
 #include "SurvivalMovementModel.h"
 #include "SurvivalAvatarModel.h"
+#include "SurvivalHumanoidMotion.h"
 #include "SurvivalVitalsComponent.h"
 #include "SurvivalCharacter.generated.h"
 
@@ -19,6 +20,8 @@ class ASurvivalPreviewActor;
 class ASurvivalMentorActor;
 class UTextureRenderTarget2D;
 class UStaticMeshComponent;
+class USkeletalMeshComponent;
+class UAnimSequence;
 
 /** Third-person player with movement, stamina-aware sprinting and ray-based item interaction. */
 UCLASS()
@@ -318,6 +321,24 @@ private:
     /** Traces toward the camera center to collect a usable resource. */
     void Interact();
 
+    /** Opt-in local rig preview; existing first-person visuals remain the default. */
+    void ToggleHumanoid();
+    /** Choose cosmetic directional previews without affecting combat or resources. */
+    void PreviewHumanoidAction(SurvivalHumanoid::Direction Direction);
+    /** Start a finite cosmetic clip; gameplay authority remains elsewhere. */
+    void StartHumanoidDemo(SurvivalHumanoid::Clip Clip);
+    /** Maintain the optional local rig and synchronize harvest contact time. */
+    void UpdateHumanoid();
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> HumanoidVisual;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> HumanoidTool;
+    UPROPERTY() TMap<FName,TObjectPtr<UAnimSequence>> HumanoidClips;
+    SurvivalAvatar::Profile HumanoidStyle;
+    SurvivalHumanoid::Clip HumanoidCurrent=SurvivalHumanoid::Clip::Count;
+    SurvivalHumanoid::Clip HumanoidDemo=SurvivalHumanoid::Clip::Idle;
+    bool bHumanoidMode=false,bHumanoidVisible=false;
+    int32 LastHumanoidItem=-1;
+    double HumanoidDemoStart=-1.;
+
     /** Whether the sprint key is held. */
     bool bSprintHeld = false;
 
@@ -329,3 +350,4 @@ private:
     UPROPERTY(VisibleAnywhere, Category="Camera")
     TObjectPtr<UCameraComponent> FollowCamera;
 };
+
