@@ -86,5 +86,5 @@ def main():
     if not unreal.EditorAssetLibrary.save_directory(folder,False,True):
         raise RuntimeError('Could not save versioned humanoid assets and generated materials')
     marker.write_text(json.dumps({'signature':signature,'assets':result,'fps':30},indent=2),encoding='utf-8')
-    unreal.log(f'Humanoid import verified: {signature}; 2 skeletal meshes, 38 clips.')
+    unreal.log(f'Humanoid import verified: {signature}; 2 skeletal meshes, {len(CLIPS)*2} clips.')
 if __name__=='__main__':main()

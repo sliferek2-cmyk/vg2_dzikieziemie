@@ -245,7 +245,7 @@ def pose(rig,name,frame):
         p=attack_phase(name,frame) if contact else math.sin(math.pi*t)
         body(rig,-.035*abs(p),.10*max(0,p),.13*p);legs(rig,.16,.18)
         # Directional actions are distinct, with anticipation, impact and recovery.
-        if name in ('chop_down','pick_down','hammer_down','shovel'):
+        if name in ('chop_down','pick_down','hammer_down','shovel','axe_chop_r_to_l','hoe_pull'):
             ready=((- .12,-.65,-.65),(.46,-.75,.12))
             points=[(0,ready),(.34,((-.12,-.15,.92),(.12,-.55,.9))),
                     ((contact or 16)/duration,((-.12,-.8,-.52),(.18,-.95,-.65))),(1,ready)]
@@ -262,18 +262,33 @@ def pose(rig,name,frame):
                     (.75,((-.22,-.65,.25),(.2,-.45,.75))),(1,ready)],t)
                 left=track([(0,neutral_l),(.25,((.24,-.7,-.4),(-.3,-1,-.2))),
                     (.75,((.30,-.8,.1),(-.5,-.4,.7))),(1,neutral_l)],t)
+            elif name=='axe_chop_r_to_l':
+                right=track([(0,ready),(.34,((-.65,.15,.45),(-.45,-.35,.72))),
+                    (contact/duration,((.35,-.85,-.35),(.65,-.62,-.48))),(1,ready)],t)
+            elif name=='hoe_pull':
+                right=track([(0,ready),(.25,((-.10,-.95,-.20),(.15,-.98,0))),
+                    (contact/duration,((-.12,-.75,-.55),(.24,-.80,-.48))),
+                    (.78,((-.24,.10,-.95),(.18,-.65,-.7))),(1,ready)],t)
             elif name=='pick_down':
                 right=track([(0,ready),(.34,((-.1,-.18,.98),(.15,.10,.9))),
                     (contact/duration,((-.1,-.90,-.43),(.20,-.96,-.75))),(1,ready)],t)
         elif name.startswith('slash_'):
             if name=='slash_r_to_l':wind=((-1,.25,.25),(-.65,.35,.3));hit=((.35,-1,0),(.9,-.35,0))
             elif name=='slash_l_to_r':wind=((.35,-1,.1),(.95,-.35,.2));hit=((-1,-.2,.15),(-.8,-.5,.15))
+            elif name=='slash_down':wind=((- .40,-.05,.95),(-.15,.15,1));hit=((- .15,-.8,-.4),(.05,-.8,-.7))
             else:wind=((- .45,.15,-1),(-.5,-.4,-.7));hit=((- .3,-.4,.95),(.1,-.5,.9))
             right=track([(0,neutral_r),(.34,wind),(contact/duration,hit),(1,neutral_r)],t);left=neutral_l
         elif name=='thrust':
             right=track([(0,neutral_r),(.34,((-.4,.65,-.4),(.05,-.65,.30))),
                          (contact/duration,((-.12,-1,.05),(.03,-1,0))),(1,neutral_r)],t)
             left=((.35,-.65,-.3),(-.3,-.9,.05))
+        elif name=='sling_cast':
+            right=track([(0,neutral_r),(.30,((-.25,.25,.95),(-.22,.55,.72))),
+                (.48,((-.68,-.12,.65),(-.65,-.65,.4))),
+                (contact/duration,((-.18,-1,.05),(.06,-1,.02))),(1,neutral_r)],t);left=neutral_l
+        elif name=='sickle_sweep':
+            right=track([(0,neutral_r),(.30,((-.68,-.2,-.55),(-.75,-.4,-.3))),
+                (contact/duration,((.3,-.6,-.65),(.7,-.4,-.2))),(1,neutral_r)],t);left=neutral_l
         elif name=='bow_draw':
             left=track([(0,neutral_l),(.35,((.40,-1,.12),(.02,-1,.05))),(.72,((.40,-1,.12),(.02,-1,.05))),(1,neutral_l)],t)
             right=track([(0,neutral_r),(.24,((-.35,-1,.1),(.32,-1,.05))),(.60,((-.95,.1,.1),(.75,-.3,.12))),(.72,((-.95,.1,.1),(.75,-.3,.12))),(1,neutral_r)],t)
@@ -283,17 +298,25 @@ def pose(rig,name,frame):
             right=track([(0,neutral_r),(.4,((-.25,-.8,-.3),(.48,-.05,1))),
                          (.68,((-.25,-.8,-.3),(.48,-.05,1))),(1,neutral_r)],t);left=neutral_l
         shaft=None;two_handed=False
-        if name in ('chop_down','pick_down','hammer_down','shovel'):
-            shaft=track([(0,(0,-.8,.65)),(.34,(0,.38,1)),
-                ((contact or 16)/duration,(0,-.82,-.7)),(1,(0,-.8,.65))],t)
-            two_handed=name in ('chop_down','pick_down','shovel')
+        if name in ('chop_down','pick_down','hammer_down','shovel','axe_chop_r_to_l','hoe_pull'):
+            ready_axis=(-.12,-1,.18)
+            wind,hit=(0,.38,1),(0,-.82,-.7)
+            if name=='axe_chop_r_to_l':wind=(-.85,.1,.5);hit=(.88,-.25,-.45)
+            if name=='hoe_pull':wind=(0,-1,.1);hit=(0,-.75,-.65)
+            shaft=track([(0,ready_axis),(.34,wind),((contact or 16)/duration,hit),(1,ready_axis)],t)
+            two_handed=name in ('chop_down','pick_down','shovel','axe_chop_r_to_l','hoe_pull')
         elif name.startswith('slash_'):
             wind,hit={'slash_r_to_l':((-1,.1,.4),(1,-.2,.25)),
                       'slash_l_to_r':((1,-.15,.25),(-1,-.2,.3)),
-                      'slash_up':((-.3,-.25,-1),(.1,-.28,1))}[name]
+                      'slash_up':((-.3,-.25,-1),(.1,-.28,1)),
+                      'slash_down':((-.15,.25,1),(.05,-.82,-.7))}[name]
             shaft=track([(0,(0,-.5,.9)),(.34,wind),(contact/duration,hit),(1,(0,-.5,.9))],t)
         elif name=='thrust':
             shaft=(0,-1,.1)
+        elif name=='sickle_sweep':
+            shaft=track([(0,(0,-.5,.8)),(.30,(-.7,-.2,.25)),(contact/duration,(.7,-.2,.25)),(1,(0,-.5,.8))],t)
+        elif name=='sling_cast':
+            shaft=track([(0,(0,-.5,-.8)),(.30,(-.3,.4,.8)),(contact/duration,(0,-1,0)),(1,(0,-.5,-.8))],t)
         arms(rig,left,right,.95 if name not in ('eat','drink') else .5,shaft,two_handed)
 
 def make_actions(rig,sex):

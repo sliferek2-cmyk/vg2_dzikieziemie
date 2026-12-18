@@ -49,7 +49,7 @@ def inspect_scene():
             results[clip]={'mid_grip_delta_m':round((mid-first).length,4)}
         # Real pose direction: from character's right (-X) toward its left (+X).
         for clip,axis,sign in [('slash_r_to_l',0,1),('slash_l_to_r',0,-1),
-                               ('slash_up',2,1),('chop_down',2,-1),('pick_down',2,-1)]:
+                               ('slash_up',2,1),('slash_down',2,-1),('chop_down',2,-1),('pick_down',2,-1),('axe_chop_r_to_l',0,1),('sickle_sweep',0,1)]:
             duration,contact,_=CLIPS[clip]
             wind=use(rig,sex,clip,round(duration*.34)+1)
             hit=use(rig,sex,clip,contact+1)
@@ -58,7 +58,7 @@ def inspect_scene():
             results[clip]['directed_travel_m']=round(change,4)
         # Supporting hand target follows the lower grip on the same tool shaft.
         grip_errors={}
-        for clip in ('chop_down','pick_down','shovel'):
+        for clip in ('chop_down','pick_down','shovel','axe_chop_r_to_l','hoe_pull'):
             errors=[]
             for frame in range(1,CLIPS[clip][0]+2):
                 use(rig,sex,clip,frame)
@@ -109,5 +109,5 @@ def main():
     root=Path(bpy.data.filepath).parent
     report={'scene':inspect_scene(),'fbx_roundtrip':roundtrip(root)}
     (root/'E2E.json').write_text(json.dumps(report,indent=2))
-    print('HUMANOID E2E PASS: 38 action checks and 40 FBX roundtrips')
+    print(f'HUMANOID E2E PASS: {len(CLIPS)*2} action checks and {(len(CLIPS)+1)*2} FBX roundtrips')
 if __name__=='__main__':main()

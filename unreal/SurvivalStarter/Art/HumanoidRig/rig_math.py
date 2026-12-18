@@ -50,7 +50,9 @@ CLIPS = {'idle':(60,None,True),'walk':(32,None,True),'run':(24,None,True),
          'slash_l_to_r':(30,17,False),'slash_up':(30,17,False),
          'thrust':(30,17,False),'shovel':(44,23,False),
          'bow_draw':(48,33,False),'shield_block':(36,None,False),
-         'eat':(52,30,False),'drink':(56,32,False)}
+         'eat':(52,30,False),'drink':(56,32,False),
+         'axe_chop_r_to_l':(32,19,False),'slash_down':(30,17,False),
+         'sling_cast':(42,27,False),'hoe_pull':(44,23,False),'sickle_sweep':(34,20,False)}
 
 def lerp(a,b,t):
     """Interpolate scalars or equal length tuples."""

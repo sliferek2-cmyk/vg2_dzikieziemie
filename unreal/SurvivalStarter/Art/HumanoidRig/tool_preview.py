@@ -56,6 +56,9 @@ def main():
     scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.samples=6
     scene.cycles.use_denoising=False;scene.render.resolution_x=960;scene.render.resolution_y=720;scene.render.resolution_percentage=100
     scene.camera.data.ortho_scale=3.6;scene.camera.location.z=1.12
+    if args.tool in ('LongSword','Spear','FlintSpear'):
+        rigs['female'].location.x=-1.25;rigs['male'].location.x=1.25
+        scene.camera.data.ortho_scale=5.
     for frame in range(1,CLIPS[args.clip][0]+2):
         set_frame(rigs,tools,args.clip,frame,args.height)
         # Exact transform test: grip point remains at socket after evaluation.

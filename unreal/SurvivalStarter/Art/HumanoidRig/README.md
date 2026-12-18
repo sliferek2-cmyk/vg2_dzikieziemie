@@ -6,7 +6,7 @@ Experimental asset-authoring pipeline for issue #80. **Not a stable update and n
 
 - Female and male base meshes with 55 identically named bones each, including fingers, feet, pelvis, spine, head and rigid hand attachment bones (`grip_l` and `grip_r`).
 - At most four normalized skin weights per vertex, with isolated clothing islands, mesh smoothing, two-link leg IK, tool grip and supporting-hand IK baked per frame.
-- 19 in-place clips for each body, 30 fps: idle, walk, run, sprint, crouch idle/walk, jump, overhead axe/pick/hammer, right-to-left and left-to-right cuts, upward cut, thrust, shovel, draw bow, shield block, eat and drink.
+- 24 in-place clips for each body, 30 fps: idle, walk, run, sprint, crouch idle/walk, jump, overhead axe/pick/hammer, right-to-left and left-to-right cuts, upward cut, thrust, shovel, draw bow, shield block, eat, drink, diagonal axe chop, downward sword cut, sling cast, hoe pull and sickle sweep.
 - 24 named blendshapes per mesh (12 bidirectional sliders) using the existing C++ avatar profile equations. Height is an independent scale, while hair, skin and clothing colour/visibility remain separate profile/material work. Proportion morphs do not retarget bone lengths.
 - Contact frame metadata in manifest; the importer writes metadata to each Unreal sequence. These markers **do not yet trigger gameplay effects**. Resource damage is still controlled by the original authoritative stroke clock.
 - No root motion or locomotion blend space, final hand/weapon socket alignment, cloth physics, face rig, hair simulation, animation retarget profile, footwear correction, or full combat implementation. Bow/shield/eat/drink are authored pose prototypes, not finished game interactions.
@@ -32,14 +32,14 @@ On Windows, the opt-in `PrepareHumanoids.ps1 -Project <path to SurvivalStarter.u
 
 ## Unreal import (test candidate)
 
-Unreal Editor Python script `ImportHumanoids.py` takes the generated folder path from `DZ_HUMANOID_ROOT`. It validates SHA-256 for all 41 generated files before importing, puts versioned results in `/Game/SurvivalArt/Humanoids/V_<hash>/Female` and `Male`, checks mesh/skeleton/24 morph names/clip duration and skeleton references, and records `Saved/HumanoidImport.json` only after successful creation and save. It does not replace existing models or alter the stable channel. This script uses documented UE FBX Python APIs; actual UE 5.9 verification is pending.
+Unreal Editor Python script `ImportHumanoids.py` takes the generated folder path from `DZ_HUMANOID_ROOT`. It validates SHA-256 for all 51 generated files before importing, puts versioned results in `/Game/SurvivalArt/Humanoids/V_<hash>/Female` and `Male`, checks mesh/skeleton/24 morph names/clip duration and skeleton references, and records `Saved/HumanoidImport.json` only after successful creation and save. It does not replace existing models or alter the stable channel. This script uses documented UE FBX Python APIs; actual UE 5.9 verification is pending.
 
 Test on Windows: inspect both skeletons and all imported morphs, play the sequences in Persona, confirm local axe/pick grip axes, compare actual clip contact to the existing authoritative stroke timing, test creator and locomotion in PIE, and record video. Do not select or publish the experimental rig in the stable game before these tests.
 
 ## Verified evidence
 
 - Blender 4.3.2 Linux, original game geometry blobs matching the tested base revision.
-- 13 portable unit tests with real source set; 4,800 C++/Python avatar formula parity probes; 38 evaluated clip checks; 40 FBX round trips including all 19 animation FBX per body and both skinned meshes/morph sets.
+- 13 portable unit tests with real source set; 4,800 C++/Python avatar formula parity probes; 48 evaluated clip checks; 50 FBX round trips including all 24 animation FBX per body and both skinned meshes/morph sets.
 - Contact timing, four-influence skin normalization, finite matrices and render pose movement, directional travel, two-hand grip error on every baked frame, loop closure and actual deformation checked.
 - The SHA-256 manifest validates the entire exact generated bundle.
 - Video and screenshots are **Blender asset previews**, not gameplay or UE screenshot evidence.
