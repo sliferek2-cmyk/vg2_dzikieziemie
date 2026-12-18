@@ -33,10 +33,10 @@ void ASurvivalHUD::DrawHUD()
     if(Character->AvatarRow()>=0) {DrawStyle(*Character);return;}
     const FString Panel=Character->TownText();
     if(!Panel.IsEmpty()){
-        DrawRect(FLinearColor(.025f,.03f,.025f,.96f),16,40,Canvas->SizeX-32,260);
         float LineY=55;
         TArray<FString> Rows;
         Panel.ParseIntoArrayLines(Rows);
+        DrawRect(FLinearColor(.025f,.03f,.025f,.96f),16,40,Canvas->SizeX-32,Rows.Num()*26.f+30.f);
         for(const FString& Row:Rows){
             DrawText(Row,FLinearColor(.94f,.84f,.62f),32,LineY,nullptr,1.05f);
             LineY+=26;
@@ -109,7 +109,7 @@ void ASurvivalHUD::DrawStory(const ASurvivalCharacter& Character)
     if(H<145.f) return;
     DrawRect(FLinearColor(.043f,.029f,.019f,.94f),X,Y,W,H);
     DrawRect(FLinearColor(.55f,.42f,.20f),X,Y,3.f,H);
-    DrawText(SurvivalStory::IsChapterTwo(Step)?TEXT("CHAPTER II | CRAFTSMANSHIP"):TEXT("CHAPTER I | FIRST STEPS"),FLinearColor(.91f,.77f,.43f),X+11.f,Y+8.f,nullptr,Scale);
+    DrawText(SurvivalStory::IsChapterThree(Step)?TEXT("CHAPTER III | THE SETTLEMENT"):SurvivalStory::IsChapterTwo(Step)?TEXT("CHAPTER II | CRAFTSMANSHIP"):TEXT("CHAPTER I | FIRST STEPS"),FLinearColor(.91f,.77f,.43f),X+11.f,Y+8.f,nullptr,Scale);
     DrawText(UTF8_TO_TCHAR(SurvivalStory::Title(Step)),FLinearColor::White,X+11.f,Y+30.f,nullptr,Scale);
     DrawText(UTF8_TO_TCHAR(SurvivalStory::Objective(Step)),FLinearColor(.80f,.88f,.84f),X+11.f,Y+51.f,nullptr,.90f*Scale);
     FString Detail;
@@ -137,13 +137,18 @@ void ASurvivalHUD::DrawStory(const ASurvivalCharacter& Character)
     } else if(Step==SurvivalStory::Stage::BuildWorkshop) {
         Detail=FString::Printf(TEXT("Wood %d/8 | Stone %d/4"),
             FMath::Min(Inv->CountItem(ESurvivalItem::Wood),8),FMath::Min(Inv->CountItem(ESurvivalItem::Stone),4));
+    } else if(Step==SurvivalStory::Stage::ExpeditionOre) {
+        Detail=FString::Printf(TEXT("Iron %d/2 | Copper %d/2"),
+            FMath::Min(Inv->CountItem(ESurvivalItem::IronOre),2),FMath::Min(Inv->CountItem(ESurvivalItem::CopperOre),2));
     } else Detail=FString::Printf(TEXT("Objectives completed: %d / %d"),SurvivalStory::JournalProgress(Step),
         SurvivalStory::JournalEnd(Step)-SurvivalStory::JournalFirst(Step));
     DrawText(Detail,FLinearColor(.84f,.92f,.65f),X+11.f,Y+74.f,nullptr,.88f*Scale);
     DrawText(TEXT("J Journal | F9 Sandbox (session only) | K Armory"),FLinearColor(.66f,.74f,.72f),X+11.f,Y+99.f,nullptr,.83f*Scale);
     if(!Expanded) return;
     const float Room=H-140.f;
-    const float Row=FMath::Min(22.f,Room/14.f);
+    const int32 Rows=SurvivalStory::JournalEnd(Step)-SurvivalStory::JournalFirst(Step)+
+        static_cast<int32>(SurvivalStory::Skill::Count)+2;
+    const float Row=FMath::Min(22.f,Room/FMath::Max(1,Rows));
     float Line=Y+123.f;
     DrawText(TEXT("OBJECTIVES"),FLinearColor(.90f,.77f,.46f),X+11.f,Line,nullptr,.85f*Scale);Line+=Row;
     for(int32 I=SurvivalStory::JournalFirst(Step);I<SurvivalStory::JournalEnd(Step);++I) {
@@ -480,4 +485,5 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
     DrawText(TEXT("V  Rotate     Z  Face / body"),Gold,X+22*S,Y+600*S,nullptr,1.05f*S);
     DrawText(Character.IsCreatingPlayer()?TEXT("ENTER New    F6 Load    Home Import"):TEXT("Arrows  Adjust     P  Save     Tab  Cancel"),Gold,StyleX,Y+600*S,nullptr,1.02f*S);
 }
+
 

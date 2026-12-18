@@ -90,10 +90,13 @@ bool FSurvivalStoryChapterTwo::RunTest(const FString& Parameters)
     if(!TestTrue(TEXT("Pay workshop cost"),Pack->SpendBuild(Piece::Workshop))) return false;
     TestTrue(TEXT("Report active"),Pack->GetStory().GetStage()==Stage::ReportWorkshop);
     const int32 Weight=Pack->GetWeight();
-    Pack->TalkToMentor();Pack->TalkToMentor();
+    Pack->TalkToMentor();
     TestTrue(TEXT("Second chapter finished"),Pack->GetStory().GetStage()==Stage::ChapterTwoComplete);
+    Pack->TalkToMentor();
+    TestTrue(TEXT("Third chapter begins"),Pack->GetStory().GetStage()==Stage::PrepareStorage);
     TestEqual(TEXT("Mentor grants no duplicate items"),Pack->GetWeight(),Weight);
     return true;
 }
 #endif
+
 

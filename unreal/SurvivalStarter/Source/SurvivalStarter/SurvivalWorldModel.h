@@ -162,6 +162,26 @@ struct Town {
         if(A>=Action::Sow && A<=Action::Harvest) return B[Piece::Field] && Farm(A,Id);
         return Produce(A,B) || Village(A,B);
     }
+    /** Observe world facts from paid station counts and actually trained residents. */
+    bool ObserveStory(SurvivalStory::Model& Story,const Sites& B) const {
+        return Story.ObserveTown({B[Piece::Storage]>0,B[Piece::Bed]>0,
+            Workers>0 && B[Piece::Bed]>0,B[Piece::Market]>0});
+    }
+    /** Apply a real transaction exactly once and then credit only its initiating player. */
+    bool ApplyForStory(Action A,int Id,Model& Pack,const Sites& B,SurvivalStory::Model& Story) {
+        if(!Apply(A,Id,Pack,B)) return false;
+        using SurvivalStory::TownEvent;
+        if(A==Action::Deposit && Id==static_cast<int>(Item::Wood)) Story.TownAction(TownEvent::WoodDeposited,Coins);
+        else if(A==Action::Mill) Story.TownAction(TownEvent::BoardsQueued,Coins);
+        else if(A==Action::Assign && B[Piece::Bed]>0 && Workers>0 &&
+            ((Role==1 && B[Piece::Well]>0) || (Role==2 && B[Piece::Field]>0)))
+            Story.TownAction(TownEvent::ResidentAssigned,Coins);
+        else if(A==Action::Sell) Story.TownAction(TownEvent::Sale,Coins);
+        else if(A==Action::Buy) Story.TownAction(TownEvent::Purchase,Coins);
+        // Pre-collected ore and ore withdrawn from the shared warehouse are valid current holdings.
+        if(Story.GetStage()==SurvivalStory::Stage::ExpeditionOre) Story.ObserveGathering(Pack);
+        return true;
+    }
     /** Stage one paid egg and one log, then deliver only complete pairs of portions. */
     void Cook(){
         if(Meals && !Fire.Read().HasEgg) Fire.Roast(Meals);
@@ -243,10 +263,10 @@ struct Snapshot {
     std::vector<Record> Objects[3];
     /** Reject wrong versions, unbounded allocations, truncation and trailing data. */
     bool Save(Stream& S){
-        // Keep the exact v1 layout for old chapters; v2 only extends valid stage IDs.
-        int Version=SurvivalStory::IsChapterTwo(Story.GetStage())?2:1;
-        S.Field(Version,1,2);
-        Codec::Player(S,Pack,Gear,Story,Look,Version==1?SurvivalStory::Objectives:SurvivalStory::LastStage);
+        // Versions 1 and 2 retain identical layouts; v3 extends valid stage IDs only.
+        int Version=SurvivalStory::SaveVersion(Story.GetStage());
+        S.Field(Version,1,3);
+        Codec::Player(S,Pack,Gear,Story,Look,SurvivalStory::StageLimit(Version));
         Player.Save(S);
         for(int& Value:Bars) S.Field(Value,0,100000);
         S.Field(Seconds,0,1000000000);
@@ -263,4 +283,5 @@ struct Snapshot {
     }
 };
 }
+
 

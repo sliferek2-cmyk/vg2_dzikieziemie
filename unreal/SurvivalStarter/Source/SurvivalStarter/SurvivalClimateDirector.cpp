@@ -1,6 +1,7 @@
 #include "SurvivalClimateDirector.h"
 #include "SurvivalClimateModel.h"
 #include "SurvivalBuildActor.h"
+#include "SurvivalCharacter.h"
 #include "EngineUtils.h"
 #include "Net/UnrealNetwork.h"
 
@@ -30,6 +31,8 @@ void ASurvivalClimateDirector::Tick(float DeltaSeconds)
     Settlement.Sky.Night=View.bNight;
     Settlement.Sky.Frozen=View.Weather==FName(TEXT("snow"));
     while(TownAccumulator>=1.){Settlement.Tick(Sites,Wet);TownAccumulator-=1.;}
+    // Reuse the same authoritative station snapshot for all active player quests.
+    for(TActorIterator<ASurvivalCharacter> It(GetWorld());It;++It) It->ObserveSettlement(Settlement,Sites);
     const auto& T=Settlement;
     TownStatus=FString::Printf(TEXT("Storage %d   %d / 240 kg   Food %d   Water %d   Wood %d   Branches %d\n")
         TEXT("Workshop queue %d   Boards %d   Cooking %d   Eggs %d   Hens %d\n")
@@ -72,3 +75,4 @@ DzWorld::Sites ASurvivalClimateDirector::Stations() const
         if(It->IsPlayerBuilt()) Result.Add(It->GetPiece());
     return Result;
 }
+
