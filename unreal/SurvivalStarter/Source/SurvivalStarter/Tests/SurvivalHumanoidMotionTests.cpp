@@ -5,6 +5,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Animation/AnimSequence.h"
+#include "Engine/SkeletalMesh.h"
 #include "Misc/Paths.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSurvivalHumanoidMotion,"Survival.Humanoid.Motion",
@@ -48,7 +49,25 @@ bool FSurvivalHumanoidOptional::RunTest(const FString& Parameters)
         TestTrue(TEXT("No animation assignments"),Clips.IsEmpty());
         TestNull(TEXT("No skeletal mesh assigned"),Visual->GetSkeletalMeshAsset());
     } else {
-        AddInfo(TEXT("Optional art marker present: use the actual humanoid visual test to verify its assets."));
+        USkeletalMesh* Previous=nullptr;
+        for(int32 Body=0;Body<2;++Body) {
+            SurvivalAvatar::Profile Profile;Profile.Set(SurvivalAvatar::Body,Body);
+            Profile.Set(SurvivalAvatar::Shoulders,8);
+            TMap<FName,TObjectPtr<UAnimSequence>> Clips;
+            FString Reason;
+            if(!TestTrue(TEXT("Imported body and matching clips load"),SurvivalHumanoid::Load(*Visual,Clips,Profile,88.,Reason))) {
+                AddError(Reason);return false;
+            }
+            auto* Mesh=Visual->GetSkeletalMeshAsset();
+            TestNotNull(TEXT("Skeletal mesh"),Mesh);
+            if(!Mesh)return false;
+            TestTrue(TEXT("Both body choices use distinct assets"),Mesh!=Previous);
+            Previous=Mesh;
+            TestEqual(TEXT("All clip channels loaded"),Clips.Num(),24);
+            TestTrue(TEXT("Right grip bone"),Visual->DoesSocketExist(FName(TEXT("grip_r"))));
+            TestTrue(TEXT("Left grip bone"),Visual->DoesSocketExist(FName(TEXT("grip_l"))));
+            TestNotNull(TEXT("Imported shoulder morph"),Mesh->FindMorphTarget(FName(TEXT("shoulders_max"))));
+        }
     }
     return true;
 }
