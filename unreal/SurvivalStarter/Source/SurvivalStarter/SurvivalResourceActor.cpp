@@ -1,4 +1,5 @@
 #include "SurvivalResourceActor.h"
+#include "Net/UnrealNetwork.h"
 #include "SurvivalArt.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Components/StaticMeshComponent.h"
@@ -6,6 +7,8 @@
 /** Creates a visible primitive for interaction traces. */
 ASurvivalResourceActor::ASurvivalResourceActor()
 {
+    bReplicates=true;
+    SetReplicateMovement(true);
     Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ResourceMesh"));
     SetRootComponent(Mesh);
     Mesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
@@ -54,3 +57,12 @@ void ASurvivalResourceActor::Collect(USurvivalInventoryComponent* Inventory)
     Quantity-=Accepted;
     if(Quantity<=0) { bCollected=true; Destroy(); }
 }
+
+/** Register authoritative world state. */
+void ASurvivalResourceActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const {
+    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+    DOREPLIFETIME(ASurvivalResourceActor,ItemType);
+    DOREPLIFETIME(ASurvivalResourceActor,Quantity);
+}
+/** Refresh material after the item identifier arrives. */
+void ASurvivalResourceActor::OnRepPickup(){RefreshAppearance();}

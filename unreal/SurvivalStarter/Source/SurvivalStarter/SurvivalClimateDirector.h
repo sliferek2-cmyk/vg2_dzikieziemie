@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "SurvivalWorldModel.h"
 #include "SurvivalClimateDirector.generated.h"
 
 /** Blueprint-accessible weather and calendar values shared by the world and HUD. */
@@ -45,6 +46,13 @@ public:
     /** Read current date and weather from the same pure rules used in JS. */
     UFUNCTION(BlueprintPure, Category="Climate") FSurvivalClimateView GetClimate() const;
 
+    /** Shared server-owned settlement and derived station counts. */
+    DzWorld::Town Settlement;
+    DzWorld::Sites Stations() const;
+    /** Compact shared status for connected clients. */
+    UPROPERTY(Replicated)
+    FString TownStatus;
+    double TownAccumulator=0.;
     /** Simulation seconds elapsed since the first day of summer. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Replicated, Category="Climate", meta=(ClampMin="0.0"))
     float ElapsedSeconds = 0.f;

@@ -33,6 +33,7 @@
 ASurvivalCharacter::ASurvivalCharacter()
 {
     PrimaryActorTick.bCanEverTick = true;
+    bReplicates=true;
     Vitals = CreateDefaultSubobject<USurvivalVitalsComponent>(TEXT("Vitals"));
     Inventory = CreateDefaultSubobject<USurvivalInventoryComponent>(TEXT("Inventory"));
     CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
@@ -120,6 +121,13 @@ void ASurvivalCharacter::EnterWorld()
 void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
     Super::SetupPlayerInputComponent(PlayerInputComponent);
+    PlayerInputComponent->BindKey(EKeys::F5,IE_Pressed,this,&ASurvivalCharacter::SaveWorld);
+    PlayerInputComponent->BindKey(EKeys::F6,IE_Pressed,this,&ASurvivalCharacter::LoadWorld).bExecuteWhenPaused=true;
+    PlayerInputComponent->BindKey(EKeys::Home,IE_Pressed,this,&ASurvivalCharacter::ImportLegacy).bExecuteWhenPaused=true;
+    PlayerInputComponent->BindKey(EKeys::F2,IE_Pressed,this,&ASurvivalCharacter::ToggleTown);
+    PlayerInputComponent->BindKey(EKeys::F3,IE_Pressed,this,&ASurvivalCharacter::NextTown);
+    PlayerInputComponent->BindKey(EKeys::F4,IE_Pressed,this,&ASurvivalCharacter::NextGoods);
+    PlayerInputComponent->BindKey(EKeys::F7,IE_Pressed,this,&ASurvivalCharacter::UseTown);
     PlayerInputComponent->BindKey(EKeys::Enter,IE_Pressed,this,&ASurvivalCharacter::EnterWorld).bExecuteWhenPaused=true;
     PlayerInputComponent->BindKey(EKeys::P,IE_Pressed,this,&ASurvivalCharacter::ToggleStyle);
     PlayerInputComponent->BindKey(EKeys::Z,IE_Pressed,this,&ASurvivalCharacter::TogglePortrait).bExecuteWhenPaused=true;
@@ -171,6 +179,7 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 void ASurvivalCharacter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    SyncOwner(DeltaSeconds);
     if(!bStyleStarted) StartCreator();
     if(bStartingStyle) return;
     UpdateCameraZoom(DeltaSeconds);
@@ -246,8 +255,12 @@ AActor* ASurvivalCharacter::FindInteractionTarget(FHitResult* OutHit) const
 /** Collects ordinary pickups or the intact materials from a harvest node. */
 void ASurvivalCharacter::Interact()
 {
+    if(ForwardIntent(DzWorld::Intent::Interact)) return;
     if(bInventoryOpen || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     AActor* Target=FindInteractionTarget();
+    if(auto* Door=Cast<ASurvivalBuildActor>(Target); Door && Door->GetPiece()==SurvivalBuild::Piece::Door && HasAuthority()){
+        Door->AddActorWorldRotation(FRotator(0,90,0));return;
+    }
     if(auto* Node=Cast<ASurvivalHarvestActor>(Target)) {
         const auto Before=Inventory->GetStory().GetStage();
         const FString Message=Node->Collect(*Inventory);
@@ -378,6 +391,10 @@ FString ASurvivalCharacter::GetHarvestPrompt() const
 /** The original swing interval is enforced across all resource nodes. */
 void ASurvivalCharacter::SwingTool()
 {
+    if(!HasAuthority()){
+        if(GetWorld() && SwingCooldown.Try(GetWorld()->GetTimeSeconds())) ForwardIntent(DzWorld::Intent::Swing,static_cast<int32>(ActiveHarvestTool()));
+        return;
+    }
     if(bInventoryOpen || !HasAuthority() || !GetWorld() || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     if(ActiveWeaponSlot>=0 && Inventory->GetWorn(ActiveWeaponSlot)!=ESurvivalItem::None) {
         Inventory->SetNotice(TEXT("Weapon equipped - combat not implemented yet")); return;
@@ -465,6 +482,7 @@ void ASurvivalCharacter::ToggleJournal()
 /** Restrict free supplies to the living authoritative pawn. */
 void ASurvivalCharacter::OpenArmory()
 {
+    if(GetNetMode()!=NM_Standalone) return;
     if(StyleRow>=0) return;
     if(!HasAuthority() || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     Inventory->RequestArsenal();
@@ -474,6 +492,7 @@ void ASurvivalCharacter::OpenArmory()
 /** Switches to session-only free test mode; restart Play for a fresh story. */
 void ASurvivalCharacter::EnableSandbox()
 {
+    if(GetNetMode()!=NM_Standalone) return;
     if(StyleRow>=0) return;
     if(Inventory) Inventory->EnterSandbox();
 }
@@ -518,6 +537,7 @@ void ASurvivalCharacter::SelectFour() { SelectSlot(3); }
 /** Uses the selected consumable, including from the quick bar. */
 void ASurvivalCharacter::UseSelected()
 {
+    if(ForwardIntent(DzWorld::Intent::Use,SelectedSlot,bInventoryOpen?1:0)) return;
     if(StyleRow>=0) return;
     if(!Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     if(bInventoryOpen && SurvivalEquipment::EquipmentSlot(Inventory->GetSlot(SelectedSlot).Type)!=SurvivalEquipment::Slot::Count) {
@@ -534,6 +554,7 @@ void ASurvivalCharacter::DropStack() { if(bInventoryOpen) DropSelected(true); }
 /** Finds floor ahead, creates the exact pickup, then removes the stack quantity. */
 void ASurvivalCharacter::DropSelected(bool bWholeStack)
 {
+    if(ForwardIntent(DzWorld::Intent::Drop,SelectedSlot,bWholeStack?1:0)) return;
     if(StyleRow>=0) return;
     if(!Inventory || !GetWorld()) return;
     const auto Stack=Inventory->GetSlot(SelectedSlot);
@@ -569,7 +590,7 @@ void ASurvivalCharacter::MarkOrMove()
     if(MarkedSlot<0) {
         if(Inventory->GetSlot(SelectedSlot).Count>0) { MarkedSlot=SelectedSlot; Inventory->SetNotice(TEXT("Choose destination and press M")); }
     } else {
-        if(MarkedSlot!=SelectedSlot) Inventory->MoveItem(MarkedSlot,SelectedSlot);
+        if(MarkedSlot!=SelectedSlot) {if(!ForwardIntent(DzWorld::Intent::Move,MarkedSlot,SelectedSlot)) Inventory->MoveItem(MarkedSlot,SelectedSlot);}
         else Inventory->SetNotice(TEXT("Move cancelled"));
         MarkedSlot=-1;
     }
@@ -606,19 +627,20 @@ void ASurvivalCharacter::InventoryClick()
             return;
         }
         MarkedSlot=-1;
-        Inventory->Craft(Recipe,(PC->IsInputKeyDown(EKeys::LeftShift)||PC->IsInputKeyDown(EKeys::RightShift))?5:1);
+        const int32 Batch=(PC->IsInputKeyDown(EKeys::LeftShift)||PC->IsInputKeyDown(EKeys::RightShift))?5:1;
+        if(!ForwardIntent(DzWorld::Intent::Craft,Recipe,Batch)) Inventory->Craft(Recipe,Batch);
         return;
     }
-    if(HUD->MergeAt(X,Y)) {MarkedSlot=-1;Inventory->MergeBackpack();return;}
+    if(HUD->MergeAt(X,Y)) {MarkedSlot=-1;if(!ForwardIntent(DzWorld::Intent::Merge)) Inventory->MergeBackpack();return;}
     const int32 Target=HUD->EquipmentSlotAt(X,Y);
     if(Target>=0) {
         const auto Stack=Inventory->GetSlot(SelectedSlot);
         const auto Existing=Inventory->GetWorn(Target);
         switch(SurvivalEquipment::ActionForClick(Stack,static_cast<SurvivalInventory::Item>(Existing),static_cast<SurvivalEquipment::Slot>(Target))) {
             case SurvivalEquipment::ClickAction::Equip:
-                if(Inventory->EquipTo(SelectedSlot,Target)) RefreshPreview(); break;
+                if(!ForwardIntent(DzWorld::Intent::Equip,SelectedSlot,Target) && Inventory->EquipTo(SelectedSlot,Target)) RefreshPreview(); break;
             case SurvivalEquipment::ClickAction::Unequip:
-                if(Inventory->Unequip(Target)) RefreshPreview(); break;
+                if(!ForwardIntent(DzWorld::Intent::Remove,Target) && Inventory->Unequip(Target)) RefreshPreview(); break;
             default: Inventory->SetNotice(TEXT("Select compatible item, then click equipment slot")); break;
         }
         return;
@@ -637,9 +659,9 @@ void ASurvivalCharacter::InventoryUnequipClick()
     float X=0.f,Y=0.f;
     if(!HUD || !PC->GetMousePosition(X,Y)) return;
     const int32 Target=HUD->EquipmentSlotAt(X,Y);
-    if(Target>=0 && Inventory->Unequip(Target)) {RefreshPreview();return;}
+    if(Target>=0 && (ForwardIntent(DzWorld::Intent::Remove,Target) || Inventory->Unequip(Target))) {RefreshPreview();return;}
     const int32 Recipe=HUD->RecipeAt(X,Y);
-    if(Recipe>=0) {Inventory->LearnRecipe(Recipe);return;}
+    if(Recipe>=0) {if(!ForwardIntent(DzWorld::Intent::Learn,Recipe,1)) Inventory->LearnRecipe(Recipe);return;}
     const int32 Cell=HUD->InventorySlotAt(X,Y);
     if(Cell>=0) {MarkedSlot=-1;SelectSlot(Cell);UseSelected();}
 }
@@ -651,7 +673,7 @@ void ASurvivalCharacter::LookPitch(float Value) { if(!bInventoryOpen) AddControl
 void ASurvivalCharacter::TryJump() { if(!bInventoryOpen && !bCrouchHeld && !bIsCrouched) Jump(); }
 
 /** Splits a selected stack while the backpack is open. */
-void ASurvivalCharacter::SplitSelected() { if(StyleRow<0 && bInventoryOpen && Inventory) Inventory->SplitItem(SelectedSlot); }
+void ASurvivalCharacter::SplitSelected() { if(StyleRow<0 && bInventoryOpen && Inventory && !ForwardIntent(DzWorld::Intent::Split,SelectedSlot)) Inventory->SplitItem(SelectedSlot); }
 
 
 /** Toggles construction without interfering with inventory selection. */
@@ -664,8 +686,10 @@ void ASurvivalCharacter::RotateBuild() {if(bBuildMode) BuildQuarter=(BuildQuarte
 FString ASurvivalCharacter::GetBuildHint() const
 {
     const auto Def=SurvivalBuild::Definition(BuildPiece);
-    return FString::Printf(TEXT("BUILD: %s (%d %s) | C next | R rotate | LMB place | X demolish | B exit"),
-        *ASurvivalBuildActor::PieceName(BuildPiece),Def.Amount,*USurvivalInventoryComponent::ItemName(static_cast<ESurvivalItem>(Def.Material)));
+    const auto Second=SurvivalBuild::Extra(BuildPiece);
+    const FString More=Second.Amount?FString::Printf(TEXT(" + %d %s"),Second.Amount,*USurvivalInventoryComponent::ItemName(static_cast<ESurvivalItem>(Second.Material))):FString();
+    return FString::Printf(TEXT("BUILD: %s (%d %s%s) | C next | R rotate | LMB place | X demolish | B exit"),
+        *ASurvivalBuildActor::PieceName(BuildPiece),Def.Amount,*USurvivalInventoryComponent::ItemName(static_cast<ESurvivalItem>(Def.Material)),*More);
 }
 
 /** Finds a snapped, walkable surface and verifies the whole intended footprint. */
@@ -685,7 +709,7 @@ bool ASurvivalCharacter::FindBuildSite(FVector& Center,FVector& Extent,FQuat& Ro
        Ground.ImpactNormal.Z<.7 || Cast<ASurvivalBuildActor>(Ground.GetActor()) || Cast<ASurvivalHarvestActor>(Ground.GetActor())) return false;
     const auto Def=SurvivalBuild::Definition(BuildPiece);
     Extent=FVector(Def.Width,Def.Depth,Def.Height)*.5;
-    Center=Ground.ImpactPoint+FVector(0,0,Extent.Z+1.);
+    Center=Ground.ImpactPoint+FVector(0,0,Extent.Z+1.+(BuildPiece==SurvivalBuild::Piece::Roof?222.:0.));
     Rotation=FRotator(0.,90.*BuildQuarter,0.).Quaternion();
     if(FVector::DistSquared2D(Center,GetActorLocation())>FMath::Square(500.) ||
        FVector::DistSquared2D(Center,GetActorLocation())<FMath::Square(145.)) return false;
@@ -718,6 +742,7 @@ void ASurvivalCharacter::DrawBuildPreview() const
 /** Applies collision validation and cost before marking a construction refundable. */
 void ASurvivalCharacter::PlaceBuild()
 {
+    if(ForwardIntent(DzWorld::Intent::Build,static_cast<int32>(BuildPiece),BuildQuarter)) return;
     if(!HasAuthority() || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     FVector Center,Extent; FQuat Rotation;
     if(!FindBuildSite(Center,Extent,Rotation)) {Inventory->SetNotice(TEXT("Invalid construction site"));return;}
@@ -736,6 +761,7 @@ void ASurvivalCharacter::PlaceBuild()
 /** Only player-paid pieces are eligible; reject full inventory before destroying. */
 void ASurvivalCharacter::DemolishBuild()
 {
+    if(ForwardIntent(DzWorld::Intent::Demolish)) return;
     if(!bBuildMode || bInventoryOpen || !HasAuthority() || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     auto* Built=Cast<ASurvivalBuildActor>(FindInteractionTarget());
     if(!IsValid(Built) || !Built->IsPlayerBuilt()) return;

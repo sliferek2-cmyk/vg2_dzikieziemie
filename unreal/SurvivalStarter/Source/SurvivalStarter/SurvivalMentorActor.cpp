@@ -9,6 +9,7 @@
 /** A non-hostile visible story marker built from existing engine primitives. */
 ASurvivalMentorActor::ASurvivalMentorActor()
 {
+    bReplicates=true;
     Root=CreateDefaultSubobject<USceneComponent>(TEXT("MentorRoot"));SetRootComponent(Root);
     Body=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MentorBody"));
     Head=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MentorHead"));

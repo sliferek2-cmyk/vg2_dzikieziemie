@@ -15,7 +15,7 @@ static void TestRecipes()
     assert(Definition(Piece::StoneWall).Material==Item::Stone);
     assert(Definition(static_cast<Piece>(-1)).Amount==0);
     assert(Next(Piece::Floor)==Piece::Wall && Next(Piece::Wall)==Piece::Fence);
-    assert(Next(Piece::Fence)==Piece::StoneWall && Next(Piece::StoneWall)==Piece::Floor);
+    assert(Next(Piece::Fence)==Piece::StoneWall && Next(Piece::StoneWall)==Piece::Door && Next(Piece::Hearth)==Piece::Floor);
     assert(Snap(99.)==0. && Snap(100.)==200. && Snap(-100.)==-200. && Snap(NAN)==0.);
 }
 

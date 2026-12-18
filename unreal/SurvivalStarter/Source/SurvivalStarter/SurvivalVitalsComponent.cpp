@@ -1,4 +1,5 @@
 #include "SurvivalVitalsComponent.h"
+#include "GameFramework/Actor.h"
 
 USurvivalVitalsComponent::USurvivalVitalsComponent()
 {
@@ -42,5 +43,5 @@ void USurvivalVitalsComponent::Consume(float Food, float Water)
 void USurvivalVitalsComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* TickFunction)
 {
     Super::TickComponent(DeltaTime, TickType, TickFunction);
-    AdvanceVitals(DeltaTime, bWantsSprint);
+    if(GetOwner() && GetOwner()->HasAuthority()) AdvanceVitals(DeltaTime, bWantsSprint);
 }

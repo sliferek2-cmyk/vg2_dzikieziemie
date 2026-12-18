@@ -1,4 +1,5 @@
 #pragma once
+namespace DzWorld { struct Codec; }
 #include "SurvivalInventoryModel.h"
 #include "SurvivalEquipmentModel.h"
 #include "SurvivalBuildModel.h"
@@ -87,6 +88,7 @@ namespace SurvivalStory
     /** Chapter progress changes only through successful gameplay operations. */
     class Model
     {
+        friend struct DzWorld::Codec;
         Mode CurrentMode=Mode::Uninitialized;
         Stage Step=Stage::MeetMentor;
         std::array<bool,SurvivalEquipment::Recipes> Learned{};

@@ -15,6 +15,11 @@ class SURVIVALSTARTER_API ASurvivalResourceActor : public AActor
     GENERATED_BODY()
 
 public:
+    /** Register authoritative world state. */
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+    /** Refresh pickup material on clients. */
+    UFUNCTION()
+    void OnRepPickup();
     /** Creates an interactable mesh that can be configured from the editor. */
     ASurvivalResourceActor();
 
@@ -25,11 +30,11 @@ public:
     void RefreshAppearance();
 
     /** Items in this pickup; None infers the type from legacy restore fields. */
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Inventory")
+    UPROPERTY(ReplicatedUsing=OnRepPickup, EditAnywhere, BlueprintReadWrite, Category="Inventory")
     ESurvivalItem ItemType = ESurvivalItem::None;
 
     /** Number of units in the pickup. */
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Inventory", meta=(ClampMin="1"))
+    UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category="Inventory", meta=(ClampMin="1"))
     int32 Quantity = 1;
 
     /** Legacy food marker; used only when ItemType is None. */

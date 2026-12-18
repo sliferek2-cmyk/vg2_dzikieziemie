@@ -14,6 +14,13 @@ class SURVIVALSTARTER_API ASurvivalHarvestActor : public AActor
 {
     GENERATED_BODY()
 public:
+    /** Register authoritative world state. */
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+    UPROPERTY(ReplicatedUsing=OnRepNode)
+    TArray<int32> NetNode;
+    /** Decode only complete lifecycle records. */
+    UFUNCTION()
+    void OnRepNode();
     /** Creates the primitive debug geometry. */
     ASurvivalHarvestActor();
     /** Sets tree/rock before beginning play; default is tree. */
@@ -39,6 +46,7 @@ protected:
     /** Initializes the resource according to designer settings. */
     virtual void BeginPlay() override;
 private:
+    friend class ASurvivalCharacter;
     /** Imported canopy follows the felling angle. */
     bool bPine=false;
     /** Imported basis cached once before felling animation. */

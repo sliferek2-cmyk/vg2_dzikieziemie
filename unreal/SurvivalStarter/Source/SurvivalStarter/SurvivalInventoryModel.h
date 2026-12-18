@@ -1,4 +1,5 @@
 #pragma once
+namespace DzWorld { struct Codec; }
 #include <array>
 #include <cmath>
 #include <algorithm>
@@ -84,6 +85,7 @@ namespace SurvivalInventory
     /** Fixed-capacity backpack; integer grams avoid floating-point accumulation. */
     class Model
     {
+        friend struct DzWorld::Codec;
         std::array<Stack, Slots> Data{};
     public:
         /** Safe lookup; returns an empty stack for an invalid index. */
