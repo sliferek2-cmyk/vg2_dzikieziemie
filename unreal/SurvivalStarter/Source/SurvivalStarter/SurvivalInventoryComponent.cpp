@@ -1,0 +1,66 @@
+#include "SurvivalInventoryComponent.h"
+#include "SurvivalVitalsComponent.h"
+
+/** Adds only items accepted by the bounded model and reports pickup result. */
+int32 USurvivalInventoryComponent::AddItem(ESurvivalItem Type,int32 Quantity)
+{
+    const int32 Accepted=Model.Add(static_cast<SurvivalInventory::Item>(Type),Quantity);
+    SetNotice(Accepted>0 ? FString::Printf(TEXT("Picked up %d x %s%s"),Accepted,*ItemName(Type),Accepted<Quantity?TEXT(" (backpack full)"):TEXT("")) : TEXT("No room / invalid item"));
+    return Accepted;
+}
+
+/** Removes one consumable only if it can replenish survival stats. */
+bool USurvivalInventoryComponent::UseItem(int32 Slot,USurvivalVitalsComponent* Vitals)
+{
+    const auto Stack=Model.Get(Slot);
+    if(!IsValid(Vitals) || Stack.Count==0) { SetNotice(TEXT("Empty slot")); return false; }
+    const auto State=Vitals->GetVitals();
+    if(State.Health<=0.f) { SetNotice(TEXT("Cannot use items while dead")); return false; }
+    const bool Food=Stack.Type==SurvivalInventory::Item::Food;
+    const bool Water=Stack.Type==SurvivalInventory::Item::Water;
+    if(!Food && !Water) { SetNotice(TEXT("Material - not consumable")); return false; }
+    if((Food && State.Hunger>=100.f) || (Water && State.Thirst>=100.f)) { SetNotice(TEXT("Already full")); return false; }
+    if(!Model.Remove(Slot,1)) return false;
+    Vitals->Consume(Food?25.f:0.f,Water?30.f:0.f);
+    SetNotice(Food?TEXT("Ate berries +25 FOOD"):TEXT("Drank water +30 WATER"));
+    return true;
+}
+
+/** Removes only available inventory quantity. */
+bool USurvivalInventoryComponent::RemoveItem(int32 Slot,int32 Count) { return Model.Remove(Slot,Count); }
+
+/** Moves stack and publishes result. */
+bool USurvivalInventoryComponent::MoveItem(int32 From,int32 To)
+{
+    const bool Done=Model.Move(From,To);
+    SetNotice(Done?TEXT("Stack moved / merged"):TEXT("Cannot move stack"));
+    return Done;
+}
+
+/** Maps stable identifiers into readable labels. */
+FString USurvivalInventoryComponent::ItemName(ESurvivalItem Type)
+{
+    switch(Type) {
+        case ESurvivalItem::Food: return TEXT("Berries");
+        case ESurvivalItem::Water: return TEXT("Water");
+        case ESurvivalItem::Wood: return TEXT("Wood");
+        case ESurvivalItem::Stone: return TEXT("Stone");
+        case ESurvivalItem::Bark: return TEXT("Bark");
+        case ESurvivalItem::Branch: return TEXT("Branch");
+        default: return TEXT("Empty");
+    }
+}
+
+/** Splits selected stack while preserving weight and quantity. */
+bool USurvivalInventoryComponent::SplitItem(int32 Slot)
+{
+    const bool Done=Model.Split(Slot);
+    SetNotice(Done?TEXT("Stack split"):TEXT("Need two items and a free slot"));
+    return Done;
+}
+
+/** Receives a complete loot bundle or keeps the node unchanged. */
+SurvivalHarvest::Result USurvivalInventoryComponent::CollectHarvest(SurvivalHarvest::Node& Node)
+{
+    return Node.Collect(Model);
+}
