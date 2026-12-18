@@ -146,7 +146,7 @@ struct Town {
         if(A==Action::Recruit && !Training && Workers<32 && Workers<B[Piece::Bed] && Stock[1]>=4){
             Stock[1]-=4;Training=30;return true;
         }
-        if(A==Action::Assign && Workers){Role=(Role+1)%3;return true;}
+        if(A==Action::Assign && Workers){Role=(Role+1)%3;WorkTime=0;return true;}
         if(!B[Piece::Market]) return false;
         if(A==Action::Sell && Boards && Coins<=999998){--Boards;Coins+=2;return true;}
         if(A==Action::Buy && Coins>=3 && Mass()+250<=Limit){Coins-=3;++Stock[1];return true;}
@@ -195,8 +195,9 @@ struct Town {
         if(Training && Workers<B[Piece::Bed] && --Training==0) ++Workers;
         // Only housed workers can operate; additional workers shorten the shared work cycle.
         const int ActiveWorkers=Workers<B[Piece::Bed]?Workers:B[Piece::Bed];
-        if(ActiveWorkers>0 && Role && (WorkTime+=ActiveWorkers)>=20){
-            WorkTime=0;
+        if(ActiveWorkers>0 && Role) WorkTime+=ActiveWorkers;
+        while(WorkTime>=20 && ActiveWorkers>0 && Role){
+            WorkTime-=20;
             if(Role==1 && B[Piece::Well] && Mass()+500<=Limit) ++Stock[2];
             if(Role==2 && B[Piece::Field]) Farm(Ready()?Action::Harvest:Crop?Action::Irrigate:Action::Sow,1);
         }
