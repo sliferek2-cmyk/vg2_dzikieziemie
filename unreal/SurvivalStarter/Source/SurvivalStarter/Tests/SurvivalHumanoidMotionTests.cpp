@@ -64,7 +64,9 @@ bool FSurvivalHumanoidOptional::RunTest(const FString& Parameters)
             TestTrue(TEXT("Both body choices use distinct assets"),Mesh!=Previous);
             Previous=Mesh;
             TestEqual(TEXT("Only non-procedural channels loaded"),Clips.Num(),20);
-            for (const TCHAR* Name : {TEXT("thigh_l"), TEXT("calf_l"), TEXT("foot_l"), TEXT("thigh_r"), TEXT("calf_r"), TEXT("foot_r")}) {
+            for (const TCHAR* Name : {TEXT("thigh_l"), TEXT("calf_l"), TEXT("foot_l"), TEXT("thigh_r"), TEXT("calf_r"), TEXT("foot_r"),
+                TEXT("spine_03"), TEXT("upperarm_l"), TEXT("lowerarm_l"), TEXT("hand_l"),
+                TEXT("upperarm_r"), TEXT("lowerarm_r"), TEXT("hand_r")}) {
                 TestTrue(FString::Printf(TEXT("IK bone %s"), Name), Visual->GetBoneIndex(FName(Name)) != INDEX_NONE);
             }
             TestTrue(TEXT("Right grip bone"),Visual->DoesSocketExist(FName(TEXT("grip_r"))));

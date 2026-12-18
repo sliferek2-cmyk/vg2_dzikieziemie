@@ -31,4 +31,17 @@ namespace SurvivalLegIK {
         const double U = T-1.;
         return {HalfSpan*(-1.-2.*U+4.*U*U*(3.-2.*U)), Height*16.*U*U*(1.-U)*(1.-U)};
     }
+
+    /** Chest angles in radians and forward components of the R1 arm directions. */
+    struct UpperPose {
+        double Lean, Twist, LeftArm, RightArm, LeftForearm, RightForearm;
+    };
+
+    /** Convert the left ankle's signed centimetres to the Blender preview's metre scale.
+        Backwards motion reverses the swing. Strafe reduces it to the forward projection. */
+    inline UpperPose CounterSwing(double Offset, double Forward, double Lean, double Elbow) {
+        const double X = Offset * std::clamp(Forward, -1., 1.) * .01;
+        const double Swing = 2.35 * X;
+        return {Lean, -.25*X, -Swing, Swing, Elbow-Swing, Elbow+Swing};
+    }
 }

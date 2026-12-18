@@ -1131,13 +1131,14 @@ void ASurvivalCharacter::UpdateHumanoid()
         if(Age<Info(HumanoidDemo).Frames/30.) {Next=HumanoidDemo;Position=FMath::Max(0.,Age);}
         else HumanoidDemoStart=-1.;
     }
-    // Keep upper-body idle motion and let the component generate both leg trajectories.
+    // Idle supplies a reference pose. Preserve equipped grips during locomotion.
     auto& Gait = *CastChecked<USurvivalGaitComponent>(HumanoidVisual.Get());
+    const bool FreeHands = Item == ESurvivalItem::None;
     switch (Next) {
-        case Clip::Walk: Gait.SetStride(19., 9.); Next=Clip::Idle; break;
-        case Clip::Run: Gait.SetStride(26., 15.); Next=Clip::Idle; break;
-        case Clip::Sprint: Gait.SetStride(31., 21.); Next=Clip::Idle; break;
-        case Clip::CrouchWalk: Gait.SetStride(14., 5.); Next=Clip::CrouchIdle; break;
+        case Clip::Walk: Gait.SetStride(19., 9., .05, FreeHands ? .33 : 0.); Next=Clip::Idle; break;
+        case Clip::Run: Gait.SetStride(26., 15., .14, FreeHands ? .81 : 0.); Next=Clip::Idle; break;
+        case Clip::Sprint: Gait.SetStride(31., 21., .21, FreeHands ? 1.05 : 0.); Next=Clip::Idle; break;
+        case Clip::CrouchWalk: Gait.SetStride(14., 5., .33, FreeHands ? .48 : 0.); Next=Clip::CrouchIdle; break;
         default: Gait.SetStride(0., 0.); break;
     }
     if(Next!=HumanoidCurrent) {
