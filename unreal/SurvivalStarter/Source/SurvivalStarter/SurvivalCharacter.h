@@ -142,8 +142,12 @@ private:
     void SaveWorld();
     /** Restore only from the startup screen. */
     void LoadWorld();
+    /** Disable persistent loading in the intentionally session-only exploration test map. */
+    void LoadOutsideMine();
     /** Import an optional legacy solo JSON without replacing any checkpoints. */
     void ImportLegacy();
+    /** Disable importing persistent legacy saves in the exploration test map. */
+    void ImportOutsideMine();
     /** Stage validated data before committing it to the active world. */
     void ApplyCheckpoint(const DzWorld::Snapshot& State);
     /** Open or close the settlement command panel. */
