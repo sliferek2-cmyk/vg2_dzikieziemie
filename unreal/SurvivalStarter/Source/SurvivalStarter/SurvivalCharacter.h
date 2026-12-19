@@ -21,6 +21,7 @@ class ASurvivalMentorActor;
 class ASurvivalMineLadder;
 class UTextureRenderTarget2D;
 class UStaticMeshComponent;
+class USkeletalMeshComponent;
 
 /** Third-person player with movement, stamina-aware sprinting and ray-based item interaction. */
 UCLASS()
@@ -125,6 +126,16 @@ private:
     bool InteractLadder();
     /** Advance a swept ladder step or release invalid anchors. */
     void TickLadder(float Seconds);
+    /** Optional imported skinned climb visual, only shown while on a ladder. */
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> ClimbVisual;
+    bool bClimbVisualActive=false;
+    bool bClimbPriorMeshVisible=false;
+    /** Load the matching body/clip pair, and leave the normal player unchanged on failure. */
+    void StartClimbVisual();
+    /** Sample the clip by confirmed vertical position; pause/reverse without drift. */
+    void UpdateClimbVisual();
+    /** Restore the character's original mesh visibility. */
+    void StopClimbVisual();
     /** Block checkpoints while attached to the ladder. */
     void SaveOutsideLadder();
     /** Write a rotating solo checkpoint. */

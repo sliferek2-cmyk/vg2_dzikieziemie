@@ -1,6 +1,10 @@
 #include "SurvivalCharacter.h"
 #include "SurvivalMineLift.h"
 #include "SurvivalMineLadder.h"
+#include "SurvivalMineMotionModel.h"
+#include "Animation/AnimSequence.h"
+#include "Engine/SkeletalMesh.h"
+#include "Components/CapsuleComponent.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Kismet/GameplayStatics.h"
 #include "SurvivalCameraZoom.h"
@@ -36,6 +40,11 @@ ASurvivalCharacter::ASurvivalCharacter()
 {
     PrimaryActorTick.bCanEverTick = true;
     bReplicates=true;
+    ClimbVisual=CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("R11ClimbVisual"));
+    ClimbVisual->SetupAttachment(GetRootComponent());
+    ClimbVisual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    ClimbVisual->SetGenerateOverlapEvents(false);ClimbVisual->SetCanEverAffectNavigation(false);
+    ClimbVisual->SetVisibility(false);ClimbVisual->SetComponentTickEnabled(false);
     Vitals = CreateDefaultSubobject<USurvivalVitalsComponent>(TEXT("Vitals"));
     Inventory = CreateDefaultSubobject<USurvivalInventoryComponent>(TEXT("Inventory"));
     CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
@@ -188,6 +197,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     UpdateHeldVisual();
     if(bClimbing) {
         TickLadder(DeltaSeconds);
+        UpdateClimbVisual();
         if(Vitals) Vitals->SetWantsSprint(false);
         AnimateChips();
         return;
@@ -1038,7 +1048,7 @@ bool ASurvivalCharacter::InteractLadder()
 {
     if(bClimbing){
         if(MineLadder.IsValid()&&MineLadder->TryExit(*this,LadderState)){
-            bClimbing=false;MineLadder.Reset();LadderAxis=0;
+            bClimbing=false;MineLadder.Reset();LadderAxis=0;StopClimbVisual();
             Inventory->SetNotice(TEXT("Ladder: returned to landing"));
         }else Inventory->SetNotice(TEXT("Reach a landing and clear the exit first"));
         return true;
@@ -1047,6 +1057,7 @@ bool ASurvivalCharacter::InteractLadder()
     if(!Ladder)return false;
     if(Ladder->TryMount(*this,LadderState)){
         bClimbing=true;MineLadder=Ladder;LadderAxis=0;bSprintHeld=false;HeldNode.Reset();
+        StartClimbVisual();
         Inventory->SetNotice(TEXT("W/S to climb; release at landing; E to exit"));
     }else Inventory->SetNotice(TEXT("Ladder entry blocked"));
     return true;
@@ -1057,7 +1068,7 @@ void ASurvivalCharacter::TickLadder(float Seconds)
 {
     if(!MineLadder.IsValid()||!Vitals||Vitals->GetVitals().Health<=0.f||
        !MineLadder->Step(*this,LadderState,LadderAxis,Seconds)){
-        bClimbing=false;MineLadder.Reset();LadderAxis=0;
+        bClimbing=false;MineLadder.Reset();LadderAxis=0;StopClimbVisual();
         GetCharacterMovement()->StopMovementImmediately();
         GetCharacterMovement()->SetMovementMode(MOVE_Falling);
     }
@@ -1068,4 +1079,41 @@ void ASurvivalCharacter::SaveOutsideLadder()
 {
     if(bClimbing){if(Inventory)Inventory->SetNotice(TEXT("Exit the ladder before saving"));return;}
     SaveWorld();
+}
+
+/** Load a verified local pair. Neither an absent asset nor a mismatch changes the base character. */
+void ASurvivalCharacter::StartClimbVisual()
+{
+    if(!ClimbVisual||bClimbVisualActive||!IsLocallyControlled())return;
+    const FString Sex=Appearance.Value[SurvivalAvatar::Body]?TEXT("Male"):TEXT("Female");
+    const FString Folder=TEXT("/Game/SurvivalArt/R11Motion/")+Sex+TEXT("/");
+    auto* Body=LoadObject<USkeletalMesh>(nullptr,*(Folder+TEXT("SK_")+Sex+TEXT(".SK_")+Sex),nullptr,LOAD_NoWarn);
+    auto* Clip=LoadObject<UAnimSequence>(nullptr,*(Folder+TEXT("A_climb.A_climb")),nullptr,LOAD_NoWarn);
+    if(!Body||!Clip||!Body->GetSkeleton()||Body->GetSkeleton()!=Clip->GetSkeleton()||
+       FMath::Abs(Clip->GetPlayLength()-1.f)>.08f){
+        UE_LOG(LogTemp,Warning,TEXT("R11 climb motion: optional asset unavailable or mismatched"));return;
+    }
+    ClimbVisual->SetSkeletalMeshAsset(Body);
+    ClimbVisual->SetRelativeLocation(FVector(0,0,-GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()));
+    ClimbVisual->SetRelativeScale3D(FVector::OneVector);
+    ClimbVisual->SetComponentTickEnabled(true);ClimbVisual->SetVisibility(true);
+    ClimbVisual->PlayAnimation(Clip,true);ClimbVisual->SetPlayRate(0.f);
+    bClimbPriorMeshVisible=GetMesh()->IsVisible();GetMesh()->SetVisibility(false);
+    bClimbVisualActive=true;UpdateClimbVisual();
+}
+
+/** Use actual swept distance for pose; movement blocked or stopped means frozen limbs. */
+void ASurvivalCharacter::UpdateClimbVisual()
+{
+    if(!bClimbVisualActive)return;
+    if(!bClimbing){StopClimbVisual();return;}
+    ClimbVisual->SetPosition(static_cast<float>(DzMineMotion::ClimbPhase(LadderState.Pos)),false);
+}
+
+/** Restore the previous visible state and stop component ticking. */
+void ASurvivalCharacter::StopClimbVisual()
+{
+    if(!bClimbVisualActive)return;
+    ClimbVisual->Stop();ClimbVisual->SetVisibility(false);ClimbVisual->SetComponentTickEnabled(false);
+    GetMesh()->SetVisibility(bClimbPriorMeshVisible);bClimbVisualActive=false;
 }

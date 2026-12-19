@@ -29,6 +29,12 @@ protected:
     /** Bind imported art if present, initialize gate interlocks. */
     virtual void BeginPlay() override;
 private:
+    /** Construct a non-colliding cylinder aligned to local Z. */
+    UStaticMeshComponent* MakeCylinder(const TCHAR* Name,USceneComponent* Parent);
+    /** Derive rope length and wheel rotation directly from confirmed cabin height. */
+    void UpdateMechanism();
+    UPROPERTY() TObjectPtr<USceneComponent> WinchPivot;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Rope;
     /** Create a visible cube whose collision matches its authored size. */
     UStaticMeshComponent* MakeCube(const TCHAR* Name,USceneComponent* Parent,FVector Loc,FVector Size,bool bCollide);
     /** Create an invisible collision volume for the moving cage. */
