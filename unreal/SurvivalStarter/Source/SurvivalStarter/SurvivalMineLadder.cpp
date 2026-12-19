@@ -29,7 +29,7 @@ bool ASurvivalMineLadder::CanMount(const ACharacter& Pawn) const
     if(!Usable(Pawn))return false;
     const auto P=GetActorTransform().InverseTransformPosition(Pawn.GetActorLocation());
     return DzLadder::CanMount(P.X,P.Y,P.Z-Pawn.GetCapsuleComponent()->GetScaledCapsuleHalfHeight(),
-        Pawn.GetCharacterMovement()->IsMovingOnGround(),!Pawn.bIsCrouched);
+        Pawn.GetCharacterMovement()->IsMovingOnGround(),!Pawn.bIsCrouched,ShaftHeight());
 }
 /** Align the capsule 5 cm above a local finished floor. */
 FVector ASurvivalMineLadder::Center(const ACharacter& Pawn,double X,double Z) const
@@ -68,8 +68,8 @@ bool ASurvivalMineLadder::TryMount(ACharacter& Pawn,DzLadder::State& State) cons
     if(!CanMount(Pawn))return false;
     const FVector Original=Pawn.GetActorLocation();
     const FVector P=GetActorTransform().InverseTransformPosition(Original);
-    const int Dock=DzLadder::Dock(P.Z-Pawn.GetCapsuleComponent()->GetScaledCapsuleHalfHeight()-DzLadder::FootGap);
-    if(!State.Begin(Dock))return false;
+    const int Dock=DzLadder::Dock(P.Z-Pawn.GetCapsuleComponent()->GetScaledCapsuleHalfHeight()-DzLadder::FootGap,ShaftHeight());
+    if(!State.Begin(Dock,ShaftHeight()))return false;
     const FVector Entry=Center(Pawn,150,State.Pos),Target=Center(Pawn,0,State.Pos);
     if(!Supported(Pawn,Entry))return false;
     {
@@ -85,7 +85,7 @@ bool ASurvivalMineLadder::TryMount(ACharacter& Pawn,DzLadder::State& State) cons
 /** Advance vertically only; record actual capsule position if sweep hits a blocker. */
 bool ASurvivalMineLadder::Step(ACharacter& Pawn,DzLadder::State& State,double Axis,double Seconds) const
 {
-    if(!Usable(Pawn)||Pawn.GetCharacterMovement()->MovementMode!=MOVE_Flying)return false;
+    if(!Usable(Pawn)||State.MaxHeight!=ShaftHeight()||Pawn.GetCharacterMovement()->MovementMode!=MOVE_Flying)return false;
     const double Half=Pawn.GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
     const FVector Before=GetActorTransform().InverseTransformPosition(Pawn.GetActorLocation());
     if(FMath::Abs(Before.X)>.5||FMath::Abs(Before.Y)>.5||FMath::Abs(Before.Z-Half-DzLadder::FootGap-State.Pos)>.5)return false;
@@ -98,8 +98,8 @@ bool ASurvivalMineLadder::Step(ACharacter& Pawn,DzLadder::State& State,double Ax
 /** Exit only on a real landing; blocked path leaves flying mode unchanged. */
 bool ASurvivalMineLadder::TryExit(ACharacter& Pawn,const DzLadder::State& State) const
 {
-    if(!Usable(Pawn)||Pawn.GetCharacterMovement()->MovementMode!=MOVE_Flying)return false;
-    const int Dock=DzLadder::Dock(State.Pos);
+    if(!Usable(Pawn)||State.MaxHeight!=ShaftHeight()||Pawn.GetCharacterMovement()->MovementMode!=MOVE_Flying)return false;
+    const int Dock=DzLadder::Dock(State.Pos,State.MaxHeight);
     if(Dock<0||FMath::Abs(State.Pos-Dock*DzLadder::Spacing)>.5)return false;
     const FVector Target=Center(Pawn,150,Dock*DzLadder::Spacing);
     if(!Supported(Pawn,Target)||!MoveExact(Pawn,Target))return false;

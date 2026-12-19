@@ -6,7 +6,13 @@ namespace DzMineLift {
 /** Two-floor state machine; positions are cm relative to lower finished floor. */
 enum class Phase { Docked, Closing, Moving };
 struct State {
-    static constexpr double Travel=3000.0, Speed=150.0, CloseSeconds=0.6;
+    static constexpr double DefaultTravel=3000.0, Speed=150.0, CloseSeconds=0.6;
+    double Travel=DefaultTravel;
+    /** Configure only at rest at bottom before any movement. */
+    bool Configure(double height) {
+        if(Mode!=Phase::Docked||Pos!=0||Goal!=0||(height!=DefaultTravel&&height!=6000.))return false;
+        Travel=height;return true;
+    }
     double Pos=0, Goal=0, ClosingTime=0;
     Phase Mode=Phase::Docked;
     /** Are doors allowed to open at the lower floor? */
