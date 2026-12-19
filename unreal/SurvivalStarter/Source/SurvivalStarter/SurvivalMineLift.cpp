@@ -66,6 +66,10 @@ UBoxComponent* ASurvivalMineLift::MakeBox(const TCHAR* Name,USceneComponent* Par
 void ASurvivalMineLift::BeginPlay()
 {
     Super::BeginPlay();
+    if(!Lift.Configure(bDeepShaft?6000.:3000.)){bFaulted=true;return;}
+    DockTop->SetRelativeLocation(FVector(-220,0,Lift.Travel+120));
+    WinchPivot->SetRelativeLocation(FVector(0,0,Lift.Travel+615));
+    UpdateMechanism();
     if(CabinVisual->GetStaticMesh()){
         FloorVisual->SetVisibility(false);
         for(const auto& C:FallbackRails) C->SetVisibility(false);
@@ -83,7 +87,7 @@ void ASurvivalMineLift::ApplyGates()
     // During closing delay, leave the prior dock open until the threshold is clear.
     const bool bWait=Lift.Mode==DzMineLift::Phase::Closing;
     const bool bBottom=Lift.BottomOpen() || (bWait && Lift.Pos==0);
-    const bool bTop=Lift.TopOpen() || (bWait && Lift.Pos==DzMineLift::State::Travel);
+    const bool bTop=Lift.TopOpen() || (bWait && Lift.Pos==Lift.Travel);
     SetGate(DockBottom,bBottom);SetGate(CabinEast,bBottom);
     SetGate(DockTop,bTop);SetGate(CabinWest,bTop);
 }
@@ -106,7 +110,7 @@ int32 ASurvivalMineLift::InteractionZone(const ACharacter& Character) const
     const double Feet=P.Z-Character.GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
     if(FMath::Abs(P.X)<165 && FMath::Abs(P.Y)<165 && FMath::Abs(Feet-Lift.Pos)<35) return 2;
     if(P.X>=225 && P.X<=390 && FMath::Abs(P.Y)<210 && FMath::Abs(Feet)<45) return 0;
-    if(P.X<=-225 && P.X>=-390 && FMath::Abs(P.Y)<210 && FMath::Abs(Feet-DzMineLift::State::Travel)<45) return 1;
+    if(P.X<=-225 && P.X>=-390 && FMath::Abs(P.Y)<210 && FMath::Abs(Feet-Lift.Travel)<45) return 1;
     return -1;
 }
 /** Standalone only: do not introduce unsynchronized movement into LAN. */
@@ -165,7 +169,7 @@ UStaticMeshComponent* ASurvivalMineLift::MakeCylinder(const TCHAR* Name,USceneCo
 void ASurvivalMineLift::UpdateMechanism()
 {
     if(!Rope||!WinchPivot)return;
-    const auto P=DzMineMotion::Winch(Lift.Pos);
+    const auto P=DzMineMotion::Winch(Lift.Pos,Lift.Travel);
     Rope->SetRelativeLocation(FVector(0,0,P.CenterZ));
     Rope->SetRelativeScale3D(FVector(.055,.055,P.Length/100.));
     WinchPivot->SetRelativeRotation(FRotator(P.Angle,0,0));

@@ -17,6 +17,8 @@ class SURVIVALSTARTER_API ASurvivalMineLift : public AActor
 public:
     /** Construct platform, cage, independent dock gates and visual fallback. */
     ASurvivalMineLift();
+    /** Match the 60 m authored shaft; false preserves shaft A. */
+    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Mine") bool bDeepShaft=false;
     /** Advance only verified physical movement; no network or save integration. */
     virtual void Tick(float DeltaSeconds) override;
     /** Use from a dock gate or inside a parked cabin; returns HUD notice. */

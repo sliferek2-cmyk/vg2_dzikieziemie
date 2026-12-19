@@ -15,6 +15,10 @@ class SURVIVALSTARTER_API ASurvivalMineLadder : public AActor
 public:
     /** Construct the non-colliding reference frame; mesh geometry is in the shaft kit. */
     ASurvivalMineLadder();
+    /** Select the authored 60 m geometry rather than the default 30 m shaft. */
+    UPROPERTY(EditAnywhere,BlueprintReadOnly,Category="Mine") bool bDeepShaft=false;
+    /** Matching local travel in centimetres. */
+    double ShaftHeight() const { return bDeepShaft?6000.:DzLadder::Height; }
     /** Safe entry query for the HUD and interaction. */
     bool CanMount(const ACharacter& Pawn) const;
     /** Move to the ladder using the standing capsule, then switch to flying mode. */
