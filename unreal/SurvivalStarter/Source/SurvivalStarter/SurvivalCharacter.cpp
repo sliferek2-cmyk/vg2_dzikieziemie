@@ -1,5 +1,6 @@
 #include "SurvivalCharacter.h"
 #include "SurvivalMineLift.h"
+#include "SurvivalMineExploration.h"
 #include "SurvivalMineLadder.h"
 #include "SurvivalMineMotionModel.h"
 #include "Animation/AnimSequence.h"
@@ -133,8 +134,8 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 {
     Super::SetupPlayerInputComponent(PlayerInputComponent);
     PlayerInputComponent->BindKey(EKeys::F5,IE_Pressed,this,&ASurvivalCharacter::SaveOutsideLadder);
-    PlayerInputComponent->BindKey(EKeys::F6,IE_Pressed,this,&ASurvivalCharacter::LoadWorld).bExecuteWhenPaused=true;
-    PlayerInputComponent->BindKey(EKeys::Home,IE_Pressed,this,&ASurvivalCharacter::ImportLegacy).bExecuteWhenPaused=true;
+    PlayerInputComponent->BindKey(EKeys::F6,IE_Pressed,this,&ASurvivalCharacter::LoadOutsideMine).bExecuteWhenPaused=true;
+    PlayerInputComponent->BindKey(EKeys::Home,IE_Pressed,this,&ASurvivalCharacter::ImportOutsideMine).bExecuteWhenPaused=true;
     PlayerInputComponent->BindKey(EKeys::F2,IE_Pressed,this,&ASurvivalCharacter::ToggleTown);
     PlayerInputComponent->BindKey(EKeys::F3,IE_Pressed,this,&ASurvivalCharacter::NextTown);
     PlayerInputComponent->BindKey(EKeys::F4,IE_Pressed,this,&ASurvivalCharacter::NextGoods);
@@ -279,6 +280,8 @@ void ASurvivalCharacter::Interact()
     if(bInventoryOpen || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     if(InteractLadder())return;
     AActor* Target=FindInteractionTarget();
+    if(auto* Secret=Cast<ASurvivalMineSecretDoor>(Target)){Inventory->SetNotice(Secret->TryOpen());return;}
+    if(auto* Cache=Cast<ASurvivalMineCache>(Target)){Inventory->SetNotice(Cache->Collect(*Inventory));return;}
     if(auto* Lift=Cast<ASurvivalMineLift>(Target)) {Inventory->SetNotice(Lift->TryOperate(*this));return;}
     if(auto* Door=Cast<ASurvivalBuildActor>(Target); Door && Door->GetPiece()==SurvivalBuild::Piece::Door && HasAuthority()){
         Door->AddActorWorldRotation(FRotator(0,90,0));return;
@@ -403,6 +406,8 @@ FString ASurvivalCharacter::GetHarvestPrompt() const
     if(bClimbing)return FMath::Abs(LadderState.Pos-std::round(LadderState.Pos/DzLadder::Spacing)*DzLadder::Spacing)<=.5 ? TEXT("W/S climb | E exit at landing") : TEXT("W/S climb | stop at landing to exit");
     if(NearbyLadder())return TEXT("[E] Climb ladder");
     AActor* Focus=FindInteractionTarget();
+    if(auto* Secret=Cast<ASurvivalMineSecretDoor>(Focus))return Secret->Describe();
+    if(auto* Cache=Cast<ASurvivalMineCache>(Focus))return Cache->Describe();
     if(auto* Lift=Cast<ASurvivalMineLift>(Focus)) return Lift->Describe();
     if(auto* Node=Cast<ASurvivalHarvestActor>(Focus)) return Node->Describe();
     if(auto* Drop=Cast<ASurvivalResourceActor>(Focus)) {
@@ -1077,8 +1082,23 @@ void ASurvivalCharacter::TickLadder(float Seconds)
 /** Checkpoints do not persist a transient climb state. */
 void ASurvivalCharacter::SaveOutsideLadder()
 {
+    if(DzMineExplore::IsTestWorld(GetWorld())){if(Inventory)Inventory->SetNotice(TEXT("Session test: save disabled"));return;}
     if(bClimbing){if(Inventory)Inventory->SetNotice(TEXT("Exit the ladder before saving"));return;}
     SaveWorld();
+}
+
+/** Prevent loading persistent saves inside the disposable secret test map. */
+void ASurvivalCharacter::LoadOutsideMine()
+{
+    if(DzMineExplore::IsTestWorld(GetWorld())){if(Inventory)Inventory->SetNotice(TEXT("Session test: load disabled"));return;}
+    LoadWorld();
+}
+
+/** Prevent importing legacy persistent saves in the session test map. */
+void ASurvivalCharacter::ImportOutsideMine()
+{
+    if(DzMineExplore::IsTestWorld(GetWorld())){if(Inventory)Inventory->SetNotice(TEXT("Session test: import disabled"));return;}
+    ImportLegacy();
 }
 
 /** Load a verified local pair. Neither an absent asset nor a mismatch changes the base character. */
