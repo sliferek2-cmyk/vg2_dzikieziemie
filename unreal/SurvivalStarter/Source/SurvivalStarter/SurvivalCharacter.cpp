@@ -1,4 +1,5 @@
 #include "SurvivalCharacter.h"
+#include "SurvivalMineLift.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Kismet/GameplayStatics.h"
 #include "SurvivalCameraZoom.h"
@@ -258,6 +259,7 @@ void ASurvivalCharacter::Interact()
     if(ForwardIntent(DzWorld::Intent::Interact)) return;
     if(bInventoryOpen || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     AActor* Target=FindInteractionTarget();
+    if(auto* Lift=Cast<ASurvivalMineLift>(Target)) {Inventory->SetNotice(Lift->TryOperate(*this));return;}
     if(auto* Door=Cast<ASurvivalBuildActor>(Target); Door && Door->GetPiece()==SurvivalBuild::Piece::Door && HasAuthority()){
         Door->AddActorWorldRotation(FRotator(0,90,0));return;
     }
@@ -379,6 +381,7 @@ FString ASurvivalCharacter::GetToolName() const
 FString ASurvivalCharacter::GetHarvestPrompt() const
 {
     AActor* Focus=FindInteractionTarget();
+    if(auto* Lift=Cast<ASurvivalMineLift>(Focus)) return Lift->Describe();
     if(auto* Node=Cast<ASurvivalHarvestActor>(Focus)) return Node->Describe();
     if(auto* Drop=Cast<ASurvivalResourceActor>(Focus)) {
         const auto Type=Drop->ItemType!=ESurvivalItem::None?Drop->ItemType:
@@ -1005,3 +1008,4 @@ void ASurvivalCharacter::EditStyle(int32 RowDelta,int32 ValueDelta)
     StyleRow=(StyleRow+Rows+RowDelta)%Rows;
     if(ValueDelta) {Appearance.Set(StyleRow,Appearance.Value[StyleRow]+ValueDelta);RefreshPreview();}
 }
+
