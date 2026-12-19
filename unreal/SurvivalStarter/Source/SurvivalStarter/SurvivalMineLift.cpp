@@ -1,4 +1,5 @@
 #include "SurvivalMineLift.h"
+#include "SurvivalMineMotionModel.h"
 #include "Components/SceneComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -33,6 +34,14 @@ ASurvivalMineLift::ASurvivalMineLift()
     CabinEast=MakeCube(TEXT("CabinEast"),Platform,FVector(185,0,132),FVector(18,350,240),true);
     DockTop=MakeCube(TEXT("TopDockGate"),Root,FVector(-220,0,3120),FVector(18,440,240),true);
     DockBottom=MakeCube(TEXT("BottomDockGate"),Root,FVector(220,0,120),FVector(18,440,240),true);
+    WinchPivot=CreateDefaultSubobject<USceneComponent>(TEXT("WinchPivot"));
+    WinchPivot->SetupAttachment(Root);WinchPivot->SetRelativeLocation(FVector(0,0,3615));
+    auto* Drum=MakeCylinder(TEXT("WinchDrum"),WinchPivot);
+    Drum->SetRelativeRotation(FRotator(0,0,90));Drum->SetRelativeScale3D(FVector(.9,.9,.45));
+    MakeCube(TEXT("WinchSpokeHorizontal"),WinchPivot,FVector(0,-29,0),FVector(135,9,9),false);
+    MakeCube(TEXT("WinchSpokeVertical"),WinchPivot,FVector(0,-29,0),FVector(9,9,135),false);
+    Rope=MakeCylinder(TEXT("WinchRope"),Root);
+    UpdateMechanism();
 }
 /** Cube mesh in centimetres, with explicit collision and mobility. */
 UStaticMeshComponent* ASurvivalMineLift::MakeCube(const TCHAR* Name,USceneComponent* Parent,FVector Loc,FVector Size,bool bCollide)
@@ -139,5 +148,25 @@ void ASurvivalMineLift::Tick(float DeltaSeconds)
     const double Desired=Lift.Advance(FMath::Min(DeltaSeconds,.05f),bClear);
     ApplyGates();
     MovePlatform(Desired);
-    if(!bFaulted)ApplyGates();
+    if(!bFaulted){ApplyGates();UpdateMechanism();}
+}
+
+/** Cosmetic cylinder only; it cannot interfere with capsule/shaft collision. */
+UStaticMeshComponent* ASurvivalMineLift::MakeCylinder(const TCHAR* Name,USceneComponent* Parent)
+{
+    auto* C=CreateDefaultSubobject<UStaticMeshComponent>(FName(Name));C->SetupAttachment(Parent);
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+    if(Cylinder.Succeeded())C->SetStaticMesh(Cylinder.Object);
+    C->SetMobility(EComponentMobility::Movable);C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    C->SetGenerateOverlapEvents(false);return C;
+}
+
+/** Rotate inside the authored stationary guide ring and keep the cable attached to the roof. */
+void ASurvivalMineLift::UpdateMechanism()
+{
+    if(!Rope||!WinchPivot)return;
+    const auto P=DzMineMotion::Winch(Lift.Pos);
+    Rope->SetRelativeLocation(FVector(0,0,P.CenterZ));
+    Rope->SetRelativeScale3D(FVector(.055,.055,P.Length/100.));
+    WinchPivot->SetRelativeRotation(FRotator(P.Angle,0,0));
 }

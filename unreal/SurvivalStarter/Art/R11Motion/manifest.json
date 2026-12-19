@@ -1,0 +1,27 @@
+{
+  "fps": 30,
+  "duration_s": 1.0,
+  "travel_cm": 60,
+  "assets": {
+    "female": {
+      "bones": 55,
+      "vertices": 25275,
+      "weight_error": 2.220446049250313e-16,
+      "planted_hand_max_error_m": 1.4901161193847656e-07,
+      "planted_foot_max_error_m": 5.872267632257352e-07
+    },
+    "male": {
+      "bones": 55,
+      "vertices": 30189,
+      "weight_error": 3.3306690738754696e-16,
+      "planted_hand_max_error_m": 2.6656007498500226e-07,
+      "planted_foot_max_error_m": 1.285478879582268e-06
+    }
+  },
+  "sha256": {
+    "female/climb.fbx": "bc29cf97feba9dfeb4195b3bbbc65d8465c625dd289e2db2bd8096c219433db4",
+    "female/SkeletalMesh.fbx": "23489ab6eb3c7c961352d1f699547c18893ce739df380e30f06ac68c831743ab",
+    "male/climb.fbx": "4957e9db6b41f57142f7c3e4adaccab18e21e28dd78ceafb0b789be0c414e249",
+    "male/SkeletalMesh.fbx": "963164761e036c7c127582f576e73a28374b9fa71ff278194b750be9fa515b00"
+  }
+}
