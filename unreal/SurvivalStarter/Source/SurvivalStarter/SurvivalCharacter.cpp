@@ -1,5 +1,6 @@
 #include "SurvivalCharacter.h"
 #include "SurvivalMineLift.h"
+#include "SurvivalMineLadder.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Kismet/GameplayStatics.h"
 #include "SurvivalCameraZoom.h"
@@ -122,7 +123,7 @@ void ASurvivalCharacter::EnterWorld()
 void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
     Super::SetupPlayerInputComponent(PlayerInputComponent);
-    PlayerInputComponent->BindKey(EKeys::F5,IE_Pressed,this,&ASurvivalCharacter::SaveWorld);
+    PlayerInputComponent->BindKey(EKeys::F5,IE_Pressed,this,&ASurvivalCharacter::SaveOutsideLadder);
     PlayerInputComponent->BindKey(EKeys::F6,IE_Pressed,this,&ASurvivalCharacter::LoadWorld).bExecuteWhenPaused=true;
     PlayerInputComponent->BindKey(EKeys::Home,IE_Pressed,this,&ASurvivalCharacter::ImportLegacy).bExecuteWhenPaused=true;
     PlayerInputComponent->BindKey(EKeys::F2,IE_Pressed,this,&ASurvivalCharacter::ToggleTown);
@@ -185,6 +186,12 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     if(bStartingStyle) return;
     UpdateCameraZoom(DeltaSeconds);
     UpdateHeldVisual();
+    if(bClimbing) {
+        TickLadder(DeltaSeconds);
+        if(Vitals) Vitals->SetWantsSprint(false);
+        AnimateChips();
+        return;
+    }
     AnimateTools(DeltaSeconds);
     TrackWrist();
     ContinueGathering();
@@ -198,6 +205,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
 /** Projects camera direction onto the ground for forward movement. */
 void ASurvivalCharacter::MoveForward(float Value)
 {
+    if(bClimbing){LadderAxis=Value;return;}
     if (bInventoryOpen || !Controller || FMath::IsNearlyZero(Value)) return;
     const FRotator Yaw(0.f, Controller->GetControlRotation().Yaw, 0.f);
     AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), Value);
@@ -206,6 +214,7 @@ void ASurvivalCharacter::MoveForward(float Value)
 /** Projects camera direction onto the ground for sideways movement. */
 void ASurvivalCharacter::MoveRight(float Value)
 {
+    if(bClimbing)return;
     if (bInventoryOpen || !Controller || FMath::IsNearlyZero(Value)) return;
     const FRotator Yaw(0.f, Controller->GetControlRotation().Yaw, 0.f);
     AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y), Value);
@@ -234,7 +243,7 @@ void ASurvivalCharacter::UpdateCameraZoom(float DeltaSeconds)
 }
 
 /** Remembers that sprinting is requested by the player. */
-void ASurvivalCharacter::StartSprint() { if(!bInventoryOpen && !bCrouchHeld && !bIsCrouched) bSprintHeld = true; }
+void ASurvivalCharacter::StartSprint() { if(!bClimbing && !bInventoryOpen && !bCrouchHeld && !bIsCrouched) bSprintHeld = true; }
 
 /** Resets sprint input when its key is released. */
 void ASurvivalCharacter::StopSprint() { bSprintHeld = false; }
@@ -258,6 +267,7 @@ void ASurvivalCharacter::Interact()
 {
     if(ForwardIntent(DzWorld::Intent::Interact)) return;
     if(bInventoryOpen || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
+    if(InteractLadder())return;
     AActor* Target=FindInteractionTarget();
     if(auto* Lift=Cast<ASurvivalMineLift>(Target)) {Inventory->SetNotice(Lift->TryOperate(*this));return;}
     if(auto* Door=Cast<ASurvivalBuildActor>(Target); Door && Door->GetPiece()==SurvivalBuild::Piece::Door && HasAuthority()){
@@ -327,7 +337,7 @@ void ASurvivalCharacter::UpdateHeldVisual()
 {
     if(!HeldVisual || !HeldFallback || !Inventory || !Vitals) return;
     const auto Type=Inventory->GetActiveVisualItem(ActiveWeaponSlot,EquippedTool);
-    const bool Visible=IsLocallyControlled() && !bInventoryOpen && !bBuildMode && Vitals->GetVitals().Health>0.f && Type!=ESurvivalItem::None;
+    const bool Visible=IsLocallyControlled() && !bClimbing && !bInventoryOpen && !bBuildMode && Vitals->GetVitals().Health>0.f && Type!=ESurvivalItem::None;
     const int32 ID=static_cast<int32>(Type);
     const bool ShowShield=Visible && SurvivalEquipmentVisual::AllowsShield(static_cast<SurvivalInventory::Item>(Type)) &&
         Inventory->GetWorn(static_cast<int>(SurvivalEquipment::Slot::Shield))==ESurvivalItem::WoodenShield;
@@ -380,6 +390,8 @@ FString ASurvivalCharacter::GetToolName() const
 /** Returns the targeted resource's current state for the HUD. */
 FString ASurvivalCharacter::GetHarvestPrompt() const
 {
+    if(bClimbing)return FMath::Abs(LadderState.Pos-std::round(LadderState.Pos/DzLadder::Spacing)*DzLadder::Spacing)<=.5 ? TEXT("W/S climb | E exit at landing") : TEXT("W/S climb | stop at landing to exit");
+    if(NearbyLadder())return TEXT("[E] Climb ladder");
     AActor* Focus=FindInteractionTarget();
     if(auto* Lift=Cast<ASurvivalMineLift>(Focus)) return Lift->Describe();
     if(auto* Node=Cast<ASurvivalHarvestActor>(Focus)) return Node->Describe();
@@ -503,7 +515,7 @@ void ASurvivalCharacter::EnableSandbox()
 /** Switches input focus and mouse visibility for backpack navigation. */
 void ASurvivalCharacter::ToggleInventory()
 {
-    if(bStartingStyle) return;
+    if(bClimbing || bStartingStyle) return;
     if(StyleRow>=0) {Appearance=PreviousStyle;StyleRow=-1;bPortrait=false;}
     bInventoryOpen=!bInventoryOpen;
     if(bInventoryOpen) {HeldNode.Reset();bBuildMode=false;bJournalOpen=false;}
@@ -602,6 +614,7 @@ void ASurvivalCharacter::MarkOrMove()
 /** Selects a visible inventory cell by clicking on the Canvas HUD. */
 void ASurvivalCharacter::InventoryClick()
 {
+    if(bClimbing)return;
     if(!bInventoryOpen) {
         if(bBuildMode) PlaceBuild();
         else {
@@ -673,14 +686,14 @@ void ASurvivalCharacter::LookYaw(float Value) { if(!bInventoryOpen) AddControlle
 /** Avoids tilting the world camera while selecting items. */
 void ASurvivalCharacter::LookPitch(float Value) { if(!bInventoryOpen) AddControllerPitchInput(Value); }
 /** Avoids jumping while the backpack is open. */
-void ASurvivalCharacter::TryJump() { if(!bInventoryOpen && !bCrouchHeld && !bIsCrouched) Jump(); }
+void ASurvivalCharacter::TryJump() { if(!bClimbing && !bInventoryOpen && !bCrouchHeld && !bIsCrouched) Jump(); }
 
 /** Splits a selected stack while the backpack is open. */
 void ASurvivalCharacter::SplitSelected() { if(StyleRow<0 && bInventoryOpen && Inventory && !ForwardIntent(DzWorld::Intent::Split,SelectedSlot)) Inventory->SplitItem(SelectedSlot); }
 
 
 /** Toggles construction without interfering with inventory selection. */
-void ASurvivalCharacter::ToggleBuild() {if(!bInventoryOpen) bBuildMode=!bBuildMode;}
+void ASurvivalCharacter::ToggleBuild() {if(!bClimbing && !bInventoryOpen) bBuildMode=!bBuildMode;}
 /** Moves to the next original recipe. */
 void ASurvivalCharacter::NextBuild() {if(bBuildMode) BuildPiece=SurvivalBuild::Next(BuildPiece);}
 /** Rotates 90 degrees about the vertical axis. */
@@ -780,7 +793,7 @@ void ASurvivalCharacter::DemolishBuild()
 /** Native capsule crouch requests collision-safe height change and stops sprint. */
 void ASurvivalCharacter::StartCrouch()
 {
-    if(bInventoryOpen) return;
+    if(bClimbing || bInventoryOpen) return;
     bCrouchHeld=true; bSprintHeld=false;
     Crouch();
 }
@@ -983,7 +996,7 @@ void ASurvivalCharacter::StyleConfig(bool Save)
 /** P opens from play or the backpack. Tab discards the working copy. */
 void ASurvivalCharacter::ToggleStyle()
 {
-    if(bStartingStyle) return;
+    if(bClimbing || bStartingStyle) return;
     if(!Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     if(StyleRow<0) {
         if(!bInventoryOpen) ToggleInventory();
@@ -1009,3 +1022,50 @@ void ASurvivalCharacter::EditStyle(int32 RowDelta,int32 ValueDelta)
     if(ValueDelta) {Appearance.Set(StyleRow,Appearance.Value[StyleRow]+ValueDelta);RefreshPreview();}
 }
 
+
+
+/** Restrict approach detection to the small, explicitly authored landing zone. */
+ASurvivalMineLadder* ASurvivalCharacter::NearbyLadder() const
+{
+    if(!GetWorld()||GetNetMode()!=NM_Standalone||bClimbing||bInventoryOpen||bStartingStyle||bBuildMode||bCrouchHeld||StrokeState.Pending)return nullptr;
+    for(TActorIterator<ASurvivalMineLadder> It(GetWorld());It;++It)
+        if(It->CanMount(*this))return *It;
+    return nullptr;
+}
+
+/** Mount or exit only when the ladder accepts a collision-checked action. */
+bool ASurvivalCharacter::InteractLadder()
+{
+    if(bClimbing){
+        if(MineLadder.IsValid()&&MineLadder->TryExit(*this,LadderState)){
+            bClimbing=false;MineLadder.Reset();LadderAxis=0;
+            Inventory->SetNotice(TEXT("Ladder: returned to landing"));
+        }else Inventory->SetNotice(TEXT("Reach a landing and clear the exit first"));
+        return true;
+    }
+    auto* Ladder=NearbyLadder();
+    if(!Ladder)return false;
+    if(Ladder->TryMount(*this,LadderState)){
+        bClimbing=true;MineLadder=Ladder;LadderAxis=0;bSprintHeld=false;HeldNode.Reset();
+        Inventory->SetNotice(TEXT("W/S to climb; release at landing; E to exit"));
+    }else Inventory->SetNotice(TEXT("Ladder entry blocked"));
+    return true;
+}
+
+/** Preserve collision rather than moving through a missing anchor or dead pawn. */
+void ASurvivalCharacter::TickLadder(float Seconds)
+{
+    if(!MineLadder.IsValid()||!Vitals||Vitals->GetVitals().Health<=0.f||
+       !MineLadder->Step(*this,LadderState,LadderAxis,Seconds)){
+        bClimbing=false;MineLadder.Reset();LadderAxis=0;
+        GetCharacterMovement()->StopMovementImmediately();
+        GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+    }
+}
+
+/** Checkpoints do not persist a transient climb state. */
+void ASurvivalCharacter::SaveOutsideLadder()
+{
+    if(bClimbing){if(Inventory)Inventory->SetNotice(TEXT("Exit the ladder before saving"));return;}
+    SaveWorld();
+}

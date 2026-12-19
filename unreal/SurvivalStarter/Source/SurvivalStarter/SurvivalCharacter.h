@@ -8,6 +8,7 @@
 #include "SurvivalMovementModel.h"
 #include "SurvivalAvatarModel.h"
 #include "SurvivalVitalsComponent.h"
+#include "SurvivalLadderModel.h"
 #include "SurvivalCharacter.generated.h"
 
 class USceneComponent;
@@ -17,6 +18,7 @@ class USurvivalVitalsComponent;
 class USurvivalInventoryComponent;
 class ASurvivalPreviewActor;
 class ASurvivalMentorActor;
+class ASurvivalMineLadder;
 class UTextureRenderTarget2D;
 class UStaticMeshComponent;
 
@@ -112,6 +114,19 @@ private:
     /** Sample replicated data at a bounded cadence. */
     void SyncOwner(float Seconds);
     double SyncDelay=0.,NextIntent=0.;
+    /** Ladder interaction is deliberately solo-only and never saved mid-air. */
+    TWeakObjectPtr<ASurvivalMineLadder> MineLadder;
+    DzLadder::State LadderState;
+    bool bClimbing=false;
+    float LadderAxis=0;
+    /** Find a valid grounded approach in the authored shaft. */
+    ASurvivalMineLadder* NearbyLadder() const;
+    /** Handle mounting/dismounting before normal E interactions. */
+    bool InteractLadder();
+    /** Advance a swept ladder step or release invalid anchors. */
+    void TickLadder(float Seconds);
+    /** Block checkpoints while attached to the ladder. */
+    void SaveOutsideLadder();
     /** Write a rotating solo checkpoint. */
     void SaveWorld();
     /** Restore only from the startup screen. */
@@ -331,4 +346,3 @@ private:
     UPROPERTY(VisibleAnywhere, Category="Camera")
     TObjectPtr<UCameraComponent> FollowCamera;
 };
-

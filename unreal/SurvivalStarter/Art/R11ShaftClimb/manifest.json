@@ -1,0 +1,1999 @@
+{
+  "schema": 2,
+  "ruin": "R11",
+  "shaft": "V1",
+  "source_anchor_m": [
+    350,
+    0,
+    -30
+  ],
+  "travel_m": 30,
+  "levels_m": [
+    0,
+    6,
+    12,
+    18,
+    24,
+    30
+  ],
+  "shaft_clear_m": [
+    8,
+    8
+  ],
+  "cabin_clear_m": [
+    3.5,
+    3.5
+  ],
+  "cabin_outer_m": [
+    3.9,
+    3.9
+  ],
+  "ladder_anchor_cm": [
+    0,
+    -325,
+    0
+  ],
+  "ladder_docks_cm": [
+    0,
+    600,
+    1200,
+    1800,
+    2400,
+    3000
+  ],
+  "ladder_entry_offset_cm": [
+    150,
+    0,
+    0
+  ],
+  "player_start_cm": [
+    1000,
+    0,
+    100
+  ],
+  "meshes": [
+    {
+      "name": "SM_ShaftWall6",
+      "hulls": 1,
+      "triangles": 492,
+      "materials": [
+        "Rock"
+      ]
+    },
+    {
+      "name": "SM_ShaftWallDoor6",
+      "hulls": 3,
+      "triangles": 606,
+      "materials": [
+        "Rock"
+      ]
+    },
+    {
+      "name": "SM_ShaftLandingClimb",
+      "hulls": 6,
+      "triangles": 5184,
+      "materials": [
+        "Wood"
+      ]
+    },
+    {
+      "name": "SM_ShaftRoomRing",
+      "hulls": 4,
+      "triangles": 7344,
+      "materials": [
+        "Wood"
+      ]
+    },
+    {
+      "name": "SM_ShaftRoomRingClimb",
+      "hulls": 7,
+      "triangles": 8316,
+      "materials": [
+        "Wood"
+      ]
+    },
+    {
+      "name": "SM_ShaftGuard",
+      "hulls": 1,
+      "triangles": 864,
+      "materials": [
+        "Wood"
+      ]
+    },
+    {
+      "name": "SM_AccessGuard",
+      "hulls": 1,
+      "triangles": 1296,
+      "materials": [
+        "Wood"
+      ]
+    },
+    {
+      "name": "SM_RoomGuard",
+      "hulls": 1,
+      "triangles": 864,
+      "materials": [
+        "Wood"
+      ]
+    },
+    {
+      "name": "SM_RoomGuardShort",
+      "hulls": 1,
+      "triangles": 864,
+      "materials": [
+        "Wood"
+      ]
+    },
+    {
+      "name": "SM_ShaftLadder6",
+      "hulls": 0,
+      "triangles": 2376,
+      "materials": [
+        "Wood"
+      ]
+    },
+    {
+      "name": "SM_LiftGuide6",
+      "hulls": 0,
+      "triangles": 432,
+      "materials": [
+        "Iron",
+        "Wood"
+      ]
+    },
+    {
+      "name": "SM_ShaftHeadframe",
+      "hulls": 9,
+      "triangles": 1420,
+      "materials": [
+        "Wood",
+        "Iron"
+      ]
+    },
+    {
+      "name": "SM_ShaftAccess",
+      "hulls": 1,
+      "triangles": 1836,
+      "materials": [
+        "Wood"
+      ]
+    },
+    {
+      "name": "SM_LiftCabin",
+      "hulls": 0,
+      "triangles": 3240,
+      "materials": [
+        "Wood",
+        "Iron"
+      ]
+    },
+    {
+      "name": "SM_LadderGuardShort",
+      "hulls": 1,
+      "triangles": 540,
+      "materials": [
+        "Wood"
+      ]
+    },
+    {
+      "name": "SM_LadderGuardLong",
+      "hulls": 1,
+      "triangles": 540,
+      "materials": [
+        "Wood"
+      ]
+    },
+    {
+      "name": "SM_LadderMarker",
+      "hulls": 0,
+      "triangles": 432,
+      "materials": [
+        "Iron",
+        "Wood"
+      ]
+    },
+    {
+      "name": "SM_LadderGrip",
+      "hulls": 0,
+      "triangles": 216,
+      "materials": [
+        "Wood"
+      ]
+    }
+  ],
+  "placements": [
+    {
+      "mesh": "SM_ShaftWall6",
+      "xyz": [
+        0,
+        -4,
+        0
+      ],
+      "yaw_deg": 180,
+      "position_cm": [
+        0,
+        400,
+        0
+      ],
+      "yaw": -180,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftWall6",
+      "xyz": [
+        0,
+        4,
+        0
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -400,
+        0
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftWall6",
+      "xyz": [
+        -4,
+        0,
+        0
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        -400,
+        0,
+        0
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftWallDoor6",
+      "xyz": [
+        4,
+        0,
+        0
+      ],
+      "yaw_deg": -90,
+      "position_cm": [
+        400,
+        0,
+        0
+      ],
+      "yaw": 90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_LiftGuide6",
+      "xyz": [
+        0,
+        -2.09,
+        0
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        209.0,
+        0
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_LiftGuide6",
+      "xyz": [
+        0,
+        2.09,
+        0
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -209.0,
+        0
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftLadder6",
+      "xyz": [
+        0,
+        3.78,
+        0
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -378.0,
+        0
+      ],
+      "yaw": 0,
+      "collision": false
+    },
+    {
+      "mesh": "SM_ShaftWall6",
+      "xyz": [
+        0,
+        -4,
+        6
+      ],
+      "yaw_deg": 180,
+      "position_cm": [
+        0,
+        400,
+        600
+      ],
+      "yaw": -180,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftWall6",
+      "xyz": [
+        0,
+        4,
+        6
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -400,
+        600
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftWall6",
+      "xyz": [
+        -4,
+        0,
+        6
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        -400,
+        0,
+        600
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftWall6",
+      "xyz": [
+        4,
+        0,
+        6
+      ],
+      "yaw_deg": -90,
+      "position_cm": [
+        400,
+        0,
+        600
+      ],
+      "yaw": 90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_LiftGuide6",
+      "xyz": [
+        0,
+        -2.09,
+        6
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        209.0,
+        600
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_LiftGuide6",
+      "xyz": [
+        0,
+        2.09,
+        6
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -209.0,
+        600
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftLadder6",
+      "xyz": [
+        0,
+        3.78,
+        6
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -378.0,
+        600
+      ],
+      "yaw": 0,
+      "collision": false
+    },
+    {
+      "mesh": "SM_ShaftWall6",
+      "xyz": [
+        0,
+        -4,
+        12
+      ],
+      "yaw_deg": 180,
+      "position_cm": [
+        0,
+        400,
+        1200
+      ],
+      "yaw": -180,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftWall6",
+      "xyz": [
+        0,
+        4,
+        12
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -400,
+        1200
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftWall6",
+      "xyz": [
+        -4,
+        0,
+        12
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        -400,
+        0,
+        1200
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftWall6",
+      "xyz": [
+        4,
+        0,
+        12
+      ],
+      "yaw_deg": -90,
+      "position_cm": [
+        400,
+        0,
+        1200
+      ],
+      "yaw": 90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_LiftGuide6",
+      "xyz": [
+        0,
+        -2.09,
+        12
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        209.0,
+        1200
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_LiftGuide6",
+      "xyz": [
+        0,
+        2.09,
+        12
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -209.0,
+        1200
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftLadder6",
+      "xyz": [
+        0,
+        3.78,
+        12
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -378.0,
+        1200
+      ],
+      "yaw": 0,
+      "collision": false
+    },
+    {
+      "mesh": "SM_ShaftWall6",
+      "xyz": [
+        0,
+        -4,
+        18
+      ],
+      "yaw_deg": 180,
+      "position_cm": [
+        0,
+        400,
+        1800
+      ],
+      "yaw": -180,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftWall6",
+      "xyz": [
+        0,
+        4,
+        18
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -400,
+        1800
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftWall6",
+      "xyz": [
+        -4,
+        0,
+        18
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        -400,
+        0,
+        1800
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftWall6",
+      "xyz": [
+        4,
+        0,
+        18
+      ],
+      "yaw_deg": -90,
+      "position_cm": [
+        400,
+        0,
+        1800
+      ],
+      "yaw": 90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_LiftGuide6",
+      "xyz": [
+        0,
+        -2.09,
+        18
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        209.0,
+        1800
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_LiftGuide6",
+      "xyz": [
+        0,
+        2.09,
+        18
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -209.0,
+        1800
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftLadder6",
+      "xyz": [
+        0,
+        3.78,
+        18
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -378.0,
+        1800
+      ],
+      "yaw": 0,
+      "collision": false
+    },
+    {
+      "mesh": "SM_ShaftWall6",
+      "xyz": [
+        0,
+        -4,
+        24
+      ],
+      "yaw_deg": 180,
+      "position_cm": [
+        0,
+        400,
+        2400
+      ],
+      "yaw": -180,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftWall6",
+      "xyz": [
+        0,
+        4,
+        24
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -400,
+        2400
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftWall6",
+      "xyz": [
+        -4,
+        0,
+        24
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        -400,
+        0,
+        2400
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftWall6",
+      "xyz": [
+        4,
+        0,
+        24
+      ],
+      "yaw_deg": -90,
+      "position_cm": [
+        400,
+        0,
+        2400
+      ],
+      "yaw": 90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_LiftGuide6",
+      "xyz": [
+        0,
+        -2.09,
+        24
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        209.0,
+        2400
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_LiftGuide6",
+      "xyz": [
+        0,
+        2.09,
+        24
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -209.0,
+        2400
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftLadder6",
+      "xyz": [
+        0,
+        3.78,
+        24
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -378.0,
+        2400
+      ],
+      "yaw": 0,
+      "collision": false
+    },
+    {
+      "mesh": "SM_ShaftRoomRing",
+      "xyz": [
+        0,
+        0,
+        0
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        0,
+        0
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_LadderMarker",
+      "xyz": [
+        1.5,
+        3.25,
+        0
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        150.0,
+        -325.0,
+        0
+      ],
+      "yaw": 0,
+      "collision": false
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        0,
+        -2.2,
+        0
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        220.00000000000003,
+        0
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        0,
+        2.2,
+        0
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -220.00000000000003,
+        0
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        -2.2,
+        0,
+        0
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        -220.00000000000003,
+        0,
+        0
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftLandingClimb",
+      "xyz": [
+        0,
+        0,
+        6
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        0,
+        600
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_LadderMarker",
+      "xyz": [
+        1.5,
+        3.25,
+        6
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        150.0,
+        -325.0,
+        600
+      ],
+      "yaw": 0,
+      "collision": false
+    },
+    {
+      "mesh": "SM_LadderGuardShort",
+      "xyz": [
+        -0.9,
+        3.275,
+        6
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        -90.0,
+        -327.5,
+        600
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_LadderGuardLong",
+      "xyz": [
+        0,
+        2.55,
+        6
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -254.99999999999997,
+        600
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        0,
+        -2.2,
+        6
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        220.00000000000003,
+        600
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        0,
+        2.2,
+        6
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -220.00000000000003,
+        600
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        -2.2,
+        0,
+        6
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        -220.00000000000003,
+        0,
+        600
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        2.2,
+        0,
+        6
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        220.00000000000003,
+        0,
+        600
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftLandingClimb",
+      "xyz": [
+        0,
+        0,
+        12
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        0,
+        1200
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_LadderMarker",
+      "xyz": [
+        1.5,
+        3.25,
+        12
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        150.0,
+        -325.0,
+        1200
+      ],
+      "yaw": 0,
+      "collision": false
+    },
+    {
+      "mesh": "SM_LadderGuardShort",
+      "xyz": [
+        -0.9,
+        3.275,
+        12
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        -90.0,
+        -327.5,
+        1200
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_LadderGuardLong",
+      "xyz": [
+        0,
+        2.55,
+        12
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -254.99999999999997,
+        1200
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        0,
+        -2.2,
+        12
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        220.00000000000003,
+        1200
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        0,
+        2.2,
+        12
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -220.00000000000003,
+        1200
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        -2.2,
+        0,
+        12
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        -220.00000000000003,
+        0,
+        1200
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        2.2,
+        0,
+        12
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        220.00000000000003,
+        0,
+        1200
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftLandingClimb",
+      "xyz": [
+        0,
+        0,
+        18
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        0,
+        1800
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_LadderMarker",
+      "xyz": [
+        1.5,
+        3.25,
+        18
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        150.0,
+        -325.0,
+        1800
+      ],
+      "yaw": 0,
+      "collision": false
+    },
+    {
+      "mesh": "SM_LadderGuardShort",
+      "xyz": [
+        -0.9,
+        3.275,
+        18
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        -90.0,
+        -327.5,
+        1800
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_LadderGuardLong",
+      "xyz": [
+        0,
+        2.55,
+        18
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -254.99999999999997,
+        1800
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        0,
+        -2.2,
+        18
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        220.00000000000003,
+        1800
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        0,
+        2.2,
+        18
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -220.00000000000003,
+        1800
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        -2.2,
+        0,
+        18
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        -220.00000000000003,
+        0,
+        1800
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        2.2,
+        0,
+        18
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        220.00000000000003,
+        0,
+        1800
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftLandingClimb",
+      "xyz": [
+        0,
+        0,
+        24
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        0,
+        2400
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_LadderMarker",
+      "xyz": [
+        1.5,
+        3.25,
+        24
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        150.0,
+        -325.0,
+        2400
+      ],
+      "yaw": 0,
+      "collision": false
+    },
+    {
+      "mesh": "SM_LadderGuardShort",
+      "xyz": [
+        -0.9,
+        3.275,
+        24
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        -90.0,
+        -327.5,
+        2400
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_LadderGuardLong",
+      "xyz": [
+        0,
+        2.55,
+        24
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -254.99999999999997,
+        2400
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        0,
+        -2.2,
+        24
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        220.00000000000003,
+        2400
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        0,
+        2.2,
+        24
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -220.00000000000003,
+        2400
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        -2.2,
+        0,
+        24
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        -220.00000000000003,
+        0,
+        2400
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        2.2,
+        0,
+        24
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        220.00000000000003,
+        0,
+        2400
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftRoomRingClimb",
+      "xyz": [
+        0,
+        0,
+        30
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        0,
+        3000
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_LadderMarker",
+      "xyz": [
+        1.5,
+        3.25,
+        30
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        150.0,
+        -325.0,
+        3000
+      ],
+      "yaw": 0,
+      "collision": false
+    },
+    {
+      "mesh": "SM_LadderGuardShort",
+      "xyz": [
+        -0.9,
+        3.275,
+        30
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        -90.0,
+        -327.5,
+        3000
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_LadderGuardLong",
+      "xyz": [
+        0,
+        2.55,
+        30
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -254.99999999999997,
+        3000
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_LadderGuardLong",
+      "xyz": [
+        0,
+        4,
+        30
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -400,
+        3000
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        0,
+        -2.2,
+        30
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        220.00000000000003,
+        3000
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        0,
+        2.2,
+        30
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -220.00000000000003,
+        3000
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        2.2,
+        0,
+        30
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        220.00000000000003,
+        0,
+        3000
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftAccess",
+      "xyz": [
+        -10,
+        0,
+        30
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        -1000,
+        0,
+        3000
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftAccess",
+      "xyz": [
+        10,
+        0,
+        0
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        1000,
+        0,
+        0
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_AccessGuard",
+      "xyz": [
+        -10,
+        -2.25,
+        30
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        -1000,
+        225.0,
+        3000
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_AccessGuard",
+      "xyz": [
+        -10,
+        2.25,
+        30
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        -1000,
+        -225.0,
+        3000
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        -14,
+        0,
+        30
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        -1400,
+        0,
+        3000
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_RoomGuard",
+      "xyz": [
+        -4,
+        -6,
+        30
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        -400,
+        600,
+        3000
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_RoomGuard",
+      "xyz": [
+        0,
+        -6,
+        30
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        600,
+        3000
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_RoomGuard",
+      "xyz": [
+        4,
+        -6,
+        30
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        400,
+        600,
+        3000
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_RoomGuard",
+      "xyz": [
+        -4,
+        6,
+        30
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        -400,
+        -600,
+        3000
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_RoomGuard",
+      "xyz": [
+        0,
+        6,
+        30
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -600,
+        3000
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_RoomGuard",
+      "xyz": [
+        4,
+        6,
+        30
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        400,
+        -600,
+        3000
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_RoomGuardShort",
+      "xyz": [
+        -6,
+        -4.125,
+        30
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        -600,
+        412.5,
+        3000
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_RoomGuardShort",
+      "xyz": [
+        -6,
+        4.125,
+        30
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        -600,
+        -412.5,
+        3000
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_RoomGuard",
+      "xyz": [
+        6,
+        -4,
+        30
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        600,
+        400,
+        3000
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_RoomGuard",
+      "xyz": [
+        6,
+        0,
+        30
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        600,
+        0,
+        3000
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_RoomGuard",
+      "xyz": [
+        6,
+        4,
+        30
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        600,
+        -400,
+        3000
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_AccessGuard",
+      "xyz": [
+        10,
+        -2.25,
+        0
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        1000,
+        225.0,
+        0
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_AccessGuard",
+      "xyz": [
+        10,
+        2.25,
+        0
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        1000,
+        -225.0,
+        0
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftGuard",
+      "xyz": [
+        14,
+        0,
+        0
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        1400,
+        0,
+        0
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_RoomGuard",
+      "xyz": [
+        -4,
+        -6,
+        0
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        -400,
+        600,
+        0
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_RoomGuard",
+      "xyz": [
+        0,
+        -6,
+        0
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        600,
+        0
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_RoomGuard",
+      "xyz": [
+        4,
+        -6,
+        0
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        400,
+        600,
+        0
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_RoomGuard",
+      "xyz": [
+        -4,
+        6,
+        0
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        -400,
+        -600,
+        0
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_RoomGuard",
+      "xyz": [
+        0,
+        6,
+        0
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -600,
+        0
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_RoomGuard",
+      "xyz": [
+        4,
+        6,
+        0
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        400,
+        -600,
+        0
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_RoomGuard",
+      "xyz": [
+        -6,
+        -4,
+        0
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        -600,
+        400,
+        0
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_RoomGuard",
+      "xyz": [
+        -6,
+        0,
+        0
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        -600,
+        0,
+        0
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_RoomGuard",
+      "xyz": [
+        -6,
+        4,
+        0
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        -600,
+        -400,
+        0
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_RoomGuardShort",
+      "xyz": [
+        6,
+        -4.125,
+        0
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        600,
+        412.5,
+        0
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_RoomGuardShort",
+      "xyz": [
+        6,
+        4.125,
+        0
+      ],
+      "yaw_deg": 90,
+      "position_cm": [
+        600,
+        -412.5,
+        0
+      ],
+      "yaw": -90,
+      "collision": true
+    },
+    {
+      "mesh": "SM_ShaftHeadframe",
+      "xyz": [
+        0,
+        0,
+        30
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        0,
+        3000
+      ],
+      "yaw": 0,
+      "collision": true
+    },
+    {
+      "mesh": "SM_LadderGrip",
+      "xyz": [
+        0,
+        3.78,
+        30
+      ],
+      "yaw_deg": 0,
+      "position_cm": [
+        0,
+        -378.0,
+        3000
+      ],
+      "yaw": 0,
+      "collision": false
+    }
+  ],
+  "status": "solo_editor_test_not_world_placement"
+}
