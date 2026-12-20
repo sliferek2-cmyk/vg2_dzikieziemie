@@ -207,7 +207,8 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     if(!bStyleStarted) StartCreator();
     static const bool Probe=FParse::Param(FCommandLine::Get(),TEXT("DZCheck"));
     if(Probe && GetNetMode()==NM_Standalone){
-        if(FParse::Param(FCommandLine::Get(),TEXT("MentorQA"))) MentorCheck();
+        if(FParse::Param(FCommandLine::Get(),TEXT("GuideQA"))) GuideCheck();
+        else if(FParse::Param(FCommandLine::Get(),TEXT("MentorQA"))) MentorCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("TreeQA"))) TreeCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("HouseQA"))) HouseCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("WearCheck"))) CheckWear();
@@ -329,7 +330,11 @@ void ASurvivalCharacter::Interact()
         const FString Message=Node->Collect(*Inventory);
         if(Inventory->GetStory().GetStage()==Before) Inventory->SetNotice(Message);
     } else if(auto* Resource=Cast<ASurvivalResourceActor>(Target)) Resource->Collect(Inventory);
-    else if(Cast<ASurvivalMentorActor>(Target) || FindNearbyMentor()) Inventory->TalkToMentor();
+    else {
+        auto* Guide=Cast<ASurvivalMentorActor>(Target);
+        if(!Guide) Guide=FindNearbyMentor();
+        if(Guide){ Guide->Respond();Inventory->TalkToMentor(); }
+    }
 }
 
 /** Selects the equipped axe, never granting a virtual tool. */
@@ -520,7 +525,11 @@ void ASurvivalCharacter::SpawnMentor()
         if(!World->LineTraceSingleByChannel(Floor,Site+FVector(0,0,200),Site-FVector(0,0,500),ECC_Visibility,Params) ||
             Floor.ImpactNormal.Z<.7f || Cast<ASurvivalHarvestActor>(Floor.GetActor())) continue;
         const FVector Position=Floor.ImpactPoint+FVector(0,0,1);
-        if(World->SpawnActor<ASurvivalMentorActor>(Position,FRotator(0,(Origin-Position).Rotation().Yaw,0))) return;
+        if(auto* Guide=World->SpawnActor<ASurvivalMentorActor>(Position,FRotator(0,(Origin-Position).Rotation().Yaw,0))){
+            if(!DzMineExplore::IsTestWorld(World))
+                Guide->StartTour(Origin,Forward,Right,FParse::Param(FCommandLine::Get(),TEXT("Dom50")));
+            return;
+        }
     }
 }
 
@@ -1769,6 +1778,41 @@ bool ASurvivalCharacter::AnimateRider(float Dt,double Speed)
     }else RiderMesh->UpdateMeshSection(0,Vert,Norm,TArray<FVector2D>(),Color,TArray<FProcMeshTangent>());
     RiderMesh->SetVisibility(true);
     return true;
+}
+
+/** Follow a complete walk in solo QA. The film mode keeps the player at the spawn. */
+void ASurvivalCharacter::GuideCheck()
+{
+    auto* PC=Cast<APlayerController>(GetController());
+    if(!PC || !Inventory || !bStyleStarted) return;
+    if(bStartingStyle){ EnterWorld();return; }
+    const int32 T=++RideTestFrame;
+    FVector Guide;
+    if(!GetMentorLocation(Guide)) return;
+    const bool Film=FParse::Param(FCommandLine::Get(),TEXT("GuideFilm"));
+    if(T==1){
+        GuideOrigin=GetActorLocation();
+        TargetCameraDistance=180.f;
+    }
+    if(!Film && T==112){
+        auto Site=Guide+(GuideOrigin-Guide).GetSafeNormal2D()*159.;
+        Site.Z=GuideOrigin.Z;
+        SetActorLocation(Site,false,nullptr,ETeleportType::TeleportPhysics);
+    }
+    if(!Film && T==202) SetActorLocation(GuideOrigin,false,nullptr,ETeleportType::TeleportPhysics);
+    PC->SetControlRotation(FRotator(-1.,(Guide-GetActorLocation()).Rotation().Yaw,0));
+    if(!Film && (T==146 || T==590)){
+        const auto Key=T==146?EKeys::E:EKeys::O;
+        PC->InputKey(FInputKeyEventArgs(nullptr,INPUTDEVICEID_NONE,Key,IE_Pressed,1.f,false,0));
+        PC->InputKey(FInputKeyEventArgs(nullptr,INPUTDEVICEID_NONE,Key,IE_Released,0.f,false,0));
+    }
+    if(T%15==0){
+        const auto D=Guide-GuideOrigin;
+        UE_LOG(LogTemp,Display,TEXT("GuideQA t=%d x=%.1f y=%.1f z=%.1f nearby=%d stage=%d"),
+            T,D.X,D.Y,D.Z,FindNearbyMentor()!=nullptr,static_cast<int>(Inventory->GetStory().GetStage()));
+    }
+    if((Film && T<=640) || T==25 || T==104 || T==140 || T==180 || T==300 || T==362 || T==465 || T==612 || T==820)
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("guide%04d.png"),T),false,false);
 }
 
 /** Solo QA only. Approach from the side and use the real interact binding. */

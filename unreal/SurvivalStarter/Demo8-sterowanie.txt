@@ -1,5 +1,5 @@
-DZIKIE ZIEMIE   /   DEMO 8.3   /   DOM W DOLINIE   /   50 m²   /   Win64 DX11
-W 1-Dolina.bat naciśnij Enter i podejdź do siwego mentora w zielonej tunice. E rozpoczyna rozmowę.
+DZIKIE ZIEMIE   /   DEMO 8.4   /   DOM W DOLINIE   /   50 m²   /   Win64 DX11
+W 1-Dolina.bat naciśnij Enter. Siwy mentor w turkusowej tunice obchodzi okolicę ścieżki. Podejdź do niego na mniej niż 2 m, popatrz na niego i naciśnij E.
 Wypakuj cały ZIP w nowym folderze. Nie nadpisuj starszej wersji.
 Uruchom 0-Dom-50m2.bat. W kreatorze wybierz postać i naciśnij Enter.
 Gotowy dom stoi przed bohaterem na końcu ścieżki. Idź prosto (W).

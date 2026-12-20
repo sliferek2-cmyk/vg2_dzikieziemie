@@ -26,7 +26,7 @@ namespace SurvivalAvatar {
 
     /** Share vertices within a material, keeping garment and face colours separate at seams. */
     template<size_t N,size_t F>
-    static void Assemble(UProceduralMeshComponent& Mesh,const Profile& Style,const short (&Points)[N][3],const unsigned short (&Faces)[F][4],Pose PoseVertex)
+    static void Assemble(UProceduralMeshComponent& Mesh,const Profile& Style,const short (&Points)[N][3],const unsigned short (&Faces)[F][4],const Pose& PoseVertex)
     {
         TArray<FVector> Positions,Normals;
         TArray<int32> Indices,Lookup;
@@ -67,7 +67,7 @@ namespace SurvivalAvatar {
     }
 
     /** Rebuild only when the preview explicitly refreshes, never on a frame tick. */
-    bool Rebuild(UProceduralMeshComponent& Mesh,const Profile& Style,Pose PoseVertex)
+    bool Rebuild(UProceduralMeshComponent& Mesh,const Profile& Style,const Pose& PoseVertex)
     {
         auto* Shader=SurvivalArt::Find(TEXT("AvatarV1"));
         if(!Shader) return false;

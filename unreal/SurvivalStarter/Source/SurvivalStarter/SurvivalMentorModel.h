@@ -21,14 +21,21 @@ namespace SurvivalMentor {
         return Look;
     }
 
+    /** Identify arms in the original bind pose before the hands move next to the hips. */
+    inline double ArmWeight(SurvivalAvatar::Point P)
+    {
+        if(P.Z<91.) return 0.;
+        const double W=std::clamp((std::abs(P.Y)-18.5)/11.,0.,1.);
+        return W*W*(3.-2.*W);
+    }
+
     /** Relax both arms around the fitted 179 cm guide's shoulders before computing normals.
         Blend into the sleeve seam. Leave hips, face and the central tunic unchanged. */
     inline SurvivalAvatar::Point RestPose(SurvivalAvatar::Point P)
     {
         const double Side=std::abs(P.Y);
-        if(Side<=18.5 || P.Z<91.) return P;
-        const double W=std::clamp((Side-18.5)/11.,0.,1.);
-        const double Ease=W*W*(3.-2.*W);
+        const double Ease=ArmWeight(P);
+        if(Ease<=0.) return P;
         const double Pitch=.332*Ease,Roll=.428*Ease;
         const double X=P.X-2.,Y=Side-21.,Z=P.Z-142.;
         const double Back=Z*std::cos(Pitch)-X*std::sin(Pitch);

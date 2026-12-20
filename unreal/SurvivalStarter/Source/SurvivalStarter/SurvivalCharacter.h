@@ -45,6 +45,8 @@ class SURVIVALSTARTER_API ASurvivalCharacter : public ACharacter
     bool AnimateRider(float Dt,double Speed);
     void RideCheck();
     void MentorCheck();
+    void GuideCheck();
+    FVector GuideOrigin=FVector::ZeroVector;
     void DemoTick(float Dt);
 
 
