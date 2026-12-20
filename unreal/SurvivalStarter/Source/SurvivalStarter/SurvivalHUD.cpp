@@ -1,4 +1,10 @@
 #include "SurvivalHUD.h"
+#include "Misc/FileHelper.h"
+#include "SurvivalStationModel.h"
+#include "SurvivalBuildActor.h"
+#include "SurvivalPanel.h"
+#include "UnrealClient.h"
+#include "InputKeyEventArgs.h"
 #include "SurvivalCharacter.h"
 #include "SurvivalVitalsComponent.h"
 #include "SurvivalInventoryComponent.h"
@@ -25,12 +31,59 @@ void ASurvivalHUD::DrawVital(const FString& Label, float Value, float Y, const F
 void ASurvivalHUD::DrawHUD()
 {
     Super::DrawHUD();
+    if(!FParse::Param(FCommandLine::Get(),TEXT("ShowTestHUD")) && (FParse::Param(FCommandLine::Get(),TEXT("HouseQA")) || FParse::Param(FCommandLine::Get(),TEXT("TreeQA")))) return;
     bGridVisible=false;StyleH=0;
     if(!Canvas) return;
     const APlayerController* PC = GetOwningPlayerController();
     const ASurvivalCharacter* Character = PC ? Cast<ASurvivalCharacter>(PC->GetPawn()) : nullptr;
     if (!Character || !Character->Vitals) return;
-    if(Character->AvatarRow()>=0) {DrawStyle(*Character);return;}
+    if(Character->MenuVisible){
+        const FDZPanel G(Canvas->SizeX,Canvas->SizeY,true);
+        const FLinearColor Gold(.98f,.7f,.32f), Light(.91f,.93f,.86f);
+        const auto Box=[&](float X,float Y,float W,float H,FLinearColor Color){
+            DrawRect(Color,G.X+X*G.S,G.Y+Y*G.S,W*G.S,H*G.S);
+        };
+        const auto Text=[&](const TCHAR* Msg,float X,float Y,float Size,FLinearColor Color){
+            DrawText(Msg,Color,G.X+X*G.S,G.Y+Y*G.S,nullptr,Size*G.S);
+        };
+        DrawRect(FLinearColor(0,0,0,.62),0,0,Canvas->SizeX,Canvas->SizeY);
+        Box(0,0,800,600,FLinearColor(.015,.026,.025,.97));
+        Box(0,0,800,4,Gold);
+        Text(TEXT("DZIKIE ZIEMIE"),32,23,1.9f,Gold);
+        Text(TEXT("PAUZA    /    STEROWANIE"),495,32,1.2f,Light);
+        Box(32,77,736,1,FLinearColor(.18,.16,.12));
+        const TCHAR* Keys[]={TEXT("WASD"),TEXT("Shift / Ctrl"),TEXT("Spacja"),TEXT("E"),TEXT("Tab / I"),TEXT("F / Enter"),TEXT("1–4 / 5–6"),TEXT("7–8 / 0"),TEXT("J / F2"),TEXT("F5 / F6"),TEXT("B"),TEXT("LPM"),TEXT("PPM"),TEXT("F / ŚPM"),TEXT("Strzałki"),TEXT("Enter / Q"),TEXT("R / X / H"),TEXT("L"),TEXT("F8 / Shift"),TEXT("O / F10")};
+        const TCHAR* Info[]={TEXT("Ruch"),TEXT("Sprint / kucanie"),TEXT("Skok"),TEXT("Interakcja, drzwi, winda"),TEXT("Plecak"),TEXT("Użyj przedmiotu"),TEXT("Skróty / topór i kilof"),TEXT("Broń / puste ręce"),TEXT("Dziennik / osada"),TEXT("Zapis / odczyt w kreatorze"),TEXT("Młotek budowlany"),TEXT("Wybierz projekt lub postaw"),TEXT("Budowa / rozbiórka"),TEXT("Katalog / pobierz wzór"),TEXT("Projekt i kategoria"),TEXT("Wybierz / materiał"),TEXT("Obrót, rozbiórka, naprawa"),TEXT("Materiały w demo"),TEXT("Wsiądź, zsiądź / galop"),TEXT("Pogoda / widok IK")};
+        Text(TEXT("BOHATER"),32,95,1.15f,Gold);Text(TEXT("BUDOWA I DEMO"),412,95,1.15f,Gold);
+        for(int32 I=0;I<20;++I){
+            const auto X=I<10?32.f:412.f,Y=136.f+(I%10)*31.f;
+            Text(Keys[I],X,Y,1.06f,Gold);Text(Info[I],X+117,Y,1.02f,Light);
+        }
+        Text(Character->ConfirmExit?TEXT("Niezapisane zmiany przepadną. Wybierz ponownie, żeby wyjść."):TEXT("Esc    Powrót       |       Strzałki    Wybór       |       Enter    Zatwierdź"),32,457,1.04f,Gold);
+        const int32 Hover=Character->PanelHit(true);
+        for(int32 I=0;I<2;++I){
+            const float X=I?412:32;
+            Box(X,502,356,50,Character->MenuSelection==I?FLinearColor(.19,.11,.041):FLinearColor(.04,.07,.07));
+            if(Hover==I) Box(X,549,356,3,Gold);
+            Text(I?(Character->ConfirmExit?TEXT("Potwierdź wyjście"):TEXT("Wyjdź z gry")):TEXT("Wróć do gry"),X+26,516,1.2f,Light);
+        }
+        if(FParse::Param(FCommandLine::Get(),TEXT("BuildCheck"))){
+            static int32 QAFrames=0;
+            ++QAFrames;
+            if(QAFrames==5) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("menu.png"),false,false);
+            if(QAFrames==12 || QAFrames==20 || QAFrames==30){
+                auto* Player=GetOwningPlayerController();
+                const FKey Key=QAFrames==12?EKeys::Down:(QAFrames==20 || FParse::Param(FCommandLine::Get(),TEXT("TestQuit")))?EKeys::Enter:EKeys::Escape;
+                UE_LOG(LogTemp,Display,TEXT("PauseQA %d choice=%d confirm=%d"),QAFrames,Character->MenuSelection,Character->ConfirmExit);
+                Player->InputKey(FInputKeyEventArgs(nullptr,INPUTDEVICEID_NONE,Key,IE_Pressed,1.f,false,0));
+                Player->InputKey(FInputKeyEventArgs(nullptr,INPUTDEVICEID_NONE,Key,IE_Released,0.f,false,0));
+            }
+        }
+        return;
+    }
+
+    if(Character->AvatarRow()>=0) {DrawStyle(*Character);DrawText(TEXT("Esc   Menu i wyjście"),FLinearColor::White,16,12);return;}
+    if(!Character->BuildPointer()) DrawText(TEXT("Esc   Menu i sterowanie"),FLinearColor::White,24,168);
     const FString Panel=Character->TownText();
     if(!Panel.IsEmpty()){
         float LineY=55;
@@ -44,6 +97,7 @@ void ASurvivalHUD::DrawHUD()
         return;
     }
     const FSurvivalVitals Data = Character->Vitals->GetVitals();
+    if(!Character->BuildPointer()){
     DrawVital(TEXT("HEALTH"), Data.Health, 25.f, FLinearColor(0.75f, 0.16f, 0.17f));
     DrawVital(TEXT("FOOD"), Data.Hunger, 53.f, FLinearColor(0.85f, 0.56f, 0.12f));
     DrawVital(TEXT("WATER"), Data.Thirst, 81.f, FLinearColor(0.10f, 0.47f, 0.87f));
@@ -59,12 +113,188 @@ void ASurvivalHUD::DrawHUD()
             *Climate.Weather.ToString()), FLinearColor(0.78f, 0.87f, 0.92f), 24.f, 145.f);
         break;
     }
+    }
     if(Character->Inventory) {
         if(Character->IsInventoryOpen()) DrawInventory(*Character);
         else {
+            if(Character->IsBuildMode()){
+                static const TCHAR* Names[]={TEXT("Podłoga"),TEXT("Ściana"),TEXT("Płot"),TEXT("Mur kamienny"),TEXT("Drzwi"),TEXT("Dach"),TEXT("Pole"),TEXT("Magazyn"),TEXT("Łóżko"),TEXT("Studnia"),TEXT("Targ"),TEXT("Warsztat"),TEXT("Zagroda"),TEXT("Palenisko"),TEXT("Ściana z oknem"),TEXT("Półścianka"),TEXT("Przejście"),TEXT("Krata"),TEXT("Filar"),TEXT("Posadzka"),TEXT("Okno w murze"),TEXT("Niski mur"),TEXT("Brama"),TEXT("Drzwi w murze"),TEXT("Blanki"),TEXT("Palisada"),TEXT("Stół"),TEXT("Ława"),TEXT("Krzesło"),TEXT("Regał"),TEXT("Stojak"),TEXT("Koryto"),TEXT("Stos drewna"),TEXT("Donica"),TEXT("Suszarnia"),TEXT("Wózek"),TEXT("Świecznik"),TEXT("Dywan"),TEXT("Chorągiew"),TEXT("Amfora"),TEXT("Mozaika"),TEXT("Obelisk"),TEXT("Misa"),TEXT("Tron"),TEXT("Totem")};
+                static const TCHAR* Notes[]={TEXT("Ustaw na ziemi lub przy płycie."),TEXT("Celuj w krawędź podłogi."),TEXT("Wyznacza granicę osady."),TEXT("Podpora z kamienia."),TEXT("E otwiera lub zamyka drzwi."),TEXT("Wymaga ściany lub drzwi."),TEXT("Postaw na wolnej ziemi."),TEXT("Przechowuj zapasy osady."),TEXT("Miejsce dla mieszkańca."),TEXT("Źródło wody dla osady."),TEXT("Miejsce wymiany towarów."),TEXT("Stanowisko obróbki drewna."),TEXT("Miejsce dla zwierząt."),TEXT("Przygotowanie posiłków."),TEXT("Przepuszcza światło. Oprzyj dach na górnej belce."),TEXT("Niska przegroda do podziału wnętrza. Nie podpiera dachu."),TEXT("Otwarta rama między izbami. Nadproże podtrzymuje dach."),TEXT("Przegroda z pionowych listew. Pozwala patrzeć na zewnątrz."),TEXT("Podpiera dach w środku pomieszczenia. Ustaw na płycie."),TEXT("Kamienna podstawa domu. Łączy się z drewnianą podłogą."),TEXT("Kamienny mur z otworem okiennym i szerokim parapetem."),TEXT("Wyznacza dziedziniec bez zasłaniania widoku."),TEXT("Szerokie przejście z kamiennym nadprożem. Bez skrzydła drzwi."),TEXT("Drewniane skrzydło w kamiennej ramie. Naciśnij E przy framudze."),TEXT("Osłona z prześwitami. Ustaw przy krawędzi płyty."),TEXT("Wysoka przegroda z bali do ogrodzenia osady."),TEXT("Długi stół z desek do wspólnej izby."),TEXT("Niska drewniana ława bez oparcia."),TEXT("Krzesło z wysokim oparciem. Obróć je w stronę stołu."),TEXT("Cztery półki do wystroju izby. Nie ma osobnego ekwipunku."),TEXT("Drewniana rama z poprzeczkami i uchwytami. Element wystroju."),TEXT("Drewniane koryto do ustawienia przy zagrodzie."),TEXT("Bale ułożone na legarach. Ozdoba obejścia."),TEXT("Podwyższona skrzynia ogrodowa. Do uprawy służy pole."),TEXT("Rama z poprzeczkami do wystroju podwórza."),TEXT("Wózek gospodarski z dyszlem. Dekoracja stała."),TEXT("Trzy świece oświetlają izbę. Schowaj młotek i naciśnij E przy świeczniku."),TEXT("Tkany chodnik z ozdobną bordiurą do przykrycia podłogi."),TEXT("Wolnostojący sztandar do oznaczenia wejścia do osady."),TEXT("Gliniane naczynie z uchwytami. Pełni funkcję dekoracyjną."),TEXT("Dwubarwna rozeta na kamiennej podstawie."),TEXT("Smukły pomnik z ozdobnym zwieńczeniem."),TEXT("Ozdobna misa na cokole do ogrodu lub na dziedziniec."),TEXT("Ozdobne siedzisko do sali przyjęć. Element wystroju."),TEXT("Rzeźbiony znak na skraju osady.")};
+                static_assert(UE_ARRAY_COUNT(Names)==int(SurvivalBuild::Piece::Count));
+                FDZPanel G(Canvas->SizeX,Canvas->SizeY);
+                if(!Character->BuildPointer()) G.X=(Canvas->SizeX-960*G.S)*.5f;
+                const auto* Inv=Character->Inventory.Get();
+                const FLinearColor Ink(.014,.022,.021,.975),Paper(.98,.94,.81),Gold(.99,.66,.23),Muted(.60,.66,.59),Jade(.32,.89,.60),Rust(1,.34,.20);
+                const auto Box=[&](float X,float Y,float W,float H,FLinearColor Color){
+                    DrawRect(Color,G.X+X*G.S,G.Y+Y*G.S,W*G.S,H*G.S);
+                };
+                const auto Label=[&](float X,float Y,FString Msg,float Size,FLinearColor Color){
+                    DrawText(Msg,Color,G.X+X*G.S,G.Y+Y*G.S,nullptr,Size*G.S);
+                };
+                const auto Line=[&](float X,float Y,float U,float V,FLinearColor Color){
+                    DrawLine(G.X+X*G.S,G.Y+Y*G.S,G.X+U*G.S,G.Y+V*G.S,Color,1.5f*G.S);
+                };
+                static const TCHAR* Finishes[]={TEXT("Bazowy"),TEXT("Glina"),TEXT("Drewno"),TEXT("Kamień"),TEXT("Miedź"),TEXT("Żelazo"),TEXT("Złoto")};
+                static const TCHAR* GradeNames[]={TEXT("Wariant bazowy"),TEXT("I   /   Glina"),TEXT("II   /   Drewno"),TEXT("III   /   Kamień"),TEXT("IV   /   Miedź"),TEXT("V   /   Żelazo"),TEXT("VI   /   Złocone detale")};
+                const auto Supply=[](SurvivalInventory::Item I){
+                    using T=SurvivalInventory::Item;
+                    switch(I){
+                        case T::Wood:return TEXT("Drewno");
+                        case T::Stone:return TEXT("Kamień");
+                        case T::Bark:return TEXT("Kora");
+                        case T::CopperOre:return TEXT("Ruda miedzi");
+                        case T::IronOre:return TEXT("Ruda żelaza");
+                        case T::Clay:return TEXT("Glina");
+                        case T::Gold:return TEXT("Złoto");
+                        default:return TEXT("?");
+                    }
+                };
+                const auto* Aim=Character->AimedPiece();
+                if(Character->BuildPointer()){
+                    const int32 Hover=Character->PanelHit(false);
+                    const int32 Focus=Character->FocusRecipe;
+                    const int32 Group=Character->PageIndex;
+                    if(LoadedFinish!=Character->BuildFinish){
+                        LoadedFinish=Character->BuildFinish;
+                        IconSheet=nullptr;
+                        TArray<uint8> Raw;
+                        if(FFileHelper::LoadFileToArray(Raw,*(FPaths::ProjectContentDir()/FString::Printf(TEXT("Catalogue%d.bgra"),LoadedFinish))) && Raw.Num()==896*896*4){
+                            IconSheet=UTexture2D::CreateTransient(896,896,PF_B8G8R8A8,NAME_None,TConstArrayView64<uint8>(Raw.GetData(),Raw.Num()));
+                            if(IconSheet){
+                                IconSheet->NeverStream=true;
+                                IconSheet->SRGB=true;
+                                IconSheet->Filter=TF_Bilinear;
+                                IconSheet->UpdateResource();
+                                UE_LOG(LogTemp,Display,TEXT("CatalogueQA loaded 45 icons"));
+                            }
+                        }
+                    }
+                    const auto CenterText=[&](float CX,float TY,FString Msg,float Size,float MaxW,FLinearColor C){
+                        float TW=0,TH=0;
+                        GetTextSize(Msg,TW,TH,nullptr,1.f);
+                        const float K=FMath::Min(Size,MaxW/FMath::Max(1.f,TW));
+                        Label(CX-TW*K*.5f,TY,Msg,K,C);
+                    };
+                    DrawRect(FLinearColor(0,0,0,.24),0,0,Canvas->SizeX,Canvas->SizeY);
+                    Box(4,6,460,531,FLinearColor(0,0,0,.32));
+                    Box(0,0,460,531,Ink);
+                    Box(0,0,460,2,Gold);
+                    Label(17,14,TEXT("Budowanie"),1.52f,Paper);
+                    Label(191,23,TEXT("45  PROJEKTÓW"),.87f,Muted);
+                    if(Hover==110) Box(410,9,38,38,FLinearColor(.32,.08,.04));
+                    Line(423,22,436,35,Paper);Line(423,35,436,22,Paper);
+                    const TCHAR* Pages[]={TEXT("Dom"),TEXT("Obrona"),TEXT("Wnętrza"),TEXT("Wieś"),TEXT("Ozdoby")};
+                    for(int32 I=0;I<5;++I){
+                        const auto X=16+I*86;
+                        Box(X,57,83,34,Group==I?FLinearColor(.17,.089,.028):Hover==100+I?FLinearColor(.075,.106,.091):FLinearColor(.032,.047,.044));
+                        if(Group==I) Box(X,89,83,2,Gold);
+                        CenterText(X+41,65,Pages[I],1.f,79,Group==I?Gold:Paper);
+                    }
+                    const FLinearColor Tones[]={Muted,FLinearColor(.85,.28,.1),FLinearColor(.75,.4,.16),FLinearColor(.64,.68,.72),FLinearColor(.98,.44,.17),FLinearColor(.42,.58,.73),Gold};
+                    for(int32 I=0;I<7;++I){
+                        const auto X=16+62*I;
+                        const bool Active=Character->BuildFinish==I;
+                        Box(X,100,60,37,Active?FLinearColor(.097,.107,.087):Hover==120+I?FLinearColor(.08,.091,.088):FLinearColor(.021,.036,.034));
+                        Box(X,100,60,Active?4:2,Tones[I]);
+                        CenterText(X+30,112,Finishes[I],.94f,56,Active?Paper:Muted);
+                    }
+                    int32 Slot=0;
+                    for(int32 I=0;I<9;++I){
+                        const int32 Id=FDZPanel::Recipe(Group,I);
+                        const float X=16+I%3*144,Y=149+I/3*110;
+                        const int32 Num=Character->Affordable(Id);
+                        const bool Active=Focus==Id;
+                        if(Active){Slot=I;Box(X-1,Y-1,138,105,Gold);}
+                        Box(X,Y,136,103,Active?FLinearColor(.096,.065,.028):FLinearColor(.035,.049,.048));
+                        if(IconSheet){
+                            const float U=(Id%7*128+1)/896.f,V=(Id/7*128+1)/896.f;
+                            DrawTexture(IconSheet.Get(),G.X+(X+28)*G.S,G.Y+(Y+1)*G.S,80*G.S,80*G.S,U,V,126/896.f,126/896.f,FLinearColor::White,BLEND_Translucent);
+                        }
+                        Box(X+108,Y+5,23,18,FLinearColor(.01,.015,.013,.88));
+                        CenterText(X+119,Y+6,FString::FromInt(Num),.88f,22,Num?Jade:Rust);
+                        CenterText(X+68,Y+80,Names[Id],1.02f,128,Active?Gold:Paper);
+                    }
+                    Label(16,491,TEXT("Enter   Wybór     Strzałki   Lista     Q   Materiał     F   Wróć"),.99f,Muted);
+                    // The tooltip follows the active row and never covers another available project.
+                    if(Character->PlanKeyboard || (Hover>=0 && Hover<int32(SurvivalBuild::Piece::Count))){
+                        const float TipX=476,TipY=FMath::Clamp(149.f+Slot/3*110-69,12.f,242.f);
+                        Box(TipX+4,TipY+6,308,271,FLinearColor(0,0,0,.32));
+                        Box(TipX,TipY,308,271,Ink);Box(TipX,TipY,3,271,Gold);
+                        Label(TipX+19,TipY+12,Names[Focus],1.32f,Paper);
+                        Label(TipX+19,TipY+40,GradeNames[Character->BuildFinish],.91f,Tones[Character->BuildFinish]);
+                        const int MaxHP=SurvivalBuild::Strength(static_cast<SurvivalBuild::Piece>(Focus),Character->BuildFinish);
+                        Label(TipX+213,TipY+40,FString::Printf(TEXT("%d HP"),MaxHP),.94f,Paper);
+                        TArray<FString> Words;
+                        FString(Notes[Focus]).ParseIntoArrayWS(Words);
+                        FString Row;
+                        float Offset=TipY+64;
+                        for(const auto& Word:Words){
+                            FString Next=Row.IsEmpty()?Word:Row+TEXT(" ")+Word;
+                            float TW=0,TH=0;GetTextSize(Next,TW,TH,nullptr,1.f);
+                            if(TW>270 && !Row.IsEmpty()){Label(TipX+19,Offset,Row,1.f,Muted);Offset+=19;Row=Word;}
+                            else Row=Next;
+                        }
+                        Label(TipX+19,Offset,Row,1.f,Muted);
+                        Box(TipX+19,TipY+123,270,1,FLinearColor(.15,.16,.13));
+                        Label(TipX+19,TipY+130,TEXT("MATERIAŁY"),.85f,Gold);
+                        Label(TipX+156,TipY+130,TEXT("ZAPAS  /  KOSZT"),.85f,Gold);
+                        const auto Cost=[&](SurvivalBuild::Recipe Price,float TY){
+                            if(!Price.Amount) return;
+                            const int32 Stock=Inv->CountItem(static_cast<ESurvivalItem>(Price.Material));
+                            Label(TipX+19,TipY+TY,Supply(Price.Material),1.02f,Paper);
+                            Label(TipX+156,TipY+TY,FString::Printf(TEXT("%d / %d"),Stock,Price.Amount),1.02f,Stock>=Price.Amount?Jade:Rust);
+                        };
+                        const auto Kind=static_cast<SurvivalBuild::Piece>(Focus);
+                        int32 RowY=155;
+                        for(int32 J=0;J<3;++J){
+                            const auto R=SurvivalBuild::Price(Kind,Character->BuildFinish,J);
+                            if(R.Amount){Cost(R,RowY);RowY+=21;}
+                        }
+                        const int32 Num=Character->Affordable(Focus);
+                        Label(TipX+19,TipY+232,Num?FString::Printf(TEXT("Możesz postawić   × %d"),Num):FString(TEXT("Brak materiałów")),1.03f,Num?Jade:Rust);
+                    }
+                    return;
+                }
+
+                const int Id=int(Character->SelectedProject());
+                const int Num=Character->Affordable(Id);
+                const float Y=Canvas->SizeY-105*G.S;
+                DrawRect(Ink,G.X,Y,960*G.S,90*G.S);
+                DrawRect(Character->Removing?Rust:Gold,G.X,Y,5*G.S,90*G.S);
+                const FString Title=Character->Removing?FString::Printf(TEXT("ROZBIÓRKA    /    %s"),Aim?Names[int(Aim->GetPiece())]:TEXT("Wskaż swoją konstrukcję")):
+                    FString::Printf(TEXT("BUDOWA    /    %s    /    %s     × %d"),Names[Id],Finishes[Character->BuildFinish],Num);
+                DrawText(Title,Character->Removing?Rust:Num?Gold:Rust,G.X+22*G.S,Y+12*G.S,nullptr,1.22f*G.S);
+                DrawText(TEXT("F    Katalog"),Paper,G.X+810*G.S,Y+12*G.S,nullptr,1.22f*G.S);
+                DrawText(Character->GetBuildHint(),Paper,G.X+22*G.S,Y+52*G.S,nullptr,1.07f*G.S);
+                if(Aim){
+                    const auto Piece=Aim->GetPiece();
+                    const int Finish=Aim->Surface(),Limit=SurvivalBuild::Strength(Piece,Finish);
+                    const int Left=Limit-Aim->Wear;
+                    const FLinearColor Tone=Left*3<=Limit?Rust:Aim->Wear?Gold:Jade;
+                    const float Top=Y-98*G.S;
+                    DrawRect(Ink,G.X,Top,600*G.S,60*G.S);
+                    DrawRect(Tone,G.X,Top,4*G.S,60*G.S);
+                    DrawText(FString::Printf(TEXT("%s   /   %s"),Names[int(Piece)],Finishes[Finish]),Paper,G.X+16*G.S,Top+7*G.S,nullptr,1.05f*G.S);
+                    DrawRect(FLinearColor(.07,.09,.08),G.X+16*G.S,Top+39*G.S,218*G.S,6*G.S);
+                    DrawRect(Tone,G.X+16*G.S,Top+39*G.S,218*G.S*Left/Limit,6*G.S);
+                    DrawText(FString::Printf(TEXT("%d / %d HP"),Left,Limit),Tone,G.X+249*G.S,Top+31*G.S,nullptr,1.f*G.S);
+                    const auto Core=SurvivalBuild::Price(Piece,Finish,0).Material;
+                    const int Stock=Inv->CountItem(ESurvivalItem(Core));
+                    DrawText(Aim->Wear?TEXT("H   Napraw"):TEXT("Pełna wytrzymałość"),Aim->Wear?Gold:Jade,G.X+391*G.S,Top+7*G.S,nullptr,1.05f*G.S);
+                    if(Aim->Wear) DrawText(FString::Printf(TEXT("%s   %d / 1"),Supply(Core),Stock),Stock?Paper:Rust,G.X+391*G.S,Top+31*G.S,nullptr,1.f*G.S);
+                }
+                if(Inv->NoticeFresh()){
+                    DrawRect(Ink,G.X,Y-33*G.S,600*G.S,28*G.S);
+                    DrawText(Inv->GetNotice(),Gold,G.X+16*G.S,Y-27*G.S,nullptr,1.f*G.S);
+                }
+                DrawRect(Paper,Canvas->SizeX*.5f-6,Canvas->SizeY*.5f,13,1);
+                DrawRect(Paper,Canvas->SizeX*.5f,Canvas->SizeY*.5f-6,1,13);
+                return;
+            }
             DrawQuickBar(*Character);
             DrawStory(*Character);
             DrawTracker(*Character);
+
             const auto* Pack=Character->Inventory.Get();
             const float Bottom=Canvas->SizeY-78.f;
             const float Width=FMath::Min(620.f,Canvas->SizeX-32.f);
@@ -82,6 +312,7 @@ void ASurvivalHUD::DrawHUD()
                 DrawText(Prompt,FLinearColor(1.f,.9f,.65f),PX,PY);
             }
             const float X=Canvas->SizeX*0.5f,Y=Canvas->SizeY*0.5f;
+            if(Character->BuildPointer()) return;
             DrawRect(FLinearColor::White,X-5.f,Y,11.f,1.f);
             DrawRect(FLinearColor::White,X,Y-5.f,1.f,11.f);
         }
@@ -181,6 +412,8 @@ int32 ASurvivalHUD::InventorySlotAt(float X,float Y) const
 UTexture2D* ASurvivalHUD::GetItemIcon(int32 ItemID)
 {
     if(ItemID<=0) return nullptr;
+    if(ItemID==int32(ESurvivalItem::Gold)) return GetItemIcon(int32(ESurvivalItem::CopperOre));
+    if(ItemID==int32(ESurvivalItem::Clay)) return GetItemIcon(int32(ESurvivalItem::Stone));
     if(const auto* Cached=ItemIcons.Find(ItemID)) return Cached->Get();
     const FString Path=FString::Printf(TEXT("/Game/SurvivalArt/Textures/T_Icon_%d.T_Icon_%d"),ItemID,ItemID);
     auto* Texture=LoadObject<UTexture2D>(nullptr,*Path,nullptr,LOAD_NoWarn);
@@ -209,12 +442,14 @@ void ASurvivalHUD::DrawSlot(const ASurvivalCharacter& Character,int32 Index,floa
         case ESurvivalItem::Branch: Color=FLinearColor(.38f,.58f,.25f); break;
         default: break;
     }
+    const FLinearColor Hue=Type==ESurvivalItem::Clay?FLinearColor(1.25f,.37f,.14f):
+        Type==ESurvivalItem::Gold?FLinearColor(2.f,1.9f,.22f):FLinearColor::White;
     if(H>=80.f) {
         const float Size=FMath::Min3(56.f,W*.57f,H*.48f);
         const FString Label=USurvivalInventoryComponent::ItemName(Type);
         const float FontScale=FMath::Min(.98f,(W-16.f)/(Label.Len()*7.f+1));
         if(auto* Icon=GetItemIcon(static_cast<int32>(Type)))
-            DrawTexture(Icon,X+(W-Size)*.5f,Y+H*.17f,Size,Size,0,0,1,1,FLinearColor::White);
+            DrawTexture(Icon,X+(W-Size)*.5f,Y+H*.17f,Size,Size,0,0,1,1,Hue);
         else DrawRect(Color,X+W*.42f,Y+H*.28f,W*.16f,H*.22f);
         DrawText(Label,FLinearColor::White,X+7,Y+H*.68f,nullptr,FontScale);
         DrawText(FString::Printf(TEXT("x%d"),Stack.Count),FLinearColor(.99f,.8f,.45f),X+W-34,Y+5,nullptr,.94f);
@@ -223,7 +458,7 @@ void ASurvivalHUD::DrawSlot(const ASurvivalCharacter& Character,int32 Index,floa
     const float IconSize=FMath::Min3(28.f,W*.32f,H*.47f);
     float LabelX=X+22.f;
     if(auto* Icon=GetItemIcon(static_cast<int32>(Type))) {
-        DrawTexture(Icon,X+6.f,Y+H*.40f,IconSize,IconSize,0,0,1,1,FLinearColor::White);
+        DrawTexture(Icon,X+6.f,Y+H*.40f,IconSize,IconSize,0,0,1,1,Hue);
         LabelX=X+IconSize+9.f;
     } else DrawRect(Color,X+9.f,Y+H*0.38f,8.f,H*0.35f);
     const FString Name=USurvivalInventoryComponent::ItemName(Type);
@@ -459,7 +694,7 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
     PreviewX=X+20*S; PreviewY=Y+60*S; PreviewW=420*S; PreviewH=525*S;
     if(auto* Image=Character.GetPreviewTexture())
         DrawTexture(Image,PreviewX,PreviewY,PreviewW,PreviewH,0,0,1,1,FLinearColor::White);
-    StyleX=X+460*S;StyleY=Y+60*S;StyleW=424*S;StyleH=525.f*S/SurvivalAvatar::Count;
+    StyleX=X+460*S;StyleY=Y+60*S;StyleW=424*S;StyleH=525.f*S/float(SurvivalAvatar::Count);
     const auto& A=Character.AvatarStyle();
     for(int32 I=0;I<SurvivalAvatar::Count;++I) {
         const float Top=StyleY+I*StyleH;
@@ -485,5 +720,3 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
     DrawText(TEXT("V  Rotate     Z  Face / body"),Gold,X+22*S,Y+600*S,nullptr,1.05f*S);
     DrawText(Character.IsCreatingPlayer()?TEXT("ENTER New    F6 Load    Home Import"):TEXT("Arrows  Adjust     P  Save     Tab  Cancel"),Gold,StyleX,Y+600*S,nullptr,1.02f*S);
 }
-
-

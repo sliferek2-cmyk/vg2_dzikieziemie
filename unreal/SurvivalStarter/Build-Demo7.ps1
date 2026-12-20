@@ -1,0 +1,43 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory=$true)][string]$EngineRoot,
+    [string]$Archive = (Join-Path $PSScriptRoot 'Saved\Demo7'),
+    [switch]$Tests
+)
+$ErrorActionPreference = 'Stop'
+$Project = Join-Path $PSScriptRoot 'SurvivalStarter.uproject'
+$Batch = Join-Path $EngineRoot 'Engine\Build\BatchFiles'
+$Build = Join-Path $Batch 'Build.bat'
+$Uat = Join-Path $Batch 'RunUAT.bat'
+$Archive = [IO.Path]::GetFullPath($Archive)
+if (!(Test-Path -LiteralPath $Build)) { throw "EngineRoot must contain Engine\Build\BatchFiles\Build.bat" }
+foreach ($Name in 'SurvivalStarterEditor','SurvivalStarter') {
+    & $Build $Name Win64 Development "-Project=$Project" -WaitMutex -NoHotReloadFromIDE
+    if ($LASTEXITCODE) { throw "Build failed for $Name ($LASTEXITCODE)" }
+}
+if ($Tests) {
+    $Temp = Join-Path $PSScriptRoot 'Saved\PortableTests'
+    New-Item -ItemType Directory -Force -Path $Temp | Out-Null
+    Push-Location $Temp
+    try {
+        foreach ($Test in Get-ChildItem (Join-Path $PSScriptRoot 'tests\portable') -Filter '*_test.cpp') {
+            & cl.exe /nologo /EHsc /std:c++17 /utf-8 "/I$PSScriptRoot\Source\SurvivalStarter" $Test.FullName
+            if ($LASTEXITCODE) { throw "Compile failed for $($Test.Name)" }
+            & (Join-Path $Temp ($Test.BaseName + '.exe'))
+            if ($LASTEXITCODE) { throw "Test failed for $($Test.Name)" }
+        }
+    } finally { Pop-Location }
+}
+& $Uat BuildCookRun "-project=$Project" -noP4 -platform=Win64 -clientconfig=Development -skipbuild -skipbuildeditor -cook '-map=/Game/Maps/SurvivalMap+/Game/Maps/R11SecretTest' "-CookDir=$PSScriptRoot\Content\SurvivalArt" -stage -pak -archive "-archivedirectory=$Archive" -nodebuginfo -unattended -utf8output
+if ($LASTEXITCODE) { throw "Packaging failed ($LASTEXITCODE)" }
+$Game = Join-Path $Archive 'Windows'
+$Content = Join-Path $Game 'SurvivalStarter\Content'
+foreach ($Asset in @('DZRide.bin') + @(0..6 | ForEach-Object {"Catalogue$_.bgra"})) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "Content\$Asset") -Destination $Content -Force
+}
+foreach ($Start in @{'0-Dom-50m2'='SurvivalMap -Dom50'; '1-Dolina'='SurvivalMap'; '2-Tunele-R11'='R11SecretTest'}.GetEnumerator()) {
+    @('@echo off','cd /d "%~dp0"',('start "" "SurvivalStarter.exe" /Game/Maps/'+$Start.Value+' -dx11')) | Set-Content -LiteralPath (Join-Path $Game ($Start.Key+'.bat')) -Encoding Ascii
+}
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Demo7-sterowanie.txt') -Destination (Join-Path $Game 'CZYTAJ.txt') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Demo7-assets.md') -Destination $Game -Force
+Write-Output "DEMO7 OK $Game"

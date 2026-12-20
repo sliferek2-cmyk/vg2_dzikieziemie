@@ -64,6 +64,8 @@ FSurvivalClimateView ASurvivalClimateDirector::GetClimate() const
     View.bNight = Snapshot.Night;
     View.Season = FName(UTF8_TO_TCHAR(SurvivalClimate::SeasonId(Snapshot.CurrentSeason)));
     View.Weather = FName(UTF8_TO_TCHAR(SurvivalClimate::WeatherId(Snapshot.CurrentWeather)));
+    const TCHAR* Modes[]={TEXT("auto"),TEXT("rain"),TEXT("snow"),TEXT("wind"),TEXT("sun")};
+    if(DemoWeather>0 && DemoWeather<5) View.Weather=FName(Modes[DemoWeather]);
     return View;
 }
 
@@ -75,4 +77,3 @@ DzWorld::Sites ASurvivalClimateDirector::Stations() const
         if(It->IsPlayerBuilt()) Result.Add(It->GetPiece());
     return Result;
 }
-

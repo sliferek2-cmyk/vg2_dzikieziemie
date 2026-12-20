@@ -16,7 +16,7 @@ namespace SurvivalScenery
     }
     /** Local visual weather modes; no change to authoritative forecast. */
     enum class Effect { Clear, Rain, Snow, Wind };
-    constexpr int GrassSamples=72, ParticleCount=96;
+    constexpr int GrassSamples=72, ParticleCount=720;
     /** Deterministic bounded pseudorandom unit value for geometry placement. */
     inline double Sample(std::uint32_t N,std::uint32_t Salt)
     {

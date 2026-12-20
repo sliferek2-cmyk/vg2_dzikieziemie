@@ -15,7 +15,7 @@ static void TestRecipes()
     assert(Definition(Piece::StoneWall).Material==Item::Stone);
     assert(Definition(static_cast<Piece>(-1)).Amount==0);
     assert(Next(Piece::Floor)==Piece::Wall && Next(Piece::Wall)==Piece::Fence);
-    assert(Next(Piece::Fence)==Piece::StoneWall && Next(Piece::StoneWall)==Piece::Door && Next(Piece::Hearth)==Piece::Floor);
+    assert(Next(Piece::Fence)==Piece::StoneWall && Next(Piece::StoneWall)==Piece::Door && Next(Piece::Hearth)==Piece::Window && Next(Piece::Totem)==Piece::Floor);
     assert(Snap(99.)==0. && Snap(100.)==200. && Snap(-100.)==-200. && Snap(NAN)==0.);
 }
 
@@ -55,7 +55,8 @@ static void TestMinerals()
         Ore.Advance(SettleSeconds);
         assert(Ore.Collect(Pack)==Result::Collected);
         assert(Pack.Count(MineralItem(K))==9 && Pack.Count(Item::Stone)==0);
-        assert(Pack.Weight()==9*UnitGrams(MineralItem(K)));
+        assert(Pack.Count(Item::Gold)==(K==Kind::Copper?1:0));
+        assert(Pack.Weight()==9*UnitGrams(MineralItem(K))+Pack.Count(Item::Gold)*UnitGrams(Item::Gold));
         assert(Ore.Collect(Pack)==Result::Empty);
     }
     assert(UnitGrams(Item::IronOre)==2200 && UnitGrams(Item::CopperOre)==1900);

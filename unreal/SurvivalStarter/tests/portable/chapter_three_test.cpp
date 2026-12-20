@@ -1,3 +1,4 @@
+#include "chapter_fixture.h"
 #include "../../Source/SurvivalStarter/SurvivalWorldModel.h"
 #include <cassert>
 #include <iostream>
@@ -45,10 +46,16 @@ static Snapshot FinishTwo() {
 }
 /** Save and load using the actual checkpoint version and check byte-equivalent words. */
 static Snapshot Restart(Snapshot S,int Version) {
-    Stream Bytes;assert(S.Save(Bytes) && Bytes.Words[0]==Version);
-    Bytes.Reading=true;Snapshot Copy;assert(Copy.Save(Bytes));
-    Stream Again;assert(Copy.Save(Again) && Again.Words==Bytes.Words);
-    return Copy;
+    auto Legacy=LegacyChapter(S,Version);
+    Snapshot Migrated;
+    assert(Migrated.Save(Legacy) && Migrated.BuilderKit);
+    S.BuilderKit=true;
+    DzWorld::Stream Bytes,Expected,Rewrite;
+    assert(S.Save(Expected) && Migrated.Save(Bytes) && Bytes.Words==Expected.Words);
+    Bytes.Reading=true;
+    Snapshot Restored;
+    assert(Restored.Save(Bytes) && Restored.Save(Rewrite) && Rewrite.Words==Bytes.Words);
+    return Restored;
 }
 /** Execute a real shared-town transaction using only the player's pack and story. */
 static bool Command(Snapshot& S,Action A,Item Type=Item::Food) {
@@ -161,7 +168,7 @@ static void Bounds() {
     }
     assert(StageLimit(1)==7 && StageLimit(2)==13 && StageLimit(3)==25 && StageLimit(4)==-1);
     auto S=FinishTwo();assert(S.Story.Talk(S.Pack));
-    Stream Bytes;assert(S.Save(Bytes));Bytes.Reading=true;
+    auto Bytes=LegacyChapter(S,3);
     constexpr int StepOffset=1+2*SurvivalInventory::Slots+SurvivalEquipment::Slots+2;
     for(int Case=0;Case<4;++Case) {
         auto Bad=Bytes;

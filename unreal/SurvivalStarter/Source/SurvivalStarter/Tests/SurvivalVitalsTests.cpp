@@ -65,4 +65,38 @@ bool FSurvivalLoopTest::RunTest(const FString& Parameters)
     return true;
 }
 
+/** A large time step may only damage the player after the first empty meter. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDzWaterBoundary,"SurvivalStarter.Vitals.WaterBoundary",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FDzWaterBoundary::RunTest(const FString&)
+{
+    auto* C=NewObject<USurvivalVitalsComponent>();
+    int32 Events=0;
+    const auto Handle=C->OnVitalsUpdated.AddLambda([&Events](){++Events;});
+    C->AdvanceVitals(801.f,false);
+    C->OnVitalsUpdated.Remove(Handle);
+    TestEqual(TEXT("Only one second without water"),C->GetVitals().Health,98.f);
+    TestEqual(TEXT("One consistent resource event"),Events,1);
+    auto* D=NewObject<USurvivalVitalsComponent>();
+    D->AdvanceVitals(800.f,false);
+    TestEqual(TEXT("No premature damage"),D->GetVitals().Health,100.f);
+    D->AdvanceVitals(1.f,false);
+    TestEqual(TEXT("Step size independent"),D->GetVitals().Health,C->GetVitals().Health);
+    D->Consume(0.f,20.f);D->AdvanceVitals(1.f,false);
+    TestEqual(TEXT("Water stops damage"),D->GetVitals().Health,98.f);
+    return true;
+}
+
+/** Hunger can precede dehydration; simultaneous starvation must not double the rate. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDzFoodBoundary,"SurvivalStarter.Vitals.FoodBoundary",EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FDzFoodBoundary::RunTest(const FString&)
+{
+    auto* C=NewObject<USurvivalVitalsComponent>();
+    C->HungerSecondsPerPoint=2.f; C->ThirstSecondsPerPoint=3.f;
+    C->AdvanceVitals(202.f,false);
+    TestEqual(TEXT("Hunger starts first"),C->GetVitals().Health,96.f);
+    auto* D=NewObject<USurvivalVitalsComponent>();
+    D->HungerSecondsPerPoint=8.f;D->AdvanceVitals(803.f,false);
+    TestEqual(TEXT("Single damage rate"),D->GetVitals().Health,94.f);
+    return true;
+}
 #endif

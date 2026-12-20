@@ -143,7 +143,11 @@ namespace SurvivalHarvest
             if(Type==Kind::Tree) {
                 if(Candidate.Add(Item::Wood,Loot)!=Loot || Candidate.Add(Item::Bark,Loot)!=Loot ||
                    Candidate.Add(Item::Branch,Loot)!=Loot) return Result::Full;
-            } else if(Candidate.Add(MineralItem(Type),Loot)!=Loot) return Result::Full;
+            } else {
+                if(Candidate.Add(MineralItem(Type),Loot)!=Loot) return Result::Full;
+                if(Type==Kind::Rock && Candidate.Add(Item::Clay,3)!=3) return Result::Full;
+                if(Type==Kind::Copper && Candidate.Add(Item::Gold,1)!=1) return Result::Full;
+            }
             Backpack=Candidate;
             Loot=0;
             if(State==Phase::Debris) {State=Phase::Depleted; Timer=Type==Kind::Tree?TreeRegrow:RockRegrow;}

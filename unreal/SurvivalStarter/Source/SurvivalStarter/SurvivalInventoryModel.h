@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 namespace DzWorld { struct Codec; }
 #include <array>
 #include <cmath>
@@ -7,7 +7,7 @@ namespace DzWorld { struct Codec; }
 namespace SurvivalInventory
 {
     /** Stable item identifiers; None is reserved for empty slots. */
-    enum class Item : int { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8, Rope=9, Torch=10, StoneKnife=11, Cap=12, Tunic=13, Trousers=14, Boots=15, Gloves=16, Cloak=17, WoodenClub=18, WoodenShield=19, StoneAxe=20, StonePickaxe=21, WoodenSword=22, StoneSpear=23, HuntingBow=24, BattleAxe=25, WoodenStaff=26, StoneMace=27, Sling=28, StoneHammer=29, WoodenHoe=30, WoodenShovel=31, WovenHood=32, FiberVest=33, BarkSandals=34 };
+    enum class Item : int { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8, Rope=9, Torch=10, StoneKnife=11, Cap=12, Tunic=13, Trousers=14, Boots=15, Gloves=16, Cloak=17, WoodenClub=18, WoodenShield=19, StoneAxe=20, StonePickaxe=21, WoodenSword=22, StoneSpear=23, HuntingBow=24, BattleAxe=25, WoodenStaff=26, StoneMace=27, Sling=28, StoneHammer=29, WoodenHoe=30, WoodenShovel=31, WovenHood=32, FiberVest=33, BarkSandals=34, Clay=35, Gold=36 };
     /** Weapon family is metadata; either equipped weapon slot accepts every weapon family. */
     enum class WeaponKind { None, Melee, Ranged };
     /** Classifies combat items independently from the slots they can occupy. */
@@ -78,6 +78,8 @@ namespace SurvivalInventory
             case Item::WovenHood: return 220;
             case Item::FiberVest: return 650;
             case Item::BarkSandals: return 350;
+            case Item::Clay:return 600;
+            case Item::Gold:return 100;
             default: return 0;
         }
     }

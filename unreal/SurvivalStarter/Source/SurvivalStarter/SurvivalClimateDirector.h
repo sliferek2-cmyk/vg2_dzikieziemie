@@ -34,6 +34,7 @@ class SURVIVALSTARTER_API ASurvivalClimateDirector : public AActor
     GENERATED_BODY()
 
 public:
+    int32 DemoWeather=0;
     /** Initializes a replicated, ticking world clock for the active map. */
     ASurvivalClimateDirector();
 

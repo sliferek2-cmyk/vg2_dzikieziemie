@@ -1,6 +1,7 @@
 """Exercise production startup methods with portable controller and pause doubles."""
 from pathlib import Path
 import subprocess
+import shutil
 import tempfile
 import re
 import unittest
@@ -17,6 +18,9 @@ class StartupTest(unittest.TestCase):
         stub = """
 #include <cassert>
 constexpr int NM_Standalone=0;
+#define TEXT(x) x
+struct FCommandLine { static const char* Get(){return "";} };
+struct FParse { static bool Param(const char*,const char*){return false;} };
 using APlayerController=int;
 /** Model a nullable controller. */
 template<class T> bool Cast(bool value){return value;}
@@ -28,6 +32,12 @@ struct UGameplayStatics {
     static bool SetGamePaused(void*,bool on){paused=on;return true;}
 };
 struct Session {
+    bool MenuVisible=false,bBuildMode=false,pointer=false;
+    int MenuSelection=2,FocusRecipe=7,menu=-1,recipe=-1,clicks=0;
+    void MenuAction(int i){menu=i;}
+    bool BuildPointer(){return pointer;}
+    void ChoosePlan(int i){recipe=i;}
+    void BuildClick(){++clicks;}
     bool Controller=false,bStartingStyle=false,bStyleStarted=false,bStylePaused=false,bPortrait=false;
     int StyleRow=-1,mode=0,saves=0,opens=0;
     /** Select standalone or network mode. */
@@ -42,6 +52,11 @@ struct Session {
 };
 /** Simulate one session and repeated input. */
 int main(){
+    Session ui;
+    ui.MenuVisible=ui.bBuildMode=true;
+    ui.EnterWorld();assert(ui.menu==2 && !ui.clicks && ui.recipe==-1);
+    ui.MenuVisible=false;ui.EnterWorld();assert(ui.clicks==1);
+    ui.pointer=true;ui.EnterWorld();assert(ui.recipe==7 && ui.clicks==1 && !ui.saves);
     Session s;
     s.StartCreator();s.EnterWorld();assert(!s.opens && !s.saves);
     s.Controller=true;s.mode=1;s.StartCreator();assert(!s.opens);
@@ -55,8 +70,14 @@ int main(){
 }
 """
         with tempfile.TemporaryDirectory() as folder:
-            exe = Path(folder) / "startup"
-            subprocess.run(["g++", "-std=c++17", "-x", "c++", "-", "-o", str(exe)], input=stub, text=True, check=True)
+            source = Path(folder) / "startup.cpp"
+            source.write_text(stub, encoding="utf-8")
+            exe = Path(folder) / "startup.exe"
+            if shutil.which("cl.exe"):
+                command = ["cl.exe", "/nologo", "/std:c++17", "/EHsc", "/utf-8", source.name]
+            else:
+                command = ["g++", "-std=c++17", source.name, "-o", exe.name]
+            subprocess.run(command, cwd=folder, check=True)
             subprocess.run([str(exe)], check=True)
 
 

@@ -1,4 +1,4 @@
-#include "SurvivalInventoryComponent.h"
+﻿#include "SurvivalInventoryComponent.h"
 #include "SurvivalVitalsComponent.h"
 #include "Engine/World.h"
 
@@ -96,6 +96,8 @@ FString USurvivalInventoryComponent::ItemName(ESurvivalItem Type)
         case ESurvivalItem::WoodenShovel: return TEXT("Wooden shovel");
         case ESurvivalItem::WovenHood: return TEXT("Woven hood");
         case ESurvivalItem::FiberVest: return TEXT("Fiber vest");
+        case ESurvivalItem::Clay:return TEXT("Glina");
+        case ESurvivalItem::Gold:return TEXT("Złoto");
         case ESurvivalItem::BarkSandals: return TEXT("Bark sandals");
         default: return TEXT("Empty");
     }
@@ -207,9 +209,14 @@ FString USurvivalInventoryComponent::EquipmentSlotName(int32 Slot)
 
 
 /** Authoritatively checks knowledge and cost before a paid building action advances the chapter. */
-bool USurvivalInventoryComponent::SpendBuild(SurvivalBuild::Piece Type)
+bool USurvivalInventoryComponent::AllowsConstruction() const
 {
-    if(!Story.AllowsBuild() || !SurvivalBuild::Spend(Model,Type)) return false;
+    return Story.AllowsBuild() || (GetOwner() && GetOwner()->GetNetMode()==NM_Standalone);
+}
+/** Charge for materials before progressing the story. */
+bool USurvivalInventoryComponent::SpendBuild(SurvivalBuild::Piece Type,int32 Finish)
+{
+    if(!AllowsConstruction() || !SurvivalBuild::Spend(Model,Type,Finish)) return false;
     ReportProgress(Story.Built(Type)); return true;
 }
 

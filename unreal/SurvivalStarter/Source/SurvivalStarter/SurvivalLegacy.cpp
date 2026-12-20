@@ -1,4 +1,4 @@
-#include "SurvivalCharacter.h"
+﻿#include "SurvivalCharacter.h"
 #include "Engine/World.h"
 #include "SurvivalInventoryComponent.h"
 #include "SurvivalHarvestActor.h"
@@ -60,7 +60,7 @@ static bool Cells(UWorld* World,const FVector& Origin,const Json& CellsJson,DzWo
         Cell->TryGetBoolField(TEXT("floor"),Floor);
         Cell->TryGetBoolField(TEXT("roof"),Roof);
         if(Kind==TEXT("storage") && !Items(Child(Cell,TEXT("inventory")),State,false)) return false;
-        for(int I=0;I<static_cast<int>(Piece::Count);++I){
+        for(int I=0;I<int(UE_ARRAY_COUNT(Names));++I){
             const auto Type=static_cast<Piece>(I);
             if(Kind!=Names[I] && !(Type==Piece::Floor && Floor) && !(Type==Piece::Roof && Roof)) continue;
             FVector P;

@@ -37,6 +37,8 @@ void ASurvivalResourceActor::RefreshAppearance()
         case ESurvivalItem::Bark:case ESurvivalItem::Branch:Surface=TEXT("Bark");break;
         case ESurvivalItem::Stone:case ESurvivalItem::StoneAxe:case ESurvivalItem::StonePickaxe:case ESurvivalItem::StoneKnife:
         case ESurvivalItem::StoneHammer:case ESurvivalItem::StoneMace:case ESurvivalItem::BattleAxe:case ESurvivalItem::StoneSpear:Surface=TEXT("Stone");break;
+        case ESurvivalItem::Gold:Surface=TEXT("Brass");break;
+        case ESurvivalItem::Clay:Surface=TEXT("Leather");break;
         case ESurvivalItem::IronOre:Surface=TEXT("IronOre");break;
         case ESurvivalItem::CopperOre:Surface=TEXT("CopperOre");break;
         case ESurvivalItem::Boots:case ESurvivalItem::Gloves:Surface=TEXT("Leather");break;

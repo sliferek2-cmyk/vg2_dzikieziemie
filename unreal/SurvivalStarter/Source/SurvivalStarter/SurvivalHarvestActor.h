@@ -63,6 +63,7 @@ private:
     void SetMeshActive(UStaticMeshComponent& Mesh,bool Active);
     UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Base;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Trunk;
+    UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Stump;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Crown;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Rock;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> CrownA;

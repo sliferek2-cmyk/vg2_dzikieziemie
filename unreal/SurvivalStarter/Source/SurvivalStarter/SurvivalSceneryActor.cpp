@@ -134,8 +134,8 @@ void ASurvivalSceneryActor::Tick(float DeltaSeconds)
     if(Mode==SurvivalScenery::Effect::Clear) return;
     VisualTime+=FMath::Max(0.f,DeltaSeconds);
     const FVector Origin=Pawn->GetActorLocation();
-    const FVector Scale=Mode==SurvivalScenery::Effect::Rain?FVector(.008,.008,.18):
-        Mode==SurvivalScenery::Effect::Snow?FVector(.026):FVector(.045,.018,.008);
+    const FVector Scale=Mode==SurvivalScenery::Effect::Rain?FVector(.011,.011,.24):
+        Mode==SurvivalScenery::Effect::Snow?FVector(.034):FVector(.045,.018,.008);
     for(int32 I=0;I<SurvivalScenery::ParticleCount;++I) {
         const auto P=SurvivalScenery::Particle(I,VisualTime,Mode);
         Particles->UpdateInstanceTransform(I,FTransform(FRotator(Mode==SurvivalScenery::Effect::Wind?45.:0.,0,0),
@@ -166,6 +166,13 @@ void ASurvivalSceneryActor::ScatterGlade(const TCHAR* Name,const TCHAR* Surface,
         const double X=Band==4?(I==2?-1350.:1350.):R*FMath::Cos(A);
         const double Y=Band==4?(I==1?-620.:620.):R*FMath::Sin(A);
         if(Band!=4 && Band!=3 && !SurvivalScenery::OpenGround(X,Y)) continue;
+        if(FParse::Param(FCommandLine::Get(),TEXT("Dom50")) && Band!=3){
+            if(Band==4 && X>0) continue;
+            if(Band==2 && X>200 && X<1860 && FMath::Abs(Y)<1080) continue;
+            if(Band==5 && X>200 && X<1800 && FMath::Abs(Y)<680) continue;
+            if(X>1100 && X<1700 && FMath::Abs(Y)<550) continue;
+            if(X>500 && X<1200 && FMath::Abs(Y)<85) continue;
+        }
         FVector Site=GetActorLocation()+FVector(X,Y,0);
         FHitResult Hit;
         // The scenery actor starts at capsule height. Anchor the distant ridge to the floor.

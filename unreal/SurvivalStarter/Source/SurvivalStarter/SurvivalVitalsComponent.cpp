@@ -16,10 +16,16 @@ float USurvivalVitalsComponent::Bounded(float Value)
 void USurvivalVitalsComponent::AdvanceVitals(float DeltaSeconds, bool bSprinting)
 {
     if (!FMath::IsFinite(DeltaSeconds) || DeltaSeconds <= 0.f || Vitals.Health <= 0.f) return;
-    Vitals.Hunger = Bounded(Vitals.Hunger - DeltaSeconds / FMath::Max(HungerSecondsPerPoint, 1.f));
-    Vitals.Thirst = Bounded(Vitals.Thirst - DeltaSeconds / FMath::Max(ThirstSecondsPerPoint, 1.f));
-    Vitals.Stamina = Bounded(Vitals.Stamina + DeltaSeconds * (bSprinting ? -14.f : 9.f));
-    if (Vitals.Hunger <= 0.f || Vitals.Thirst <= 0.f) ApplySurvivalDamage(DeltaSeconds * 2.f);
+    const float FoodPeriod = FMath::IsFinite(HungerSecondsPerPoint) ? FMath::Max(HungerSecondsPerPoint,1.f) : 12.f;
+    const float WaterPeriod = FMath::IsFinite(ThirstSecondsPerPoint) ? FMath::Max(ThirstSecondsPerPoint,1.f) : 8.f;
+    // Damage begins only after the first meter empties. A single event reports the final state.
+    const float SafeTime = FMath::Min(Vitals.Hunger * FoodPeriod, Vitals.Thirst * WaterPeriod);
+    const float HarmTime = FMath::Max(0.f,DeltaSeconds-SafeTime);
+    const float AliveTime = FMath::Min(DeltaSeconds,SafeTime+Vitals.Health*.5f);
+    Vitals.Hunger = Bounded(Vitals.Hunger - AliveTime / FoodPeriod);
+    Vitals.Thirst = Bounded(Vitals.Thirst - AliveTime / WaterPeriod);
+    Vitals.Stamina = Bounded(Vitals.Stamina + AliveTime * (bSprinting ? -14.f : 9.f));
+    Vitals.Health = Bounded(Vitals.Health - HarmTime * 2.f);
     OnVitalsUpdated.Broadcast();
 }
 

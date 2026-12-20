@@ -1,0 +1,131 @@
+DZIKIE ZIEMIE   /   DEMO 7   /   DOM W DOLINIE   /   50 m²   /   Win64 DX11
+Wypakuj cały ZIP w nowym folderze. Nie nadpisuj starszej wersji.
+Uruchom 0-Dom-50m2.bat. W kreatorze wybierz postać i naciśnij Enter.
+Gotowy dom stoi przed bohaterem na końcu ścieżki. Idź prosto (W).
+Podejdź do drzwi na ok. 1 m, wyceluj w skrzydło, wciśnij E i przejdź.
+Aby zamknąć drzwi, zrób krok w bok, wyceluj w ościeżnicę i wciśnij E.
+Przy świeczniku E przełącza światło. Kółko myszy zmienia odległość kamery.
+F5 zapisuje stan domu. Przy następnym uruchomieniu tego samego skrótu
+wciśnij F6 w kreatorze zamiast Enter. Enter tworzy nową sesję.
+Dom ma własne sloty zapisu. 1-Dolina.bat uruchamia zwykłą dolinę bez domu.
+
+DOM W DOLINIE
+5 × 10 m = 50 m² po obrysie płyt. W środku ściany zajmują część powierzchni.
+10 płyt 2 × 2 m oraz 5 połówek 1 × 2 m. Jedna kondygnacja, dach dwuspadowy,
+7 okien z otwartymi prześwitami, drzwi i 16 elementów wyposażenia.
+Stół z nakryciem, dwa krzesła, ława, regał, dwa łóżka, skrzynia, dwa dywany,
+palenisko, stojak, amfora i trzy świeczniki. Meble mają funkcję wystroju.
+To oddzielny scenariusz z gotowymi elementami bez pobrania surowców.
+Połówki, połacie dachu i detale wystroju są częścią tego konkretnego domu.
+Katalog oferuje nadal 45 standardowych projektów. Po rozbiórce specjalnych
+modułów wrócisz do gotowej wersji przez nową sesję (Enter w kreatorze).
+2-Tunele-R11.bat otwiera osobną mapę. Zamknij grę przed zmianą mapy.
+Esc otwiera menu pauzy z klawiszami i wyjściem. Jeśli przeglądasz projekty,
+pierwsze Esc zamyka katalog. F5 zapisuje w dolinie. F6 działa w kreatorze przy starcie.
+Wyjście wymaga potwierdzenia. Gra nie zapisuje automatycznie.
+
+NAPRAWA I OŚWIETLENIE   /   TRYB SOLO
+Postaw element, schowaj młotek (B) i podejdź na odległość do 2,5 m.
+Klawiszem 5 wybierz topór, 6 wybiera kilof. LPM zadaje cios celowanej części.
+Topór zadaje 40 punktów obrażeń drewnu i korze, kilof 40 glinie, kamieniowi
+i metalom. Drugie narzędzie zadaje 16 punktów. Uważaj na własne konstrukcje.
+Uszkodzenia dotyczą opłaconych elementów bohatera. Pogoda ich nie niszczy.
+Podpora pod obciążeniem zachowa ostatni punkt. Najpierw usuń oparty element.
+Przy zerowym stanie obiekt znika bez zwrotu surowców.
+
+B       Wyjmij młotek. Wskaż konstrukcję, żeby odczytać stan oraz koszt naprawy.
+H       Przy zamkniętym katalogu napraw do 50% pełnej wytrzymałości.
+        Jedno naciśnięcie zużywa 1 sztukę głównego materiału wskazanej części.
+        Naprawa złoconej podłogi wymaga drewna. Złoto pozostaje w plecaku.
+        Pełny stan lub brak materiału = brak opłaty. W plecaku H wyrzuca stos.
+E       Podejdź do świecznika i włącz lub wyłącz światło ze schowanym młotkiem.
+
+Wytrzymałość konstrukcji w punktach
+Glina 80   Drewno 120   Kamień 200   Miedź 240   Żelazo 320   Kora 60
+Ozdoby mają 75% wartości. Złocenia zachowują wytrzymałość materiału bazowego.
+
+Zapisy w dolinie zawierają uszkodzenia, stan świecznika i informację o odebraniu
+zestawu. Starsze zapisy odczytują się z pełną wytrzymałością i odebranym zestawem.
+Zapisów z Demo 7 nie otwieraj w starszych wersjach. Pakiet nie zawiera zapisów.
+
+MŁOTEK W TRYBIE SOLO
+B       Wyjmij lub schowaj młotek. W demie narzędzie jest dostępne od początku.
+F       Otwórz księgę projektów albo wróć bez zmiany wyboru.
+LPM     W katalogu wybiera projekt, w świecie wykonuje bieżącą czynność.
+PPM     Przełącz między budową i rozbiórką. W katalogu anuluje wybór.
+ŚPM     Kliknij kółkiem myszy na swojej konstrukcji, aby skopiować projekt i wykończenie.
+R       Obróć wolnostojący element. Ściany przy brzegu ustawiają się same.
+Kółko   Obracaj projekt. W katalogu przewijaj projekty.
+Strzałki lewo i prawo zmieniają kategorię, góra i dół zmieniają projekt.
+Enter   Wybierz projekt albo wykonaj bieżącą czynność w świecie.
+C       Następny projekt. X rozbiera element bez przełączania trybu.
+Q       Zmień materiał w katalogu albo przy ustawianiu obiektu.
+L       Uzupełnij brakujące składniki na jedną sztukę wybranego projektu.
+        Pierwsze użycie B lub L daje zestaw startowy. Obowiązuje limit plecaka.
+
+45 PROJEKTÓW W 5 ZAKŁADKACH
+Dom, Obrona, Wnętrza, Wieś i Ozdoby mają po dziewięć projektów.
+Po najechaniu na miniaturę lub zaznaczeniu strzałkami dymek pokazuje opis,
+zapas i koszt. Liczba na kafelku określa, ile sztuk możesz teraz wykonać.
+Kliknij nazwę materiału nad miniaturami lub użyj Q. Wybór materiału
+obowiązuje także po zamknięciu katalogu, aż do następnej zmiany.
+Bazowy zachowuje oryginalną recepturę. Glina, drewno, kamień, miedź i żelazo
+zmieniają wygląd i główny składnik. W metalowych wariantach płacisz rudą.
+Złoto dodaje ozdobne okucia do wersji bazowej za 1 sztukę złota.
+Rozbiórka zwraca do połowy każdego składnika, proporcjonalnie do stanu, w dół.
+Warianty mają wspólną geometrię. Wytrzymałość widać w opisie projektu.
+Świecznik daje ciepłe światło. Pozostałe ozdoby są statyczne.
+
+WYDOBYCIE
+Wybierz kilof klawiszem 6, rozbij skałę i zbierz urobek klawiszem E.
+Zwykła skała daje dodatkowo 3 gliny, a złoże miedzi daje też 1 złoto.
+Zostaw w plecaku miejsce na cały urobek. Zestaw startowy jest ciężki.
+Glina i złoto trafiają do plecaka bohatera. Magazyn osady ich nie przyjmuje.
+
+PRZYKŁAD
+B, F, Ozdoby, Złoto, Tron. Naciśnij L, jeśli brakuje składników.
+Wskaż wolny teren, obróć tron klawiszem R i postaw go lewym przyciskiem.
+Tron kosztuje 7 drewna i 1 złoto. W dolinie F5 i F6 zachowują wariant.
+
+PODGLĄD I MATERIAŁY
+Wybór wzoru nie zużywa materiałów. Liczba obok nazwy pokazuje, ile sztuk
+możesz wykonać. Zielony obrys oznacza dostępną budowę, czerwony oznacza
+brak miejsca lub materiałów. W trybie rozbiórki pomarańczowa ramka
+wskazuje element do usunięcia. Rozbiórka zwraca część kosztu.
+PRÓBA BUDOWY
+1. Wybierz podłogę i wskaż płaski teren. Zielony obrys oznacza dostępną budowę.
+2. Przy kolejnej podłodze celuj w zewnętrzną część poprzedniej płyty.
+3. Wybierz ścianę albo drzwi i wskaż brzeg płyty. Na drugiej krawędzi
+   postaw kolejną ścianę. Ściany drewniane i kamienne mają tę samą wysokość.
+4. Wybierz dach. Wskaż płytę z co najmniej jedną ścianą lub ościeżnicą.
+5. Wyłącz budowanie. E otwiera drzwi. Żeby je zamknąć, wskaż ościeżnicę.
+Najpierw rozbierz dach, później ściany, na końcu podłogę. Gra blokuje rozbiórkę podpór.
+To jednopoziomowy prototyp. Rozbiórka nie symuluje zawalenia budowli.
+
+F8   Wsiądź lub zsiądź na ziemi poza trybem budowania.
+     WASD porusza, Shift przechodzi w galop. Kółko myszy zmienia odległość.
+     Na koniu występuje męski R1 o stałym wyglądzie, niezależnym od kreatora.
+O    Deszcz, śnieg, wiatr, słońce, pogoda automatyczna.
+F10  Pieszy podgląd proceduralnej pracy nóg. To wciąż model testowy.
+Tab  Plecak. F2 otwiera lub zamyka panel osady.
+F9   Opcjonalna piaskownica zamraża fabułę do restartu. Do budowy zbędna.
+Jazda to lokalna prezentacja. Koń współdzieli kolizję i wytrzymałość z bohaterem.
+Brak oswajania i trwałego zapisu konia. W ciasnych tunelach poruszaj się pieszo.
+Model Horse, Quaternius, CC0 https://poly.pizza/m/qvTrSG9pZF
+Rig R1 z gałęzi d9bdd1e, rekonstrukcja zestawu według DZ-R1-W-Siodle.mp4.
+Dane animacji znajdują się w SurvivalStarter/Content/DZRide.bin.
+Po wyjściu z kreatora stoisz w komorze odpoczynku na poziomie −90 m.
+Na wprost, nieco w prawo — T22, 133 m do szybu C. Przy szybie lampy są niebieskie.
+Za plecami — T20, droga do Gniazda i wcześniejszej pętli.
+Po prawej — T21 do sali Sztygara. Stamtąd można wrócić przez Gniazdo.
+W komorze są stoły i cztery posłania. Wytrzymałość odnawia się bez sprintu
+na zasadach gry. Łóżka są dekoracją, bez snu i zapisu.
+Przy bramce E przywołuje kabinę. Po wejściu do środka ponownie naciśnij E.
+Przy drabinie E zaczyna wspinaczkę, W/S zmienia wysokość, E kończy ją na podeście.
+Dolna stacja C na −150 m kończy tę wersję. Wróć windą lub drabiną.
+Szyb ma 60 m wysokości, 11 poziomów z krańcami, co 6 m.
+
+W starszej części szukaj Komory Minerałów. 6 wybiera kilof, LPM uderza, E zbiera.
+Przy pękniętej płycie zachodniej ściany spójrz na nią i naciśnij E z odległości do 1,5 m.
+Kopalnia działa solo, skrytka jest sesyjna, F5/F6/Home są wyłączone.
+HUD wyświetla zadanie doliny. Nie ma jeszcze głównego bossa ani przejścia do kolejnego świata.

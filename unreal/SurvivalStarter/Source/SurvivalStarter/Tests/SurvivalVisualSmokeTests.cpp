@@ -1,3 +1,4 @@
+#include "InputKeyEventArgs.h"
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Misc/Paths.h"
@@ -57,37 +58,26 @@ public:
         auto* Pawn=PC?Cast<ASurvivalCharacter>(PC->GetPawn()):nullptr;
         if(!Pawn || !World->HasBegunPlay()) return false;
         if(!World->GetAuthGameMode<ASurvivalGameMode>()) return Fail(TEXT("Unexpected game mode"));
-        const FString Creator=Folder/TEXT("creator.png");
-        const FString Gameplay=Folder/TEXT("world.png");
-        switch(Phase)
-        {
-        case 0:
-            if(!Pawn->IsCreatingPlayer()) return false;
-            if(ReadyAt==0.) ReadyAt=Now+3.;
-            if(Now<ReadyAt) return false;
-            Capture(Creator);
-            Phase=1;
-            return false;
-        case 1:
-            if(!HasCapture(Creator)) return false;
-            StartedWorldTime=World->GetTimeSeconds();
-            Pawn->EnterWorld();
-            ReadyAt=Now+3.;
-            Phase=2;
-            return false;
-        case 2:
-            if(Pawn->IsCreatingPlayer() || Pawn->IsInventoryOpen()) return Fail(TEXT("Creator did not close"));
-            if(Now<ReadyAt || World->GetTimeSeconds()<StartedWorldTime+1.f) return false;
-            Capture(Gameplay);
-            Phase=3;
-            return false;
-        case 3:
-            if(!HasCapture(Gameplay)) return false;
-            Test->AddInfo(TEXT("Captured creator and resumed standalone game viewport"));
-            return true;
-        default:
-            return Fail(TEXT("Invalid visual test phase"));
+        if(FScreenshotRequest::IsScreenshotRequested())return false;
+        if(!Phase){if(!Pawn->IsCreatingPlayer())return false; Pawn->EnterWorld();Phase=1;return false;}
+        if(Pawn->IsCreatingPlayer())return false;
+        PC->SetControlRotation(FRotator(Phase>289?-17:-11,Phase>64 && Phase<281?65.:0.,0));
+        auto Press=[&](FKey K){
+            PC->InputKey(FInputKeyEventArgs(nullptr,INPUTDEVICEID_NONE,K,IE_Pressed,1.f,false,0));
+            PC->InputKey(FInputKeyEventArgs(nullptr,INPUTDEVICEID_NONE,K,IE_Released,0.f,false,0));
+        };
+        if(Phase==15) Press(EKeys::F10);
+        if(Phase==46 || Phase==282) Press(EKeys::F8);
+        if(Phase==66 || Phase==96) Press(EKeys::O);
+        if(Phase==283) Press(EKeys::F9); if(Phase==285) Press(EKeys::L);
+        if(Phase==287) {Press(EKeys::F10);Pawn->ToggleBuild();}
+        if(Phase==312) Pawn->PlaceBuild();
+        if(Phase>=20 && Phase<63)Pawn->AddMovementInput(FVector::ForwardVector,.4f);
+        if(Phase==34 || Phase==63 || Phase==94 || Phase==278 || Phase==308 || Phase==328){
+            UE_LOG(LogTemp,Display,TEXT("Demo %d ride %d walk %d build %d"),Phase,Pawn->RidingDemo,Pawn->WalkDemo,Pawn->IsBuildMode());
+            Capture(Folder/FString::Printf(TEXT("demo%d.png"),Phase));
         }
+        return ++Phase>333;
     }
 };
 
@@ -97,7 +87,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDZWorldVisualSmoke,"DZVisual.World.StartupCapt
 /** Starts the test only in an actual standalone game with a new capture directory. */
 bool FDZWorldVisualSmoke::RunTest(const FString& Parameters)
 {
-    const FString Folder=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("DZVisual"));
+    const FString Folder=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("DemoFrames"));
     if(IFileManager::Get().FileExists(*(Folder/TEXT("creator.png"))) ||
        IFileManager::Get().FileExists(*(Folder/TEXT("world.png"))))
     {

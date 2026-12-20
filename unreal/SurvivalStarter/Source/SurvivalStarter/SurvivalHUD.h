@@ -14,6 +14,8 @@ class SURVIVALSTARTER_API ASurvivalHUD : public AHUD
     GENERATED_BODY()
 
 public:
+    UPROPERTY(Transient) TObjectPtr<UTexture2D> IconSheet;
+    int32 LoadedFinish=-1;
     /** Renders labeled survival bars and input hints. */
     virtual void DrawHUD() override;
 

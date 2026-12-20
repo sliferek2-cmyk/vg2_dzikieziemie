@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 namespace DzWorld { struct Codec; }
 #include "SurvivalInventoryModel.h"
 #include "SurvivalEquipmentModel.h"
@@ -292,11 +292,9 @@ namespace SurvivalStory
         /** Receives only successful paid construction placement transactions. */
         bool Built(SurvivalBuild::Piece Type) {
             if(CurrentMode!=Mode::Story) return false;
-            if(Step==Stage::BuildFloor && Type==SurvivalBuild::Piece::Floor) {Step=Stage::Report;return true;}
+            if(Step==Stage::BuildFloor && SurvivalBuild::Slab(Type)) {Step=Stage::Report;return true;}
             if(Step==Stage::BuildWorkshop && Type==SurvivalBuild::Piece::Workshop) {Step=Stage::ReportWorkshop;return true;}
             return false;
         }
     };
 }
-
-

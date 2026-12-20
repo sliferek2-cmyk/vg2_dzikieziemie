@@ -31,7 +31,16 @@ ASurvivalHarvestActor::ASurvivalHarvestActor()
     RockB=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RockB"));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-    if(Cylinder.Succeeded()) Trunk->SetStaticMesh(Cylinder.Object);
+    Stump=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Stump"));
+    Stump->SetupAttachment(Base);
+    Stump->SetRelativeScale3D(FVector(.46,.46,.32));
+    Stump->SetRelativeLocation(FVector(0,0,16));
+    Stump->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Stump->SetVisibility(false);
+    if(Cylinder.Succeeded()){
+        Trunk->SetStaticMesh(Cylinder.Object);
+        Stump->SetStaticMesh(Cylinder.Object);
+    }
     if(Sphere.Succeeded()) for(UStaticMeshComponent* Mesh : {Crown.Get(),Rock.Get(),CrownA.Get(),CrownB.Get(),RockA.Get(),RockB.Get()}) Mesh->SetStaticMesh(Sphere.Object);
     for(UStaticMeshComponent* Mesh : {Trunk.Get(),Crown.Get(),Rock.Get(),CrownA.Get(),CrownB.Get(),RockA.Get(),RockB.Get()}) {
         Mesh->SetupAttachment(Base);
@@ -69,7 +78,10 @@ void ASurvivalHarvestActor::UpdateMaterials()
         if(SurvivalArt::Apply(Mesh,Surface)) return;
         if(auto* Mat=Mesh.CreateDynamicMaterialInstance(0)) Mat->SetVectorParameterValue(TEXT("Color"),Color);
     };
-    Tint(*Trunk,TEXT("Bark"),FLinearColor(.22f,.095f,.035f));
+    if(!bRock){
+        Tint(*Trunk,TEXT("PineLog"),FLinearColor(.22f,.095f,.035f));
+        SurvivalArt::Apply(*Stump,TEXT("PineLog"));
+    }
     Tint(*Crown,TEXT("Leaves"),FLinearColor(.08f,.28f,.075f));
     Tint(*CrownA,TEXT("Leaves"),FLinearColor(.12f,.40f,.085f));
     Tint(*CrownB,TEXT("Leaves"),FLinearColor(.055f,.19f,.055f));
@@ -103,13 +115,16 @@ void ASurvivalHarvestActor::RefreshVisual()
     SetMeshActive(*CrownB,Tree && (P==Phase::Standing || P==Phase::Falling));
     SetMeshActive(*RockA,bRock && P!=Phase::Depleted);
     SetMeshActive(*RockB,bRock && P!=Phase::Depleted);
+    Stump->SetVisibility(Tree && P!=Phase::Standing);
     if(Tree) {
         const double Alpha=P==Phase::Standing?0. : P==Phase::Falling?1.-Model.GetTimer()/SettleSeconds:1.;
         const double Angle=FMath::Clamp(Alpha,0.,1.)*1.5707963267948966;
         const FVector Axis(FMath::Sin(Angle),0.,FMath::Cos(Angle));
         const double Length=P==Phase::Debris?90.:240.;
-        Trunk->SetRelativeScale3D(FVector(.32,.32,Length/100.));
-        Trunk->SetRelativeLocation(Axis*(Length*.5)+FVector(0,0,18.*Alpha));
+        // Lift the hinge to the cut, then rest the cylinder on its radius.
+        const FVector Hinge(38.*Alpha,0.,P==Phase::Standing?0.:32.-10.*Alpha);
+        Trunk->SetRelativeScale3D(FVector(.44,.44,Length/100.));
+        Trunk->SetRelativeLocation(Axis*(Length*.5)+Hinge);
         Trunk->SetRelativeRotation(FQuat(FVector::YAxisVector,Angle));
         Crown->SetRelativeLocation(Axis*235.+FVector(0,0,18.*Alpha));
         Crown->SetRelativeScale3D(FVector(1.45,1.35,1.25));
@@ -120,7 +135,7 @@ void ASurvivalHarvestActor::RefreshVisual()
         CrownA->SetRelativeRotation(FRotator(0,30,18));
         CrownB->SetRelativeRotation(FRotator(20,-30,0));
         if(bPine) {
-            Crown->SetRelativeLocation(FVector(0,0,18.*Alpha));
+            Crown->SetRelativeLocation(Hinge+Axis*68.);
             Crown->SetRelativeScale3D(FVector(.9));
             Crown->SetRelativeRotation(FQuat(FVector::YAxisVector,Angle)*GladeBasis);
             Crown->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -190,6 +205,8 @@ FString ASurvivalHarvestActor::Collect(USurvivalInventoryComponent& Inventory)
     if(R==Result::Full) return TEXT("Backpack full - loot remains");
     if(R==Result::Wait) return TEXT("Wait for resource to settle");
     if(R==Result::Empty) return TEXT("Use the appropriate tool first");
+    if(Model.GetKind()==Kind::Rock) return FString::Printf(TEXT("Kamień +%d   Glina +3"),Count);
+    if(Model.GetKind()==Kind::Copper) return FString::Printf(TEXT("Ruda miedzi +%d   Złoto +1"),Count);
     return bRock?FString::Printf(TEXT("Collected %d %s"),Count,*ResourceName()):FString::Printf(TEXT("+%d Wood   +%d Bark   +%d Branch"),Count,Count,Count);
 }
 

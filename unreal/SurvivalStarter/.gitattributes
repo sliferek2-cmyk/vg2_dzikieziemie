@@ -1,0 +1,4 @@
+*.uasset binary
+*.umap binary
+*.bin binary
+*.bgra binary

@@ -14,6 +14,10 @@
 namespace DzCheckpoint {
 /** Map-scoped dual slots prevent an interrupted write from losing the previous checkpoint. */
 static FString Slot(UWorld* World,int Index){
+    if(FParse::Param(FCommandLine::Get(),TEXT("Dom50"))) return FString::Printf(TEXT("DZ_House50_%s_%d"),
+        FParse::Param(FCommandLine::Get(),TEXT("HouseQA"))?TEXT("QA"):TEXT("Play"),Index);
+    if(FParse::Param(FCommandLine::Get(),TEXT("WearCheck")) && FParse::Param(FCommandLine::Get(),TEXT("DZCheck")))
+        return FString::Printf(TEXT("DZ_QA_Wear_%d"),Index);
     return FString::Printf(TEXT("DZ_%08x_%d"),FCrc::StrCrc32(*UGameplayStatics::GetCurrentLevelName(World,true)),Index);
 }
 /** Validate all bytes before exposing any saved values to the live game. */
@@ -72,7 +76,7 @@ static FTransform Transform(const DzWorld::Pose& P){
 /** Capture paid construction and remaining loose resources. */
 static void CaptureObjects(UWorld* World,DzWorld::Snapshot& State){
     for(TActorIterator<ASurvivalBuildActor> It(World);It;++It) if(It->IsPlayerBuilt()){
-        DzWorld::Record R;R.At=Position(**It);R.Type=static_cast<int>(It->GetPiece());
+        DzWorld::Record R;R.At=Position(**It);R.Type=SurvivalBuild::Code(It->GetPiece(),It->Surface());R.Wear=It->Wear;R.Lit=It->IsLit();R.Profile=It->HouseShape;
         State.Objects[0].push_back(R);
     }
     for(TActorIterator<ASurvivalResourceActor> It(World);It;++It) if(It->Quantity>0){
@@ -88,7 +92,7 @@ static bool StageObjects(UWorld* World,const DzWorld::Snapshot& State,TArray<AAc
     for(const auto& R:State.Objects[0]){
         auto* A=World->SpawnActor<ASurvivalBuildActor>(ASurvivalBuildActor::StaticClass(),Transform(R.At),Params);
         if(!A) return false;
-        Created.Add(A);A->SetPiece(static_cast<SurvivalBuild::Piece>(R.Type));A->MarkPaid();
+        Created.Add(A);A->SetPiece(static_cast<SurvivalBuild::Piece>(R.Type%SurvivalBuild::Stride),R.Type/SurvivalBuild::Stride);A->DressHouse(R.Profile);A->Wear=R.Wear;A->SetCandle(R.Lit);A->MarkPaid();
     }
     for(const auto& R:State.Objects[1]){
         auto* A=World->SpawnActor<ASurvivalResourceActor>(ASurvivalResourceActor::StaticClass(),Transform(R.At),Params);
@@ -103,6 +107,7 @@ static bool StageObjects(UWorld* World,const DzWorld::Snapshot& State,TArray<AAc
 void ASurvivalCharacter::SaveWorld(){
     if(GetNetMode()!=NM_Standalone || !Inventory || !Vitals || bInventoryOpen || Vitals->GetVitals().Health<=0) return;
     DzWorld::Snapshot State;
+    State.BuilderKit=DemoGrant;
     State.Player=DzCheckpoint::Position(*this);
     State.Pack=Inventory->Model;State.Gear=Inventory->Outfit;State.Story=Inventory->Story;State.Look=Appearance;
     const auto V=Vitals->GetVitals();
@@ -115,7 +120,10 @@ void ASurvivalCharacter::SaveWorld(){
     for(TActorIterator<ASurvivalHarvestActor> It(GetWorld());It;++It){
         DzWorld::Record R;R.At=DzCheckpoint::Position(**It);R.Node=It->Model;State.Objects[2].push_back(R);
     }
-    Inventory->SetNotice(DzCheckpoint::Write(GetWorld(),State)?TEXT("World saved | F6 at startup"):TEXT("Checkpoint failed"));
+    const bool Written=DzCheckpoint::Write(GetWorld(),State);
+    Inventory->SetNotice(Written?TEXT("Zapisano. F6 w kreatorze wczyta grę."):TEXT("Zapis nie powiódł się."));
+    if(FParse::Param(FCommandLine::Get(),TEXT("HouseQA"))) UE_LOG(LogTemp,Display,TEXT("HouseQA save=%d"),Written);
+    if(FParse::Param(FCommandLine::Get(),TEXT("WearCheck"))) UE_LOG(LogTemp,Display,TEXT("WearQA F5 ok=%d"),Written);
 }
 
 /** Stage the complete replacement before removing any initial actors. */
@@ -124,6 +132,7 @@ void ASurvivalCharacter::LoadWorld(){
     DzWorld::Snapshot State;
     if(!DzCheckpoint::Latest(GetWorld(),State)){Inventory->SetNotice(TEXT("No valid checkpoint for this map"));return;}
     ApplyCheckpoint(State);
+    if(FParse::Param(FCommandLine::Get(),TEXT("HouseQA"))) UE_LOG(LogTemp,Display,TEXT("HouseQA load=%d"),!bStartingStyle);
 }
 
 /** Share transactional actor restoration between native and imported worlds. */
@@ -145,6 +154,7 @@ void ASurvivalCharacter::ApplyCheckpoint(const DzWorld::Snapshot& State){
     }
     if(!Ready){for(auto* A:Created) A->Destroy();Inventory->SetNotice(TEXT("Restore failed"));return;}
     for(auto* A:Old) A->Destroy();
+    DemoGrant=State.BuilderKit;
     Inventory->Model=State.Pack;Inventory->Outfit=State.Gear;Inventory->Story=State.Story;Appearance=State.Look;
     auto& V=Vitals->Vitals;
     V.Health=State.Bars[0]*.001f;V.Hunger=State.Bars[1]*.001f;V.Thirst=State.Bars[2]*.001f;V.Stamina=State.Bars[3]*.001f;

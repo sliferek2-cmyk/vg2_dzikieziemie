@@ -1,3 +1,4 @@
+#include "chapter_fixture.h"
 #include "../../Source/SurvivalStarter/SurvivalWorldModel.h"
 #include <cassert>
 #include <iostream>
@@ -30,13 +31,15 @@ static Snapshot FinishFirst() {
 
 /** Serializes and reloads a solo checkpoint, verifying deterministic round trip. */
 static Snapshot Restart(Snapshot S,int Version) {
-    DzWorld::Stream Bytes;
-    assert(S.Save(Bytes) && Bytes.Words[0]==Version);
+    auto Legacy=LegacyChapter(S,Version);
+    Snapshot Migrated;
+    assert(Migrated.Save(Legacy) && Migrated.BuilderKit);
+    S.BuilderKit=true;
+    DzWorld::Stream Bytes,Expected,Rewrite;
+    assert(S.Save(Expected) && Migrated.Save(Bytes) && Bytes.Words==Expected.Words);
     Bytes.Reading=true;
     Snapshot Restored;
-    assert(Restored.Save(Bytes));
-    DzWorld::Stream Rewrite;
-    assert(Restored.Save(Rewrite) && Rewrite.Words==Bytes.Words);
+    assert(Restored.Save(Bytes) && Restored.Save(Rewrite) && Rewrite.Words==Bytes.Words);
     return Restored;
 }
 
@@ -110,7 +113,7 @@ static void LegacyAndSandbox() {
 static void RejectCorruption() {
     auto S=FinishFirst();
     assert(S.Story.Talk(S.Pack) && S.Story.LearnRecipe(HammerRecipe));
-    DzWorld::Stream Bytes;assert(S.Save(Bytes));Bytes.Reading=true;
+    auto Bytes=LegacyChapter(S,2);
     constexpr int StepOffset=1+2*SurvivalInventory::Slots+SurvivalEquipment::Slots+2;
     constexpr int HammerOffset=StepOffset+1+HammerRecipe;
     assert(Bytes.Words[StepOffset]==9 && Bytes.Words[HammerOffset]==1);

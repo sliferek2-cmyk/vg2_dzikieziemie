@@ -13,7 +13,7 @@ class USurvivalVitalsComponent;
 
 /** Item definitions exposed to level designers. */
 UENUM(BlueprintType)
-enum class ESurvivalItem : uint8 { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8, Rope=9, Torch=10, StoneKnife=11, Cap=12, Tunic=13, Trousers=14, Boots=15, Gloves=16, Cloak=17, WoodenClub=18, WoodenShield=19, StoneAxe=20, StonePickaxe=21, WoodenSword=22, StoneSpear=23, HuntingBow=24, BattleAxe=25, WoodenStaff=26, StoneMace=27, Sling=28, StoneHammer=29, WoodenHoe=30, WoodenShovel=31, WovenHood=32, FiberVest=33, BarkSandals=34 };
+enum class ESurvivalItem : uint8 { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8, Rope=9, Torch=10, StoneKnife=11, Cap=12, Tunic=13, Trousers=14, Boots=15, Gloves=16, Cloak=17, WoodenClub=18, WoodenShield=19, StoneAxe=20, StonePickaxe=21, WoodenSword=22, StoneSpear=23, HuntingBow=24, BattleAxe=25, WoodenStaff=26, StoneMace=27, Sling=28, StoneHammer=29, WoodenHoe=30, WoodenShovel=31, WovenHood=32, FiberVest=33, BarkSandals=34, Clay=35, Gold=36 };
 
 /** Owns the inventory and exposes safe operations to character, HUD and pickups. */
 UCLASS(ClassGroup=(Survival), meta=(BlueprintSpawnableComponent))
@@ -41,11 +41,13 @@ public:
     SurvivalHarvest::Result CollectHarvest(SurvivalHarvest::Node& Node);
 
     /** Checks whether the complete construction recipe is available. */
-    bool CanBuild(SurvivalBuild::Piece Type) const {return Story.AllowsBuild() && SurvivalBuild::CanBuild(Model,Type);}
+    bool AllowsConstruction() const;
+    bool CanBuild(SurvivalBuild::Piece Type,int32 Finish=0) const {return AllowsConstruction() && SurvivalBuild::CanBuild(Model,Type,Finish);}
     /** Pays the complete construction recipe only if possible. */
-    bool SpendBuild(SurvivalBuild::Piece Type);
+    int32 Copies(SurvivalBuild::Piece P,int32 Finish) const {return SurvivalBuild::Available(Model,P,Finish);}
+    bool SpendBuild(SurvivalBuild::Piece Type,int32 Finish=0);
     /** Refunds half the cost only if the whole refund fits. */
-    bool RefundBuild(SurvivalBuild::Piece Type) {return SurvivalBuild::Refund(Model,Type);}
+    bool RefundBuild(SurvivalBuild::Piece Type,int32 Finish=0,int32 Wear=0) {return SurvivalBuild::Refund(Model,Type,Finish,Wear);}
     /** Checks whether the complete personal crafting recipe can be made. */
     bool CanCraft(int32 Index) const {return Story.AllowsRecipe(Index) && SurvivalEquipment::CanCraft(Model,Index);}
     /** Crafts one item using a transactional recipe. */

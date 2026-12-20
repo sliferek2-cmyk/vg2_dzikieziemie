@@ -28,6 +28,17 @@ UCLASS()
 class SURVIVALSTARTER_API ASurvivalCharacter : public ACharacter
 {
     GENERATED_BODY()
+    bool RidingDemo=false, WalkDemo=false;
+    double DemoPhase=0, DemoSnow=0, DemoWet=0;
+    UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> DemoParts;
+    UPROPERTY(Transient) TObjectPtr<class UProceduralMeshComponent> RiderMesh;
+    double RiderCycle=0;
+    int32 RideTestFrame=0;
+    bool DemoGrant=false;
+    bool AnimateRider(float Dt,double Speed);
+    void RideCheck();
+    void DemoTick(float Dt);
+
 
     /** Test-only access to the actual creator acceptance action. */
     friend class FDZWorldVisualCommand;
@@ -66,6 +77,8 @@ public:
     bool IsBuildMode() const {return bBuildMode;}
     /** Current recipe and control hints for the HUD. */
     FString GetBuildHint() const;
+    /** Currently highlighted recipe. */
+    SurvivalBuild::Piece SelectedProject() const { return BuildPiece; }
     /** Current starter tool name shown on the HUD. */
     FString GetToolName() const;
     /** Return the equipped slot selected for use, or -1 for hands. */
@@ -293,6 +306,44 @@ private:
     void PlaceBuild();
     /** Refund and remove a player-built targeted piece; no duplicate refunds. */
     void DemolishBuild();
+    friend class ASurvivalHUD;
+    bool MenuVisible=false,MenuPaused=false,ConfirmExit=false,FreeBuildCursor=false;
+    int32 MenuSelection=0;
+    FVector2D TestPointer=FVector2D(-1,-1);
+    void EscapeMenu();
+    void MenuAction(int32 Button);
+    bool BuildPointer() const {return bBuildMode && FreeBuildCursor;}
+    int32 PanelHit(bool Menu) const;
+    bool PointerXY(float& X,float& Y) const;
+    bool BuildRay(FVector& Origin,FVector& Dir) const;
+    void BuilderInput();
+    void BuildClick();
+    bool Removing=false;
+    int32 PageIndex=0,FocusRecipe=0,BuildFinish=0;
+    bool PlanKeyboard=false;
+    FVector2D PlanPointer=FVector2D(-1,-1);
+    void OpenPlans(bool Show);
+    void ChoosePlan(int32 Id);
+    void ShiftPlan(int32 Step);
+    void ShiftPage(int32 Step);
+    class ASurvivalBuildActor* AimedPiece() const;
+    int32 Affordable(int32 Id) const;
+    void CheckBuilding();
+    /** Automated two-launch durability and checkpoint scenario. */
+    void CheckWear();
+    FVector HouseOrigin=FVector::ZeroVector;
+    /** Place the optional furnished home on the valley clearing. */
+    void CreateHouse();
+    /** Offscreen input and geometry verification. */
+    void HouseCheck();
+    /** Scripted lumber test using the live harvesting model. */
+    void TreeCheck();
+    /** Prevent both tool damage and demolition from orphaning another part. */
+    bool CarriesLoad(const ASurvivalBuildActor* Built) const;
+    /** Repair the targeted piece using its original material. */
+    void RepairTarget();
+    /** Confirm close tool reach and line of sight. */
+    ASurvivalBuildActor* SwingPiece(FHitResult* Hit=nullptr) const;
     bool bBuildMode=false;
     SurvivalBuild::Piece BuildPiece=SurvivalBuild::Piece::Floor;
     int32 BuildQuarter=0;

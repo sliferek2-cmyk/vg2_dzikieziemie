@@ -37,7 +37,7 @@ void ASurvivalCharacter::ServerTown_Implementation(int32 CommandId,int32 GoodsId
 /** Update only living, active authoritative players, using facts already counted by the world. */
 void ASurvivalCharacter::ObserveSettlement(const DzWorld::Town& Town,const DzWorld::Sites& Sites)
 {
-    if(!HasAuthority() || bStartingStyle || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f ||
+    if(!HasAuthority() || bStartingStyle || !HasActorBegunPlay() || IsActorBeingDestroyed() || !IsValid(Inventory.Get()) || !IsValid(Vitals.Get()) || Vitals->GetVitals().Health<=0.f ||
        !SurvivalStory::NeedsTownObservation(Inventory->Story.GetStage())) return;
     Inventory->ReportProgress(Town.ObserveStory(Inventory->Story,Sites));
 }
@@ -61,4 +61,3 @@ FString ASurvivalCharacter::TownText() const
         *Summary,Actions[TownAction],*Goods,*Inventory->GetNotice(),
         UTF8_TO_TCHAR(SurvivalStory::Objective(Inventory->GetStory().GetStage())));
 }
-

@@ -1,5 +1,6 @@
 #pragma once
 #include "SurvivalStoryModel.h"
+#include "HousePlan.h"
 #include "SurvivalFireModel.h"
 #include "SurvivalHarvestModel.h"
 #include "SurvivalAvatarModel.h"
@@ -30,7 +31,7 @@ struct Codec {
     static void Player(Stream& S,Model& Pack,SurvivalEquipment::Outfit& Gear,
                        SurvivalStory::Model& Story,SurvivalAvatar::Profile& Look,int MaxStage=SurvivalStory::LastStage) {
         for(auto& Stack:Pack.Data){
-            S.Field(Stack.Type,0,34); S.Field(Stack.Count,0,SurvivalInventory::StackLimit);
+            S.Field(Stack.Type,0,36); S.Field(Stack.Count,0,SurvivalInventory::StackLimit);
             if((Stack.Type==Item::None)!=(Stack.Count==0)) S.Good=false;
         }
         if(Pack.Weight()>SurvivalInventory::CapacityGrams) S.Good=false;
@@ -241,13 +242,28 @@ struct Pose {
 /** Movable drops, player construction or a resource lifecycle. */
 struct Record {
     Pose At;
-    int Type=0,Amount=0;
+    int Type=0,Amount=0,Wear=0;
+    bool Lit=false;
+    int Profile=0;
     SurvivalHarvest::Node Node{};
     /** The containing list determines which payload is permitted. */
-    void Save(Stream& S,int Group){
+    void Save(Stream& S,int Group,int Version){
         At.Save(S);
-        if(Group==0) S.Field(Type,0,static_cast<int>(Piece::Count)-1);
-        else if(Group==1){S.Field(Type,1,34);S.Field(Amount,1,100000);}
+        if(Group==0){
+            S.Field(Type,0,SurvivalBuild::Stride*SurvivalBuild::Finishes-1);
+            if(!S.Good || !SurvivalBuild::ValidCode(Type)){S.Good=false;return;}
+            if(Version>=4){
+                const int MaxHP=SurvivalBuild::Strength(Piece(Type%SurvivalBuild::Stride),Type/SurvivalBuild::Stride);
+                S.Field(Wear,0,MaxHP-1);
+            }else Wear=0;
+            if(Piece(Type%SurvivalBuild::Stride)==Piece::Candelabra && Version>=4) S.Field(Lit,0,1);
+            else Lit=false;
+            if(Version>=5){
+                S.Field(Profile,0,int(House50::Last)-1);
+                if(!House50::Allowed(Piece(Type%SurvivalBuild::Stride),Profile)) S.Good=false;
+            }else Profile=0;
+        }
+        else if(Group==1){S.Field(Type,1,36);S.Field(Amount,1,100000);}
         else Codec::Resource(S,Node);
     }
 };
@@ -260,13 +276,17 @@ struct Snapshot {
     Pose Player;
     int Bars[4]{},Seconds=0;
     Town Village;
+    bool BuilderKit=false;
     std::vector<Record> Objects[3];
     /** Reject wrong versions, unbounded allocations, truncation and trailing data. */
     bool Save(Stream& S){
         // Versions 1 and 2 retain identical layouts; v3 extends valid stage IDs only.
-        int Version=SurvivalStory::SaveVersion(Story.GetStage());
-        S.Field(Version,1,3);
-        Codec::Player(S,Pack,Gear,Story,Look,SurvivalStory::StageLimit(Version));
+        // v4 persists damage per building. All earlier records are pristine.
+        int Version=5;
+        S.Field(Version,1,5);
+        if(Version>=4) S.Field(BuilderKit,0,1);
+        else BuilderKit=true;
+        Codec::Player(S,Pack,Gear,Story,Look,SurvivalStory::StageLimit(Version>=4?3:Version));
         Player.Save(S);
         for(int& Value:Bars) S.Field(Value,0,100000);
         S.Field(Seconds,0,1000000000);
@@ -277,11 +297,9 @@ struct Snapshot {
             S.Field(N,0,4096);
             if(!S.Good) return false;
             if(S.Reading) List.resize(N);
-            for(auto& Obj:List) Obj.Save(S,Group);
+            for(auto& Obj:List) Obj.Save(S,Group,Version);
         }
         return S.Good && (!S.Reading || S.Offset==S.Words.size());
     }
 };
 }
-
-
