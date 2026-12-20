@@ -1,13 +1,13 @@
-# Dom w dolinie • Demo 8 • Unreal Engine 5.9
+# Dom w dolinie • Demo 8.1 • Unreal Engine 5.9
 
-Wersja testowa solo na Windows x64, oparta na Demo 7 (#103). Osobna od gry HTML i jej aktualizatora. Projekt zawiera mapy, materiały, katalog ikon i dane wierzchowca. Nie wymaga ręcznego importu grafik ani poprzedniej wersji dema.
+Wersja testowa solo na Windows x64, oparta na Demo 8 (#104). Osobna od gry HTML i jej aktualizatora. Projekt zawiera mapy, materiały, katalog ikon i dane wierzchowca. Nie wymaga ręcznego importu grafik ani poprzedniej wersji dema.
 
 ## Kompilacja w Windows
 
 Użyj UE 5.9, Visual Studio z obsługą gier w C++ i Windows SDK. Wybierz krótki katalog bez spacji i pusty katalog docelowy. W PowerShell wykonaj
 
 ```powershell
-git clone --branch codex/ue59-materialy-demo8 --single-branch https://github.com/sliferek2-cmyk/vg2_dzikieziemie.git D:\RepoDZ8
+git clone --branch codex/ue59-kamera-las --single-branch https://github.com/sliferek2-cmyk/vg2_dzikieziemie.git D:\RepoDZ8
 Set-Location D:\RepoDZ8\unreal\SurvivalStarter
 .\Build-Demo8.ps1 -EngineRoot 'D:\EPIC\UE_5.9' -Archive 'D:\BuildDZ8'
 & 'D:\BuildDZ8\Windows\0-Dom-50m2.bat'
@@ -20,6 +20,26 @@ Opcja `-Tests` w x64 Developer PowerShell z dostępem do cl.exe uruchamia wszyst
 ```powershell
 python .\tests\portable\test_startup.py
 ```
+
+## Demo 8.1 • widoczność w lesie
+
+Uruchom **1-Dolina.bat** i po wejściu do świata naciśnij **F8**. Przejedź obok sosny i obróć kamerę tak, żeby drzewo znalazło się pomiędzy nią a jeźdźcem. Bliskie drzewa na linii widoku zanikają w całości. Po ponownym F8 wracają standardowe materiały. Funkcja działa w lokalnym trybie solo podczas jazdy. Nie zmienia kolizji, odrastania ani kosztów budowy.
+
+Gotowe materiały M_RideLeaves, M_RideBark oraz M_RidePineLog są w Content/SurvivalArt/Materials. Do zwykłej kompilacji wystarczy Build-Demo8.ps1. Przy pracy nad wariantami uruchom Art/RideMaterials.py w edytorze UE tak jak opisany niżej generator doliny. Skrypt tworzy brakujące warianty na podstawie materiałów źródłowych. W istniejących wariantach aktualizuje kod maski. Nie przenosi automatycznie późniejszych zmian koloru lub faktury z materiału bazowego.
+
+### Powtarzalny przejazd
+
+Poniższy przykład zakłada katalog projektu jako bieżący. Dostosuj katalog wydania do argumentu Archive i uruchom na świeżej kopii testowej.
+
+```powershell
+$exe = 'D:\BuildDZ8\Windows\SurvivalStarter\Binaries\Win64\SurvivalStarter.exe'
+$env:DZ_RIDE_LOG = Join-Path $PWD 'Saved\forest-ride.log'
+New-Item -ItemType Directory -Force Saved | Out-Null
+& $exe /Game/Maps/SurvivalMap -DZCheck -RenderOffscreen -dx11 -ResX=1600 -ResY=900 -windowed -nosound -unattended -NoSplash -NoVSync -NoScreenMessages -UseFixedTimeStep -fps=30 -benchmark -benchmarkseconds=22 "-abslog=$env:DZ_RIDE_LOG" | Out-Null
+python .\tests\portable\test_forest_view.py
+```
+
+Porównaj ride103.png i ride201.png z katalogu SurvivalStarter/Saved w wydaniu. Test logu sprawdza prędkość, tryb jazdy, liczbę zmienionych materiałów i ich przywrócenie. Do oceny wyglądu potrzebne są też rzeczywiste kadry z gry.
 
 ## Rozgrywka
 

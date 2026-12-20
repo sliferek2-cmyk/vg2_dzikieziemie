@@ -218,7 +218,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     UpdateHeldVisual();
     if(bClimbing) {
         for(auto& Part:DemoParts) Part->SetVisibility(false);
-        RidingDemo=false;if(RiderMesh) RiderMesh->SetVisibility(false);CameraBoom->TargetOffset.Z=0;
+        RidingDemo=false;SetForestView(false);if(RiderMesh) RiderMesh->SetVisibility(false);CameraBoom->TargetOffset.Z=0;
         TickLadder(DeltaSeconds);
         UpdateClimbVisual();
         if(Vitals) Vitals->SetWantsSprint(false);
@@ -233,7 +233,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     const bool bActiveSprint=SurvivalMovement::CanSprint(bSprintHeld,bCrouchHeld,bIsCrouched,bInventoryOpen,Vitals && Vitals->CanSprint(),GetVelocity().SizeSquared2D()>25.f);
     if (Vitals) Vitals->SetWantsSprint(bActiveSprint);
     GetCharacterMovement()->MaxWalkSpeed = bActiveSprint ? SurvivalMovement::SprintSpeed : SurvivalMovement::WalkSpeed;
-    if(GetNetMode()==NM_Standalone && IsLocallyControlled()) DemoTick(DeltaSeconds);
+    if(GetNetMode()==NM_Standalone && IsLocallyControlled()){ DemoTick(DeltaSeconds); UpdateForestView(); }
 }
 
 /** Projects camera direction onto the ground for forward movement. */
@@ -1235,6 +1235,7 @@ UTextureRenderTarget2D* ASurvivalCharacter::GetPreviewTexture() const
 void ASurvivalCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     if(bStylePaused) UGameplayStatics::SetGamePaused(this,false);
+    SetForestView(false);
     ClosePreview(); Super::EndPlay(EndPlayReason);
 }
 

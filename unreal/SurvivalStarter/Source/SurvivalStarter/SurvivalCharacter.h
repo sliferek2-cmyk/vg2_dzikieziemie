@@ -34,6 +34,13 @@ class SURVIVALSTARTER_API ASurvivalCharacter : public ACharacter
     UPROPERTY(Transient) TObjectPtr<class UProceduralMeshComponent> RiderMesh;
     double RiderCycle=0;
     int32 RideTestFrame=0;
+    bool bForestView=false;
+    UPROPERTY(Transient) TArray<TObjectPtr<class UMaterialInterface>> ForestSurfaces;
+    UPROPERTY(Transient) TArray<TObjectPtr<class UMaterialInstanceDynamic>> ForestMasks;
+    /** Change tree materials only at the two ends of a ride. */
+    void SetForestView(bool Active);
+    /** Keep a clear sight line from the local camera to the saddle. */
+    void UpdateForestView();
     bool DemoGrant=false;
     bool AnimateRider(float Dt,double Speed);
     void RideCheck();

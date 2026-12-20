@@ -1,4 +1,4 @@
-DZIKIE ZIEMIE   /   DEMO 8   /   DOM W DOLINIE   /   50 m²   /   Win64 DX11
+DZIKIE ZIEMIE   /   DEMO 8.1   /   DOM W DOLINIE   /   50 m²   /   Win64 DX11
 Wypakuj cały ZIP w nowym folderze. Nie nadpisuj starszej wersji.
 Uruchom 0-Dom-50m2.bat. W kreatorze wybierz postać i naciśnij Enter.
 Gotowy dom stoi przed bohaterem na końcu ścieżki. Idź prosto (W).
@@ -102,6 +102,7 @@ PRÓBA BUDOWY
 Najpierw rozbierz dach, później ściany, na końcu podłogę. Gra blokuje rozbiórkę podpór.
 To jednopoziomowy prototyp. Rozbiórka nie symuluje zawalenia budowli.
 
+Podczas jazdy gałęzie i pnie między kamerą a siodłem odsłaniają jeźdźca.
 F8   Wsiądź lub zsiądź na ziemi poza trybem budowania.
      WASD porusza, Shift przechodzi w galop. Kółko myszy zmienia odległość.
      Na koniu występuje męski R1 o stałym wyglądzie, niezależnym od kreatora.
