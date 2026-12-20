@@ -27,7 +27,9 @@ ASurvivalSceneryActor::ASurvivalSceneryActor()
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
     if(Cone.Succeeded()) Grass->SetStaticMesh(Cone.Object);
     else if(Cube.Succeeded()) Grass->SetStaticMesh(Cube.Object);
-    if(Cube.Succeeded()) Particles->SetStaticMesh(Cube.Object);
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Plane(TEXT("/Engine/BasicShapes/Plane.Plane"));
+    if(Plane.Succeeded()) Particles->SetStaticMesh(Plane.Object);
+    else if(Cube.Succeeded()) Particles->SetStaticMesh(Cube.Object);
     for(UInstancedStaticMeshComponent* Mesh : {Grass.Get(),Particles.Get()}) {
         Mesh->SetupAttachment(Root); Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Mesh->SetGenerateOverlapEvents(false); Mesh->SetCanEverAffectNavigation(false);
@@ -116,7 +118,14 @@ void ASurvivalSceneryActor::SetWeather(SurvivalScenery::Effect Mode)
     using SurvivalScenery::Effect;
     Current=Mode;
     Particles->SetVisibility(Mode!=Effect::Clear);
-    if(Mode!=Effect::Clear && SurvivalArt::Apply(*Particles,Mode==Effect::Rain?TEXT("Rain"):Mode==Effect::Snow?TEXT("Snow"):TEXT("Wind"))) return;
+    if(Mode==Effect::Clear) return;
+    const TCHAR* Surface=Mode==Effect::Rain?TEXT("SoftRain"):Mode==Effect::Snow?TEXT("SoftSnow"):TEXT("SoftWind");
+    const bool Applied=SurvivalArt::Apply(*Particles,Surface);
+    if(FParse::Param(FCommandLine::Get(),TEXT("DZCheck"))){
+        UE_LOG(LogTemp,Display,TEXT("PineWeather surface=%s ready=%d count=%d"),Surface,Applied,Particles->GetInstanceCount());
+    }
+    if(Applied) return;
+    if(ParticleMaterial) Particles->SetMaterial(0,ParticleMaterial);
     if(ParticleMaterial) ParticleMaterial->SetVectorParameterValue(TEXT("Color"),Mode==Effect::Rain?FLinearColor(.36f,.65f,.85f):
         Mode==Effect::Snow?FLinearColor::White:FLinearColor(.45f,.34f,.12f));
 }
@@ -134,12 +143,18 @@ void ASurvivalSceneryActor::Tick(float DeltaSeconds)
     if(Mode==SurvivalScenery::Effect::Clear) return;
     VisualTime+=FMath::Max(0.f,DeltaSeconds);
     const FVector Origin=Pawn->GetActorLocation();
-    const FVector Scale=Mode==SurvivalScenery::Effect::Rain?FVector(.011,.011,.24):
-        Mode==SurvivalScenery::Effect::Snow?FVector(.034):FVector(.045,.018,.008);
+    FVector Eye; FRotator View;
+    PC->GetPlayerViewPoint(Eye,View);
+    const FVector Right=FRotationMatrix(View).GetUnitAxis(EAxis::Y);
+    const FQuat Facing=FRotationMatrix::MakeFromZX(-View.Vector(),Right).ToQuat();
+    const double Lean=Mode==SurvivalScenery::Effect::Rain?.09*Right.X:0.;
+    const FQuat Pose=Facing*FQuat(FVector::UpVector,Lean);
     for(int32 I=0;I<SurvivalScenery::ParticleCount;++I) {
         const auto P=SurvivalScenery::Particle(I,VisualTime,Mode);
-        Particles->UpdateInstanceTransform(I,FTransform(FRotator(Mode==SurvivalScenery::Effect::Wind?45.:0.,0,0),
-            Origin+FVector(P.X,P.Y,P.Z),Scale),true,I==SurvivalScenery::ParticleCount-1,true);
+        const FVector Site=Origin+FVector(P.X,P.Y,P.Z);
+        const auto Size=SurvivalScenery::ParticleSize(I,Mode,FVector::Dist(Eye,Site));
+        const FVector Scale(Size.X*.01,Size.Y*.01,.01);
+        Particles->UpdateInstanceTransform(I,FTransform(Pose,Site,Scale),true,I==SurvivalScenery::ParticleCount-1,true);
     }
 }
 
@@ -153,6 +168,9 @@ void ASurvivalSceneryActor::ScatterGlade(const TCHAR* Name,const TCHAR* Surface,
         Group->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Group->SetCanEverAffectNavigation(false);
         if(!SurvivalArt::ApplyGlade(*Group,Name,Surface)) return;
+        if(Band==2 && FParse::Param(FCommandLine::Get(),TEXT("DZCheck"))){
+            UE_LOG(LogTemp,Display,TEXT("PineMesh %s slots=%d"),*Group->GetStaticMesh()->GetName(),Group->GetNumMaterials());
+        }
         Group->RegisterComponent();
     }
     const FQuat Basis=SurvivalArt::GladeRotation();

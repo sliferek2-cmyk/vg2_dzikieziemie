@@ -49,12 +49,15 @@ class ForestViewTest(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("DZ_RIDE_LOG"),"Set DZ_RIDE_LOG to a packaged -DZCheck replay")
     def test_mounted_replay(self):
-        """The riding path must bind three masks and restore exactly the same slot count."""
+        """The riding path must bind four masks and restore exactly the same slot count."""
         text = Path(os.environ["DZ_RIDE_LOG"]).read_text(encoding="utf-8",errors="replace")
         swaps = re.findall(r"ForestView active=(\d+) slots=(\d+) masks=(\d+)",text)
         self.assertEqual(len(swaps),2)
         self.assertGreater(int(swaps[0][1]),0)
-        self.assertEqual(swaps,[("1",swaps[0][1],"3"),("0",swaps[0][1],"3")])
+        self.assertEqual(swaps,[("1",swaps[0][1],"4"),("0",swaps[0][1],"4")])
+        self.assertIn("PineMesh SM_GladePine82 slots=2",text)
+        for surface in ("SoftRain","SoftSnow","SoftWind"):
+            self.assertIn(f"PineWeather surface={surface} ready=1 count=720",text)
         self.assertIn("DZCheck 103 mount=1 mesh=1 speed=820.0",text)
         self.assertIn("DZCheck 276 mount=0",text)
         self.assertIn("DZCheck 620 mount=0",text)

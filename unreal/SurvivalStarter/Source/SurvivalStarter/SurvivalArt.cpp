@@ -97,7 +97,12 @@ bool SurvivalArt::ApplyEquipment(UStaticMeshComponent& Component,SurvivalInvento
 bool SurvivalArt::ApplyGlade(UStaticMeshComponent& Mesh,const TCHAR* Name,const TCHAR* Surface)
 {
     const FString Path=FString::Printf(TEXT("/Game/SurvivalArt/EquipmentLibrary/SM_%s.SM_%s"),Name,Name);
-    UStaticMesh* Asset=LoadObject<UStaticMesh>(nullptr,*Path,nullptr,LOAD_NoWarn);
+    // Keep the original OBJ as a fallback for projects without the new surfaces.
+    UStaticMesh* Asset=nullptr;
+    if(FCString::Strcmp(Name,TEXT("GladePine"))==0 && Find(TEXT("Needles"))){
+        Asset=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/SurvivalArt/EquipmentLibrary/SM_GladePine82.SM_GladePine82"),nullptr,LOAD_NoWarn);
+    }
+    if(!Asset) Asset=LoadObject<UStaticMesh>(nullptr,*Path,nullptr,LOAD_NoWarn);
     if(!Asset) return false;
     Mesh.SetStaticMesh(Asset);
     Mesh.EmptyOverrideMaterials();
@@ -106,7 +111,7 @@ bool SurvivalArt::ApplyGlade(UStaticMeshComponent& Mesh,const TCHAR* Name,const 
         const TCHAR* Selected=Surface;
         if(Slots.IsValidIndex(I)) {
             const FString Slot=Slots[I].ToString();
-            for(const TCHAR* Candidate : {TEXT("Timber"),TEXT("Bark"),TEXT("Leaves")})
+            for(const TCHAR* Candidate : {TEXT("Timber"),TEXT("Bark"),TEXT("Leaves"),TEXT("Needles")})
                 if(Slot.Contains(Candidate)) Selected=Candidate;
         }
         Apply(Mesh,Selected,I);

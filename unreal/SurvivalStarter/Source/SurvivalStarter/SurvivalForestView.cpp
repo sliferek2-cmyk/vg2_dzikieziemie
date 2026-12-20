@@ -12,7 +12,7 @@ void ASurvivalCharacter::SetForestView(bool Active)
 {
     if(Active==bForestView || !GetWorld()) return;
     if(Active && ForestMasks.IsEmpty()){
-        for(const TCHAR* Name : {TEXT("Leaves"),TEXT("Bark"),TEXT("PineLog")}){
+        for(const TCHAR* Name : {TEXT("Leaves"),TEXT("Bark"),TEXT("PineLog"),TEXT("Needles")}){
             auto* Original=SurvivalArt::Find(Name);
             auto* Variant=SurvivalArt::Find(*(FString(TEXT("Ride"))+Name));
             auto* Mask=Variant?UMaterialInstanceDynamic::Create(Variant,this):nullptr;
@@ -45,7 +45,9 @@ void ASurvivalCharacter::SetForestView(bool Active)
     for(TActorIterator<ASurvivalSceneryActor> It(GetWorld());It;++It){
         TInlineComponentArray<UStaticMeshComponent*> Meshes(*It);
         for(auto* TreePart:Meshes){
-            if(TreePart->GetStaticMesh() && TreePart->GetStaticMesh()->GetFName()==TEXT("SM_GladePine"))
+            if(!TreePart->GetStaticMesh()) continue;
+            const FName TreeName=TreePart->GetStaticMesh()->GetFName();
+            if(TreeName==TEXT("SM_GladePine") || TreeName==TEXT("SM_GladePine82"))
                 SwapTree(TreePart);
         }
     }
@@ -55,7 +57,7 @@ void ASurvivalCharacter::SetForestView(bool Active)
     }
 }
 
-/** Update three shared focus parameters. The shader uses the actual eye, including spring-arm shortening. */
+/** Update shared focus parameters. The shader uses the actual eye, including spring-arm shortening. */
 void ASurvivalCharacter::UpdateForestView()
 {
     SetForestView(RidingDemo && !bClimbing && !bBuildMode);

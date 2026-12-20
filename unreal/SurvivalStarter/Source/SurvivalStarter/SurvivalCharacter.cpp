@@ -1797,7 +1797,7 @@ void ASurvivalCharacter::RideCheck()
     if(T==440) Press(EKeys::F7);
     if(T==468 || T==520) Press(EKeys::F10);
     if(T==550 || T==585) Press(EKeys::Tab);
-    if(T==60 || T==80 || T==103 || T==201 || T==276 || T==301 || T==362 || T==567 || T==620){
+    if(T==60 || T==80 || T==103 || T==154 || T==201 || T==276 || T==301 || T==362 || T==567 || T==620){
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("ride%d.png"),T),false,false);
         UE_LOG(LogTemp,Display,TEXT("DZCheck %d mount=%d mesh=%d speed=%.1f build=%d wood=%d inventory=%d"),T,RidingDemo,RiderMesh!=nullptr,GetVelocity().Size2D(),bBuildMode,Inventory->CountItem(ESurvivalItem::Wood),bInventoryOpen);
     }

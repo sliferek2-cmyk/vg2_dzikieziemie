@@ -48,10 +48,27 @@ namespace SurvivalScenery
         if(Type==Effect::Clear || Index<0 || Index>=ParticleCount) return {0.,0.,0.};
         const auto I=static_cast<std::uint32_t>(Index);
         const double Time=std::isfinite(Seconds)?Seconds:0.;
-        const double Speed=Type==Effect::Rain?1.9:Type==Effect::Snow?.23:.12;
-        const double Drift=Type==Effect::Wind?.8:Type==Effect::Snow?.12:.05;
+        const bool Snow=Type==Effect::Snow, Rain=Type==Effect::Rain;
+        const double Speed=(Rain?1.6:Snow?.137:.09)*(.69+.62*Sample(I,6));
+        const double Drift=(Rain?.105:Snow?.054:.66)*(.77+.46*Sample(I,7));
+        const double Phase=Sample(I,8)*6.283185307+Time*(.87+.85*Sample(I,9));
+        const double Wave=Snow?.026:Rain?.002:.014;
         const double Z=(1.-Wrap(Sample(I,3)+Time*Speed))*800.;
-        return {(Wrap(Sample(I,4)+Time*Drift)-.5)*1000.,(Sample(I,5)-.5)*1000.,Z-180.};
+        return {(Wrap(Sample(I,4)+Time*Drift+Wave*std::sin(Phase))-.5)*1000.,
+                (Wrap(Sample(I,5)+Wave*std::cos(Phase*.82))-.5)*1000.,Z-180.};
+    }
+
+    /** Plane dimensions in cm. Fade near the lens to avoid giant flakes on the screen. */
+    inline Point ParticleSize(int Index,Effect Type,double Distance)
+    {
+        if(Type==Effect::Clear || Index<0 || Index>=ParticleCount || !std::isfinite(Distance) || Distance<=52.)
+            return {0.,0.,0.};
+        const double Near=Distance>=145.?1.:(Distance-52.)/93.;
+        const auto I=static_cast<std::uint32_t>(Index);
+        const double Size=(.58+.88*Sample(I,10))*Near;
+        if(Type==Effect::Snow) return {2.75*Size,2.75*Size,1.};
+        if(Type==Effect::Rain) return {.93*Size,18.*Size,1.};
+        return {24.*Size,3.8*Size,1.};
     }
 
     /** Local centres, half sizes and roof roll in centimetres and degrees. */

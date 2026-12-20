@@ -1,4 +1,4 @@
-DZIKIE ZIEMIE   /   DEMO 8.1   /   DOM W DOLINIE   /   50 m²   /   Win64 DX11
+DZIKIE ZIEMIE   /   DEMO 8.2   /   DOM W DOLINIE   /   50 m²   /   Win64 DX11
 Wypakuj cały ZIP w nowym folderze. Nie nadpisuj starszej wersji.
 Uruchom 0-Dom-50m2.bat. W kreatorze wybierz postać i naciśnij Enter.
 Gotowy dom stoi przed bohaterem na końcu ścieżki. Idź prosto (W).
@@ -106,6 +106,7 @@ Podczas jazdy gałęzie i pnie między kamerą a siodłem odsłaniają jeźdźca
 F8   Wsiądź lub zsiądź na ziemi poza trybem budowania.
      WASD porusza, Shift przechodzi w galop. Kółko myszy zmienia odległość.
      Na koniu występuje męski R1 o stałym wyglądzie, niezależnym od kreatora.
+Nowe sosny zachowują ścinkę. Płatki śniegu mają różny rozmiar i tempo opadania.
 O    Deszcz, śnieg, wiatr, słońce, pogoda automatyczna.
 F10  Pieszy podgląd proceduralnej pracy nóg. To wciąż model testowy.
 Tab  Plecak. F2 otwiera lub zamyka panel osady.

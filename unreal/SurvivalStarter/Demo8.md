@@ -1,13 +1,13 @@
-# Dom w dolinie • Demo 8.1 • Unreal Engine 5.9
+# Dom w dolinie • Demo 8.2 • Unreal Engine 5.9
 
-Wersja testowa solo na Windows x64, oparta na Demo 8 (#104). Osobna od gry HTML i jej aktualizatora. Projekt zawiera mapy, materiały, katalog ikon i dane wierzchowca. Nie wymaga ręcznego importu grafik ani poprzedniej wersji dema.
+Wersja testowa solo na Windows x64, oparta na Demo 8.1 (#105). Osobna od gry HTML i jej aktualizatora. Projekt zawiera mapy, materiały, katalog ikon i dane wierzchowca. Nie wymaga ręcznego importu grafik ani poprzedniej wersji dema.
 
 ## Kompilacja w Windows
 
 Użyj UE 5.9, Visual Studio z obsługą gier w C++ i Windows SDK. Wybierz krótki katalog bez spacji i pusty katalog docelowy. W PowerShell wykonaj
 
 ```powershell
-git clone --branch codex/ue59-kamera-las --single-branch https://github.com/sliferek2-cmyk/vg2_dzikieziemie.git D:\RepoDZ8
+git clone --branch codex/ue59-las-opady --single-branch https://github.com/sliferek2-cmyk/vg2_dzikieziemie.git D:\RepoDZ8
 Set-Location D:\RepoDZ8\unreal\SurvivalStarter
 .\Build-Demo8.ps1 -EngineRoot 'D:\EPIC\UE_5.9' -Archive 'D:\BuildDZ8'
 & 'D:\BuildDZ8\Windows\0-Dom-50m2.bat'
@@ -21,11 +21,21 @@ Opcja `-Tests` w x64 Developer PowerShell z dostępem do cl.exe uruchamia wszyst
 python .\tests\portable\test_startup.py
 ```
 
-## Demo 8.1 • widoczność w lesie
+## Demo 8.2 • sosny i opady
+
+Uruchom **1-Dolina.bat**, w kreatorze naciśnij Enter. Klawisz O przełącza kolejno deszcz, śnieg, wiatr, słońce i pogodę automatyczną. F8 włącza jazdę. Przy sośnie zejdź z konia, wybierz topór klawiszem 5 i uderzaj LPM w pień. Po upadku drzewa podziel kłodę i zbierz zasoby klawiszem E.
+
+Nowy model SM_GladePine82 korzysta z osobnych powierzchni Bark i Needles. Źródło składa się z 11 076 trójkątów po podziale ścian czworokątnych. Oryginalny model SM_GladePine pozostaje w projekcie jako zapasowy oraz jako wzorzec osi dla pozostałych obiektów. Model drzewa służy do wyświetlania. Kolizja ścinki jest nadal wyznaczana przez pień. Opady używają tej samej puli 720 instancji, zmieniają wielkość zależnie od odległości od kamery i mają zróżnicowane prędkości. To lokalny efekt wizualny, bez symulacji pokrywy śnieżnej.
+
+Do zwykłej kompilacji wystarczą gotowe zasoby. W kopii roboczej do odtwarzania brakującego modelu użyj Art/ImportPine.py, a do materiałów Art/PineMaterials.py. Użyj takiego samego polecenia UnrealEditor-Cmd jak dla ValleyMaterials.py poniżej. ImportPine nie nadpisuje istniejącego modelu. Pliki źródłowe OBJ i MTL można odtworzyć funkcją export_obj z Art/PineGeometry.py. PineMaterials wczytuje maskę widoczności jeźdźca z RideMaterials.py. Po edycji maski uruchom oba generatory.
+
+Przed przekazaniem wykonaj również `python tests/portable/test_pine.py` i test przejazdu opisany niżej. W logu oczekiwane są SM_GladePine82 oraz SoftRain, SoftSnow i SoftWind. W Saved znajdziesz również kadr z deszczem ride154.png.
+
+## Widoczność w lesie
 
 Uruchom **1-Dolina.bat** i po wejściu do świata naciśnij **F8**. Przejedź obok sosny i obróć kamerę tak, żeby drzewo znalazło się pomiędzy nią a jeźdźcem. Bliskie drzewa na linii widoku zanikają w całości. Po ponownym F8 wracają standardowe materiały. Funkcja działa w lokalnym trybie solo podczas jazdy. Nie zmienia kolizji, odrastania ani kosztów budowy.
 
-Gotowe materiały M_RideLeaves, M_RideBark oraz M_RidePineLog są w Content/SurvivalArt/Materials. Do zwykłej kompilacji wystarczy Build-Demo8.ps1. Przy pracy nad wariantami uruchom Art/RideMaterials.py w edytorze UE tak jak opisany niżej generator doliny. Skrypt tworzy brakujące warianty na podstawie materiałów źródłowych. W istniejących wariantach aktualizuje kod maski. Nie przenosi automatycznie późniejszych zmian koloru lub faktury z materiału bazowego.
+Gotowe materiały M_RideLeaves, M_RideBark, M_RideNeedles oraz M_RidePineLog są w Content/SurvivalArt/Materials. Do zwykłej kompilacji wystarczy Build-Demo8.ps1. Przy pracy nad wariantami uruchom Art/RideMaterials.py w edytorze UE tak jak opisany niżej generator doliny. Skrypt tworzy brakujące warianty na podstawie materiałów źródłowych. W istniejących wariantach aktualizuje kod maski. Nie przenosi automatycznie późniejszych zmian koloru lub faktury z materiału bazowego.
 
 ### Powtarzalny przejazd
 
