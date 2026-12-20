@@ -46,6 +46,7 @@ class SURVIVALSTARTER_API ASurvivalCharacter : public ACharacter
     void RideCheck();
     void MentorCheck();
     void GuideCheck();
+    void CameraCheck();
     FVector GuideOrigin=FVector::ZeroVector;
     void DemoTick(float Dt);
 
@@ -284,13 +285,16 @@ private:
     /** Moves on the camera's right plane. */
     void MoveRight(float Value);
 
-    /** Adjusts the requested camera distance using the mouse wheel. */
+    /** Zoom the active view, or route wheel input to the building tools. */
     void ZoomCamera(float Value);
 
-    /** Smoothly moves the spring arm toward the requested distance. */
+    /** Anchor the ordinary view at the eyes or position the external camera. */
     void UpdateCameraZoom(float DeltaSeconds);
 
-    /** Desired arm length, initialized from the actual camera at construction. */
+    /** Keep optical zoom independent of chase-camera distance. */
+    float TargetEyeFov=90.f;
+    bool EyeView() const;
+    /** Desired external arm length. */
     float TargetCameraDistance = 340.f;
 
     /** Maximum collection distance from the character, independent of zoom. */

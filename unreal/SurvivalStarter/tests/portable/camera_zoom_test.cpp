@@ -6,6 +6,10 @@
 int main()
 {
     using namespace SurvivalCameraZoom;
+    assert(EyeZoom(90,1)==85 && EyeZoom(85,-1)==90);
+    assert(EyeZoom(90,20)==65 && EyeZoom(90,-20)==105);
+    assert(EyeZoom(83,std::numeric_limits<float>::infinity())==83);
+    assert(EyeZoom(std::numeric_limits<float>::quiet_NaN(),0)==DefaultFov);
     assert(DoorTarget(340,0)==62 && DoorTarget(340,500)==340);
     assert(DoorAdvance(340,340,0,0)==340);
     float arm=340;

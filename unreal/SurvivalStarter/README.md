@@ -1,6 +1,6 @@
 # SurvivalStarter — Unreal Engine 5.9
 
-**[Demo 8.4 na Windows — kompilacja, obchód mentora, las, pogoda, jazda i ścinka drzew](Demo8.md)**
+**[Demo 8.5 na Windows — kompilacja, kamera piesza, obchód mentora, las, pogoda, jazda i ścinka drzew](Demo8.md)**
 
 Niezalezny prototyp gry survival w C++ (bez modyfikacji istniejacej gry HTML). Przeznaczony do importu do lokalnego Unreal Engine **5.9**.
 

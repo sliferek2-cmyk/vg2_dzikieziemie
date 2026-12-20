@@ -55,7 +55,8 @@ ASurvivalCharacter::ASurvivalCharacter()
     CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
     CameraBoom->SetupAttachment(GetRootComponent());
     TargetCameraDistance = SurvivalCameraZoom::DefaultDistance;
-    CameraBoom->TargetArmLength = TargetCameraDistance;
+    CameraBoom->TargetArmLength = 0.f;
+    CameraBoom->TargetOffset.Z = BaseEyeHeight;
     CameraBoom->bUsePawnControlRotation = true;
     FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
     FollowCamera->SetupAttachment(CameraBoom);
@@ -207,7 +208,8 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     if(!bStyleStarted) StartCreator();
     static const bool Probe=FParse::Param(FCommandLine::Get(),TEXT("DZCheck"));
     if(Probe && GetNetMode()==NM_Standalone){
-        if(FParse::Param(FCommandLine::Get(),TEXT("GuideQA"))) GuideCheck();
+        if(FParse::Param(FCommandLine::Get(),TEXT("CameraQA"))) CameraCheck();
+        else if(FParse::Param(FCommandLine::Get(),TEXT("GuideQA"))) GuideCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("MentorQA"))) MentorCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("TreeQA"))) TreeCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("HouseQA"))) HouseCheck();
@@ -216,11 +218,10 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
         else RideCheck();
     }
     if(bStartingStyle) return;
-    UpdateCameraZoom(DeltaSeconds);
     UpdateHeldVisual();
     if(bClimbing) {
         for(auto& Part:DemoParts) Part->SetVisibility(false);
-        RidingDemo=false;SetForestView(false);if(RiderMesh) RiderMesh->SetVisibility(false);CameraBoom->TargetOffset.Z=0;
+        RidingDemo=false;SetForestView(false);if(RiderMesh) RiderMesh->SetVisibility(false);UpdateCameraZoom(DeltaSeconds);
         TickLadder(DeltaSeconds);
         UpdateClimbVisual();
         if(Vitals) Vitals->SetWantsSprint(false);
@@ -235,7 +236,10 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     const bool bActiveSprint=SurvivalMovement::CanSprint(bSprintHeld,bCrouchHeld,bIsCrouched,bInventoryOpen,Vitals && Vitals->CanSprint(),GetVelocity().SizeSquared2D()>25.f);
     if (Vitals) Vitals->SetWantsSprint(bActiveSprint);
     GetCharacterMovement()->MaxWalkSpeed = bActiveSprint ? SurvivalMovement::SprintSpeed : SurvivalMovement::WalkSpeed;
-    if(GetNetMode()==NM_Standalone && IsLocallyControlled()){ DemoTick(DeltaSeconds); UpdateForestView(); }
+    const bool LocalDemo=GetNetMode()==NM_Standalone && IsLocallyControlled();
+    if(LocalDemo) DemoTick(DeltaSeconds);
+    UpdateCameraZoom(DeltaSeconds);
+    if(LocalDemo) UpdateForestView();
 }
 
 /** Projects camera direction onto the ground for forward movement. */
@@ -256,7 +260,13 @@ void ASurvivalCharacter::MoveRight(float Value)
     AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y), Value);
 }
 
-/** Maps wheel movement to a bounded camera distance. */
+/** Building, ladder and external demos retain their own framing. */
+bool ASurvivalCharacter::EyeView() const
+{
+    return !bBuildMode && !bClimbing && !WalkDemo && !RidingDemo;
+}
+
+/** Maps wheel movement to the active camera. */
 void ASurvivalCharacter::ZoomCamera(float Value)
 {
     if(bInventoryOpen) return;
@@ -265,18 +275,28 @@ void ASurvivalCharacter::ZoomCamera(float Value)
         else if(!Removing) BuildQuarter=(BuildQuarter+(Value>0?1:3))%4;
         return;
     }
-    TargetCameraDistance = SurvivalCameraZoom::ApplyWheel(TargetCameraDistance, Value);
+    if(EyeView()) TargetEyeFov=SurvivalCameraZoom::EyeZoom(TargetEyeFov,Value);
+    else TargetCameraDistance=SurvivalCameraZoom::ApplyWheel(TargetCameraDistance,Value);
 }
 
-/** Interpolates the spring arm without changing its collision behavior. */
+/** The arm still supplies controller rotation. Only an external view needs a lever arm. */
 void ASurvivalCharacter::UpdateCameraZoom(float DeltaSeconds)
 {
-    if (CameraBoom)
+    if(!CameraBoom || !FollowCamera) return;
+    if(EyeView()){
+        CameraBoom->TargetArmLength=0.f;
+        CameraBoom->TargetOffset=GetPawnViewLocation()-GetActorLocation();
+        FollowCamera->SetFieldOfView(FMath::FInterpTo(FollowCamera->FieldOfView,TargetEyeFov,DeltaSeconds,SurvivalCameraZoom::Response));
+        return;
+    }
+    FollowCamera->SetFieldOfView(SurvivalCameraZoom::DefaultFov);
+    CameraBoom->TargetOffset.Z=bClimbing?0.:(RidingDemo?98.:(WalkDemo?50.:HouseOrigin.IsNearlyZero()?0.:52.));
     {
         float Distance=10000.f;
         for(TActorIterator<ASurvivalSceneryActor> It(GetWorld()); It; ++It)
             Distance=FMath::Min(Distance,It->DoorDistance(GetActorLocation()));
-        const float Arm=CameraBoom->TargetArmLength;
+        const float Arm=CameraBoom->TargetArmLength>0.f?CameraBoom->TargetArmLength:
+            SurvivalCameraZoom::DoorTarget(TargetCameraDistance,Distance);
         CameraBoom->TargetArmLength=Distance<425.f || Arm<SurvivalCameraZoom::MinDistance
             ? SurvivalCameraZoom::DoorAdvance(Arm,TargetCameraDistance,Distance,DeltaSeconds)
             : SurvivalCameraZoom::Advance(Arm,TargetCameraDistance,DeltaSeconds);
@@ -1620,8 +1640,6 @@ void ASurvivalCharacter::DemoTick(float Dt)
     const bool Snowing=Sky==TEXT("snow"), Raining=Sky==TEXT("rain");
     DemoSnow=FMath::Clamp(DemoSnow+Dt*(Snowing?.16:Raining?-.34:-.18),0.,1.);
     DemoWet=FMath::Clamp(DemoWet+Dt*(Raining?.28:-.12),0.,1.);
-    const bool InHouseMap=!HouseOrigin.IsNearlyZero();
-    CameraBoom->TargetOffset.Z=Ride?98:(WalkDemo?50:InHouseMap?52:0);
     if(!Ride && RiderMesh) RiderMesh->SetVisibility(false);
     if(!Ride && !WalkDemo){ToolRoot->SetHiddenInGame(false,true);GripSleeve->SetHiddenInGame(false);OffhandShield->SetHiddenInGame(false);for(auto& Part:DemoParts) Part->SetVisibility(false);return;}
     ToolRoot->SetHiddenInGame(true,true);
@@ -1778,6 +1796,46 @@ bool ASurvivalCharacter::AnimateRider(float Dt,double Speed)
     }else RiderMesh->UpdateMeshSection(0,Vert,Norm,TArray<FVector2D>(),Color,TArray<FProcMeshTangent>());
     RiderMesh->SetVisibility(true);
     return true;
+}
+
+/** Solo regression probe. Rotate the actual boom and record the previous settled frame. */
+void ASurvivalCharacter::CameraCheck()
+{
+    auto* PC=Cast<APlayerController>(GetController());
+    if(!PC || !bStyleStarted) return;
+    if(bStartingStyle){ EnterWorld();return; }
+    const int32 T=++RideTestFrame;
+    if(T>660) return;
+    const auto Press=[&](FKey Key){
+        PC->InputKey(FInputKeyEventArgs(nullptr,INPUTDEVICEID_NONE,Key,IE_Pressed,1.f,false,0));
+        PC->InputKey(FInputKeyEventArgs(nullptr,INPUTDEVICEID_NONE,Key,IE_Released,0.f,false,0));
+    };
+    if(T==166) Press(EKeys::F10);
+    if(T==331) Press(EKeys::F8);
+    if(T==496) Press(EKeys::F8);
+    if(T==498) Press(EKeys::F10);
+    if(T==500) StartCrouch();
+    if(T==660) StopCrouch();
+    const int32 Mode=(T-1)/165,I=(T-1)%165,Frame=I/15;
+    constexpr double Angles[]={0,10,20,45,75,88,-75,18,40,78,0};
+    if(I==0) TargetCameraDistance=340.f;
+    if(I==90) ZoomCamera(-8.f);
+    if(I==120) ZoomCamera(10.f);
+    PC->SetControlRotation(FRotator(Angles[Frame],I<90?0.:I<120?140.:270.,0));
+    if(I%15!=13) return;
+    const auto P=GetActorLocation();
+    const auto C=FollowCamera->GetComponentLocation();
+    const auto Foot=P.Z-GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(CameraGroundQA),false,this);
+    FHitResult Floor;
+    const bool Ground=GetWorld()->LineTraceSingleByChannel(Floor,P,P-FVector(0,0,500),ECC_Visibility,Query);
+    const double Z=Ground?Floor.ImpactPoint.Z:0.;
+    const auto View=FollowCamera->GetComponentRotation();
+    UE_LOG(LogTemp,Display,TEXT("GroundQA mode=%d t=%d pitch=%.1f yaw=%.1f foot=%.2f cam=%.2f arm=%.1f dist=%.1f eyeError=%.3f fov=%.2f ground=%d walking=%d ride=%d body=%d crouch=%d"),
+        Mode,T,View.Pitch,View.Yaw,Foot-Z,C.Z-Z,CameraBoom->TargetArmLength,(C-P).Size2D(),
+        FVector::Dist(C,GetPawnViewLocation()),FollowCamera->FieldOfView,Ground,GetCharacterMovement()->IsMovingOnGround(),RidingDemo,WalkDemo,int(bIsCrouched));
+    if(Frame==0 || Frame==3 || Frame==5 || Frame==7 || Frame==9)
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("cam%d-%d.png"),Mode,Frame),false,false);
 }
 
 /** Follow a complete walk in solo QA. The film mode keeps the player at the spawn. */

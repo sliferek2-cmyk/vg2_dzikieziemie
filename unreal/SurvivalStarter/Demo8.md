@@ -1,13 +1,13 @@
-# Dom w dolinie • Demo 8.4 • Unreal Engine 5.9
+# Dom w dolinie • Demo 8.5 • Unreal Engine 5.9
 
-Wersja testowa solo na Windows x64, oparta na Demo 8.3 (#107). Osobna od gry HTML i jej aktualizatora. Projekt zawiera mapy, materiały, katalog ikon i dane wierzchowca. Nie wymaga ręcznego importu grafik ani poprzedniej wersji dema.
+Wersja testowa solo na Windows x64, oparta na Demo 8.4 (#108). Osobna od gry HTML i jej aktualizatora. Projekt zawiera mapy, materiały, katalog ikon i dane wierzchowca. Nie wymaga ręcznego importu grafik ani poprzedniej wersji dema.
 
 ## Kompilacja w Windows
 
 Użyj UE 5.9, Visual Studio z obsługą gier w C++ i Windows SDK. Wybierz krótki katalog bez spacji i pusty katalog docelowy. W PowerShell wykonaj
 
 ```powershell
-git clone --branch codex/ue59-mentor-obchod --single-branch https://github.com/sliferek2-cmyk/vg2_dzikieziemie.git D:\RepoDZ8
+git clone --branch codex/ue59-kamera-grunt --single-branch https://github.com/sliferek2-cmyk/vg2_dzikieziemie.git D:\RepoDZ8
 Set-Location D:\RepoDZ8\unreal\SurvivalStarter
 .\Build-Demo8.ps1 -EngineRoot 'D:\EPIC\UE_5.9' -Archive 'D:\BuildDZ8'
 & 'D:\BuildDZ8\Windows\0-Dom-50m2.bat'
@@ -20,6 +20,20 @@ Opcja `-Tests` w x64 Developer PowerShell z dostępem do cl.exe uruchamia wszyst
 ```powershell
 python .\tests\portable\test_startup.py
 ```
+
+## Demo 8.5 • kamera na wysokości oczu
+
+W zwykłym widoku pieszym kamera korzysta z punktu oczu postaci w Unreal. Mysz obraca widok wokół tego punktu, a kółko zmienia poziome pole widzenia od 65° do 105° (domyślnie 90°). Kucanie obniża kamerę. F10 i F8 zachowują zewnętrzny widok z regulacją odległości. Tryb budowania i wspinaczka mają osobne ustawienia.
+
+Test w spakowanej grze przełącza widok, obraca kamerę od −75° do +88°, zmienia przybliżenie i kuca. Mierzy wysokość nad powierzchnią pod bohaterem i odległość kamery od punktu oczu. Wykonaj z katalogu projektu. Powtórz z dodatkowym parametrem -Dom50, aby sprawdzić także start w świecie z domem.
+
+```powershell
+$exe = 'D:\BuildDZ8\Windows\SurvivalStarter\Binaries\Win64\SurvivalStarter.exe'
+$log = Join-Path $env:TEMP 'dz-camera85.log'
+& $exe /Game/Maps/SurvivalMap -DZCheck -CameraQA -RenderOffscreen -dx11 -ResX=1600 -ResY=900 -windowed -nosound -unattended -NoSplash -NoVSync -NoScreenMessages -UseFixedTimeStep -fps=30 -benchmark -benchmarkseconds=23 "-abslog=$log" | Out-Null
+python tests/portable/check_camera_log.py $log
+```
+
 
 ## Demo 8.4 • obchód doliny
 

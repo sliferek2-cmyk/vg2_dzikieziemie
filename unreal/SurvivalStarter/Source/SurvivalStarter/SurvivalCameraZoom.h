@@ -10,6 +10,15 @@ namespace SurvivalCameraZoom
     constexpr float DefaultDistance = 340.f;
     constexpr float Step = 60.f;
     constexpr float Response = 12.f;
+    constexpr float DefaultFov = 90.f;
+
+    /** Normal walking uses an optical zoom. Mouse pitch never changes the eye position. */
+    inline float EyeZoom(float Angle,float Wheel)
+    {
+        if(!std::isfinite(Angle)) Angle=DefaultFov;
+        const float Delta=std::isfinite(Wheel)?std::clamp(Wheel,-10.f,10.f):0.f;
+        return std::clamp(Angle-5.f*Delta,65.f,105.f);
+    }
 
     /** Bounds requested distance, with a safe fallback for non-finite values. */
     inline float ClampDistance(float Distance)

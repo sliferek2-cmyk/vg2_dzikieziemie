@@ -1,11 +1,11 @@
-DZIKIE ZIEMIE   /   DEMO 8.4   /   DOM W DOLINIE   /   50 m²   /   Win64 DX11
+DZIKIE ZIEMIE   /   DEMO 8.5   /   DOM W DOLINIE   /   50 m²   /   Win64 DX11
 W 1-Dolina.bat naciśnij Enter. Siwy mentor w turkusowej tunice obchodzi okolicę ścieżki. Podejdź do niego na mniej niż 2 m, popatrz na niego i naciśnij E.
 Wypakuj cały ZIP w nowym folderze. Nie nadpisuj starszej wersji.
 Uruchom 0-Dom-50m2.bat. W kreatorze wybierz postać i naciśnij Enter.
 Gotowy dom stoi przed bohaterem na końcu ścieżki. Idź prosto (W).
 Podejdź do drzwi na ok. 1 m, wyceluj w skrzydło, wciśnij E i przejdź.
 Aby zamknąć drzwi, zrób krok w bok, wyceluj w ościeżnicę i wciśnij E.
-Przy świeczniku E przełącza światło. Kółko myszy zmienia odległość kamery.
+Przy świeczniku E przełącza światło. Pieszo patrzysz z wysokości oczu. Kółko myszy zmienia pole widzenia (65–105°). W F10 i na koniu reguluje odległość kamery.
 F5 zapisuje stan domu. Przy następnym uruchomieniu tego samego skrótu
 wciśnij F6 w kreatorze zamiast Enter. Enter tworzy nową sesję.
 Dom ma własne sloty zapisu. 1-Dolina.bat uruchamia zwykłą dolinę bez domu.
