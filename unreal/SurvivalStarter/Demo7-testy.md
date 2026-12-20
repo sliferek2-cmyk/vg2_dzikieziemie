@@ -11,7 +11,7 @@ Test rzeczywisty z 20.12.2026. Kod i zasoby `5f8f16ffd39649f808b601db7490d530888
 
 ## Odtworzenie
 
-1. [Zbuduj projekt](Demo7.md). Sprawdzono czystą kompilację edytora, gry i BuildCookRun. Zestaw C++ uruchomiono osobno przez MSVC z /std:c++17, /utf-8 i /I dla Source/SurvivalStarter. Przeszły 22 programy, w tym geometria domu, migracje zapisów v1–v5 i rozdziały II–III. Przeszedł też `python tests/portable/test_startup.py`.
+1. [Zbuduj projekt](https://github.com/sliferek2-cmyk/vg2_dzikieziemie/blob/029b2688a1237b844ddacae5def663827a56b2a9/unreal/SurvivalStarter/Demo7.md). Sprawdzono czystą kompilację edytora, gry i BuildCookRun. Zestaw C++ uruchomiono osobno przez MSVC z /std:c++17, /utf-8 i /I dla Source/SurvivalStarter. Przeszły 22 programy, w tym geometria domu, migracje zapisów v1–v5 i rozdziały II–III. Przeszedł też `python tests/portable/test_startup.py`.
 2. W świeżo rozpakowanej grze uruchom trzy razy poniższe polecenie, za każdym razem z innym zestawem dodatkowych parametrów w podanej kolejności. Użyj osobnego katalogu do testów ze względu na zapis.
 
 ```powershell
