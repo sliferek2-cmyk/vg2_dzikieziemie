@@ -1,4 +1,4 @@
-# Dzikie Ziemie • Demo 7 • zasoby UE
+# Dzikie Ziemie • Demo 8 • zasoby UE
 
 Materiały gry są gotowymi zasobami UE 5.9. Nie trzeba importować ich ponownie.
 Mapy koloru, normalnych DirectX i chropowatości w rozdzielczości 2K pochodzą z Poly Haven i są udostępniane na [CC0](https://polyhaven.com/license).

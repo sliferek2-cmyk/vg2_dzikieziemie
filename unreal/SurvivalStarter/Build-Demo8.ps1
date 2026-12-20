@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$EngineRoot,
-    [string]$Archive = (Join-Path $PSScriptRoot 'Saved\Demo7'),
+    [string]$Archive = (Join-Path $PSScriptRoot 'Saved\Demo8'),
     [switch]$Tests
 )
 $ErrorActionPreference = 'Stop'
@@ -38,6 +38,6 @@ foreach ($Asset in @('DZRide.bin') + @(0..6 | ForEach-Object {"Catalogue$_.bgra"
 foreach ($Start in @{'0-Dom-50m2'='SurvivalMap -Dom50'; '1-Dolina'='SurvivalMap'; '2-Tunele-R11'='R11SecretTest'}.GetEnumerator()) {
     @('@echo off','cd /d "%~dp0"',('start "" "SurvivalStarter.exe" /Game/Maps/'+$Start.Value+' -dx11')) | Set-Content -LiteralPath (Join-Path $Game ($Start.Key+'.bat')) -Encoding Ascii
 }
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Demo7-sterowanie.txt') -Destination (Join-Path $Game 'CZYTAJ.txt') -Force
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Demo7-assets.md') -Destination $Game -Force
-Write-Output "DEMO7 OK $Game"
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Demo8-sterowanie.txt') -Destination (Join-Path $Game 'CZYTAJ.txt') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Demo8-assets.md') -Destination $Game -Force
+Write-Output "DEMO8 OK $Game"

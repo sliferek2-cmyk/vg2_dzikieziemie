@@ -1,4 +1,4 @@
-DZIKIE ZIEMIE   /   DEMO 7   /   DOM W DOLINIE   /   50 m²   /   Win64 DX11
+DZIKIE ZIEMIE   /   DEMO 8   /   DOM W DOLINIE   /   50 m²   /   Win64 DX11
 Wypakuj cały ZIP w nowym folderze. Nie nadpisuj starszej wersji.
 Uruchom 0-Dom-50m2.bat. W kreatorze wybierz postać i naciśnij Enter.
 Gotowy dom stoi przed bohaterem na końcu ścieżki. Idź prosto (W).
@@ -46,7 +46,7 @@ Ozdoby mają 75% wartości. Złocenia zachowują wytrzymałość materiału bazo
 
 Zapisy w dolinie zawierają uszkodzenia, stan świecznika i informację o odebraniu
 zestawu. Starsze zapisy odczytują się z pełną wytrzymałością i odebranym zestawem.
-Zapisów z Demo 7 nie otwieraj w starszych wersjach. Pakiet nie zawiera zapisów.
+Zapisów z Demo 8 nie otwieraj w starszych wersjach. Pakiet nie zawiera zapisów.
 
 MŁOTEK W TRYBIE SOLO
 B       Wyjmij lub schowaj młotek. W demie narzędzie jest dostępne od początku.
