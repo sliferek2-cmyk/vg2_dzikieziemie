@@ -4,6 +4,7 @@
 #include "Materials/MaterialInterface.h"
 #include "SurvivalClimateDirector.h"
 #include "SurvivalHarvestActor.h"
+#include "SurvivalMentorActor.h"
 #include "SurvivalBuildActor.h"
 #include "Components/SceneComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -90,7 +91,7 @@ void ASurvivalSceneryActor::PlantGrass()
         const FVector Site=GetActorLocation()+FVector(P.X,P.Y,0);
         FHitResult Floor;
         if(!GetWorld()->LineTraceSingleByChannel(Floor,Site+FVector(0,0,250),Site-FVector(0,0,500),ECC_Visibility,Params) || Floor.ImpactNormal.Z<.8 ||
-            Cast<ASurvivalHarvestActor>(Floor.GetActor()) || Cast<ASurvivalBuildActor>(Floor.GetActor())) continue;
+            Cast<ASurvivalMentorActor>(Floor.GetActor()) || Cast<ASurvivalHarvestActor>(Floor.GetActor()) || Cast<ASurvivalBuildActor>(Floor.GetActor())) continue;
         for(int32 Blade=0;Blade<3;++Blade) {
             const double Height=15.+15.*SurvivalScenery::Sample(I,10+Blade);
             const FVector Location=Floor.ImpactPoint+FVector((Blade-1)*11,Blade*6,Height*.5);
@@ -200,7 +201,7 @@ void ASurvivalSceneryActor::ScatterGlade(const TCHAR* Name,const TCHAR* Surface,
                 Site.Z=Hit.ImpactPoint.Z;
         } else {
             if(!GetWorld()->LineTraceSingleByChannel(Hit,Site+FVector(0,0,240),Site-FVector(0,0,600),ECC_Visibility,Query)
-                || Hit.ImpactNormal.Z<.85 || Cast<ASurvivalHarvestActor>(Hit.GetActor()) ||
+                || Hit.ImpactNormal.Z<.85 || Cast<ASurvivalMentorActor>(Hit.GetActor()) || Cast<ASurvivalHarvestActor>(Hit.GetActor()) ||
                 Cast<ASurvivalBuildActor>(Hit.GetActor()) || Cast<APawn>(Hit.GetActor())) continue;
             Site=Hit.ImpactPoint;
         }

@@ -1,13 +1,13 @@
-# Dom w dolinie • Demo 8.2 • Unreal Engine 5.9
+# Dom w dolinie • Demo 8.3 • Unreal Engine 5.9
 
-Wersja testowa solo na Windows x64, oparta na Demo 8.1 (#105). Osobna od gry HTML i jej aktualizatora. Projekt zawiera mapy, materiały, katalog ikon i dane wierzchowca. Nie wymaga ręcznego importu grafik ani poprzedniej wersji dema.
+Wersja testowa solo na Windows x64, oparta na Demo 8.2 (#106). Osobna od gry HTML i jej aktualizatora. Projekt zawiera mapy, materiały, katalog ikon i dane wierzchowca. Nie wymaga ręcznego importu grafik ani poprzedniej wersji dema.
 
 ## Kompilacja w Windows
 
 Użyj UE 5.9, Visual Studio z obsługą gier w C++ i Windows SDK. Wybierz krótki katalog bez spacji i pusty katalog docelowy. W PowerShell wykonaj
 
 ```powershell
-git clone --branch codex/ue59-las-opady --single-branch https://github.com/sliferek2-cmyk/vg2_dzikieziemie.git D:\RepoDZ8
+git clone --branch codex/ue59-mentor --single-branch https://github.com/sliferek2-cmyk/vg2_dzikieziemie.git D:\RepoDZ8
 Set-Location D:\RepoDZ8\unreal\SurvivalStarter
 .\Build-Demo8.ps1 -EngineRoot 'D:\EPIC\UE_5.9' -Archive 'D:\BuildDZ8'
 & 'D:\BuildDZ8\Windows\0-Dom-50m2.bat'
@@ -20,6 +20,22 @@ Opcja `-Tests` w x64 Developer PowerShell z dostępem do cl.exe uruchamia wszyst
 ```powershell
 python .\tests\portable\test_startup.py
 ```
+
+## Demo 8.3 • spotkanie z mentorem
+
+Uruchom 1-Dolina.bat, w kreatorze wciśnij Enter. Panel zadania pokazuje odległość i kierunek. Podejdź do siwego mężczyzny w zielonej tunice na mniej niż 2 m, wyceluj w tułów i naciśnij E. Zadanie zmieni się z „A stranger in the valley” na „Gifts of the forest”. W razie wątpliwości sprawdź dziennik pod J.
+
+Mentor korzysta z istniejącego modelu R1 i materiału AvatarV1. Stoi w miejscu i obraca się w kierunku lokalnego bohatera w promieniu 5 m. Kolizja zapytań i kontrola widoczności pozostają oddzielne od wyglądu. Przy braku materiału wraca prosty model zastępczy. Wersja nie zawiera animacji mowy ani chodzenia NPC.
+
+Test w spakowanej grze solo, uruchamiany z katalogu projektu. Wymaga Pythona 3. W katalogu Saved obok Binaries w spakowanej grze znajdziesz mentor.png i mentor-after.png.
+
+```powershell
+$exe = 'D:\BuildDZ8\Windows\SurvivalStarter\Binaries\Win64\SurvivalStarter.exe'
+$log = Join-Path $env:TEMP 'dz-mentor83.log'
+& $exe /Game/Maps/SurvivalMap -DZCheck -MentorQA -RenderOffscreen -dx11 -ResX=1600 -ResY=900 -windowed -nosound -unattended -NoSplash -NoVSync -NoScreenMessages -UseFixedTimeStep -fps=30 -benchmark -benchmarkseconds=10 "-abslog=$log" | Out-Null
+python tests/portable/check_mentor_log.py $log
+```
+
 
 ## Demo 8.2 • sosny i opady
 

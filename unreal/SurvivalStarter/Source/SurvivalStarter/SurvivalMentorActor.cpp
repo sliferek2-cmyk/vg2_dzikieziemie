@@ -2,14 +2,20 @@
 #include "SurvivalArt.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Components/TextRenderComponent.h"
+#include "ProceduralMeshComponent.h"
+#include "SurvivalMentorModel.h"
+#include "SurvivalAvatarView.h"
+#include "Kismet/GameplayStatics.h"
+#include "GameFramework/Pawn.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/ConstructorHelpers.h"
 
-/** A non-hostile visible story marker built from existing engine primitives. */
+/** Keep the original interaction volumes independent of character detail. */
 ASurvivalMentorActor::ASurvivalMentorActor()
 {
     bReplicates=true;
+    PrimaryActorTick.bCanEverTick=true;
+    PrimaryActorTick.bStartWithTickEnabled=false;
     Root=CreateDefaultSubobject<USceneComponent>(TEXT("MentorRoot"));SetRootComponent(Root);
     Body=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MentorBody"));
     Head=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MentorHead"));
@@ -23,15 +29,41 @@ ASurvivalMentorActor::ASurvivalMentorActor()
         Mesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
         Mesh->SetCollisionResponseToAllChannels(ECR_Ignore);Mesh->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
     }
-    Label=CreateDefaultSubobject<UTextRenderComponent>(TEXT("MentorName"));Label->SetupAttachment(Root);
-    Label->SetRelativeLocation(FVector(0,0,190));Label->SetHorizontalAlignment(EHTA_Center);
-    Label->SetWorldSize(18.f);Label->SetText(FText::FromString(TEXT("MENTOR")));
-    Label->SetTextRenderColor(FColor(238,213,143));
+    Avatar=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("MentorAvatar"));
+    Avatar->SetupAttachment(Root);
+    Avatar->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Avatar->SetGenerateOverlapEvents(false);
+    Avatar->SetCanEverAffectNavigation(false);
 }
 
-/** The NPC keeps its neutral fallback geometry when generated art is unavailable. */
 void ASurvivalMentorActor::BeginPlay()
 {
     Super::BeginPlay();
-    SurvivalArt::Apply(*Body,TEXT("Cloth"));SurvivalArt::Apply(*Head,TEXT("Leather"));
+    if(GetNetMode()==NM_DedicatedServer) return;
+    if(!SurvivalAvatar::Rebuild(*Avatar,SurvivalMentor::Appearance(),SurvivalMentor::RestPose)){
+        SurvivalArt::Apply(*Body,TEXT("Cloth"));
+        SurvivalArt::Apply(*Head,TEXT("Leather"));
+        UE_LOG(LogTemp,Warning,TEXT("DZMentor fallback: AvatarV1 unavailable"));
+        return;
+    }
+    for(auto* Target:{Body.Get(),Head.Get()}){
+        Target->SetVisibility(false);
+        Target->SetCastShadow(false);
+    }
+    SetActorTickEnabled(true);
+    UE_LOG(LogTemp,Display,TEXT("DZMentor R1 sections=%d"),Avatar->GetNumSections());
+}
+
+void ASurvivalMentorActor::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    const auto* Player=UGameplayStatics::GetPlayerPawn(this,0);
+    if(!Player) return;
+    const auto Offset=Player->GetActorLocation()-GetActorLocation();
+    const double Range=Offset.SizeSquared2D();
+    if(Range<25.*25. || Range>500.*500.) return;
+    const double Current=Avatar->GetComponentRotation().Yaw;
+    const double Yaw=SurvivalMentor::Turn(Current,Offset.Rotation().Yaw,DeltaSeconds);
+    if(!FMath::IsNearlyEqual(Current,Yaw,.05))
+        Avatar->SetWorldRotation(FRotator(0,Yaw,0));
 }

@@ -207,7 +207,8 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     if(!bStyleStarted) StartCreator();
     static const bool Probe=FParse::Param(FCommandLine::Get(),TEXT("DZCheck"));
     if(Probe && GetNetMode()==NM_Standalone){
-        if(FParse::Param(FCommandLine::Get(),TEXT("TreeQA"))) TreeCheck();
+        if(FParse::Param(FCommandLine::Get(),TEXT("MentorQA"))) MentorCheck();
+        else if(FParse::Param(FCommandLine::Get(),TEXT("TreeQA"))) TreeCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("HouseQA"))) HouseCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("WearCheck"))) CheckWear();
         else if(FParse::Param(FCommandLine::Get(),TEXT("BuildCheck"))) CheckBuilding();
@@ -1768,6 +1769,36 @@ bool ASurvivalCharacter::AnimateRider(float Dt,double Speed)
     }else RiderMesh->UpdateMeshSection(0,Vert,Norm,TArray<FVector2D>(),Color,TArray<FProcMeshTangent>());
     RiderMesh->SetVisibility(true);
     return true;
+}
+
+/** Solo QA only. Approach from the side and use the real interact binding. */
+void ASurvivalCharacter::MentorCheck()
+{
+    auto* PC=Cast<APlayerController>(GetController());
+    if(!PC || !Inventory || !bStyleStarted) return;
+    if(bStartingStyle){ EnterWorld();return; }
+    const int32 T=++RideTestFrame;
+    FVector Guide;
+    if(T>100 || !GetMentorLocation(Guide)) return;
+    if(T==8){
+        const auto Direction=(GetActorLocation()-Guide).GetSafeNormal2D().RotateAngleAxis(35.,FVector::UpVector);
+        auto Site=Guide+Direction*165.;
+        Site.Z=GetActorLocation().Z;
+        SetActorLocation(Site,false,nullptr,ETeleportType::TeleportPhysics);
+        PC->SetControlRotation((-Direction).Rotation());
+    }
+    if(T>=12 && T<=40)
+        PC->SetControlRotation(FRotator(-3.,(Guide-GetActorLocation()).Rotation().Yaw,0));
+    if(T==60){
+        PC->InputKey(FInputKeyEventArgs(nullptr,INPUTDEVICEID_NONE,EKeys::E,IE_Pressed,1.f,false,0));
+        PC->InputKey(FInputKeyEventArgs(nullptr,INPUTDEVICEID_NONE,EKeys::E,IE_Released,0.f,false,0));
+    }
+    if(T==50 || T==90){
+        UE_LOG(LogTemp,Display,TEXT("DZMentor frame=%d nearby=%d stage=%d"),T,
+            FindNearbyMentor()!=nullptr,static_cast<int>(Inventory->GetStory().GetStage()));
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/
+            (T==50?TEXT("mentor.png"):TEXT("mentor-after.png")),false,false);
+    }
 }
 
 /** Opt-in packaged regression exercise for solo QA. No checkpoint commands. */

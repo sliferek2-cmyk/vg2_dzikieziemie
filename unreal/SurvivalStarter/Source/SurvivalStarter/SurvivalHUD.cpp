@@ -358,9 +358,12 @@ void ASurvivalHUD::DrawStory(const ASurvivalCharacter& Character)
             const double F=FVector::DotProduct(Offset,Forward),R=FVector::DotProduct(Offset,Right);
             const TCHAR* Direction=FMath::Abs(F)>=FMath::Abs(R)?(F>=0?TEXT("ahead"):TEXT("behind")):(R>=0?TEXT("right"):TEXT("left"));
             Detail=FString::Printf(TEXT("Mentor: %.1f m | %s"),Offset.Size2D()/100.,Direction);
-            FVector Projected=Project(Mentor+FVector(0,0,205));
-            if(Projected.Z>0.f && Projected.X>10.f && Projected.X<Canvas->SizeX-100.f && Projected.Y>10.f && Projected.Y<Canvas->SizeY-30.f)
+            const FVector Projected=Project(Mentor+FVector(0,0,198));
+            if(Projected.Z>0.f && Projected.X>36.f && Projected.X<Canvas->SizeX-36.f && Projected.Y>10.f && Projected.Y<Canvas->SizeY-30.f)
+            {
+                DrawRect(FLinearColor(.025f,.019f,.012f,.82f),Projected.X-36.f,Projected.Y-3.f,72.f,20.f);
                 DrawText(TEXT("MENTOR"),FLinearColor(.98f,.80f,.38f),Projected.X-25.f,Projected.Y,nullptr,.90f);
+            }
         } else Detail=TEXT("Mentor missing - place NPC or use F9 sandbox.");
     } else if(Step==SurvivalStory::Stage::CraftHammer) {
         Detail=FString::Printf(TEXT("Stone %d/2 | Branch %d/1 | Rope %d/1"),

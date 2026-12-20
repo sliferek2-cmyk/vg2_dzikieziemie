@@ -44,6 +44,7 @@ class SURVIVALSTARTER_API ASurvivalCharacter : public ACharacter
     bool DemoGrant=false;
     bool AnimateRider(float Dt,double Speed);
     void RideCheck();
+    void MentorCheck();
     void DemoTick(float Dt);
 
 

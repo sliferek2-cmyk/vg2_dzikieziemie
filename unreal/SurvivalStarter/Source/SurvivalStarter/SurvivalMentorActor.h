@@ -5,22 +5,24 @@
 
 class USceneComponent;
 class UStaticMeshComponent;
-class UTextRenderComponent;
+class UProceduralMeshComponent;
 
-/** Original neutral mentor placeholder; no damage, AI navigation or inventory. */
+/** Stationary story guide. Visual orientation is local and never changes the talk target. */
 UCLASS()
 class SURVIVALSTARTER_API ASurvivalMentorActor : public AActor
 {
     GENERATED_BODY()
 public:
-    /** Creates a visible, interactable prototype NPC and nameplate. */
+    /** Create the guide and the two visibility trace targets. */
     ASurvivalMentorActor();
 protected:
-    /** Applies optional original material assets after spawning. */
+    /** Build the clothed avatar once when its material is available. */
     virtual void BeginPlay() override;
+    /** Face a nearby player without rotating the replicated actor. */
+    virtual void Tick(float DeltaSeconds) override;
 private:
     UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Root;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Body;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Head;
-    UPROPERTY(VisibleAnywhere) TObjectPtr<UTextRenderComponent> Label;
+    UPROPERTY(VisibleAnywhere) TObjectPtr<UProceduralMeshComponent> Avatar;
 };

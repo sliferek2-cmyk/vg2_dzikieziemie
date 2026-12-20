@@ -26,7 +26,7 @@ namespace SurvivalAvatar {
 
     /** Share vertices within a material, keeping garment and face colours separate at seams. */
     template<size_t N,size_t F>
-    static void Assemble(UProceduralMeshComponent& Mesh,const Profile& Style,const short (&Points)[N][3],const unsigned short (&Faces)[F][4])
+    static void Assemble(UProceduralMeshComponent& Mesh,const Profile& Style,const short (&Points)[N][3],const unsigned short (&Faces)[F][4],Pose PoseVertex)
     {
         TArray<FVector> Positions,Normals;
         TArray<int32> Indices,Lookup;
@@ -43,7 +43,8 @@ namespace SurvivalAvatar {
                 int32& Index=Lookup[K*14+M];
                 if(Index==INDEX_NONE) {
                     const auto& A=Points[K];
-                    const Point B=Fit(Style,A[0]*.01,A[1]*.01,A[2]*.01);
+                    Point B=Fit(Style,A[0]*.01,A[1]*.01,A[2]*.01);
+                    if(PoseVertex) B=PoseVertex(B);
                     Index=Positions.Add(FVector(B.X,B.Y,B.Z));
                     Normals.Add(FVector::ZeroVector);
                     const double T=B.Z/Style.Cm();
@@ -66,12 +67,12 @@ namespace SurvivalAvatar {
     }
 
     /** Rebuild only when the preview explicitly refreshes, never on a frame tick. */
-    bool Rebuild(UProceduralMeshComponent& Mesh,const Profile& Style)
+    bool Rebuild(UProceduralMeshComponent& Mesh,const Profile& Style,Pose PoseVertex)
     {
         auto* Shader=SurvivalArt::Find(TEXT("AvatarV1"));
         if(!Shader) return false;
-        if(Style.Value[Body]) Assemble(Mesh,Style,malePoints,maleFaces);
-        else Assemble(Mesh,Style,femalePoints,femaleFaces);
+        if(Style.Value[Body]) Assemble(Mesh,Style,malePoints,maleFaces,PoseVertex);
+        else Assemble(Mesh,Style,femalePoints,femaleFaces,PoseVertex);
         Mesh.SetMaterial(0,Shader);
         return true;
     }
