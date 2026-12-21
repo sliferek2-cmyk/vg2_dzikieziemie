@@ -1,4 +1,14 @@
-# Dolina 1 km² • Demo 8.6 • Unreal Engine 5.9
+# Demo 8.8 • bohater w świecie i ścinka
+
+Wybierz bohatera i zatwierdź Enter. F10 włącza widok zza pleców. F9 uruchamia piaskownicę na czas sesji. Na otwartej przestrzeni F8 przywołuje jedno zwierzę w pobliżu. Spójrz na nie z odległości do 2,9 m i naciśnij E, by wsiąść. Na ziemi naciśnij E, by zsiąść. F8 w siodle nie zrzuca gracza. Po zmianie pozycji wierzchowiec pojawia się od razu. Nie ma autonomicznego dobiegania ani zapisu pozycji zwierzęcia. Kamera po zejściu wraca do poprzedniego widoku pieszego. Wygląd i ubranie pochodzą z aktywnego profilu, a nogi i ramiona jeźdźca są ustawiane proceduralnie. Kolizje postaci i wysokość oczu zachowują ustawienia gry. Wspinaczka używa osobnego modelu.
+
+W grze solo drzewo pada w kierunku od gracza po ostatnim ciosie toporem. Pień dopasowuje się do podłoża wzdłuż własnej osi, po kontakcie lekko odbija. Czas przewrócenia i łupy pozostają zgodne z wcześniejszym zapisem. To uproszczenie modelu z tree_physics.js. Brakuje swobodnego toczenia, tarcia i zderzeń całej korony.
+
+W spakowanym Win64 wykonaj osobno dwa przebiegi na SurvivalMap, z osobnymi logami. Pierwszy używa -DZCheck -Dolina1000 -HeroQA, drugi -DZCheck -Dom50 -TreeQA. Dodaj -RenderOffscreen -dx11 -ResX=1600 -ResY=900 -windowed -nosound -unattended -NoSplash -NoVSync -NoScreenMessages -UseFixedTimeStep -fps=30 -benchmark -benchmarkseconds=10 i -abslog z pełną ścieżką. Sprawdź logi poleceniem `python tests/portable/check_hero_log.py HERO.log TREE.log`. Testy używają klawiszy w grze po ustawieniu profilu.
+
+Wariant publiczny używa profili dostępnych w #110. Do przetestowania wilka bez lokalnego profilu orka dodaj -WolfQA do pierwszego przebiegu z -DZCheck. Zawartość lokalnego pakietu Rody Doliny nie jest częścią repozytorium.
+
+## Dolina 1 km² • Demo 8.6 • Unreal Engine 5.9
 
 Wersja testowa solo na Windows x64, oparta na Demo 8.5 (#109). Osobna od gry HTML i jej aktualizatora. Projekt zawiera mapy, materiały, katalog ikon i dane wierzchowca. Nie wymaga ręcznego importu grafik ani poprzedniej wersji dema.
 
@@ -7,7 +17,7 @@ Wersja testowa solo na Windows x64, oparta na Demo 8.5 (#109). Osobna od gry HTM
 Użyj UE 5.9, Visual Studio z obsługą gier w C++ i Windows SDK. Wybierz krótki katalog bez spacji i pusty katalog docelowy. W PowerShell wykonaj
 
 ```powershell
-git clone --branch codex/ue59-dolina-kilometr --single-branch https://github.com/sliferek2-cmyk/vg2_dzikieziemie.git D:\RepoDZ8
+git clone --branch codex/ue59-postac-i-scinka --single-branch https://github.com/sliferek2-cmyk/vg2_dzikieziemie.git D:\RepoDZ8
 Set-Location D:\RepoDZ8\unreal\SurvivalStarter
 .\Build-Demo8.ps1 -EngineRoot 'D:\EPIC\UE_5.9' -Archive 'D:\BuildDZ8'
 & 'D:\BuildDZ8\Windows\3-Dolina-1km.bat'

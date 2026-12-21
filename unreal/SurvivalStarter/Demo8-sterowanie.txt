@@ -1,4 +1,8 @@
-DZIKIE ZIEMIE   /   DEMO 8.6   /   DOLINA 1 km × 1 km   /   Win64 DX11
+DEMO 8.8   /   BOHATER I ŚCINKA
+Wybierz postać i naciśnij Enter. F10 pokazuje ją pieszo. F9 włącza piaskownicę, F8 przywołuje wierzchowca. Spójrz na niego i wciśnij E, aby wsiąść. Ponowne E pozwala zsiąść.
+Ścinaj z przeciwnej strony do zamierzonego kierunku upadku. Po opadnięciu pnia porąb go i zbierz E.
+
+DZIKIE ZIEMIE   /   DEMO 8.8   /   DOLINA 1 km × 1 km   /   Win64 DX11
 Wypakuj całą paczkę. Do nowego świata wejdź przez 3-Dolina-1km.bat.
 Po kreatorze wciśnij Enter. Na drodze 8 m przed tobą leżą pierwsze zapasy.
 M   Mapa. Północ jest na górze. Każdy sektor ma 100 × 100 m.
@@ -121,12 +125,12 @@ Najpierw rozbierz dach, później ściany, na końcu podłogę. Gra blokuje rozb
 To jednopoziomowy prototyp. Rozbiórka nie symuluje zawalenia budowli.
 
 Podczas jazdy gałęzie i pnie między kamerą a siodłem odsłaniają jeźdźca.
-F8   Wsiądź lub zsiądź na ziemi poza trybem budowania.
+F8   Przywołaj obok siebie. E   Wsiądź w pobliżu lub zsiądź na ziemi. Shift   Sprint.
      WASD porusza, Shift przechodzi w galop. Kółko myszy zmienia odległość.
      Na koniu występuje męski R1 o stałym wyglądzie, niezależnym od kreatora.
 Nowe sosny zachowują ścinkę. Płatki śniegu mają różny rozmiar i tempo opadania.
 O    Deszcz, śnieg, wiatr, słońce, pogoda automatyczna.
-F10  Pieszy podgląd proceduralnej pracy nóg. To wciąż model testowy.
+F10  Przełącz widok pieszy z oczu bohatera na widok zza wybranej postaci i z powrotem.
 Tab  Plecak. F2 otwiera lub zamyka panel osady.
 F9   Opcjonalna piaskownica zamraża fabułę do restartu. Do budowy zbędna.
 Jazda to lokalna prezentacja. Koń współdzieli kolizję i wytrzymałość z bohaterem.

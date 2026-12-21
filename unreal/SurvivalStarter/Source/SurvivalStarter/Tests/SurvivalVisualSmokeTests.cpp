@@ -67,7 +67,8 @@ public:
             PC->InputKey(FInputKeyEventArgs(nullptr,INPUTDEVICEID_NONE,K,IE_Released,0.f,false,0));
         };
         if(Phase==15) Press(EKeys::F10);
-        if(Phase==46 || Phase==282) Press(EKeys::F8);
+        if(Phase==41) Press(EKeys::F8);
+        if(Phase==46 || Phase==282) Press(EKeys::E);
         if(Phase==66 || Phase==96) Press(EKeys::O);
         if(Phase==283) Press(EKeys::F9); if(Phase==285) Press(EKeys::L);
         if(Phase==287) {Press(EKeys::F10);Pawn->ToggleBuild();}

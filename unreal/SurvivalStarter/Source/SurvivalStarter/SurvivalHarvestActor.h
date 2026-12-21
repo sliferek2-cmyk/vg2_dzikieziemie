@@ -32,7 +32,7 @@ public:
     /** Updates the deterministic settling and regrowth timers. */
     virtual void Tick(float DeltaSeconds) override;
     /** Accepts a validated character swing and returns a readable result. */
-    FString Strike(SurvivalHarvest::Tool Tool,bool& bConnected);
+    FString Strike(SurvivalHarvest::Tool Tool,bool& bConnected,const FVector* Cutter=nullptr);
     /** Atomically retrieves available loot. */
     FString Collect(USurvivalInventoryComponent& Inventory);
     /** Describes type, phase and remaining work for the crosshair. */
@@ -59,6 +59,9 @@ private:
     FString ResourceName() const;
     /** Updates visibility, collision and simplified fall animation. */
     void RefreshVisual();
+    /** Cache terrain under the current log until the node changes state. */
+    void SampleLog(double Length);
+    double ContactLength=0,ContactSlope=0,ContactBase=22;
     /** Checks whether a nearby pawn should delay regrowth. */
     bool IsOccupied() const;
     /** Enables visibility and targeting consistently. */

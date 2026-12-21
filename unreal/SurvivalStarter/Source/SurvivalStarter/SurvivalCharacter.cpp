@@ -214,6 +214,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
         else if(FParse::Param(FCommandLine::Get(),TEXT("CameraQA"))) CameraCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("GuideQA"))) GuideCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("MentorQA"))) MentorCheck();
+        else if(FParse::Param(FCommandLine::Get(),TEXT("HeroQA"))) HeroCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("TreeQA"))) TreeCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("HouseQA"))) HouseCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("WearCheck"))) CheckWear();
@@ -223,7 +224,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     if(bStartingStyle) return;
     UpdateHeldVisual();
     if(bClimbing) {
-        for(auto& Part:DemoParts) Part->SetVisibility(false);
+        if(HeroMesh) HeroMesh->SetVisibility(false);
         RidingDemo=false;SetForestView(false);if(RiderMesh) RiderMesh->SetVisibility(false);UpdateCameraZoom(DeltaSeconds);
         TickLadder(DeltaSeconds);
         UpdateClimbVisual();
@@ -332,6 +333,7 @@ void ASurvivalCharacter::Interact()
     if(BuildPointer()) return;
     if(ForwardIntent(DzWorld::Intent::Interact)) return;
     if(bInventoryOpen || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
+    if(RidingDemo && MountAction()) return;
     if(InteractLadder())return;
     if(auto* Light=SwingPiece(); Light && Light->GetPiece()==SurvivalBuild::Piece::Candelabra){
         Light->SetCandle(!Light->IsLit());
@@ -339,6 +341,9 @@ void ASurvivalCharacter::Interact()
         return;
     }
     AActor* Target=FindInteractionTarget();
+    if(WaitingMount && (!Target || Target==Valley.Get() ||
+        FVector::DistSquared2D(Target->GetActorLocation(),GetActorLocation())>
+        FVector::DistSquared2D(MountPoint,GetActorLocation())) && MountAction()) return;
     if(auto* Frame=Cast<ASurvivalBuildActor>(Target); Frame && SurvivalBuild::Doorway(Frame->GetPiece()) && GetNetMode()==NM_Standalone){
         Frame->ToggleDoor();return;
     }
@@ -1364,7 +1369,8 @@ void ASurvivalCharacter::ResolveContact()
     auto* Node=Cast<ASurvivalHarvestActor>(FindInteractionTarget(&Hit));
     if(!Node || Node!=StrokeTarget.Get()) return;
     bool Connected=false;
-    Inventory->SetNotice(Node->Strike(StrokeState.Current,Connected));
+    const auto Cutter=GetActorLocation();
+    Inventory->SetNotice(Node->Strike(StrokeState.Current,Connected,&Cutter));
     if(Connected) EmitChips(Hit,Node->bRock);
 }
 
@@ -1658,8 +1664,8 @@ void ASurvivalCharacter::DemoTick(float Dt)
         Inventory->SetNotice(Inventory->CanBuild(Kind,BuildFinish)?TEXT("Masz materiały na wybrany projekt."):TEXT("Zwolnij miejsce w plecaku i ponów L."));
     }
     if(!bBuildMode && Key(EKeys::F8) && !bIsCrouched && GetCharacterMovement()->IsMovingOnGround()){
-        RidingDemo=!RidingDemo; if(RidingDemo) TargetCameraDistance=525.f;
-        Inventory->SetNotice(RidingDemo?TEXT("Horse | Shift gallop | F8 dismount"):TEXT("On foot"));
+        if(RidingDemo) Inventory->SetNotice(TEXT("E   Zsiądź z wierzchowca"));
+        else if(CallMount()) Inventory->SetNotice(TEXT("Przywołano wierzchowca. Spójrz na niego i naciśnij E."));
     }
     if(!bBuildMode && Key(EKeys::F10)) WalkDemo=!WalkDemo;
     if(bIsCrouched || bBuildMode) RidingDemo=false;
@@ -1669,78 +1675,21 @@ void ASurvivalCharacter::DemoTick(float Dt)
     const bool Snowing=Sky==TEXT("snow"), Raining=Sky==TEXT("rain");
     DemoSnow=FMath::Clamp(DemoSnow+Dt*(Snowing?.16:Raining?-.34:-.18),0.,1.);
     DemoWet=FMath::Clamp(DemoWet+Dt*(Raining?.28:-.12),0.,1.);
-    if(!Ride && RiderMesh) RiderMesh->SetVisibility(false);
-    if(!Ride && !WalkDemo){ToolRoot->SetHiddenInGame(false,true);GripSleeve->SetHiddenInGame(false);OffhandShield->SetHiddenInGame(false);for(auto& Part:DemoParts) Part->SetVisibility(false);return;}
+    if(!Ride) UpdateMount(Dt);
+    if(!Ride && !WalkDemo){ToolRoot->SetHiddenInGame(false,true);GripSleeve->SetHiddenInGame(false);OffhandShield->SetHiddenInGame(false);if(HeroMesh) HeroMesh->SetVisibility(false);return;}
     ToolRoot->SetHiddenInGame(true,true);
     GripSleeve->SetHiddenInGame(true); OffhandShield->SetHiddenInGame(true);
     if(Ride){
-        for(auto& Part:DemoParts) Part->SetVisibility(false);
+
         GetCharacterMovement()->MaxWalkSpeed=(bSprintHeld && Vitals && Vitals->CanSprint())?820.f:310.f;
-        if(!AnimateRider(Dt,GetVelocity().Size2D())){
+        if(!UpdateMount(Dt)){
             RidingDemo=false;Inventory->SetNotice(TEXT("Missing Content/DZRide.bin"));
         }
         return;
     }
     const double Speed=GetVelocity().Size2D();
     DemoPhase=SurvivalLegIK::Advance(DemoPhase,GetCharacterMovement()->IsMovingOnGround()?Speed*Dt:0,Ride?44.:26.);
-    int32 Index=0;
-    const FTransform Base(FRotator(0,GetActorRotation().Yaw,0),GetActorLocation()-FVector(0,0,GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
-    // Stable slots keep meshes and materials allocated across gait changes.
-    auto Ball=[&](FVector Pos,FVector Size,const TCHAR* Mat,FQuat Rot=FQuat::Identity){
-        if(!DemoParts.IsValidIndex(Index)){
-            auto* M=NewObject<UStaticMeshComponent>(this);
-            M->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere")));
-            M->SetCollisionEnabled(ECollisionEnabled::NoCollision);M->SetCanEverAffectNavigation(false);
-            M->SetupAttachment(GetRootComponent());M->RegisterComponent();
-            SurvivalArt::Apply(*M,Mat);DemoParts.Add(M);
-        }
-        auto* M=DemoParts[Index++].Get();M->SetVisibility(true);
-        M->SetWorldTransform(FTransform(Base.GetRotation()*Rot,Base.TransformPosition(Pos),Size*.01));
-    };
-    auto Bone=[&](FVector A,FVector B,double D,const TCHAR* Mat){
-        Ball((A+B)*.5,FVector(D,D,(A-B).Size()+D*.42),Mat,FRotationMatrix::MakeFromZ(B-A).ToQuat());
-    };
-    auto Limb=[&](FVector A,FVector B,double L,double Sign,double Width,const TCHAR* Mat){
-        auto S=SurvivalLegIK::Solve(L,L,(B-A).Size());
-        FVector Axis=(B-A).GetSafeNormal();
-        FVector K=A+Axis*S.Along+FVector(-Axis.Z,0,Axis.X)*S.Bend*Sign;
-        Bone(A,K,Width,Mat);Bone(K,A+Axis*S.Reach,Width*.85,Mat);
-    };
-    const TCHAR* Hide=TEXT("Hide"),*Dark=TEXT("Leather"),*Coat=TEXT("Cloth"),*Black=TEXT("Flint");
-    double Bob=FMath::Sin(12.56637*DemoPhase)*FMath::Min(1.,Speed/180.);
-    double H=Ride?145+3*Bob:(bIsCrouched?56:86)+Bob;
-    Ball({0,0,H+29},{38,47,65},Coat);
-    Ball({0,0,H+10},{41,49,10},Dark);
-    Ball({0,0,H+59},{19,19,21},Hide); Ball({2,0,H+72},{26,24,30},Hide);
-    Ball({0,0,H+80},{30,28,21},Dark);
-    Ball({-19,0,H+34},{18,35,42},Dark);
-    for(int Side:{-1,1}){
-        double Y=Side*11.;
-        auto Step=SurvivalLegIK::Sample(DemoPhase,Side>0,26.,16.);
-        double F=FMath::Min(1.,Speed/140.);
-        FVector Foot(Ride?7:Step.Offset*F,Ride?Side*37.:Y,Ride?H-57:6+Step.Lift*F);
-        Limb({0,Y,H},Foot,43,1,16,Dark);
-        Ball(Foot+FVector(6,0,0),{28,15,13},Black);
-        FVector Hand(Ride?44:-Step.Offset*F,Y*2.2,H+(Ride?20:-3));
-        FVector Elbow(-6-Hand.X*.18,Y*2.45,H+21);
-        Bone({0,Y*2,H+49},Elbow,14,Coat);Bone(Elbow,Hand,12,Dark);
-        Ball(Hand,{12,11,14},Hide);
-    }
-    const double Cover=DemoSnow*DemoSnow*(3.-2.*DemoSnow);
-    auto Layer=[&](FVector Pos,FVector Size){
-        Ball(Pos,Size*FMath::Max(.01,Cover),TEXT("Snow"));
-        DemoParts[Index-1]->SetVisibility(Cover>.02);
-    };
-    Layer({0,0,H+89},{26,24,5});
-    Layer({-19,0,H+54},{17,31,5});
-    for(int Side:{-1,1}) Layer({0,Side*19.,H+54},{17,15,5});
-    const FName WetTag(TEXT("WetDemo"));
-    if(DemoParts[0]->ComponentTags.Contains(WetTag)!=(DemoWet>.5)){
-        if(DemoWet>.5) DemoParts[0]->ComponentTags.AddUnique(WetTag);
-        else DemoParts[0]->ComponentTags.Remove(WetTag);
-        SurvivalArt::Apply(*DemoParts[0],DemoWet>.5?Dark:Coat);
-    }
-    while(Index<DemoParts.Num()) DemoParts[Index++]->SetVisibility(false);
+    ShowHero(false,FVector::ZeroVector);
 }
 
 
@@ -1770,6 +1719,15 @@ struct FDZRiderFrames
            Bytes.Num()!=16+Indices*4+Count*(4+6*Frames)) return;
         Faces.SetNumUninitialized(Indices); In.Serialize(Faces.GetData(),Indices*4);
         for(int32 I:Faces) if(I<0 || I>=Count) return;
+        // DZRide v1942 stores horse, fixed human and tack in consecutive vertex ranges.
+        // Preserve the original sample indices so the saddle still follows every frame.
+        int32 Kept=0;
+        for(int32 I=0;I<Indices;I+=3){
+            if(Faces[I]>=4400 && Faces[I]<33909) continue;
+            for(int32 J=0;J<3;++J) Faces[Kept++]=Faces[I+J];
+        }
+        if(Kept!=10866) return;
+        Faces.SetNum(Kept);
         for(int32 I=0;I<Count;++I){
             uint32 C; In<<C;
             Dye.Add(FLinearColor::FromSRGBColor(FColor((C>>16)&255,(C>>8)&255,C&255)).ToFColor(false));
@@ -1813,17 +1771,14 @@ bool ASurvivalCharacter::AnimateRider(float Dt,double Speed)
             auto& C=Color[I];C=FColor(C.R*Light+185*Frost,C.G*Light+201*Frost,C.B*Light+217*Frost);
         }
     }
-    if(!RiderMesh){
-        RiderMesh=NewObject<UProceduralMeshComponent>(this);
-        RiderMesh->SetupAttachment(GetRootComponent());
-        RiderMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        RiderMesh->SetCanEverAffectNavigation(false);
-        RiderMesh->SetRelativeLocation(FVector(0,0,-GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
-        RiderMesh->RegisterComponent();
+    if(!RiderMesh->GetNumSections()){
         RiderMesh->CreateMeshSection(0,Vert,Clips.Faces,Norm,TArray<FVector2D>(),Color,TArray<FProcMeshTangent>(),false);
         RiderMesh->SetMaterial(0,SurvivalArt::Find(TEXT("AvatarV1")));
     }else RiderMesh->UpdateMeshSection(0,Vert,Norm,TArray<FVector2D>(),Color,TArray<FProcMeshTangent>());
     RiderMesh->SetVisibility(true);
+    // Opposite points on the first stirrup tube recover the moving saddle origin.
+    const auto Seat=(Vert[34329]+Vert[34332])*.5-FVector(12,44,-63);
+    if(RidingDemo) ShowHero(true,Seat);
     return true;
 }
 
@@ -1841,7 +1796,7 @@ void ASurvivalCharacter::CameraCheck()
     };
     if(T==166) Press(EKeys::F10);
     if(T==331) Press(EKeys::F8);
-    if(T==496) Press(EKeys::F8);
+    if(T==333 || T==496) Press(EKeys::E);
     if(T==498) Press(EKeys::F10);
     if(T==500) StartCrouch();
     if(T==660) StopCrouch();
@@ -1944,7 +1899,8 @@ void ASurvivalCharacter::RideCheck()
         PC->InputKey(FInputKeyEventArgs(nullptr,INPUTDEVICEID_NONE,Key,IE_Released,0.f,false,0));
     };
     PC->SetControlRotation(FRotator(T>=245?-17:-9,T>=70 && T<206?82.:0.,0));
-    if(T==21 || T==222) Press(EKeys::F8);
+    if(T==16) Press(EKeys::F8);
+    if(T==21 || T==222) Press(EKeys::E);
     if(T==120 || T==165 || T==202 || T==210) Press(EKeys::O);
     if(T>84 && T<145){AddMovementInput(FVector::ForwardVector,1.f);StartSprint();}
     if(T==145) StopSprint();
