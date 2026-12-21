@@ -2,6 +2,10 @@
 
 Wersja testowa solo na Windows x64, oparta na Demo 8.5 (#109). Osobna od gry HTML i jej aktualizatora. Projekt zawiera mapy, materiały, katalog ikon i dane wierzchowca. Nie wymaga ręcznego importu grafik ani poprzedniej wersji dema.
 
+## Wiatr w sosnach
+
+Po zbudowaniu tej wersji uruchom `3-Dolina-1km.bat`. Ugięcie pni jest domyślnie aktywne w dolinie 1 km². Siła zależy od pogody, a zasięg dokładnych obliczeń od jakości roślinności. [Porównanie offline, ustawienia i procedura testu w UE](Demo86-TreeWind.md).
+
 ## Kompilacja w Windows
 
 Użyj UE 5.9, Visual Studio z obsługą gier w C++ i Windows SDK. Wybierz krótki katalog bez spacji i pusty katalog docelowy. W PowerShell wykonaj

@@ -1,4 +1,6 @@
 #include "SurvivalSceneryActor.h"
+#include "SurvivalTreeWind.h"
+#include "Scalability.h"
 #include "SurvivalArt.h"
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInterface.h"
@@ -141,6 +143,8 @@ void ASurvivalSceneryActor::Tick(float DeltaSeconds)
     APawn* Pawn=PC?PC->GetPawn():nullptr;
     if(!Pawn) return;
     const auto Mode=WeatherMode();
+    static const bool SkipWind=FParse::Param(FCommandLine::Get(),TEXT("NoTreeIK"));
+    if(Expanded && !SkipWind) UpdateTreeWind(Mode);
     if(Mode!=Current) SetWeather(Mode);
     if(Mode==SurvivalScenery::Effect::Clear) return;
     VisualTime+=FMath::Max(0.f,DeltaSeconds);
@@ -245,4 +249,40 @@ float ASurvivalSceneryActor::DoorDistance(const FVector& Location) const
     for(const FVector& Door : Doors)
         if(FMath::Abs(Location.Z-Door.Z)<235.) Nearest=FMath::Min(Nearest,FVector::Dist2D(Location,Door));
     return static_cast<float>(Nearest);
+}
+
+/** One write per component, never per instance. Bark and needles use the same local tip. */
+static bool SetPineWind(UStaticMeshComponent* Part,const FVector& Tip,float Gust,float Radius)
+{
+    if(!IsValid(Part) || !Part->GetStaticMesh() ||
+       Part->GetStaticMesh()->GetFName()!=TEXT("SM_GladePine82")) return false;
+    Part->SetCustomPrimitiveDataFloat(DzTreeWind::Strength,Gust);
+    Part->SetCustomPrimitiveDataFloat(DzTreeWind::DetailRadius,Radius);
+    Part->SetCustomPrimitiveDataFloat(DzTreeWind::TipX,static_cast<float>(Tip.X));
+    Part->SetCustomPrimitiveDataFloat(DzTreeWind::TipY,static_cast<float>(Tip.Y));
+    Part->SetCustomPrimitiveDataFloat(DzTreeWind::TipZ,static_cast<float>(Tip.Z));
+    Part->SetBoundsScale(1.15f);
+    return true;
+}
+
+/** All harvest sites and both scenery groups exist by the first valley tick. */
+void ASurvivalSceneryActor::UpdateTreeWind(SurvivalScenery::Effect Mode)
+{
+    const int32 Quality=Scalability::GetQualityLevels().FoliageQuality;
+    if(LastWindQuality==Quality && Mode==Current) return;
+    LastWindQuality=Quality;
+    const float Gust=DzTreeWind::Gust(Mode), Radius=DzTreeWind::Radius(Quality);
+    // PineGeometry.py places the terminal ring 426 cm above the pivot.
+    const FVector Tip=SurvivalArt::GladeRotation().UnrotateVector(FVector(0,0,426));
+    int32 Groups=0, Crowns=0;
+    TInlineComponentArray<UStaticMeshComponent*> Parts(this);
+    for(auto* Part:Parts) if(SetPineWind(Part,Tip,Gust,Radius)) ++Groups;
+    for(TActorIterator<ASurvivalHarvestActor> It(GetWorld());It;++It){
+        if(It->bRock) continue;
+        TInlineComponentArray<UStaticMeshComponent*> Tree(*It);
+        for(auto* Part:Tree) if(SetPineWind(Part,Tip,Gust,Radius)) ++Crowns;
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("DZCheck"))){
+        UE_LOG(LogTemp,Display,TEXT("TreeIK groups=%d crowns=%d quality=%d radius=%.0f gust=%.3f"),Groups,Crowns,Quality,Radius,Gust);
+    }
 }
