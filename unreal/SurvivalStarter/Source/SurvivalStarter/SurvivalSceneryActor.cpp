@@ -252,17 +252,20 @@ float ASurvivalSceneryActor::DoorDistance(const FVector& Location) const
 }
 
 /** One write per component, never per instance. Bark and needles use the same local tip. */
-static bool SetPineWind(UStaticMeshComponent* Part,const FVector& Tip,float Gust,float Radius)
+static bool SetPlantWind(UStaticMeshComponent* Part,const FVector& Tip,float Gust,float Radius)
 {
-    if(!IsValid(Part) || !Part->GetStaticMesh() ||
-       Part->GetStaticMesh()->GetFName()!=TEXT("SM_GladePine82")) return false;
+    if(!IsValid(Part) || !Part->GetStaticMesh()) return false;
+    const auto MeshName=Part->GetStaticMesh()->GetFName();
+    const bool Pine=MeshName==TEXT("SM_GladePine82");
+    if(!Pine && MeshName!=TEXT("SM_GladeTuft")) return false;
+    const FVector End=Pine?Tip:Tip.GetSafeNormal()*36.;
     Part->SetCustomPrimitiveDataFloat(DzTreeWind::Strength,Gust);
     Part->SetCustomPrimitiveDataFloat(DzTreeWind::DetailRadius,Radius);
-    Part->SetCustomPrimitiveDataFloat(DzTreeWind::TipX,static_cast<float>(Tip.X));
-    Part->SetCustomPrimitiveDataFloat(DzTreeWind::TipY,static_cast<float>(Tip.Y));
-    Part->SetCustomPrimitiveDataFloat(DzTreeWind::TipZ,static_cast<float>(Tip.Z));
+    Part->SetCustomPrimitiveDataFloat(DzTreeWind::TipX,static_cast<float>(End.X));
+    Part->SetCustomPrimitiveDataFloat(DzTreeWind::TipY,static_cast<float>(End.Y));
+    Part->SetCustomPrimitiveDataFloat(DzTreeWind::TipZ,static_cast<float>(End.Z));
     Part->SetBoundsScale(1.15f);
-    return true;
+    return Pine;
 }
 
 /** All harvest sites and both scenery groups exist by the first valley tick. */
@@ -276,11 +279,11 @@ void ASurvivalSceneryActor::UpdateTreeWind(SurvivalScenery::Effect Mode)
     const FVector Tip=SurvivalArt::GladeRotation().UnrotateVector(FVector(0,0,426));
     int32 Groups=0, Crowns=0;
     TInlineComponentArray<UStaticMeshComponent*> Parts(this);
-    for(auto* Part:Parts) if(SetPineWind(Part,Tip,Gust,Radius)) ++Groups;
+    for(auto* Part:Parts) if(SetPlantWind(Part,Tip,Gust,Radius)) ++Groups;
     for(TActorIterator<ASurvivalHarvestActor> It(GetWorld());It;++It){
         if(It->bRock) continue;
         TInlineComponentArray<UStaticMeshComponent*> Tree(*It);
-        for(auto* Part:Tree) if(SetPineWind(Part,Tip,Gust,Radius)) ++Crowns;
+        for(auto* Part:Tree) if(SetPlantWind(Part,Tip,Gust,Radius)) ++Crowns;
     }
     if(FParse::Param(FCommandLine::Get(),TEXT("DZCheck"))){
         UE_LOG(LogTemp,Display,TEXT("TreeIK groups=%d crowns=%d quality=%d radius=%.0f gust=%.3f"),Groups,Crowns,Quality,Radius,Gust);

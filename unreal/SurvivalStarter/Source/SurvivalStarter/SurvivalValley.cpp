@@ -1,6 +1,7 @@
 #include "SurvivalSceneryActor.h"
 #include "SurvivalValleyModel.h"
 #include "SurvivalArt.h"
+#include "Scalability.h"
 #include "SurvivalHarvestActor.h"
 #include "SurvivalResourceActor.h"
 #include "ProceduralMeshComponent.h"
@@ -9,6 +10,25 @@
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+
+/** Scatter a compact tuft group with independent roots following the terrain triangles. */
+static void AddMeadowPatch(TArray<FTransform>& Plants,FRandomStream& Random,
+    const FVector& Origin,const FQuat& Basis,double X,double Y)
+{
+    using namespace DzValley;
+    if(!MeadowAllowed(X,Y)) return;
+    const double Density=Meadow(X,Y);
+    if(Random.FRand()>.42+.58*Density) return;
+    const int Count=1+int(3.9*Density);
+    for(int L=0;L<Count;++L){
+        const double PX=X+(L?Random.FRandRange(-99.f,99.f):0.f);
+        const double PY=Y+(L?Random.FRandRange(-99.f,99.f):0.f);
+        if(L && !MeadowAllowed(PX,PY)) continue;
+        const double Scale=(.75+.7*Density)*Random.FRandRange(.74f,1.22f);
+        const auto Base=Origin+FVector(PX,PY,SurfaceZ(PX,PY)-2.);
+        Plants.Emplace(FRotator(0,Random.FRand()*360.,0).Quaternion()*Basis,Base,FVector(Scale));
+    }
+}
 
 /** Local extension of the starter level. Build synchronous collision before any gathering sites. */
 void ASurvivalSceneryActor::ExtendValley()
@@ -66,6 +86,15 @@ void ASurvivalSceneryActor::ExtendValley()
             ++Stacks;
         }
     };
+    /** Assign resource identity before BeginPlay so art, tools and loot match. */
+    const auto SpawnSite=[&](const FVector& Site,int Type,double Yaw){
+        const FTransform T(FRotator(0,Yaw,0),Site);
+        auto* Node=World->SpawnActorDeferred<ASurvivalHarvestActor>(ASurvivalHarvestActor::StaticClass(),T,nullptr,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+        if(!Node) return;
+        Node->bRock=Type>0;Node->Mineral=Type>1?Type-1:0;
+        Node->FinishSpawning(T);
+        ++Nodes;
+    };
     for(int I=0;I<10;++I) for(int J=0;J<10;++J){
         const double X=Hub(I),Y=Hub(J);
         Cache(At(X,Y));
@@ -73,15 +102,16 @@ void ASurvivalSceneryActor::ExtendValley()
             const double A=(K+.5)*PI/3.;
             const auto Site=At(X+1020.*FMath::Cos(A),Y+1020.*FMath::Sin(A))+FVector(0,0,2);
             const int Type=K<4?Kind(I,J):K==4?0:1;
-            const FTransform T(FRotator(0,FMath::RadiansToDegrees(A),0),Site);
-            auto* Node=World->SpawnActorDeferred<ASurvivalHarvestActor>(ASurvivalHarvestActor::StaticClass(),T,nullptr,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
-            if(!Node) continue;
-            Node->bRock=Type>0;Node->Mineral=Type>1?Type-1:0;
-            Node->FinishSpawning(T);
-            ++Nodes;
+            SpawnSite(Site,Type,FMath::RadiansToDegrees(A));
+        }
+        for(int K=0;K<4;++K){
+            const auto Extra=Satellite(I,J,K);
+            const FVector Site=ValleyOrigin+FVector(Extra.X,Extra.Y,SurfaceZ(Extra.X,Extra.Y)+2.);
+            SpawnSite(Site,Extra.Type,90.*K+13.*I+7.*J);
         }
     }
     Cache(At(800,0));
+    const int32 Foliage=Scalability::GetQualityLevels().FoliageQuality;
     // Each group shares one mesh. Cull distant clusters rather than ticking decorative actors.
     const auto Scatter=[&](const TCHAR* Name,const TCHAR* Mat,int Samples,int Cull,int Band){
         auto* Group=NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
@@ -96,19 +126,30 @@ void ASurvivalSceneryActor::ExtendValley()
         FRandomStream Random(8673+Band);
         for(int K=0;K<Samples;++K){
             const double X=Random.FRandRange(-49800.f,49800.f),Y=Random.FRandRange(-49800.f,49800.f);
-            if(X*X+Y*Y<3100.*3100. || FMath::Min(FMath::Abs(X),FMath::Abs(Y))<(Band==2?280.:520.)) continue;
+            if(Band==2){
+                AddMeadowPatch(Plants,Random,ValleyOrigin,Basis,X,Y);
+                continue;
+            }
+            if(X*X+Y*Y<3100.*3100. || FMath::Min(FMath::Abs(X),FMath::Abs(Y))<520.) continue;
             const double D=std::hypot(X-Hub(Index(X)),Y-Hub(Index(Y)));
-            if(D<(Band==2?450.:1550.)) continue;
+            if(D<1550.) continue;
             const double Wood=.5+.24*FMath::Sin(X/1680.)+.24*FMath::Cos(Y/2100.);
             if(Band==0 && Random.FRand()>Wood) continue;
+            if(Band==3 && Random.FRand()>Wood*.74) continue;
+            if(NearSatellite(X,Y,310.)) continue;
             const double Size=Random.FRandRange(.82f,1.56f);
             const double Lift=Band==1?28.*Size:Band==0?-12.:-3.;
-            Plants.Emplace(FRotator(0,Random.FRand()*360.,0).Quaternion()*Basis,At(X,Y)+FVector(0,0,Lift),FVector(Size));
+            Plants.Emplace(FRotator(0,Random.FRand()*360.,0).Quaternion()*Basis,ValleyOrigin+FVector(X,Y,SurfaceZ(X,Y)+Lift),FVector(Size));
         }
         Group->AddInstances(Plants,false,true,false);
+        if(Band==2 || Band==3){
+            Group->SetCastShadow(false);
+            UE_LOG(LogTemp,Display,TEXT("ValleyPlants mesh=%s count=%d quality=%d"),Name,Group->GetInstanceCount(),Foliage);
+        }
     };
     Scatter(TEXT("GladePine"),TEXT("Leaves"),12200,12500,0);
     Scatter(TEXT("GladeRock"),TEXT("Stone"),2100,8400,1);
-    Scatter(TEXT("GladeTuft"),TEXT("Grass"),58000,4800,2);
+    Scatter(TEXT("GladeTuft"),TEXT("Grass"),MeadowSamples(Foliage),Foliage<=1?3600:5000,2);
+    Scatter(TEXT("GladeFern"),TEXT("Leaves"),MeadowSamples(Foliage)/6,4100,3);
     UE_LOG(LogTemp,Display,TEXT("Valley1km size=%d nodes=%d stacks=%d origin=%s"),Segments*Step,Nodes,Stacks,*ValleyOrigin.ToString());
 }

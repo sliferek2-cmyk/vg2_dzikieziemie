@@ -2,6 +2,20 @@
 
 Wersja testowa solo na Windows x64, oparta na Demo 8.5 (#109). Osobna od gry HTML i jej aktualizatora. Projekt zawiera mapy, materiały, katalog ikon i dane wierzchowca. Nie wymaga ręcznego importu grafik ani poprzedniej wersji dema.
 
+## Zasoby i łąki w dolinie 1 km²
+
+W nowej grze generator doliny rozmieszcza 1000 aktywnych punktów zamiast 600.
+W każdym sektorze zachowano sześć punktów na polanie. Około 21–37 m od jej
+środka szukaj jeszcze sosny, kamienia, żelaza i miedzi, po jednym w każdej
+ćwiartce sektora. Klawisz N wskazuje najbliższe źródło wybranego zasobu.
+Liczba stosów na ziemi pozostaje bez zmian (303). F6 odtwarza stan zapisu,
+więc wczytanie starszej gry nie doda punktów do już zabudowanej doliny.
+
+Trawa rośnie kępami na trójkątach podłoża, a w lesie pojawiają się paprocie.
+Liczba prób rozmieszczenia kęp przy otwieraniu mapy to 42, 68, 94 lub 120 tys.
+zależnie od jakości roślinności. Podmuchy poruszają wierzchołkami trawy
+w kierunku zgodnym z sosnami. Parametr `-NoTreeIK` wyłącza oba efekty.
+
 ## Wiatr w sosnach
 
 Po zbudowaniu tej wersji uruchom `3-Dolina-1km.bat`. Ugięcie pni jest domyślnie aktywne w dolinie 1 km². Siła zależy od pogody, a zasięg dokładnych obliczeń od jakości roślinności. [Porównanie offline, ustawienia i procedura testu w UE](Demo86-TreeWind.md).

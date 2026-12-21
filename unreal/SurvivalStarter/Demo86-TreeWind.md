@@ -1,7 +1,7 @@
 # Demo 8.6 • Wiatr w sosnach
 
 Robocze rozszerzenie UE 5.9 dla skrótu `3-Dolina-1km.bat`. Skrypt
-`Build-Demo8.ps1 -EngineRoot <UE> -Tests` generuje przed cookiem cztery materiały
+`Build-Demo8.ps1 -EngineRoot <UE> -Tests` generuje przed cookiem pięć materiałów
 w `Content/SurvivalArt/TreeWind`. Wymaga włączonego PythonScriptPlugin (jak
 w projekcie). W edytorze można uruchomić `Art/TreeWind.py` przed otwarciem mapy.
 Bez wygenerowanych materiałów pozostaje oryginalny wygląd. Do porównania
@@ -16,7 +16,7 @@ Fragment demonstracji dla [e0d93b7be91c845e76be4c7d6b3c28ddff33fa60](https://git
 ## Działanie
 
 Kora i igły, również w masce jazdy, korzystają z identycznego przesunięcia
-wierzchołków WPO. Dolne 18% sosny SM_GladePine82 jest sztywne. Dla reszty
+wierzchołków WPO. Dodatkowy materiał trawy używa MeadowWind.ush. Dolne 18% sosny SM_GladePine82 jest sztywne. Dla reszty
 dwa odcinki jednakowej długości łączą zakotwiczenie z celem wierzchołka.
 Przecięcie dwóch okręgów daje punkt pośredni. Odchylenie poziome celu
 nie przekracza 10,5% długości ruchomej części. Od 72% zasięgu następuje

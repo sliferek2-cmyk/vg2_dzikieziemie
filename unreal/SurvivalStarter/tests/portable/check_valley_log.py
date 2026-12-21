@@ -9,12 +9,14 @@ def check(path, load):
     def require(condition, detail):
         if not condition:
             raise SystemExit(f"{path}: {detail}")
-    require("Valley1km size=100000 nodes=600 stacks=303" in log, "generation")
+    require("Valley1km size=100000 nodes=1000 stacks=303" in log, "generation")
+    for mesh in ("GladeTuft","GladeFern"):
+        require(re.search(rf"ValleyPlants mesh={mesh} count=[1-9]\d* quality=",log),mesh)
     require("RegionQA terrain=25/25" in log, "terrain collision")
     require(not re.search(r"Fatal error:|Assertion failed:|Ensure condition failed:", log), "UE error")
     records = re.findall(
         rf"RegionQA load={load} t=(\d+) wood=(\d+) stone=(\d+) drops=(\d+) "
-        r"nodes=605 built=(\d+) gap=([\d.]+) strip=(\d+) walking=1", log)
+        r"nodes=1005 built=(\d+) gap=([\d.]+) strip=(\d+) walking=1", log)
     data = {int(row[0]): tuple(map(float, row[1:])) for row in records}
     empty = (0, 0, 303, 0, 0, 1)
     gathered = (6, 2, 300, 0, 0, 1)

@@ -7,6 +7,7 @@ N   Wyszukaj najbliższe zapasy, drzewo, kamień, żelazo lub miedź. Kolejne na
 U   Zbierz dostępne luźne stosy w promieniu 2,5 m. Pełny plecak zostawia nadwyżkę.
 5   Topór do sosny na polanie. Przytrzymaj LPM, potem porąb pień i zbierz E.
 6   Kilof do kamieni, żelaza i miedzi. Zbierz urobek klawiszem E.
+W nowej grze szukaj też zasobów 21-37 m od środka sektora. F6 zachowuje poprzednie rozmieszczenie.
 W centrum każdego sektora znajdziesz drewno, kamienie i żywność. Symbole
 oznaczają dominujący zasób. Błękitne punkty wskazują własne budowle.
 B   Młotek. F otwiera plany. Wybierz podłogę lub bruk. Y zmienia długość

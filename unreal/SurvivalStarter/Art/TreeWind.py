@@ -1,4 +1,4 @@
-"""Generate disposable pine-only WPO material copies before cooking Demo 8.6."""
+"""Generate disposable pine and grass WPO material copies before cooking Demo 8.6."""
 from pathlib import Path
 import runpy
 import unreal as u
@@ -66,7 +66,7 @@ def generate(name):
     if not mat or L.get_material_property_input_node(mat, prop):
         raise RuntimeError('Missing source or existing displacement '+name)
     mat.set_editor_property('used_with_instanced_static_meshes', True)
-    shader = (HERE/'TreeWind.ush').read_text(encoding='utf-8')
+    shader = (HERE/('MeadowWind.ush' if name == 'Grass' else 'TreeWind.ush')).read_text(encoding='utf-8')
     result = LIB['expr'](mat, shader, inputs(mat), 3, -500, 1400)
     if not L.connect_material_property(result, '', prop):
         raise RuntimeError('WPO link failed '+name)
@@ -77,6 +77,6 @@ def generate(name):
 
 
 if __name__ == '__main__':
-    for surface in ('Bark','Needles','RideBark','RideNeedles'):
+    for surface in ('Bark','Needles','RideBark','RideNeedles','Grass'):
         generate(surface)
     u.log('DZ_TREE_WIND_COMPLETE')

@@ -11,7 +11,7 @@ ROOT=Path(__file__).resolve().parents[2]
 
 
 class WindTests(unittest.TestCase):
-    """Check all four generated shader variants without claiming a GPU test."""
+    """Check all five generated shader variants without claiming a GPU test."""
 
     def setUp(self):
         """Mock only the Unreal editor boundary, retaining actual graph helpers."""
@@ -33,18 +33,18 @@ class WindTests(unittest.TestCase):
 
     def test_graph(self):
         """Exercise all pin, world and relative helpers through complete material generation."""
-        for name in ('Bark','Needles','RideBark','RideNeedles'):
+        for name in ('Bark','Needles','RideBark','RideNeedles','Grass'):
             self.lib.reset_mock()
             self.mod['generate'](name)
             self.editor.duplicate_asset.assert_called_with('/Game/SurvivalArt/Materials/M_'+name,
                                                           '/Game/SurvivalArt/TreeWind/M_'+name)
             graph=self.lib.connect_material_property.call_args.args
             self.assertEqual(graph[2],self.ue.MaterialProperty.MP_WORLD_POSITION_OFFSET)
-            graph[0].set_editor_property.assert_any_call('code',(ROOT/'Art/TreeWind.ush').read_text())
+            graph[0].set_editor_property.assert_any_call('code',(ROOT/('Art/MeadowWind.ush' if name=='Grass' else 'Art/TreeWind.ush')).read_text())
             self.lib.recompile_material.assert_called_once()
             self.assertEqual(len([c for c in self.lib.create_material_expression.call_args_list
                                   if c.args[1] is self.ue.MaterialExpressionTransformPosition]),2)
-        self.assertEqual(self.editor.save_loaded_asset.call_count,4)
+        self.assertEqual(self.editor.save_loaded_asset.call_count,5)
 
     def test_slots(self):
         """Ensure primitive data names and indices match both C++ and the material graph."""

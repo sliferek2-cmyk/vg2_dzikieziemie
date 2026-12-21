@@ -13,7 +13,7 @@ UMaterialInterface* SurvivalArt::Find(const TCHAR* Name)
     // Use the same lookup for the original slots and the riding mask swap.
     static const bool Wind=FParse::Param(FCommandLine::Get(),TEXT("Dolina1000")) &&
         !FParse::Param(FCommandLine::Get(),TEXT("NoTreeIK"));
-    if(Wind && (FCString::Strcmp(Name,TEXT("Bark"))==0 || FCString::Strcmp(Name,TEXT("Needles"))==0 ||
+    if(Wind && (FCString::Strcmp(Name,TEXT("Grass"))==0 || FCString::Strcmp(Name,TEXT("Bark"))==0 || FCString::Strcmp(Name,TEXT("Needles"))==0 ||
                 FCString::Strcmp(Name,TEXT("RideBark"))==0 || FCString::Strcmp(Name,TEXT("RideNeedles"))==0)){
         const FString Variant=FString::Printf(TEXT("/Game/SurvivalArt/TreeWind/M_%s.M_%s"),Name,Name);
         if(auto* Mat=LoadObject<UMaterialInterface>(nullptr,*Variant,nullptr,LOAD_NoWarn)) return Mat;

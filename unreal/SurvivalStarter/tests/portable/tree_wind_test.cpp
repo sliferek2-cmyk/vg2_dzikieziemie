@@ -7,6 +7,8 @@
 
 namespace WindTest {
 using std::clamp;
+using std::min;
+using std::max;
 using std::sin;
 using std::sqrt;
 struct float3 {
@@ -30,6 +32,24 @@ float lerp(float a,float b,float x){return a+(b-a)*x;}
 /** Evaluate the same source embedded in all four Unreal materials. */
 float3 Offset(float Strength,float Radius,float3 Axis,float3 Vertex,float3 Root,float3 EyeDelta,float Seconds){
 #include "../../Art/TreeWind.ush"
+}
+/** Execute the grass vertex expression with the same coordinate system as the pine. */
+float3 Grass(float Strength,float Radius,float3 Axis,float3 Vertex,float3 Root,float3 EyeDelta,float Seconds){
+#include "../../Art/MeadowWind.ush"
+}
+/** Check root lock, directional consistency, range fade and changing gusts. */
+void GrassMotion(){
+    const float3 zero(0,0,0),tip(0,0,36);
+    assert(length(Grass(.1f,10000,tip,zero,zero,zero,0))==0);
+    assert(length(Grass(.1f,5000,tip,tip,zero,{3400,0,0},0))==0);
+    assert(length(Grass(.1f,10000,tip,tip,zero,{4800,0,0},0))==0);
+    for(int i=0;i<1000;++i){
+        const float t=i*.025f;
+        const auto a=Grass(.105f,10000,tip,tip,zero,zero,t);
+        assert(a.x>0 && a.x<8 && std::abs(.75f*a.x-a.y)<.0001f);
+        assert(a.x>Grass(.105f,10000,tip,tip,zero,{4200,0,0},t).x);
+        assert(a.x>Grass(.028f,10000,tip,tip,zero,zero,t).x);
+    }
 }
 /** Exercise one vertical trunk at a given range and scale. */
 float3 Sample(float z,float time,float distance=100.f,float scale=1.f,float radius=15000.f){
@@ -67,6 +87,6 @@ void Limits(){
 }
 /** Portable regression entry point. */
 int main(){
-    WindTest::Chain();WindTest::Limits();
+    WindTest::Chain();WindTest::Limits();WindTest::GrassMotion();
     std::cout<<"TreeWind OK: 1000 gust samples\n";
 }
