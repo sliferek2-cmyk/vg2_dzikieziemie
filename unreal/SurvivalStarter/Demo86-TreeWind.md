@@ -48,3 +48,28 @@ oddzielnych gałęzi i bez dodawania szkieletu do każdej sosny.
    Zmierz stat unit i stat gpu w tym samym ujęciu dla sg.FoliageQuality 0–3.
 4. Dołącz rzeczywisty zapis 10–30 s z datą, SHA i wynikiem. Brak potwierdzenia
    UE do czasu kompilacji, cooka i próby w grze.
+
+## Trawa w Dolinie
+
+Odległości od kamery w metrach. Druga fala stopniowo zanika na końcowych
+12% zakresu szczegółowego. Podstawowa fala zanika przed końcem ruchu.
+
+| Jakość roślinności | Koniec detalu | Koniec ruchu | Koniec widoczności |
+|---|---:|---:|---:|
+| 0 | 25 | 37,5 | 42,5 |
+| 1 | 50 | 75 | 80 |
+| 2 | 100 | 150 | 155 |
+| 3–4 | 150 | 150 | 155 |
+
+Do 30 m materiał WPO obniża końce źdźbeł podczas ugięcia. Wychylenie
+ograniczono do ok. 55°. To przybliżenie bez szkieletu. Kontakt działa
+do 10 m od kamery w promieniu 86 cm od gracza i najbliższego widocznego
+w sensie flagi IsHidden innego APawn w promieniu 10 m od gracza.
+Cztery pary pozycji w slotach 5–28 są aktualizowane co ok. 0,1 s.
+Ślad zanika w czterech krokach. Zmiana jakości aktualizuje odległości
+w trakcie gry. Gęstość zmienia się przy ponownym otwarciu mapy.
+
+Test w grze po przebudowaniu materiałów: przejdź przez łąkę, zatrzymaj
+się i obserwuj prostowanie kęp za postacią. Powtórz z drugim APawn.
+Na jakości 2 porównaj ruch przy 95, 105 i 155 m oraz czas GPU z wersją
+-NoTreeIK. Sprawdź również zmianę jakości bez ponownego startu.

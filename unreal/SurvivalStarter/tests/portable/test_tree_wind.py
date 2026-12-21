@@ -57,6 +57,17 @@ class WindTests(unittest.TestCase):
         args=self.mod['inputs'](None)
         self.assertEqual(set(args),set('Strength Radius Axis Vertex EyeDelta Seconds Root'.split()))
 
+    def test_contact_slots(self):
+        """Only grass should bind the 24 contact coordinates after the wind slots."""
+        for name,count in [('Grass',29),('Bark',5)]:
+            self.lib.reset_mock()
+            self.mod['generate'](name)
+            entries=[call for call in self.lib.create_material_expression.call_args_list
+                     if call.args[1] is self.ue.MaterialExpressionScalarParameter]
+            self.assertEqual(len(entries),count)
+        for i in range(5,29):
+            self.mod['pin'](None,i).set_editor_property.assert_any_call('primitive_data_index',i)
+
     def test_refresh(self):
         """Only refresh disposable material copies marked by this generator."""
         self.editor.does_asset_exist.return_value=True

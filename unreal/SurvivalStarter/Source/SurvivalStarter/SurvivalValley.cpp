@@ -2,6 +2,7 @@
 #include "SurvivalValleyModel.h"
 #include "SurvivalArt.h"
 #include "Scalability.h"
+#include "SurvivalTreeWind.h"
 #include "SurvivalHarvestActor.h"
 #include "SurvivalResourceActor.h"
 #include "ProceduralMeshComponent.h"
@@ -149,7 +150,7 @@ void ASurvivalSceneryActor::ExtendValley()
     };
     Scatter(TEXT("GladePine"),TEXT("Leaves"),12200,12500,0);
     Scatter(TEXT("GladeRock"),TEXT("Stone"),2100,8400,1);
-    Scatter(TEXT("GladeTuft"),TEXT("Grass"),MeadowSamples(Foliage),Foliage<=1?3600:5000,2);
+    Scatter(TEXT("GladeTuft"),TEXT("Grass"),MeadowSamples(Foliage),DzTreeWind::GrassCull(Foliage),2);
     Scatter(TEXT("GladeFern"),TEXT("Leaves"),MeadowSamples(Foliage)/6,4100,3);
     UE_LOG(LogTemp,Display,TEXT("Valley1km size=%d nodes=%d stacks=%d origin=%s"),Segments*Step,Nodes,Stacks,*ValleyOrigin.ToString());
 }

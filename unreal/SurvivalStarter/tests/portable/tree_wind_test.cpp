@@ -11,6 +11,7 @@ using std::min;
 using std::max;
 using std::sin;
 using std::sqrt;
+using std::abs;
 struct float3 {
     float x,y,z;
     /** HLSL constructor. */
@@ -34,21 +35,59 @@ float3 Offset(float Strength,float Radius,float3 Axis,float3 Vertex,float3 Root,
 #include "../../Art/TreeWind.ush"
 }
 /** Execute the grass vertex expression with the same coordinate system as the pine. */
-float3 Grass(float Strength,float Radius,float3 Axis,float3 Vertex,float3 Root,float3 EyeDelta,float Seconds){
+float3 Grass(float Strength,float Radius,float3 Axis,float3 Vertex,float3 Root,float3 EyeDelta,float Seconds,
+    float3 Track0={0,0,-10000000},
+    float3 Track1={0,0,-10000000},
+    float3 Track2={0,0,-10000000},
+    float3 Track3={0,0,-10000000},
+    float3 Track4={0,0,-10000000},
+    float3 Track5={0,0,-10000000},
+    float3 Track6={0,0,-10000000},
+    float3 Track7={0,0,-10000000}){
 #include "../../Art/MeadowWind.ush"
 }
 /** Check root lock, directional consistency, range fade and changing gusts. */
 void GrassMotion(){
     const float3 zero(0,0,0),tip(0,0,36);
     assert(length(Grass(.1f,10000,tip,zero,zero,zero,0))==0);
-    assert(length(Grass(.1f,5000,tip,tip,zero,{3400,0,0},0))==0);
-    assert(length(Grass(.1f,10000,tip,tip,zero,{4800,0,0},0))==0);
+    for(int q=0;q<5;++q){
+        const int radius=DzTreeWind::GrassRadius(q),stop=DzTreeWind::GrassCull(q)-500;
+        assert(radius==(q==0?2500:q==1?5000:q==2?10000:15000));
+        assert(stop==std::min(15000,radius*3/2));
+        assert(Grass(.1f,radius,tip,tip,zero,{float(stop),0,0},1).x==0);
+        assert(Grass(.1f,radius,tip,tip,zero,{float(stop-100),0,0},1).x>0);
+    }
+    const float3 foot(-10,0,90),none(0,0,-10000000);
+    const auto full=Grass(.105f,10000,tip,tip,zero,zero,1,foot);
+    const auto residual=Grass(.105f,10000,tip,tip,zero,zero,1,none,none,foot);
+    const auto clear=Grass(.105f,10000,tip,tip,zero,zero,1);
+    assert(full.x>residual.x && residual.x>clear.x && full.x<=36*.8191f);
+    assert(std::abs(length({full.x,full.y,36+full.z})-36)<.001f);
+    assert(Grass(.105f,10000,tip,tip,zero,zero,1,none,foot).x==full.x);
+    assert(Grass(.105f,10000,tip,tip,zero,zero,1,{0,0,250}).x==clear.x);
+    assert(Grass(.105f,10000,tip,tip,zero,{1000,0,0},1,foot).x==clear.x);
+    assert(Grass(.105f,10000,tip,tip,zero,{10000,0,0},1).x>0);
     for(int i=0;i<1000;++i){
         const float t=i*.025f;
         const auto a=Grass(.105f,10000,tip,tip,zero,zero,t);
         assert(a.x>0 && a.x<8 && std::abs(.75f*a.x-a.y)<.0001f);
-        assert(a.x>Grass(.105f,10000,tip,tip,zero,{4200,0,0},t).x);
+        assert(a.x>Grass(.105f,10000,tip,tip,zero,{14900,0,0},t).x);
         assert(a.x>Grass(.028f,10000,tip,tip,zero,zero,t).x);
+    }
+}
+/** Replay a footstep through the same history and shader as the game. */
+void TrailReplay(){
+    const float3 none(0,0,-10000000),tip(0,0,36),root(0,0,0),foot(-10,0,90);
+    float3 h[8]={none,none,none,none,none,none,none,none};
+    for(int actor=0;actor<2;++actor){
+        float previous=36;
+        for(int i=0;i<5;++i){
+            DzTreeWind::AdvanceTrail(h,i==0 && actor==0?foot:none,i==0 && actor==1?foot:none);
+            const auto v=Grass(.028f,10000,tip,tip,root,root,1,h[0],h[1],h[2],h[3],h[4],h[5],h[6],h[7]);
+            assert(v.x<previous);
+            previous=v.x;
+        }
+        assert(previous==Grass(.028f,10000,tip,tip,root,root,1).x);
     }
 }
 /** Exercise one vertical trunk at a given range and scale. */
@@ -87,6 +126,6 @@ void Limits(){
 }
 /** Portable regression entry point. */
 int main(){
-    WindTest::Chain();WindTest::Limits();WindTest::GrassMotion();
+    WindTest::Chain();WindTest::Limits();WindTest::GrassMotion();WindTest::TrailReplay();
     std::cout<<"TreeWind OK: 1000 gust samples\n";
 }

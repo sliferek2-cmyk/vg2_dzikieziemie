@@ -144,7 +144,10 @@ void ASurvivalSceneryActor::Tick(float DeltaSeconds)
     if(!Pawn) return;
     const auto Mode=WeatherMode();
     static const bool SkipWind=FParse::Param(FCommandLine::Get(),TEXT("NoTreeIK"));
-    if(Expanded && !SkipWind) UpdateTreeWind(Mode);
+    if(Expanded && !SkipWind){
+        UpdateTreeWind(Mode);
+        UpdateGrassContacts(Pawn->GetActorLocation(),DeltaSeconds);
+    }
     if(Mode!=Current) SetWeather(Mode);
     if(Mode==SurvivalScenery::Effect::Clear) return;
     VisualTime+=FMath::Max(0.f,DeltaSeconds);
@@ -279,7 +282,16 @@ void ASurvivalSceneryActor::UpdateTreeWind(SurvivalScenery::Effect Mode)
     const FVector Tip=SurvivalArt::GladeRotation().UnrotateVector(FVector(0,0,426));
     int32 Groups=0, Crowns=0;
     TInlineComponentArray<UStaticMeshComponent*> Parts(this);
-    for(auto* Part:Parts) if(SetPlantWind(Part,Tip,Gust,Radius)) ++Groups;
+    MeadowGroups.Reset();
+    for(auto* Part:Parts){
+        auto* Batch=Cast<UInstancedStaticMeshComponent>(Part);
+        if(Batch && Batch->GetStaticMesh() && Batch->GetStaticMesh()->GetFName()==TEXT("SM_GladeTuft")){
+            MeadowGroups.Add(Batch);
+            const int32 Cull=DzTreeWind::GrassCull(Quality);
+            Batch->SetCullDistances(Cull*4/5,Cull);
+            SetPlantWind(Batch,Tip,Gust,DzTreeWind::GrassRadius(Quality));
+        } else if(SetPlantWind(Part,Tip,Gust,Radius)) ++Groups;
+    }
     for(TActorIterator<ASurvivalHarvestActor> It(GetWorld());It;++It){
         if(It->bRock) continue;
         TInlineComponentArray<UStaticMeshComponent*> Tree(*It);
@@ -287,5 +299,36 @@ void ASurvivalSceneryActor::UpdateTreeWind(SurvivalScenery::Effect Mode)
     }
     if(FParse::Param(FCommandLine::Get(),TEXT("DZCheck"))){
         UE_LOG(LogTemp,Display,TEXT("TreeIK groups=%d crowns=%d quality=%d radius=%.0f gust=%.3f"),Groups,Crowns,Quality,Radius,Gust);
+    }
+}
+
+
+/** Use a fixed history per actor, without scanning or ticking individual tufts. */
+void ASurvivalSceneryActor::UpdateGrassContacts(const FVector& Player,float DeltaSeconds)
+{
+    ContactDelay-=DeltaSeconds;
+    if(ContactDelay>0.f || MeadowGroups.IsEmpty()) return;
+    ContactDelay=.1f;
+    const FVector Missing(0.,0.,-10000000.);
+    FVector Other=Missing;
+    double Best=1000.*1000.;
+    const auto* Local=GetWorld()->GetFirstPlayerController()->GetPawn();
+    for(TActorIterator<APawn> It(GetWorld());It;++It){
+        if(*It==Local || It->IsHidden()) continue;
+        const double D=FVector::DistSquared(Player,It->GetActorLocation());
+        if(D<Best){ Best=D; Other=It->GetActorLocation(); }
+    }
+    if(!HasFootprints){
+        for(auto& Point:Footprints) Point=Missing;
+        HasFootprints=true;
+    }
+    DzTreeWind::AdvanceTrail(Footprints,Player,Other);
+    for(const auto& Weak:MeadowGroups){
+        if(auto* Batch=Weak.Get()){
+            for(int32 I=0;I<8;++I){
+                for(int32 J=0;J<3;++J) Batch->SetCustomPrimitiveDataFloat(
+                    DzTreeWind::ContactStart+3*I+J,static_cast<float>(Footprints[I][J]));
+            }
+        }
     }
 }

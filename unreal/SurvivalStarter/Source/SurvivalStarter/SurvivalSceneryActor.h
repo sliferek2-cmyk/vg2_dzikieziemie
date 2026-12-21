@@ -51,5 +51,12 @@ private:
     /** Refresh batched pine shader data only on first use or a mode/quality change. */
     void UpdateTreeWind(SurvivalScenery::Effect Mode);
     int32 LastWindQuality=INDEX_NONE;
+    /** Sample the player and nearest other pawn at a bounded rate. */
+    void UpdateGrassContacts(const FVector& Player,float DeltaSeconds);
+    /** Only the two grass batches receive contact data. */
+    TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> MeadowGroups;
+    FVector Footprints[8]{};
+    float ContactDelay=0.f;
+    bool HasFootprints=false;
     double VisualTime=0.;
 };

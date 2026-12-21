@@ -13,7 +13,7 @@ SLOTS = ('Strength', 'Radius', 'TipX', 'TipY', 'TipZ')
 def pin(mat, slot):
     """Match DzTreeWind::Slot on both masked and ordinary materials."""
     node = L.create_material_expression(mat, u.MaterialExpressionScalarParameter, -2420, 1300+slot*180)
-    node.set_editor_property('parameter_name', 'DzWind'+SLOTS[slot])
+    node.set_editor_property('parameter_name', 'DzWind'+(SLOTS[slot] if slot<len(SLOTS) else 'Contact'+str(slot)))
     node.set_editor_property('use_custom_primitive_data', True)
     node.set_editor_property('primitive_data_index', slot)
     return node
@@ -67,7 +67,13 @@ def generate(name):
         raise RuntimeError('Missing source or existing displacement '+name)
     mat.set_editor_property('used_with_instanced_static_meshes', True)
     shader = (HERE/('MeadowWind.ush' if name == 'Grass' else 'TreeWind.ush')).read_text(encoding='utf-8')
-    result = LIB['expr'](mat, shader, inputs(mat), 3, -500, 1400)
+    params = inputs(mat)
+    if name == 'Grass':
+        # Interleaved player and nearest pawn, newest pair first.
+        for i in range(8):
+            xyz = {key:pin(mat, 5+3*i+j) for j,key in enumerate('XYZ')}
+            params['Track'+str(i)] = LIB['expr'](mat, 'return float3(X,Y,Z);', xyz, 3, -2030, 2450+i*540)
+    result = LIB['expr'](mat, shader, params, 3, -500, 1400)
     if not L.connect_material_property(result, '', prop):
         raise RuntimeError('WPO link failed '+name)
     E.set_metadata_tag(mat, 'DZGenerator', 'TreeWind')
