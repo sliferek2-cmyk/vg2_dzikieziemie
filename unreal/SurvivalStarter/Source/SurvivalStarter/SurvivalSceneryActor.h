@@ -48,5 +48,8 @@ private:
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> ParticleMaterial;
     UPROPERTY() TObjectPtr<ASurvivalClimateDirector> Climate;
     SurvivalScenery::Effect Current=SurvivalScenery::Effect::Clear;
+    /** Refresh batched pine shader data only on first use or a mode/quality change. */
+    void UpdateTreeWind(SurvivalScenery::Effect Mode);
+    int32 LastWindQuality=INDEX_NONE;
     double VisualTime=0.;
 };
