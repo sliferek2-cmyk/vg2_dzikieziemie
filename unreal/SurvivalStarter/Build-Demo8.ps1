@@ -33,7 +33,7 @@ $Editor = Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
 $WindScript = Join-Path $PSScriptRoot 'Art\TreeWind.py'
 $WindLog = Join-Path $PSScriptRoot 'Saved\Logs\TreeWind.log'
 if (Test-Path -LiteralPath $WindLog) { Remove-Item -LiteralPath $WindLog }
-& $Editor $Project -run=pythonscript "-script=$WindScript" "-abslog=$WindLog" -unattended -nop4 -nosplash -nullrhi
+& $Editor $Project -run=pythonscript "-script=$WindScript" "-abslog=$WindLog" -unattended -nop4 -nosplash -AllowCommandletRendering -RenderOffscreen
 if ($LASTEXITCODE -ne 0 -or !(Select-String -LiteralPath $WindLog -SimpleMatch 'DZ_TREE_WIND_COMPLETE' -Quiet)) {
     throw "Pine WPO generation failed; check $WindLog"
 }

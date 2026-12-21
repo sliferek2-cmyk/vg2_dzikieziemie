@@ -24,6 +24,13 @@ class WindTests(unittest.TestCase):
         with patch.dict(sys.modules,{'unreal':self.ue}):
             self.mod=runpy.run_path(str(ROOT/'Art/TreeWind.py'))
 
+    def test_commandlet_renderer(self):
+        """The UE 5.9 material compiler needs a renderer even for a headless cook."""
+        build=(ROOT/'Build-Demo8.ps1').read_text(encoding='utf-8')
+        invocation,=[line.lower() for line in build.splitlines() if '-run=pythonscript' in line.lower()]
+        self.assertIn('-allowcommandletrendering',invocation)
+        self.assertNotIn('-nullrhi',invocation)
+
     def test_graph(self):
         """Exercise all pin, world and relative helpers through complete material generation."""
         for name in ('Bark','Needles','RideBark','RideNeedles'):
