@@ -4,6 +4,7 @@ Wybierz postać i naciśnij Enter. F10 pokazuje ją pieszo. F9 włącza piaskown
 
 DZIKIE ZIEMIE   /   DEMO 8.8   /   DOLINA 1 km × 1 km   /   Win64 DX11
 Wypakuj całą paczkę. Do nowego świata wejdź przez 3-Dolina-1km.bat.
+Sosny reagują na pogodę automatycznie. Aby porównać obraz bez ugięcia, dopisz -NoTreeIK do parametrów gry w kopii skrótu 3-Dolina-1km.bat.
 Po kreatorze wciśnij Enter. Na drodze 8 m przed tobą leżą pierwsze zapasy.
 M   Mapa. Północ jest na górze. Każdy sektor ma 100 × 100 m.
 N   Wyszukaj najbliższe zapasy, drzewo, kamień, żelazo lub miedź. Kolejne naciśnięcie wyłącza wskazówkę.

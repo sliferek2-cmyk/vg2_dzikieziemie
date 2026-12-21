@@ -28,6 +28,15 @@ if ($Tests) {
         }
     } finally { Pop-Location }
 }
+# Generate WPO variants in a separate, ignored content folder. Never edit the original uassets.
+$Editor = Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+$WindScript = Join-Path $PSScriptRoot 'Art\TreeWind.py'
+$WindLog = Join-Path $PSScriptRoot 'Saved\Logs\TreeWind.log'
+if (Test-Path -LiteralPath $WindLog) { Remove-Item -LiteralPath $WindLog }
+& $Editor $Project -run=pythonscript "-script=$WindScript" "-abslog=$WindLog" -unattended -nop4 -nosplash -AllowCommandletRendering -RenderOffscreen
+if ($LASTEXITCODE -ne 0 -or !(Select-String -LiteralPath $WindLog -SimpleMatch 'DZ_TREE_WIND_COMPLETE' -Quiet)) {
+    throw "Pine WPO generation failed; check $WindLog"
+}
 & $Uat BuildCookRun "-project=$Project" -noP4 -platform=Win64 -clientconfig=Development -skipbuild -skipbuildeditor -cook '-map=/Game/Maps/SurvivalMap+/Game/Maps/R11SecretTest' "-CookDir=$PSScriptRoot\Content\SurvivalArt" -stage -pak -archive "-archivedirectory=$Archive" -nodebuginfo -unattended -utf8output
 if ($LASTEXITCODE) { throw "Packaging failed ($LASTEXITCODE)" }
 $Game = Join-Path $Archive 'Windows'
