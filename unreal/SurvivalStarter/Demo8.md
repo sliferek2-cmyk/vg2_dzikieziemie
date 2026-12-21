@@ -1,25 +1,35 @@
-# Dom w dolinie • Demo 8.5 • Unreal Engine 5.9
+# Dolina 1 km² • Demo 8.6 • Unreal Engine 5.9
 
-Wersja testowa solo na Windows x64, oparta na Demo 8.4 (#108). Osobna od gry HTML i jej aktualizatora. Projekt zawiera mapy, materiały, katalog ikon i dane wierzchowca. Nie wymaga ręcznego importu grafik ani poprzedniej wersji dema.
+Wersja testowa solo na Windows x64, oparta na Demo 8.5 (#109). Osobna od gry HTML i jej aktualizatora. Projekt zawiera mapy, materiały, katalog ikon i dane wierzchowca. Nie wymaga ręcznego importu grafik ani poprzedniej wersji dema.
 
 ## Kompilacja w Windows
 
 Użyj UE 5.9, Visual Studio z obsługą gier w C++ i Windows SDK. Wybierz krótki katalog bez spacji i pusty katalog docelowy. W PowerShell wykonaj
 
 ```powershell
-git clone --branch codex/ue59-kamera-grunt --single-branch https://github.com/sliferek2-cmyk/vg2_dzikieziemie.git D:\RepoDZ8
+git clone --branch codex/ue59-dolina-kilometr --single-branch https://github.com/sliferek2-cmyk/vg2_dzikieziemie.git D:\RepoDZ8
 Set-Location D:\RepoDZ8\unreal\SurvivalStarter
 .\Build-Demo8.ps1 -EngineRoot 'D:\EPIC\UE_5.9' -Archive 'D:\BuildDZ8'
-& 'D:\BuildDZ8\Windows\0-Dom-50m2.bat'
+& 'D:\BuildDZ8\Windows\3-Dolina-1km.bat'
 ```
 
-Dostosuj EngineRoot do katalogu zawierającego Engine. Z archiwum samego projektu zacznij w katalogu pliku SurvivalStarter.uproject i pomiń pierwsze dwie komendy. Skrypt buduje edytor i grę Development, pakuje obie mapy, kopiuje pliki DZRide.bin oraz Catalogue0–6.bgra i przygotowuje trzy skróty. Przenoś cały katalog Windows.
+Dostosuj EngineRoot do katalogu zawierającego Engine. Z archiwum samego projektu zacznij w katalogu pliku SurvivalStarter.uproject i pomiń pierwsze dwie komendy. Skrypt buduje edytor i grę Development, pakuje obie mapy, kopiuje pliki DZRide.bin oraz Catalogue0–6.bgra i przygotowuje cztery skróty. Przenoś cały katalog Windows.
 
 Opcja `-Tests` w x64 Developer PowerShell z dostępem do cl.exe uruchamia wszystkie testy C++ z tests/portable. Dodatkowy test startu wymaga Pythona 3 i kompilatora C++17.
 
 ```powershell
 python .\tests\portable\test_startup.py
 ```
+
+## Demo 8.6 • dolina, zasoby i budowa osady
+
+Uruchom `3-Dolina-1km.bat` i zatwierdź postać. To osobny wariant SurvivalMap z parametrem `-Dolina1000`. Zapis F5 i wczytanie F6 mają osobny slot. Pierwsze zapasy leżą na drodze 8 m przed graczem.
+
+* M otwiera plan 10 × 10 sektorów. Jeden sektor ma bok 100 m. Złoty znacznik to gracz, błękitne punkty to budowle. Symbol w polu oznacza przeważający zasób, także po jego wyczerpaniu.
+* N przełącza szukanie pakunków, drzewa, kamienia, żelaza i miedzi, po czym wyłącza wskazówkę. Kierunek i odległość dotyczą najbliższego dostępnego celu w linii prostej. W plecaku N zachowuje dotychczasową funkcję.
+* U zbiera widoczne pakunki do 2,5 m. Po zapełnieniu plecaka reszta zostaje na ziemi. Na polanach używaj topora (5) albo kilofa (6), przytrzymaj LPM i zbierz urobek przez E. Dekoracje poza punktami wydobycia nie dostarczają surowców.
+* B uruchamia budowanie bez darmowego drewna w tej dolinie. F otwiera katalog. Dla podłóg i bruku Y wybiera 1–3 pola, R obraca, Q zmienia materiał. LPM zatwierdza cały rząd po kontroli podłoża, kolizji i kosztu. Na zboczu wybierz bardziej płaski fragment.
+* Do testu w dwóch kolejnych uruchomieniach użyj `-DZCheck -Dolina1000 -ValleyQA` oraz dodatkowo `-ValleyLoad` w drugim procesie. Użyj różnych plików `-abslog` i sprawdź je przez `python tests/portable/check_valley_log.py NEW.log LOAD.log`. Test korzysta z osobnego zapisu. Na potrzeby próby przemieszcza postać na polanę.
 
 ## Demo 8.5 • kamera na wysokości oczu
 

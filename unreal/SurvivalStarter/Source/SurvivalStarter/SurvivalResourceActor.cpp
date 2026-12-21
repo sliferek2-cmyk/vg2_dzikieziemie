@@ -1,6 +1,7 @@
 #include "SurvivalResourceActor.h"
 #include "Net/UnrealNetwork.h"
 #include "SurvivalArt.h"
+#include "Engine/StaticMesh.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Components/StaticMeshComponent.h"
 
@@ -47,6 +48,53 @@ void ASurvivalResourceActor::RefreshAppearance()
         default:break;
     }
     SurvivalArt::Apply(*Mesh,Surface);
+    // Keep the original trace volume. Only the visible parts differ in the valley.
+    if(ItemType==ESurvivalItem::None || !FParse::Param(FCommandLine::Get(),TEXT("Dolina1000")) ||
+       Mesh->GetAttachChildren().Num() || (Type!=ESurvivalItem::Wood && Type!=ESurvivalItem::Food && Type!=ESurvivalItem::Stone)) return;
+    auto* Cylinder=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+    if(!Cylinder || !Mesh->GetStaticMesh()) return;
+    SetActorScale3D(FVector(.45));
+    Mesh->SetVisibility(false,false);
+    const auto Part=[&](UStaticMesh* Shape,FVector Position,FVector Size,FRotator Angle,const TCHAR* Material){
+        auto* Piece=NewObject<UStaticMeshComponent>(this);
+        Piece->SetupAttachment(Mesh);
+        Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Piece->SetCanEverAffectNavigation(false);
+        Piece->SetStaticMesh(Shape);
+        Piece->SetRelativeLocation(Position/.45);
+        Piece->SetRelativeScale3D(Size/45.);
+        Piece->SetRelativeRotation(Angle);
+        Piece->RegisterComponent();
+        SurvivalArt::Apply(*Piece,Material);
+        return Piece;
+    };
+    if(Type==ESurvivalItem::Wood){
+        for(int I=0;I<3;++I){
+            const FVector P(0,I==2?0:I?9:-9,I==2?4:-11);
+            const FRotator R(90,0,0);
+            Part(Cylinder,P,FVector(17,17,60),R,TEXT("Bark"));
+            for(int Sign:{-1,1})
+                Part(Cylinder,P+FVector(Sign*30,0,0),FVector(14,14,1),R,TEXT("Timber"));
+        }
+    } else if(Type==ESurvivalItem::Stone){
+        auto* RockPart=Part(Mesh->GetStaticMesh(),FVector::ZeroVector,FVector(47,37,35),FRotator::ZeroRotator,TEXT("Stone"));
+        if(SurvivalArt::ApplyGlade(*RockPart,TEXT("GladeRock"),TEXT("Stone"))){
+            const auto Q=SurvivalArt::GladeRotation();
+            const auto Bounds=RockPart->GetStaticMesh()->GetBoundingBox().TransformBy(FTransform(Q));
+            const double Scale=51./FMath::Max(1.,Bounds.GetSize().GetMax());
+            RockPart->SetRelativeScale3D(FVector(Scale/.45));
+            RockPart->SetRelativeRotation(Q);
+            RockPart->SetRelativeLocation((FVector(0,0,-20-Bounds.Min.Z*Scale)-Bounds.GetCenter()*FVector(1,1,0)*Scale)/.45);
+        }
+    } else {
+        Part(Cylinder,FVector(0,0,-10),FVector(36,36,19),FRotator::ZeroRotator,TEXT("Timber"));
+        Part(Cylinder,FVector(0,0,-2),FVector(39,39,4),FRotator::ZeroRotator,TEXT("Bark"));
+        for(int I=0;I<10;++I){
+            const double A=I*UE_PI/3.5,Radius=I<7?12.:5.;
+            Part(Mesh->GetStaticMesh(),FVector(Radius*FMath::Cos(A),Radius*FMath::Sin(A),I<7?2:9),
+                 FVector(10),FRotator::ZeroRotator,TEXT("Berry"));
+        }
+    }
 }
 
 /** Transfers accepted units and prevents duplicate collection after depletion. */

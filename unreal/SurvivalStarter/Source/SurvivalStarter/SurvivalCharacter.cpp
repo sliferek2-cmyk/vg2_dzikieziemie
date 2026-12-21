@@ -1,4 +1,5 @@
 #include "SurvivalCharacter.h"
+#include "SurvivalValleyModel.h"
 #include "SurvivalPanel.h"
 #include "SurvivalStationModel.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -106,6 +107,7 @@ void ASurvivalCharacter::BeginPlay()
     if(GetWorld() && HasAuthority()) {
         bool Exists=false; for(TActorIterator<ASurvivalSceneryActor> It(GetWorld()); It; ++It) {Exists=true;break;}
         if(!Exists) GetWorld()->SpawnActor<ASurvivalSceneryActor>(GetActorLocation(),FRotator::ZeroRotator);
+        for(TActorIterator<ASurvivalSceneryActor> It(GetWorld());It;++It) if(It->Expanded){ Valley=*It;break; }
     }
     if(FParse::Param(FCommandLine::Get(),TEXT("Dom50")) && !DzMineExplore::IsTestWorld(GetWorld())) CreateHouse();
     StartCreator();
@@ -208,7 +210,8 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     if(!bStyleStarted) StartCreator();
     static const bool Probe=FParse::Param(FCommandLine::Get(),TEXT("DZCheck"));
     if(Probe && GetNetMode()==NM_Standalone){
-        if(FParse::Param(FCommandLine::Get(),TEXT("CameraQA"))) CameraCheck();
+        if(FParse::Param(FCommandLine::Get(),TEXT("ValleyQA"))) ValleyCheck();
+        else if(FParse::Param(FCommandLine::Get(),TEXT("CameraQA"))) CameraCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("GuideQA"))) GuideCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("MentorQA"))) MentorCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("TreeQA"))) TreeCheck();
@@ -866,6 +869,7 @@ bool ASurvivalCharacter::BuildRay(FVector& Origin,FVector& Dir) const
 void ASurvivalCharacter::ToggleBuild()
 {
     if(bClimbing || bInventoryOpen || MenuVisible) return;
+    Strip=1;
     bBuildMode=!bBuildMode;
     bJournalOpen=false;bTownPanel=false;HeldNode.Reset();
     FreeBuildCursor=false;Removing=false;
@@ -964,7 +968,7 @@ FString ASurvivalCharacter::GetBuildHint() const
 
 
 /** Choose a 2 m bay, its nearest edge or an adjoining bay. Heights come from real supports. */
-bool ASurvivalCharacter::FindBuildSite(FVector& Center,FVector& Extent,FQuat& Rotation) const
+bool ASurvivalCharacter::FindBuildSite(FVector& Center,FVector& Extent,FQuat& Rotation,const FVector* Requested) const
 {
     using P=SurvivalBuild::Piece;
     Center=Extent=FVector::ZeroVector;Rotation=FQuat::Identity;
@@ -972,9 +976,12 @@ bool ASurvivalCharacter::FindBuildSite(FVector& Center,FVector& Extent,FQuat& Ro
     if(!GetWorld() || !BuildRay(Origin,Dir)) return false;
     FCollisionQueryParams Ray(SCENE_QUERY_STAT(BuildSite),false,this);
     FHitResult Hit;
-    if(!GetWorld()->LineTraceSingleByChannel(Hit,Origin,Origin+Dir*(FVector::Dist(Origin,GetActorLocation())+600.),ECC_Visibility,Ray)) return false;
+    if(Requested){
+        if(!GetWorld()->LineTraceSingleByChannel(Hit,*Requested+FVector(0,0,80),*Requested-FVector(0,0,90),ECC_Visibility,Ray)) return false;
+    }else if(!GetWorld()->LineTraceSingleByChannel(Hit,Origin,Origin+Dir*(FVector::Dist(Origin,GetActorLocation())+600.),ECC_Visibility,Ray)) return false;
     const auto* Target=Cast<ASurvivalBuildActor>(Hit.GetActor());
     if((!Target && Hit.ImpactNormal.Z<.7) || Cast<ASurvivalHarvestActor>(Hit.GetActor())) return false;
+    if(Valley.IsValid() && !Target && Hit.GetActor()!=Valley.Get()) return false;
     const auto Edge=[](P Kind){return SurvivalBuild::OnEdge(Kind);};
     const bool Wall=Edge(BuildPiece), Roof=BuildPiece==P::Roof, Floor=SurvivalBuild::Slab(BuildPiece);
     const auto Def=SurvivalBuild::Definition(BuildPiece);
@@ -1065,6 +1072,10 @@ bool ASurvivalCharacter::FindBuildSite(FVector& Center,FVector& Extent,FQuat& Ro
     Extent=FVector(Def.Width,Def.Depth,Def.Height)*.5;
     Center=Cell+FVector(0,0,Extent.Z);
     if(FVector::DistSquared2D(Center,GetActorLocation())>FMath::Square(500.) || FMath::Abs(Center.Z-GetActorLocation().Z)>380.) return false;
+    if(Valley.IsValid()){
+        const auto D=Center-Valley->ValleyOrigin;
+        if(!DzValley::Inside(D.X,D.Y,FMath::Max(Extent.X,Extent.Y))) return false;
+    }
     FCollisionQueryParams Check(SCENE_QUERY_STAT(BuildOverlap),false);
     for(const auto* Other:Paid){
         const auto D=Other->GetActorLocation()-Center;
@@ -1102,6 +1113,16 @@ void ASurvivalCharacter::DrawBuildPreview() const
         }
         return;
     }
+    if(Strip>1 && SurvivalBuild::Slab(BuildPiece)){
+        TArray<FVector> Sites; FVector Half; FQuat Turn;
+        const bool Ok=PlanStrip(Sites,Half,Turn) && Inventory && Inventory->AllowsConstruction() &&
+            SurvivalBuild::Available(Inventory->Model,BuildPiece,BuildFinish)>=Strip;
+        if(!Sites.IsEmpty()) for(int I=0;I<Strip;++I){
+            const auto Pos=Sites[0]+Turn.GetRightVector()*(SurvivalBuild::Grid*(I==2?-1:I));
+            DrawDebugBox(GetWorld(),Pos,Half,Turn,Ok?FColor(91,241,165):FColor(255,98,72),false,0,0,3.f);
+        }
+        return;
+    }
     FVector Center,Extent; FQuat Rotation;
     const bool Valid=FindBuildSite(Center,Extent,Rotation);
     if(Extent.IsNearlyZero()) return;
@@ -1132,6 +1153,7 @@ void ASurvivalCharacter::PlaceBuild()
     if(ForwardIntent(DzWorld::Intent::Build,static_cast<int32>(BuildPiece),BuildQuarter)) return;
     if(!HasAuthority() || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     FVector Center=FVector::ZeroVector,Extent=FVector::ZeroVector; FQuat Rotation=FQuat::Identity;
+    if(Strip>1 && SurvivalBuild::Slab(BuildPiece) && GetNetMode()==NM_Standalone){PlaceStrip();return;}
     if(!FindBuildSite(Center,Extent,Rotation)) {Inventory->SetNotice(TEXT("Brak miejsca lub podpory. Wskaż wolny brzeg podłogi."));return;}
     if(!Inventory->AllowsConstruction()) {Inventory->SetNotice(TEXT("Learn construction through the story; J journal"));return;}
     if(!Inventory->CanBuild(BuildPiece,BuildFinish)) {Inventory->SetNotice(TEXT("Za mało materiałów."));return;}
@@ -1586,7 +1608,14 @@ void ASurvivalCharacter::DemoTick(float Dt)
         Inventory->SetNotice(FString::Printf(TEXT("Weather: %s"),*It->GetClimate().Weather.ToString()));
     }
     if(!IsValid(Inventory.Get())) return;
+    if(bBuildMode || !Free || MenuVisible) Atlas=false;
+    if(Valley.IsValid() && Free && !MenuVisible && !bBuildMode){
+        if(Key(EKeys::M)) Atlas=!Atlas;
+        if(Key(EKeys::N)) Survey=(Survey+1)%6;
+        if(Key(EKeys::U)) GatherLocal();
+    }
     if(bBuildMode && Free){
+        if(Key(EKeys::Y) && !BuildPointer() && SurvivalBuild::Slab(BuildPiece)) Strip=Strip%3+1;
         if(Key(EKeys::H)) RepairTarget();
         if(Key(EKeys::F)) OpenPlans(!BuildPointer());
         if(BuildPointer()){
@@ -1608,7 +1637,7 @@ void ASurvivalCharacter::DemoTick(float Dt)
             else Inventory->SetNotice(TEXT("Wskaż postawiony element, aby wybrać jego projekt."));
         }
     }
-    if((bBuildMode || Key(EKeys::L)) && !DemoGrant){
+    if(!Valley.IsValid() && (bBuildMode || Key(EKeys::L)) && !DemoGrant){
         DemoGrant=true;
         Inventory->AddItem(ESurvivalItem::Wood,6);
         Inventory->AddItem(ESurvivalItem::Stone,4);
@@ -1618,7 +1647,7 @@ void ASurvivalCharacter::DemoTick(float Dt)
         Inventory->AddItem(ESurvivalItem::CopperOre,2);
         Inventory->AddItem(ESurvivalItem::IronOre,2);
         Inventory->SetNotice(TEXT("Zestaw budowniczego   /   F  Katalog     Q  Materiał     L  Uzupełnij"));
-    }else if(Key(EKeys::L)){
+    }else if(!Valley.IsValid() && Key(EKeys::L)){
         const auto Kind=BuildPointer()?static_cast<SurvivalBuild::Piece>(FocusRecipe):BuildPiece;
         for(int32 I=0;I<3;++I){
             const auto Cost=SurvivalBuild::Price(Kind,BuildFinish,I);
@@ -2056,4 +2085,125 @@ void ASurvivalCharacter::CheckWear(){
     }
     if(T==42 || T==68 || T==97 || (Load && (T==28 || T==45 || T==57 || T==155 || T==204 || T==220)))
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("wear%d_%d.png"),int(Load),T),false,false);
+}
+
+/** Validate every socket in a strip before any actor or material is committed. */
+bool ASurvivalCharacter::PlanStrip(TArray<FVector>& Centers,FVector& Extent,FQuat& Rotation) const
+{
+    FVector Start;
+    if(!FindBuildSite(Start,Extent,Rotation)) return false;
+    Centers.Add(Start);
+    const auto Across=Rotation.GetRightVector()*SurvivalBuild::Grid;
+    for(int I=1;I<Strip;++I){
+        const auto Wanted=Start+Across*(I==1?1.:-1.);
+        FVector Site,Half;
+        FQuat Pose;
+        if(!FindBuildSite(Site,Half,Pose,&Wanted) || !Site.Equals(Wanted,1.)) return false;
+        Centers.Add(Site);
+    }
+    return true;
+}
+
+/** All panels are staged before charging. A failed stage leaves no paid parts or costs. */
+void ASurvivalCharacter::PlaceStrip()
+{
+    TArray<FVector> Sites;
+    FVector Half;FQuat Turn;
+    if(!PlanStrip(Sites,Half,Turn)){Inventory->SetNotice(TEXT("Rząd zablokowany. Zmień kierunek lub wybierz mniej pól."));return;}
+    auto Remaining=Inventory->Model;
+    if(!Inventory->AllowsConstruction() || !SurvivalBuild::SpendStrip(Remaining,BuildPiece,BuildFinish,Strip)){
+        Inventory->SetNotice(TEXT("Za mało materiałów na cały rząd."));return;
+    }
+    TArray<ASurvivalBuildActor*> Created;
+    FActorSpawnParameters Params;Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    for(const auto& Site:Sites){
+        auto* A=GetWorld()->SpawnActor<ASurvivalBuildActor>(ASurvivalBuildActor::StaticClass(),Site,Turn.Rotator(),Params);
+        if(!IsValid(A)){for(auto* Prior:Created) Prior->Destroy();return;}
+        A->SetPiece(BuildPiece,BuildFinish);
+        Created.Add(A);
+    }
+    for(auto* A:Created) A->MarkPaid();
+    Inventory->Model=Remaining;
+    Inventory->SetNotice(FString::Printf(TEXT("Położono %d pola. Powierzchnia %d m²."),Strip,Strip*4));
+    Inventory->ReportProgress(Inventory->Story.Built(BuildPiece));
+}
+
+/** The usual per-stack transfer still enforces pack mass and partial pickup. */
+void ASurvivalCharacter::GatherLocal()
+{
+    if(!Inventory || !Vitals || Vitals->GetVitals().Health<=0.f || RidingDemo || bClimbing) return;
+    TArray<ASurvivalResourceActor*> Nearby;
+    const auto Origin=GetPawnViewLocation();
+    for(TActorIterator<ASurvivalResourceActor> It(GetWorld());It;++It){
+        if(FVector::DistSquared(GetActorLocation(),It->GetActorLocation())<=250.*250.) Nearby.Add(*It);
+    }
+    Nearby.Sort([&](const ASurvivalResourceActor& A,const ASurvivalResourceActor& B){
+        return FVector::DistSquared(Origin,A.GetActorLocation())<FVector::DistSquared(Origin,B.GetActorLocation());
+    });
+    int Taken=0;
+    for(auto* Drop:Nearby){
+        if(!IsValid(Drop)) continue;
+        FHitResult Hit;
+        FCollisionQueryParams Trace(SCENE_QUERY_STAT(ValleyGather),false,this);
+        if(GetWorld()->LineTraceSingleByChannel(Hit,Origin,Drop->GetActorLocation(),ECC_Visibility,Trace) && Hit.GetActor()!=Drop) continue;
+        const int Before=Drop->Quantity;
+        Drop->Collect(Inventory);
+        Taken+=Before-Drop->Quantity;
+    }
+    Inventory->SetNotice(Taken?FString::Printf(TEXT("Zebrano %d szt. do plecaka."),Taken):FString(TEXT("Brak dostępnych przedmiotów lub miejsca w plecaku.")));
+}
+
+
+/** Offscreen solo regression: test the mesh, travel to a deposit, gather, build and restore. */
+void ASurvivalCharacter::ValleyCheck()
+{
+    auto* PC=Cast<APlayerController>(GetController());
+    if(!PC || !Inventory || !bStyleStarted || !Valley.IsValid()) return;
+    const int T=++RideTestFrame;
+    const bool Load=FParse::Param(FCommandLine::Get(),TEXT("ValleyLoad"));
+    const auto Press=[&](FKey Key){
+        PC->InputKey(FInputKeyEventArgs(nullptr,INPUTDEVICEID_NONE,Key,IE_Pressed,1.f,false,0));
+        PC->InputKey(FInputKeyEventArgs(nullptr,INPUTDEVICEID_NONE,Key,IE_Released,0.f,false,0));
+    };
+    if(T==6) Press(Load?EKeys::F6:EKeys::Enter);
+    if(bStartingStyle) return;
+    const auto Base=Valley->ValleyOrigin;
+    if(T==12){
+        int Hits=0;
+        for(int X:{-49950,-24800,0,24800,49950}) for(int Y:{-49950,-24800,0,24800,49950}){
+            const auto XY=Base+FVector(X,Y,0);
+            FHitResult Hit;FCollisionQueryParams Trace(SCENE_QUERY_STAT(RegionCheck),false,this);
+            if(GetWorld()->LineTraceSingleByChannel(Hit,XY+FVector(0,0,3000),XY-FVector(0,0,1500),ECC_Visibility,Trace)
+                && Hit.GetActor()==Valley.Get() && FMath::Abs(Hit.ImpactPoint.Z-Base.Z-DzValley::Height(X,Y))<10.) ++Hits;
+        }
+        UE_LOG(LogTemp,Display,TEXT("RegionQA terrain=%d/25"),Hits);
+    }
+    if(!Load){
+        if(T==18) Press(EKeys::M);
+        if(T==24) Press(EKeys::N);
+        if(T==45) Press(EKeys::M);
+        if(T==50){
+            SetActorLocation(Base+FVector(4840,5000,DzValley::Height(5000,5000)+94),false,nullptr,ETeleportType::TeleportPhysics);
+            PC->SetControlRotation(FRotator(-30,0,0));
+        }
+        if(T==78 || T==86) Press(EKeys::U);
+        if(T==94){Press(EKeys::B); PC->SetControlRotation(FRotator(-18.,0,0));}
+        if(T==102) Press(EKeys::Y);
+        if(T==130 || T==136) Press(EKeys::LeftMouseButton);
+        if(T==148) Press(EKeys::B);
+        if(T==156) Press(EKeys::F5);
+    }
+    if(T==35 || T==73 || T==89 || T==123 || T==144 || T==165){
+        int Built=0,Drops=0,Nodes=0;
+        FVector First=FVector::ZeroVector;double Gap=0.;
+        for(TActorIterator<ASurvivalBuildActor> It(GetWorld());It;++It) if(It->IsPlayerBuilt()){
+            if(Built++) Gap=FVector::Dist(First,It->GetActorLocation());else First=It->GetActorLocation();
+        }
+        for(TActorIterator<ASurvivalResourceActor> It(GetWorld());It;++It) ++Drops;
+        for(TActorIterator<ASurvivalHarvestActor> It(GetWorld());It;++It) ++Nodes;
+        UE_LOG(LogTemp,Display,TEXT("RegionQA load=%d t=%d wood=%d stone=%d drops=%d nodes=%d built=%d gap=%.1f strip=%d walking=%d"),
+            Load,T,Inventory->CountItem(ESurvivalItem::Wood),Inventory->CountItem(ESurvivalItem::Stone),
+            Drops,Nodes,Built,Gap,Strip,GetCharacterMovement()->IsMovingOnGround());
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("valley%d-%d.png"),Load,T),false,false);
+    }
 }

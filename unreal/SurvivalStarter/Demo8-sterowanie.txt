@@ -1,4 +1,21 @@
-DZIKIE ZIEMIE   /   DEMO 8.5   /   DOM W DOLINIE   /   50 m²   /   Win64 DX11
+DZIKIE ZIEMIE   /   DEMO 8.6   /   DOLINA 1 km × 1 km   /   Win64 DX11
+Wypakuj całą paczkę. Do nowego świata wejdź przez 3-Dolina-1km.bat.
+Po kreatorze wciśnij Enter. Na drodze 8 m przed tobą leżą pierwsze zapasy.
+M   Mapa. Północ jest na górze. Każdy sektor ma 100 × 100 m.
+N   Wyszukaj najbliższe zapasy, drzewo, kamień, żelazo lub miedź. Kolejne naciśnięcie wyłącza wskazówkę.
+U   Zbierz dostępne luźne stosy w promieniu 2,5 m. Pełny plecak zostawia nadwyżkę.
+5   Topór do sosny na polanie. Przytrzymaj LPM, potem porąb pień i zbierz E.
+6   Kilof do kamieni, żelaza i miedzi. Zbierz urobek klawiszem E.
+W centrum każdego sektora znajdziesz drewno, kamienie i żywność. Symbole
+oznaczają dominujący zasób. Błękitne punkty wskazują własne budowle.
+B   Młotek. F otwiera plany. Wybierz podłogę lub bruk. Y zmienia długość
+rzędu 1 / 2 / 3. R obraca, Q zmienia materiał, LPM zatwierdza cały rząd.
+Jeśli pole jest zablokowane albo brakuje materiału, cały rząd pozostaje w planie.
+W dolinie 1 km nie ma darmowych materiałów pod B i L. Pozostałe tryby zachowały zestaw.
+F5  Zapisz dolinę. Po uruchomieniu tej samej mapy wybierz F6 w kreatorze.
+Położenie gracza, budowle i zebrane zapasy są zapisywane osobno od starej doliny i domu.
+
+
 W 1-Dolina.bat naciśnij Enter. Siwy mentor w turkusowej tunice obchodzi okolicę ścieżki. Podejdź do niego na mniej niż 2 m, popatrz na niego i naciśnij E.
 Wypakuj cały ZIP w nowym folderze. Nie nadpisuj starszej wersji.
 Uruchom 0-Dom-50m2.bat. W kreatorze wybierz postać i naciśnij Enter.
@@ -61,7 +78,7 @@ Strzałki lewo i prawo zmieniają kategorię, góra i dół zmieniają projekt.
 Enter   Wybierz projekt albo wykonaj bieżącą czynność w świecie.
 C       Następny projekt. X rozbiera element bez przełączania trybu.
 Q       Zmień materiał w katalogu albo przy ustawianiu obiektu.
-L       Uzupełnij brakujące składniki na jedną sztukę wybranego projektu.
+L       Poza doliną 1 km uzupełnij składniki na jedną sztukę wybranego projektu.
         Pierwsze użycie B lub L daje zestaw startowy. Obowiązuje limit plecaka.
 
 45 PROJEKTÓW W 5 ZAKŁADKACH

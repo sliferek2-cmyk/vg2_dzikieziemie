@@ -37,6 +37,8 @@ public:
     FString Collect(USurvivalInventoryComponent& Inventory);
     /** Describes type, phase and remaining work for the crosshair. */
     FString Describe() const;
+    /** Exclude exhausted nodes from the valley compass until regrowth. */
+    bool Available() const { return Model.GetPhase()!=SurvivalHarvest::Phase::Depleted; }
     /** Holding the mouse must stop on settlement, depletion or tool mismatch. */
     bool CanContinue(SurvivalHarvest::Tool Tool) const {
         return Tool==(bRock?SurvivalHarvest::Tool::Pickaxe:SurvivalHarvest::Tool::Axe) &&

@@ -57,7 +57,9 @@ void ASurvivalHUD::DrawHUD()
         Text(TEXT("BOHATER"),32,95,1.15f,Gold);Text(TEXT("BUDOWA I DEMO"),412,95,1.15f,Gold);
         for(int32 I=0;I<20;++I){
             const auto X=I<10?32.f:412.f,Y=136.f+(I%10)*31.f;
-            Text(Keys[I],X,Y,1.06f,Gold);Text(Info[I],X+117,Y,1.02f,Light);
+            const bool MapKeys=Character->Valley.IsValid() && I==17;
+            Text(MapKeys?TEXT("M / N / U / Y"):Keys[I],X,Y,1.06f,Gold);
+            Text(MapKeys?TEXT("Mapa / trop / zbiór / rząd"):Info[I],X+117,Y,1.02f,Light);
         }
         Text(Character->ConfirmExit?TEXT("Niezapisane zmiany przepadną. Wybierz ponownie, żeby wyjść."):TEXT("Esc    Powrót       |       Strzałki    Wybór       |       Enter    Zatwierdź"),32,457,1.04f,Gold);
         const int32 Hover=Character->PanelHit(true);
@@ -118,6 +120,7 @@ void ASurvivalHUD::DrawHUD()
         if(Character->IsInventoryOpen()) DrawInventory(*Character);
         else {
             if(Character->IsBuildMode()){
+
                 static const TCHAR* Names[]={TEXT("Podłoga"),TEXT("Ściana"),TEXT("Płot"),TEXT("Mur kamienny"),TEXT("Drzwi"),TEXT("Dach"),TEXT("Pole"),TEXT("Magazyn"),TEXT("Łóżko"),TEXT("Studnia"),TEXT("Targ"),TEXT("Warsztat"),TEXT("Zagroda"),TEXT("Palenisko"),TEXT("Ściana z oknem"),TEXT("Półścianka"),TEXT("Przejście"),TEXT("Krata"),TEXT("Filar"),TEXT("Posadzka"),TEXT("Okno w murze"),TEXT("Niski mur"),TEXT("Brama"),TEXT("Drzwi w murze"),TEXT("Blanki"),TEXT("Palisada"),TEXT("Stół"),TEXT("Ława"),TEXT("Krzesło"),TEXT("Regał"),TEXT("Stojak"),TEXT("Koryto"),TEXT("Stos drewna"),TEXT("Donica"),TEXT("Suszarnia"),TEXT("Wózek"),TEXT("Świecznik"),TEXT("Dywan"),TEXT("Chorągiew"),TEXT("Amfora"),TEXT("Mozaika"),TEXT("Obelisk"),TEXT("Misa"),TEXT("Tron"),TEXT("Totem")};
                 static const TCHAR* Notes[]={TEXT("Ustaw na ziemi lub przy płycie."),TEXT("Celuj w krawędź podłogi."),TEXT("Wyznacza granicę osady."),TEXT("Podpora z kamienia."),TEXT("E otwiera lub zamyka drzwi."),TEXT("Wymaga ściany lub drzwi."),TEXT("Postaw na wolnej ziemi."),TEXT("Przechowuj zapasy osady."),TEXT("Miejsce dla mieszkańca."),TEXT("Źródło wody dla osady."),TEXT("Miejsce wymiany towarów."),TEXT("Stanowisko obróbki drewna."),TEXT("Miejsce dla zwierząt."),TEXT("Przygotowanie posiłków."),TEXT("Przepuszcza światło. Oprzyj dach na górnej belce."),TEXT("Niska przegroda do podziału wnętrza. Nie podpiera dachu."),TEXT("Otwarta rama między izbami. Nadproże podtrzymuje dach."),TEXT("Przegroda z pionowych listew. Pozwala patrzeć na zewnątrz."),TEXT("Podpiera dach w środku pomieszczenia. Ustaw na płycie."),TEXT("Kamienna podstawa domu. Łączy się z drewnianą podłogą."),TEXT("Kamienny mur z otworem okiennym i szerokim parapetem."),TEXT("Wyznacza dziedziniec bez zasłaniania widoku."),TEXT("Szerokie przejście z kamiennym nadprożem. Bez skrzydła drzwi."),TEXT("Drewniane skrzydło w kamiennej ramie. Naciśnij E przy framudze."),TEXT("Osłona z prześwitami. Ustaw przy krawędzi płyty."),TEXT("Wysoka przegroda z bali do ogrodzenia osady."),TEXT("Długi stół z desek do wspólnej izby."),TEXT("Niska drewniana ława bez oparcia."),TEXT("Krzesło z wysokim oparciem. Obróć je w stronę stołu."),TEXT("Cztery półki do wystroju izby. Nie ma osobnego ekwipunku."),TEXT("Drewniana rama z poprzeczkami i uchwytami. Element wystroju."),TEXT("Drewniane koryto do ustawienia przy zagrodzie."),TEXT("Bale ułożone na legarach. Ozdoba obejścia."),TEXT("Podwyższona skrzynia ogrodowa. Do uprawy służy pole."),TEXT("Rama z poprzeczkami do wystroju podwórza."),TEXT("Wózek gospodarski z dyszlem. Dekoracja stała."),TEXT("Trzy świece oświetlają izbę. Schowaj młotek i naciśnij E przy świeczniku."),TEXT("Tkany chodnik z ozdobną bordiurą do przykrycia podłogi."),TEXT("Wolnostojący sztandar do oznaczenia wejścia do osady."),TEXT("Gliniane naczynie z uchwytami. Pełni funkcję dekoracyjną."),TEXT("Dwubarwna rozeta na kamiennej podstawie."),TEXT("Smukły pomnik z ozdobnym zwieńczeniem."),TEXT("Ozdobna misa na cokole do ogrodu lub na dziedziniec."),TEXT("Ozdobne siedzisko do sali przyjęć. Element wystroju."),TEXT("Rzeźbiony znak na skraju osady.")};
                 static_assert(UE_ARRAY_COUNT(Names)==int(SurvivalBuild::Piece::Count));
@@ -149,6 +152,15 @@ void ASurvivalHUD::DrawHUD()
                         default:return TEXT("?");
                     }
                 };
+                if(!Character->BuildPointer() && !Character->Removing && SurvivalBuild::Slab(Character->BuildPiece)){
+                    FString Costs;
+                    for(int K=0;K<3;++K){
+                        const auto Cost=SurvivalBuild::Price(Character->BuildPiece,Character->BuildFinish,K);
+                        if(Cost.Amount) Costs+=FString::Printf(TEXT(" %d × %s"),Cost.Amount*Character->Strip,Supply(Cost.Material));
+                    }
+                    DrawRect(FLinearColor(.025f,.032f,.024f,.94f),Canvas->SizeX*.5f-210,24,420,32);
+                    DrawText(FString::Printf(TEXT("Y   Rząd %d / 3     %d m²    |   %s"),Character->Strip,4*Character->Strip,*Costs),FLinearColor(.96f,.81f,.46f),Canvas->SizeX*.5f-198,32);
+                }
                 const auto* Aim=Character->AimedPiece();
                 if(Character->BuildPointer()){
                     const int32 Hover=Character->PanelHit(false);
@@ -290,6 +302,10 @@ void ASurvivalHUD::DrawHUD()
                 DrawRect(Paper,Canvas->SizeX*.5f-6,Canvas->SizeY*.5f,13,1);
                 DrawRect(Paper,Canvas->SizeX*.5f,Canvas->SizeY*.5f-6,1,13);
                 return;
+            }
+            if(Character->Valley.IsValid()){
+                DrawValley(*Character);
+                if(Character->Atlas) return;
             }
             DrawQuickBar(*Character);
             DrawStory(*Character);

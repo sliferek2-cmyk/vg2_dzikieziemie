@@ -180,6 +180,14 @@ namespace SurvivalBuild
         }
         Pack=Copy;return true;
     }
+    /** Validate and pay for a complete slab strip, preserving the original pack on failure. */
+    inline bool SpendStrip(SurvivalInventory::Model& Pack,Piece Type,int Finish,int Count){
+        if(!Slab(Type) || Count<2 || Count>3) return false;
+        auto NextPack=Pack;
+        for(int I=0;I<Count;++I) if(!Spend(NextPack,Type,Finish)) return false;
+        Pack=NextPack;
+        return true;
+    }
     inline bool Refund(SurvivalInventory::Model& Pack,Piece Type,int Finish=0,int Wear=0){
         const int Limit=Strength(Type,Finish);
         if(Wear<0 || Wear>=Limit) return false;

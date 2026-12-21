@@ -43,6 +43,7 @@ private:
     /** Draw a full-size model alongside the appearance controls. */
     void DrawStyle(const ASurvivalCharacter& Character);
     /** Draws the active quest tracker and optional expanded journal. */
+    void DrawValley(const ASurvivalCharacter& Hero);
     void DrawStory(const ASurvivalCharacter& Character);
     /** Draws the backpack overlay and permanent quick bar. */
     void DrawInventory(const ASurvivalCharacter& Character);

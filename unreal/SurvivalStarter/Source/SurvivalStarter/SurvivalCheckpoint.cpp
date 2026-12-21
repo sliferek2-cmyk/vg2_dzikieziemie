@@ -14,6 +14,8 @@
 namespace DzCheckpoint {
 /** Map-scoped dual slots prevent an interrupted write from losing the previous checkpoint. */
 static FString Slot(UWorld* World,int Index){
+    if(FParse::Param(FCommandLine::Get(),TEXT("Dolina1000"))) return FString::Printf(TEXT("DZ_Valley1000_%s_%d"),
+        FParse::Param(FCommandLine::Get(),TEXT("DZCheck"))?TEXT("QA"):TEXT("Play"),Index);
     if(FParse::Param(FCommandLine::Get(),TEXT("Dom50"))) return FString::Printf(TEXT("DZ_House50_%s_%d"),
         FParse::Param(FCommandLine::Get(),TEXT("HouseQA"))?TEXT("QA"):TEXT("Play"),Index);
     if(FParse::Param(FCommandLine::Get(),TEXT("WearCheck")) && FParse::Param(FCommandLine::Get(),TEXT("DZCheck")))

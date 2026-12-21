@@ -17,6 +17,9 @@ class SURVIVALSTARTER_API ASurvivalSceneryActor : public AActor
 public:
     /** Configures instanced geometry with collision disabled. */
     ASurvivalSceneryActor();
+    bool Expanded=false;
+    FVector ValleyOrigin=FVector::ZeroVector;
+    void ExtendValley();
     /** Return the nearest built entrance distance in centimetres. */
     float DoorDistance(const FVector& Location) const;
     /** Animates only the visual weather mode around the local pawn. */

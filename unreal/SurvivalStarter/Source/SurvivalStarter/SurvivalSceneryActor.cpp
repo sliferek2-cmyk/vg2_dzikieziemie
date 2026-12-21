@@ -46,7 +46,8 @@ void ASurvivalSceneryActor::BeginPlay()
     if(!SurvivalArt::Apply(*Grass,TEXT("Grass")))
         if(auto* Mat=Grass->CreateDynamicMaterialInstance(0)) Mat->SetVectorParameterValue(TEXT("Color"),FLinearColor(.09f,.37f,.055f));
     ParticleMaterial=Particles->CreateDynamicMaterialInstance(0);
-    TextureDemoGround();
+    Expanded=GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("Dolina1000"));
+    if(Expanded) ExtendValley(); else TextureDemoGround();
     PlantGrass();
     for(int32 I=0;I<SurvivalScenery::ParticleCount;++I) Particles->AddInstance(FTransform::Identity);
 }
@@ -80,7 +81,7 @@ void ASurvivalSceneryActor::PlantGrass()
         ScatterGlade(TEXT("GladeTuft"),TEXT("Grass"),2100,0);
         ScatterGlade(TEXT("GladeFern"),TEXT("Leaves"),190,1);
         ScatterGlade(TEXT("GladePine"),TEXT("Leaves"),125,2);
-        ScatterGlade(TEXT("GladeRidge"),TEXT("Ground"),16,3);
+        if(!Expanded) ScatterGlade(TEXT("GladeRidge"),TEXT("Ground"),16,3);
         ScatterGlade(TEXT("GladeHut"),TEXT("Timber"),3,4);
         ScatterGlade(TEXT("GladeRock"),TEXT("Stone"),45,5);
         return;

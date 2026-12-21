@@ -47,6 +47,14 @@ class SURVIVALSTARTER_API ASurvivalCharacter : public ACharacter
     void MentorCheck();
     void GuideCheck();
     void CameraCheck();
+    void ValleyCheck();
+    TWeakObjectPtr<class ASurvivalSceneryActor> Valley;
+    int32 Strip=1;
+    bool Atlas=false;
+    int Survey=0;
+    bool PlanStrip(TArray<FVector>& Centers,FVector& Extent,FQuat& Rotation) const;
+    void PlaceStrip();
+    void GatherLocal();
     FVector GuideOrigin=FVector::ZeroVector;
     void DemoTick(float Dt);
 
@@ -313,7 +321,7 @@ private:
     /** Rotate a build piece one quarter turn. */
     void RotateBuild();
     /** Locate a valid grid cell and reject occupied/unsupported sites. */
-    bool FindBuildSite(FVector& Center,FVector& Extent,FQuat& Rotation) const;
+    bool FindBuildSite(FVector& Center,FVector& Extent,FQuat& Rotation,const FVector* Requested=nullptr) const;
     /** Draw a one-frame valid/invalid build outline. */
     void DrawBuildPreview() const;
     /** Spawn and pay for a valid construction, atomically in the solo game. */
