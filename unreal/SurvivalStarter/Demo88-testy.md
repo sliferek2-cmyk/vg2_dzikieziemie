@@ -41,3 +41,18 @@ Włączono dwusegmentowe IK z #111 z poprawką generowania materiałów #112. W 
 ### Powtórzenie i zakres
 
 [Instrukcja uruchomienia](Demo8.md). Uruchom test HeroQA z -WolfQA i drugi przebieg TreeQA. Zweryfikuj logi przez `python tests/portable/check_hero_log.py HERO.log TREE.log`. Dodatkowo sprawdzono 28 testów C++ MSVC, kamerę, jazdę na koniu i zapis doliny. Nie sprawdzano LAN ani konsol. Wspinaczka pozostaje osobnym widokiem. Bez zmian HTML, MOD i aktualizatora.
+
+### Wilk v2 • rzeczywisty test UE 5.9 z 21.12.2026
+
+Kod `84e4f9cc2eba805e8a10f10c66f7b6d85d748ae1`, baza `16102c946a207291ad75984dda519d1d58796e49`. Win64 Development, DX11, 1600 × 900. Zrzuty z publicznego wariantu bez zewnętrznych klipów. Własny model proceduralny ma zaokrąglone przekroje, łagodniejsze przejścia barw i wodze ułożone zależnie od pozycji jeźdźca. Sierść pozostaje stylizowana.
+
+| Przed zmianą | Po zmianie |
+| --- | --- |
+| ![Wezwanie przed](docs/demo88/wezwanie.png) | ![Wezwanie po](docs/demo88/wilk-v2-wezwanie.png) |
+| ![Jazda przed](docs/demo88/jazda.png) | ![Jazda po](docs/demo88/wilk-v2-jazda.png) |
+
+Uruchom `/Game/Maps/SurvivalMap -DZCheck -Dolina1000 -HeroQA -WolfQA -UseFixedTimeStep -fps=30 -benchmark -benchmarkseconds=10`. Po drugim F8 wilk czekał obok gracza. E umożliwiło jazdę, zejście i ponowne wejście. Identyfikator siatki pozostał ten sam. Testy HeroQA i TreeQA przeszły w obu wariantach. Test C++ `tests/portable/wolf_profile_test.cpp` sprawdza profil, płynność pętli, mieszanie tempa i odrzucanie niepoprawnych próbek.
+
+Opcjonalny lokalny plik `Content/DZWolf.bin` zawiera sygnaturę DZW1 i trzy pętle w kolejności postój, kłus i bieg. Każda ma 60 klatek po 26 punktów XYZ w centymetrach (float32 little endian). Przy braku pliku lub błędnych danych gra używa ruchu proceduralnego. Publiczna wersja nie zawiera danych ruchu zewnętrznego ani zasobów Dev Kit. Filmowe przejścia jeźdźca pozostają poza kompilacją gry.
+
+Regresja WWW w osobnej kopii źródeł przeszła po dołączeniu katalogu desktop oraz wskazaniu lokalnego Playwright i Chrome dla Windows. `node build.js` wygenerował dwa identyczne HTML, `node --test *.test.js` zaliczył 200 testów, a `forestry_browser_test.py` i `browser_test.py` przeszły w Chrome. Bez ponownego testu WebGL 2 i LAN. Bez zmiany kanału stabilnego lub katalogu MOD.
