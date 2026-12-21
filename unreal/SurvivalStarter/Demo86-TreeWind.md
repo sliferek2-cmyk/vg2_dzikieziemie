@@ -7,6 +7,12 @@ w projekcie). W edytorze można uruchomić `Art/TreeWind.py` przed otwarciem map
 Bez wygenerowanych materiałów pozostaje oryginalny wygląd. Do porównania
 uruchom tę samą mapę z `-Dolina1000 -NoTreeIK`.
 
+## Podgląd offline • 21 grudnia 2026
+
+![Po lewej nieruchoma sosna, po prawej ugięcie IK przy silnym wietrze](docs/tree-wind-demo86.webp)
+
+Fragment demonstracji dla [e0d93b7be91c845e76be4c7d6b3c28ddff33fa60](https://github.com/sliferek2-cmyk/vg2_dzikieziemie/commit/e0d93b7be91c845e76be4c7d6b3c28ddff33fa60). Linux, rasteryzacja CPU z geometrii `PineGeometry.py` i obliczeń `TreeWind.ush`. Oba ujęcia pokazują identyczny model z tej samej odległości. Test wizualny w UE niewykonany. Podgląd nie potwierdza działania materiałów po spakowaniu gry.
+
 ## Działanie
 
 Kora i igły, również w masce jazdy, korzystają z identycznego przesunięcia
