@@ -33,6 +33,12 @@ inline Matrix Upright(Point Hip,Point Head){
     if(L<.001f) return Hinge(Hip,Hip,1,0,0);
     return Hinge(Hip,Hip,X/L,Y/L,std::atan2(L,Head.Z-Hip.Z));
 }
+/** Roll about the straightened spine so the low arm cannot prop up the corpse. */
+inline Matrix Roll(Point P,float X,float Y,float T){
+    const float A=std::atan2(X>0?Y:-Y,std::abs(X))*Ease((T-.12f)/.52f);
+    const float C=std::cos(A),S=std::sin(A);
+    return Matrix{{C,-S,0,P.X*(1-C)+P.Y*S,S,C,0,P.Y*(1-C)-P.X*S,0,0,1,0}};
+}
 /** Drive recoil, tipping, ground impact and damped recovery from a frozen unit impulse. */
 inline void Animate(Species S,const DzBestiary::Mesh& Model,const Matrix* Last,Matrix* Out,
                     float Seconds,float X,float Y,float Damage){
@@ -47,7 +53,7 @@ inline void Animate(Species S,const DzBestiary::Mesh& Model,const Matrix* Last,M
     const float Kick=.21f*Force*Ease(T/.15f)*(1-Ease((T-.15f)/.32f));
     const float Impact=RigData.Bounce*std::sin(3.141593f*Ease((T-.76f)/.24f));
     const float Tilt=1.54f*Ease((T-.15f)/.61f)+Kick-Impact;
-    const auto Body=Compose(Hinge(Hip,Dest,X,Y,-Tilt),Straight);
+    const auto Body=Compose(Hinge(Hip,Dest,X,Y,-Tilt),Compose(Roll(Hip,X,Y,T),Straight));
     const float Weight=Ease(Seconds/.16f);
     for(int I=0;I<int(Model.Bones);++I){
         const auto Bone=Compose(Body,Out[I]);
