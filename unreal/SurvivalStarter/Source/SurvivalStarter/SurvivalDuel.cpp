@@ -308,7 +308,9 @@ void ASurvivalCharacter::DuelCheck()
     if(T==55) Key(EKeys::LeftMouseButton,true);
     if(T==135) Key(EKeys::LeftMouseButton,false);
     if(T==165) Tap(EKeys::Seven);
-    if(T==175) Key(EKeys::RightMouseButton,true);
+    // Keep the approach visible, then use a sustained guard during the tell.
+    if(!BlockConfirmed && !Guarding && DuelTarget.IsValid() && DuelTarget->Brain.Telegraph)
+        Key(EKeys::RightMouseButton,true);
     if(DuelTarget.IsValid()){
         const FVector Aim=DuelTarget->GetActorLocation()-FollowCamera->GetComponentLocation();
         PC->SetControlRotation(Aim.Rotation());

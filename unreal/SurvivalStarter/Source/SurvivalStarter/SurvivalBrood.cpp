@@ -4,6 +4,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/UObjectGlobals.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -113,10 +115,14 @@ void ASurvivalBrood::Configure(DzCombat::Species Form)
     const float Half=Giant?116.f:Ghost?94.f:61.f;
     AddActorWorldOffset(FVector(0,0,Half-61.f));
     GetCapsuleComponent()->SetCapsuleSize(Giant?68.f:Ghost?43.f:55.f,Half);
-    auto* Surface=Pieces[20]->GetMaterial(0);
+    auto* Surface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/SurvivalArt/TreeWind/M_Brood.M_Brood"));
+    if(!Surface) Surface=Pieces[20]->GetMaterial(0);
     const auto Tint=[&](FLinearColor Shade){
         auto* Mat=UMaterialInstanceDynamic::Create(Surface,this);
-        if(Mat) Mat->SetVectorParameterValue(TEXT("Color"),Shade);
+        if(Mat){
+            Mat->SetVectorParameterValue(TEXT("BroodTint"),Shade);
+            Mat->SetVectorParameterValue(TEXT("BroodGlow"),Shade.GetMax()>1.f?Shade:FLinearColor::Black);
+        }
         return Mat;
     };
     auto* Hide=Tint(Ghost?FLinearColor(.028f,.018f,.074f):Giant?FLinearColor(.064f,.042f,.037f):FLinearColor(.024f,.018f,.024f));
