@@ -323,8 +323,15 @@ void ASurvivalCharacter::DuelCheck()
         if(Guarding) Key(EKeys::RightMouseButton,false);
         else if(DuelTarget.IsValid() && T%18==0) Tap(EKeys::LeftMouseButton);
     }
+    // Widen the shot in the automated replay only, keeping manual controls untouched.
+    if(Variant==0 && BlockConfirmed && !DuelTarget.IsValid() && T<435){
+        AddMovementInput(-GetControlRotation().Vector().GetSafeNormal2D(),.55f);
+        const FVector Site=Valley->ValleyOrigin+FVector(20162,0,33);
+        const auto Aim=(Site-FollowCamera->GetComponentLocation()).Rotation();
+        PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(),Aim,GetWorld()->GetDeltaSeconds(),12.f));
+    }
     // Capture only the offscreen game viewport for the opt-in packaged QA run.
-    if(FParse::Param(FCommandLine::Get(),TEXT("DuelCapture")) && (T>=90 && T<=660 && T%4==0)){
+    if(FParse::Param(FCommandLine::Get(),TEXT("DuelCapture")) && (T>=90 && T<=660 && T%(Variant==0?2:4)==0)){
         const FString FrameFile=FPaths::Combine(FPlatformProcess::BaseDir(),FString::Printf(TEXT("DuelQA-%d.png"),T));
         FScreenshotRequest::RequestScreenshot(FrameFile,false,false);
     }

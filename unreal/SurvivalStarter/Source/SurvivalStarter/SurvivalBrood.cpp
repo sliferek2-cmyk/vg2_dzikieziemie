@@ -1,4 +1,5 @@
 #include "SurvivalBrood.h"
+#include "SurvivalTarantula.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Materials/MaterialInterface.h"
@@ -53,6 +54,7 @@ bool ASurvivalBrood::Configure(DzCombat::Species Form)
         UE_LOG(LogTemp,Error,TEXT("Bestiary unavailable: %s"),Assets[Index]);
         return false;
     }
+    if(Form==DzCombat::Species::Spider && Model.Bones!=35) return false;
     Brain.Reset(Form);
     GetCharacterMovement()->MaxWalkSpeed=DzCombat::Traits(Form).Speed;
     constexpr float Halves[]={48,89,116,102};
@@ -78,12 +80,24 @@ bool ASurvivalBrood::Configure(DzCombat::Species Form)
 void ASurvivalBrood::RenderPose(int32 Clip,float Phase,bool Initial)
 {
     DzBestiary::Matrix Palette[128];
-    Model.Sample(Clip,Phase,Palette);
+    const bool Spider=Brain.Form==DzCombat::Species::Spider;
+    if(Spider && Dying) DzTarantula::Pose(LastSpiderPose,Palette,DeathTime);
+    else {
+        Model.Sample(Clip,Phase,Palette);
+        if(Spider) FMemory::Memcpy(LastSpiderPose,Palette,sizeof(LastSpiderPose));
+    }
+    double Lowest=1000.;
     for(int32 I=0;I<Positions.Num();++I){
         float P[3]={},N[3]={};
         DzBestiary::Skin(Model.Vertices[I],Palette,P,N);
         Positions[I]=FVector(P[0],P[1],P[2]);
+        if(Spider && Dying) Lowest=FMath::Min(Lowest,Positions[I].Z);
         Normals[I]=FVector(N[0],N[1],N[2]).GetSafeNormal();
+    }
+    // Settle the entire mesh on its original support plane without stretching legs.
+    if(Spider && Dying){
+        const double Correction=(.25-Lowest)*DzTarantula::Ease(DeathTime/.23f);
+        for(auto& Pos:Positions) Pos.Z+=Correction;
     }
     if(Initial){
         TArray<int32> Faces;
@@ -117,9 +131,9 @@ void ASurvivalBrood::Defeat()
 {
     GetCharacterMovement()->DisableMovement();
     SetActorEnableCollision(false);
-    if(Brain.Form==DzCombat::Species::Spider){Destroy();return;}
+
     Dying=true;
-    SetLifeSpan(Model.Clips[3].Duration+.15f);
+    SetLifeSpan(Brain.Form==DzCombat::Species::Spider?5.f:Model.Clips[3].Duration+.15f);
 }
 
 /** Sample the one-shot death clip only after defeat. */
@@ -129,4 +143,8 @@ void ASurvivalBrood::Tick(float DeltaSeconds)
     if(!Dying) return;
     DeathTime+=DeltaSeconds;
     RenderPose(3,DeathTime/Model.Clips[3].Duration);
+    if(Brain.Form==DzCombat::Species::Spider && DeathTime>=DzTarantula::End){
+        UE_LOG(LogTemp,Display,TEXT("DuelQA spider settled bones=35"));
+        SetActorTickEnabled(false);
+    }
 }

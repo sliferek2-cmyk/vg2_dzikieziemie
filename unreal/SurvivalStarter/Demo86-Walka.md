@@ -67,5 +67,8 @@ Aby odtworzyć zasoby, pobierz cztery wskazane pliki GLB do jednego
 folderu i uruchom `python Art/BakeBestiary.py FOLDER_GLB Content`
 z numpy, scipy i Pillow. Import sprawdza sumy SHA-256. Położenie
 kości i kolory wierzchołków zastępują odczyt GLB podczas rozgrywki.
-Tarantula używa Threat, pozostałe modele Attack i Die. Poza walką
+Tarantula używa Threat i proceduralnej animacji śmierci. Po trafieniu
+kończącym zachowuje ostatnią pozę, podwija odnóża i osiada na poziomie
+podstawy kapsuły. Ruch kończy się po 1,86 s, model znika po 5 s od trafienia.
+Kolizja znika od razu. Pozostałe modele używają Attack i Die. Poza walką
 dodatkowe modele nie są wczytywane.

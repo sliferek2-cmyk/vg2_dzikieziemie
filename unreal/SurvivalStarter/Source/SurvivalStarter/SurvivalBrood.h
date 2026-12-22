@@ -32,6 +32,8 @@ private:
     void RenderPose(int32 Clip,float Phase,bool Initial=false);
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> BodySurface;
     DzBestiary::Mesh Model;
+    /** Capture the current stance so death works during walking and attack. */
+    DzBestiary::Matrix LastSpiderPose[35]{};
     TArray<FVector> Positions,Normals;
     TArray<FVector2D> Channels;
     TArray<FColor> Colors;
