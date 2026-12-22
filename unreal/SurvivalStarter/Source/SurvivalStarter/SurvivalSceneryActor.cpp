@@ -312,7 +312,7 @@ void ASurvivalSceneryActor::UpdateGrassContacts(const FVector& Player,float Delt
     const FVector Missing(0.,0.,-10000000.);
     FVector Other=Missing;
     double Best=1000.*1000.;
-    const auto* Local=GetWorld()->GetFirstPlayerController()->GetPawn();
+    const APawn* Local=GetWorld()->GetFirstPlayerController()->GetPawn();
     for(TActorIterator<APawn> It(GetWorld());It;++It){
         if(*It==Local || It->IsHidden()) continue;
         const double D=FVector::DistSquared(Player,It->GetActorLocation());
