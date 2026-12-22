@@ -66,6 +66,27 @@ inline int Defend(float Facing,bool Guard,float Age,float& Energy){
     Energy-=16;
     return Age<=.23f?0:4;
 }
+/** Camera-space grip displacement (cm) and blade rotation (degrees). */
+struct CutPose {float Forward,Side,Up,Pitch,Roll;};
+/** Ease into a pose with zero velocity at both ends. */
+inline CutPose BlendCut(CutPose A,CutPose B,float T){
+    const float U=std::clamp(T,0.f,1.f);
+    const float F=U*U*(3.f-2.f*U);
+    return {A.Forward+(B.Forward-A.Forward)*F,A.Side+(B.Side-A.Side)*F,
+            A.Up+(B.Up-A.Up)*F,A.Pitch+(B.Pitch-A.Pitch)*F,A.Roll+(B.Roll-A.Roll)*F};
+}
+/** Positive Y is screen right. Sweep through the reticle at the damage event. */
+inline CutPose SwordArc(Phase Mode,float Time){
+    const auto S=Stats(Item::WoodenSword);
+    const CutPose Right={-4,9,13,4,30},Center={10,-30,18,-13,-2},Left={5,-53,8,-14,-50};
+    if(Mode==Phase::Windup){
+        const float T=Time/S.Contact;
+        return T<.4f?BlendCut({},Right,T/.4f):BlendCut(Right,Center,(T-.4f)/.6f);
+    }
+    if(Mode!=Phase::Recover) return {};
+    const float T=Time/S.Recovery;
+    return T<.32f?BlendCut(Center,Left,T/.32f):BlendCut(Left,{},(T-.32f)/.68f);
+}
 enum class Intent {Chase,Warn,Bite,Rest};
 struct Spider {
     float Health=105,Delay=0;

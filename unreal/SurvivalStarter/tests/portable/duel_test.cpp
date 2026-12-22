@@ -20,6 +20,23 @@ void Weapons(){
     assert(!StrikeHits(Item::WoodenSword,150,-1,true));
     assert(!StrikeHits(Item::HuntingBow,0,1,true));
 }
+/** Check grip direction, impact continuity, overshoot and recovery. */
+void Slash(){
+    const auto S=Stats(Item::WoodenSword);
+    assert(BlendCut({},{1,2,3,4,5},-1).Roll==0 && BlendCut({},{1,2,3,4,5},2).Roll==5);
+    assert(SwordArc(Phase::Idle,1).Side==0);
+    const auto Right=SwordArc(Phase::Windup,S.Contact*.4f);
+    const auto Mid=SwordArc(Phase::Windup,S.Contact);
+    const auto Left=SwordArc(Phase::Recover,S.Recovery*.32f);
+    assert(Right.Side>0 && Right.Roll>0 && Left.Side<Mid.Side && Left.Roll<0);
+    assert(std::abs(Mid.Side-SwordArc(Phase::Recover,0).Side)<.001f);
+    for(int I=1;I<=60;++I){
+        const float T=I/60.f,Prev=(I-1)/60.f;
+        assert(SwordArc(Phase::Windup,S.Contact*(.4f+.6f*T)).Side<=SwordArc(Phase::Windup,S.Contact*(.4f+.6f*Prev)).Side);
+        assert(SwordArc(Phase::Recover,S.Recovery*.32f*T).Side<=SwordArc(Phase::Recover,S.Recovery*.32f*Prev).Side);
+    }
+    assert(SwordArc(Phase::Recover,S.Recovery).Side==0);
+}
 /** A click produces one contact, without allowing swap or cooldown exploits. */
 void Swing(){
     Action A;float E=14;
@@ -108,7 +125,7 @@ void Duel(int Fps){
 /** Portable combat regression entry point. */
 int main(){
     using namespace DuelTests;
-    Weapons();Swing();Ranged();Guard();Evade();
+    Weapons();Slash();Swing();Ranged();Guard();Evade();
     for(int Fps:{20,60,144}) Duel(Fps);
     std::cout<<"Duel: 9 weapons, guard, dodge and 3 encounter rates PASS\n";
 }

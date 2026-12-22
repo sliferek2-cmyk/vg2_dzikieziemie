@@ -164,6 +164,12 @@ void ASurvivalCharacter::TickSpider(float Dt)
 /** Drive a single encounter, with no global actor search or per-frame spawning. */
 void ASurvivalCharacter::TickDuel(float Dt)
 {
+    // Finish a lethal slash instead of snapping to idle as soon as the target dies.
+    if(!DuelTarget.IsValid() && Attack.Mode==DzCombat::Phase::Recover &&
+       Attack.Equipped==SurvivalInventory::Item::WoodenSword && CombatWeapon()==Attack.Equipped){
+        Attack.Step(Dt,Attack.Equipped,false,false,Vitals->Vitals.Stamina);
+        return;
+    }
     if(!DuelTarget.IsValid() && !Guarding && MissileLife<=0 && Attack.Mode==DzCombat::Phase::Idle) return;
     if(!DuelTarget.IsValid() || !Vitals || Vitals->GetVitals().Health<=0 ||
        GetDistanceTo(DuelTarget.Get())>4500.f){
@@ -197,7 +203,19 @@ void ASurvivalCharacter::PoseCombat(float Dt)
     const float Old=ShieldLift;
     ShieldLift=FMath::FInterpConstantTo(Old,Guarding?1.f:0.f,Dt,8.f);
     if(Old!=ShieldLift && bShieldShown) OffhandShield->AddRelativeLocation(FVector(-8,26,23)*(ShieldLift-Old));
-    if(!DuelTarget.IsValid() || Attack.Mode==DzCombat::Phase::Idle) return;
+    if(Attack.Mode==DzCombat::Phase::Idle || CombatWeapon()!=Attack.Equipped) return;
+    if(Attack.Equipped==SurvivalInventory::Item::WoodenSword){
+        // Keep the pivot in the fist. TrackWrist then fits the sleeve to this motion.
+        const auto Cut=DzCombat::SwordArc(Attack.Mode,Attack.Time);
+        const FVector Pivot=GripHand->IsVisible()?GripHand->GetRelativeLocation():HeldVisual->GetRelativeLocation();
+        const FQuat Turn=FRotator(Cut.Pitch,0,Cut.Roll).Quaternion();
+        const FTransform Base=ToolRoot->GetRelativeTransform();
+        const FQuat Combined=Turn*Base.GetRotation();
+        const FVector Wrist=Base.TransformPosition(Pivot)+FVector(Cut.Forward,Cut.Side,Cut.Up);
+        ToolRoot->SetRelativeLocationAndRotation(Wrist-Combined.RotateVector(Pivot),Combined);
+        return;
+    }
+    if(!DuelTarget.IsValid()) return;
     const auto S=DzCombat::Stats(Attack.Equipped);
     if(Attack.Mode==DzCombat::Phase::Draw){
         ToolRoot->AddRelativeLocation(FVector(-14,-16,11)*Attack.Power);return;
@@ -271,7 +289,7 @@ void ASurvivalCharacter::DuelCheck()
         else if(DuelTarget.IsValid() && T%18==0) Tap(EKeys::LeftMouseButton);
     }
     // Capture only the offscreen game viewport for the opt-in packaged QA run.
-    if(FParse::Param(FCommandLine::Get(),TEXT("DuelCapture")) && (T==120 || T==240 || T==328 || T==360 || T==388)){
+    if(FParse::Param(FCommandLine::Get(),TEXT("DuelCapture")) && (T==120 || T==328 || (T>=360 && T<=396 && T%2==0))){
         const FString FrameFile=FPaths::Combine(FPlatformProcess::BaseDir(),FString::Printf(TEXT("DuelQA-%d.png"),T));
         FScreenshotRequest::RequestScreenshot(FrameFile,false,false);
     }
