@@ -1,0 +1,18 @@
+Dzikie Ziemie — modele przeciwników / creature credits
+
+"Tarantula", "Werewolf", "Horned Demon", "Antler Wraith"
+by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+https://vinish.dev/free-3d-models/spiders-and-scorpions
+https://vinish.dev/free-3d-models/monsters
+
+Source assets:
+https://vinish-models.pages.dev/spiders-and-scorpions/tarantula.glb
+https://vinish-models.pages.dev/monsters/werewolf.glb
+https://vinish-models.pages.dev/monsters/horned-demon.glb
+https://vinish-models.pages.dev/monsters/antler-wraith.glb
+
+Adaptation for Dzikie Ziemie: changed scale and axes, sampled skinning
+matrices and base colours, emissive eyes, selected and retimed clips.
+The credited works remain available under CC BY 4.0.

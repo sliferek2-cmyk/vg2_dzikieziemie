@@ -68,17 +68,14 @@ def material_copy(name, source):
 
 
 def brood_material():
-    """Give the creature a UV-locked stone pattern, independent tint and eye emission."""
+    """Decode baked sRGB-like vertex dye. UV.x selects luminous eyes."""
     mat, path = material_copy('Brood','Stone')
     L.delete_all_material_expressions(mat)
+    mat.set_editor_property('two_sided',True)
     uv = L.create_material_expression(mat,u.MaterialExpressionTextureCoordinate,-1500,-120)
-    grain = LIB['texture'](mat,'Stone',0,uv,-120)
-    tint = L.create_material_expression(mat,u.MaterialExpressionVectorParameter,-920,180)
-    tint.set_editor_property('parameter_name','BroodTint')
-    glow = L.create_material_expression(mat,u.MaterialExpressionVectorParameter,-920,470)
-    glow.set_editor_property('parameter_name','BroodGlow')
-    base = LIB['expr'](mat,'return Tint.rgb * (0.50 + Grain.rgb * 2.4);',
-                       {'Tint':tint,'Grain':grain},3,-460,0)
+    color = L.create_material_expression(mat,u.MaterialExpressionVertexColor,-910,40)
+    base = LIB['expr'](mat,'return Dye.rgb * Dye.rgb;',{'Dye':color},3,-460,0)
+    glow = LIB['expr'](mat,'return Dye.rgb * UV.x * 2.8;',{'Dye':color,'UV':uv},3,-460,380)
     for node, prop in [(base,u.MaterialProperty.MP_BASE_COLOR),(glow,u.MaterialProperty.MP_EMISSIVE_COLOR)]:
         if not L.connect_material_property(node,'',prop):
             raise RuntimeError('Missing creature material property')

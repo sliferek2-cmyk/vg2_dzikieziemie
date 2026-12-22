@@ -41,7 +41,7 @@ if ($LASTEXITCODE -ne 0 -or !(Select-String -LiteralPath $WindLog -SimpleMatch '
 if ($LASTEXITCODE) { throw "Packaging failed ($LASTEXITCODE)" }
 $Game = Join-Path $Archive 'Windows'
 $Content = Join-Path $Game 'SurvivalStarter\Content'
-foreach ($Asset in @('DZRide.bin') + @(0..6 | ForEach-Object {"Catalogue$_.bgra"})) {
+foreach ($Asset in @('DZRide.bin','tarantula.dzb','werewolf.dzb','horned-demon.dzb','antler-wraith.dzb') + @(0..6 | ForEach-Object {"Catalogue$_.bgra"})) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "Content\$Asset") -Destination $Content -Force
 }
 foreach ($Start in @{'0-Dom-50m2'='SurvivalMap -Dom50'; '1-Dolina'='SurvivalMap'; '2-Tunele-R11'='R11SecretTest'; '3-Dolina-1km'='SurvivalMap -Dolina1000'; '4-Arena'='SurvivalMap -Dolina1000 -DuelArena'}.GetEnumerator()) {
@@ -49,4 +49,5 @@ foreach ($Start in @{'0-Dom-50m2'='SurvivalMap -Dom50'; '1-Dolina'='SurvivalMap'
 }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Demo8-sterowanie.txt') -Destination (Join-Path $Game 'CZYTAJ.txt') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Demo8-assets.md') -Destination $Game -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Bestiary-Credits.txt') -Destination $Game -Force
 Write-Output "DEMO8 OK $Game"

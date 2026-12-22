@@ -35,7 +35,7 @@ zboczem, uderzenie w ścianę, staminę po paradzie i unik w bok. Sprawdź
 też przerwanie naciągu przez Tab i zmianę broni oraz zwykłe zbieranie
 po zakończeniu pojedynku. Nagraj starcie z widocznym HUD i SHA.
 
-Pierwsza wersja używa proceduralnego modelu z brył i bezpośredniego
+Wersja używa modeli Vinish.Dev (CC BY 4.0) oraz bezpośredniego
 pościgu z kolizją. Pająk nie planuje drogi wokół zabudowy. W świecie
 nie ma jeszcze automatycznych gniazd. Próba nie obejmuje multiplayera.
 
@@ -48,13 +48,24 @@ Poza areną w Dolinie wybór pojawia się jako powiadomienie.
 | Przeciwnik | HP | Cios | Strata HP przy bloku | Koszt bloku |
 |---|---:|---:|---:|---:|
 | Pająk | 105 | 22 | 4 | 16 |
-| Ogar otchłani | 82 | 17 | 2 | 11 |
-| Rogaty strażnik | 156 | 38 | 8 | 28 |
+| Wilkołak | 82 | 17 | 2 | 11 |
+| Rogaty demon | 156 | 38 | 8 | 28 |
 | Widmo | 116 | 20 | 3 | 14 |
 
-Ogar przyspiesza na ostatnich 4,8 m. Strażnik unosi obie pięści przed
+Wilkołak przyspiesza na ostatnich 4,8 m. Demon wykonuje zamach przed
 szerokim atakiem. Widmo zbliża się zygzakiem i przy nieosłoniętym
 trafieniu odbiera dodatkowo do 24 punktów wytrzymałości.
 Parada w ostatnich 0,23 s całkowicie zatrzymuje każdy z tych ciosów,
 jeśli wystarcza wytrzymałości. W teście DuelQA parametr -DuelForm=0..3
 steruje liczbą naciśnięć Y przed rozpoczęciem walki.
+
+## Zasoby postaci
+
+Gotowe pliki DZB1 są dołączone w Content. Kompilacja kopiuje je razem
+z Bestiary-Credits.txt. Źródła i licencja znajdują się w tym pliku.
+Aby odtworzyć zasoby, pobierz cztery wskazane pliki GLB do jednego
+folderu i uruchom `python Art/BakeBestiary.py FOLDER_GLB Content`
+z numpy, scipy i Pillow. Import sprawdza sumy SHA-256. Położenie
+kości i kolory wierzchołków zastępują odczyt GLB podczas rozgrywki.
+Tarantula używa Threat, pozostałe modele Attack i Die. Poza walką
+dodatkowe modele nie są wczytywane.
