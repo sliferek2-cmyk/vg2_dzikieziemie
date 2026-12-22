@@ -40,6 +40,7 @@ struct Body {
     std::vector<Segment> parts;
     int sideA=0,sideB=0;
     bool spider=false;
+    float elapsed=0;
     /** Capture a joint from the last visible pose. */
     int add(V p,float r,float inv=1){
         nodes.push_back({p,p,p,r,inv});return int(nodes.size())-1;
@@ -75,7 +76,8 @@ struct Body {
         int prev=0,prior=1;
         for(int i=start+36;i<count;++i){
             int tip=joint(i,5,1.4f);
-            bone(prev,tip,i==start+36?i:i-1,i);
+            if(i==start+36)link(prev,tip);
+            else bone(prev,tip,i-1,i==count-1?i:i-1);
             link(prior,tip,.70f,1.18f);prior=prev;prev=tip;
         }
     }
@@ -117,12 +119,24 @@ struct Body {
         V correction=d*((len-std::clamp(len,l.low,l.high))/(len*(a.inv+b.inv)));
         a.p=a.p+correction*a.inv;b.p=b.p-correction*b.inv;
     }
+    /** Contract each tarsus toward its own root with a staggered onset. */
+    void curl(){
+        for(int h=2;h<42;h+=4){
+            float phase=elapsed-.07f*((h-2)/4%5)-(h>=22?.09f:0.f);
+            float amount=DzTarantula::Ease(phase/.98f);
+            float reach=length(nodes[h+3].rest-nodes[h].rest);
+            const float limit=reach*(1-amount)+(h==18||h==38?15.f:31.f)*amount;
+            project({h,h+3,0,limit});
+        }
+    }
     /** Advance gravity, internal constraints, self separation and swept world contacts. */
     template<class Sweep> void step(Sweep sweep){
+        elapsed+=Dt;
         for(auto& q:nodes){
             V p=q.p;q.p=p+(p-q.old)*.994f+V{0,0,-980*Dt*Dt};q.old=p;
         }
         for(int pass=0;pass<8;++pass){
+            if(spider)curl();
             for(auto l:links)project(l);
             if(pass%2==0)for(int i=0;i<int(nodes.size());++i)for(int j=0;j<i;++j){
                 float r=.88f*(nodes[i].radius+nodes[j].radius);

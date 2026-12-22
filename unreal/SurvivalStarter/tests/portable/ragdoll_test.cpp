@@ -36,6 +36,9 @@ void replay(int form,const char* file){
         for(int i=0;i<360;++i)body.step(sweep);
         body.skin(pose,out);
         assert(contacts>0);
+        if(!form)assert(length(body.nodes[2].p-body.nodes[5].p)<37);
+        if(form && scene==2)assert(body.nodes[1].p.Z>body.nodes[0].p.Z+6);
+        if(form && scene==3)assert(body.nodes[1].p.X> -92);
         for(auto q:body.nodes)assert(q.p.Z>=(scene==1?-.22f*q.p.X:0)+q.radius-1 && length(q.p)<1000);
         for(unsigned i=0;i<mesh.Bones;++i)for(float v:out[i].M)assert(std::isfinite(v));
         printf("%d %d hip %.1f %.1f chest %.1f %.1f\n",form,scene,body.nodes[0].p.X,body.nodes[0].p.Z,body.nodes[1].p.X,body.nodes[1].p.Z);
