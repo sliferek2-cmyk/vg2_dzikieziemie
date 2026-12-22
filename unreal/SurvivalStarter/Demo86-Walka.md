@@ -72,3 +72,6 @@ kończącym zachowuje ostatnią pozę, podwija odnóża i osiada na poziomie
 podstawy kapsuły. Ruch kończy się po 1,86 s, model znika po 5 s od trafienia.
 Kolizja znika od razu. Pozostałe modele używają Attack i Die. Poza walką
 dodatkowe modele nie są wczytywane.
+
+### Kierunek upadku
+Po wyzerowaniu HP wilkołak, rogaty demon i widmo zapamiętują poziomy kierunek prędkości pocisku lub ciosu. Miecz tnie z prawej na lewą, pozostałe ciosy działają wzdłuż celowania. Dla pionowego trafienia przyjęto upadek w tył. Procedura usuwa przechył klipu i wylicza odrzut miednicy oraz obrót szkieletu z zachowaniem pracy kończyn. Podparcie wykorzystuje lokalną płaszczyznę stóp, bez symulacji kontaktów ze schodami. Ciało znika po 5 s. Tarantula zachowuje własną procedurę. Parametr -DuelBowFinish zmienia ostatni atak w -DuelQA na drugi strzał.

@@ -409,7 +409,9 @@ private:
     /** Replay real keyboard and mouse events only under the explicit QA flags. */
     void DuelCheck();
     bool Training=false;
-    int32 DuelFrame=0;
+    int32 DuelFrame=0,KillFrame=0,FinalDrawFrame=0;
+    /** Cinematic focus used solely by the packaged test. */
+    FVector FallFocus=FVector::ZeroVector;
     bool ShotConfirmed=false,BlockConfirmed=false;
     /** Route clicks exclusively to combat when an encounter and weapon are active. */
     bool TryCombat();
@@ -424,7 +426,7 @@ private:
     /** Face, pursue, warn and resolve one bite. */
     void TickMonster(float Dt);
     /** Own the single lethal transition and reward. */
-    void HitMonster(float Damage);
+    void HitMonster(float Damage,const FVector& Impulse);
     /** Animate the weapon and shield in camera space. */
     void PoseCombat(float Dt);
     /** Launch a missile after the inventory confirms the cost. */

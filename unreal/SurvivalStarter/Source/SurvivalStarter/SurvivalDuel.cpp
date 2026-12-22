@@ -105,7 +105,7 @@ bool ASurvivalCharacter::MonsterVisible() const
 }
 
 /** Grant the reward once and clean up the local encounter. */
-void ASurvivalCharacter::HitMonster(float Damage)
+void ASurvivalCharacter::HitMonster(float Damage,const FVector& Impulse)
 {
     if(!DuelTarget.IsValid()) return;
     if(Missile->IsVisible()) ShotConfirmed=true;
@@ -114,7 +114,12 @@ void ASurvivalCharacter::HitMonster(float Damage)
     const bool Killed=Brain.Hurt(Damage);
     DuelFeedback.Damage(DzCombat::Feedback::Kind::Dealt,Before,Brain.Health,GetWorld()->GetTimeSeconds());
     if(!Killed) return;
-    DuelTarget->Defeat();DuelTarget.Reset();
+    if(DuelFrame>0){
+        KillFrame=DuelFrame;
+        FallFocus=DuelTarget->GetActorLocation()+Impulse.GetSafeNormal2D()*50.-FVector(0,0,45);
+        UE_LOG(LogTemp,Display,TEXT("DuelQA lethal frame=%d"),KillFrame);
+    }
+    DuelTarget->Defeat(Impulse,Damage);DuelTarget.Reset();
     const int32 Gold=Inventory->AddItem(ESurvivalItem::Gold,1);
     Inventory->SetNotice(Gold?TEXT("Zwycięstwo   +1 złoto"):TEXT("Zwycięstwo   Plecak pełny"));
 }
@@ -146,7 +151,7 @@ void ASurvivalCharacter::TickMissile(float Dt)
         FHitResult Hit;
         if(GetWorld()->SweepSingleByChannel(Hit,A,B,FQuat::Identity,ECC_Visibility,FCollisionShape::MakeSphere(2.f),Query)){
             MissileLife=0;
-            if(Hit.GetActor()==DuelTarget.Get()) HitMonster(MissileDamage);
+            if(Hit.GetActor()==DuelTarget.Get()) HitMonster(MissileDamage,MissileVelocity);
             else Inventory->SetNotice(TEXT("Pocisk trafił w przeszkodę"));
         }else Missile->SetWorldLocationAndRotation(B,MissileVelocity.Rotation());
     }
@@ -220,7 +225,12 @@ void ASurvivalCharacter::TickDuel(float Dt)
         const auto S=DzCombat::Stats(W);
         const FVector Delta=DuelTarget->GetActorLocation()-GetActorLocation();
         const float Aim=FVector::DotProduct(Delta.GetSafeNormal(),GetControlRotation().Vector());
-        if(DzCombat::StrikeHits(W,Delta.Size(),Aim,MonsterVisible())) HitMonster(S.Damage);
+        if(DzCombat::StrikeHits(W,Delta.Size(),Aim,MonsterVisible())){
+            // Sword contact follows the right-to-left arc. Straight blows follow the aim.
+            const FVector Forward=GetControlRotation().Vector().GetSafeNormal2D();
+            const FVector Right(-Forward.Y,Forward.X,0);
+            HitMonster(S.Damage,W==SurvivalInventory::Item::WoodenSword?Forward*.37-Right*.93:Forward);
+        }
         else Inventory->SetNotice(TEXT("Pudło"));
     }
     if(DuelTarget.IsValid()) TickMonster(Dt);
@@ -319,19 +329,27 @@ void ASurvivalCharacter::DuelCheck()
         const FVector Aim=DuelTarget->GetActorLocation()+FVector(0,0,Focus)-FollowCamera->GetComponentLocation();
         PC->SetControlRotation(Aim.Rotation());
     }
+    const bool BowFinish=FParse::Param(FCommandLine::Get(),TEXT("DuelBowFinish"));
     if(BlockConfirmed){
         if(Guarding) Key(EKeys::RightMouseButton,false);
+        else if(BowFinish && DuelTarget.IsValid() && DuelTarget->Brain.Health<=54.f){
+            // Drive the same weapon switch, draw and release as a player.
+            if(!FinalDrawFrame && Attack.Mode==DzCombat::Phase::Idle){Tap(EKeys::Eight);FinalDrawFrame=T;}
+            if(FinalDrawFrame && T==FinalDrawFrame+5) Key(EKeys::LeftMouseButton,true);
+            if(FinalDrawFrame && T==FinalDrawFrame+85) Key(EKeys::LeftMouseButton,false);
+        }
         else if(DuelTarget.IsValid() && T%18==0) Tap(EKeys::LeftMouseButton);
     }
     // Widen the shot in the automated replay only, keeping manual controls untouched.
-    if(Variant==0 && BlockConfirmed && !DuelTarget.IsValid() && T<435){
+    if(KillFrame && T<KillFrame+145){
+        if(T<KillFrame+36)
         AddMovementInput(-GetControlRotation().Vector().GetSafeNormal2D(),.55f);
-        const FVector Site=Valley->ValleyOrigin+FVector(20162,0,33);
+        const FVector Site=FallFocus;
         const auto Aim=(Site-FollowCamera->GetComponentLocation()).Rotation();
         PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(),Aim,GetWorld()->GetDeltaSeconds(),12.f));
     }
     // Capture only the offscreen game viewport for the opt-in packaged QA run.
-    if(FParse::Param(FCommandLine::Get(),TEXT("DuelCapture")) && (T>=90 && T<=660 && T%(Variant==0?2:4)==0)){
+    if(FParse::Param(FCommandLine::Get(),TEXT("DuelCapture")) && (T>=180 && T%3==0)){
         const FString FrameFile=FPaths::Combine(FPlatformProcess::BaseDir(),FString::Printf(TEXT("DuelQA-%d.png"),T));
         FScreenshotRequest::RequestScreenshot(FrameFile,false,false);
     }
@@ -340,9 +358,9 @@ void ASurvivalCharacter::DuelCheck()
             T,int(Training),int(CombatWeapon()),DuelTarget.IsValid()?DuelTarget->Brain.Health:0.f,
             DuelTarget.IsValid()?double(GetDistanceTo(DuelTarget.Get())):0.,int(ShotConfirmed),int(BlockConfirmed));
     }
-    if((T>=670 && ShotConfirmed && BlockConfirmed && !DuelTarget.IsValid()) || T>=1200){
+    if((KillFrame && T>=KillFrame+165 && ShotConfirmed && BlockConfirmed && !DuelTarget.IsValid()) || T>=1200){
         const bool Passed=Training && int(SelectedMonster)==Variant && ShotConfirmed && BlockConfirmed && !DuelTarget.IsValid()
-            && Inventory->CountItem(ESurvivalItem::Gold)==1 && Inventory->CountItem(ESurvivalItem::Branch)==9;
+            && Inventory->CountItem(ESurvivalItem::Gold)==1 && Inventory->CountItem(ESurvivalItem::Branch)==(BowFinish?8:9);
         UE_LOG(LogTemp,Display,TEXT("DuelQA result=%s form=%d"),Passed?TEXT("PASS"):TEXT("FAIL"),int(SelectedMonster));
         FPlatformMisc::RequestExit(false);
     }

@@ -18,7 +18,7 @@ public:
     /** Match animation phase to combat time, including interrupted attacks. */
     void PoseLegs(float Dt);
     /** Finish a defeated creature without blocking the next fight. */
-    void Defeat();
+    void Defeat(const FVector& Impulse,float Damage);
     /** Drive death animation after the hero drops its target reference. */
     virtual void Tick(float DeltaSeconds) override;
     /** Localized labels shared by selection and the live HUD. */
@@ -33,7 +33,9 @@ private:
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> BodySurface;
     DzBestiary::Mesh Model;
     /** Capture the current stance so death works during walking and attack. */
-    DzBestiary::Matrix LastSpiderPose[35]{};
+    DzBestiary::Matrix LastLivePose[128]{};
+    /** Local horizontal impulse latched on the lethal frame. */
+    float FallX=-1,FallY=0,FallDamage=0;
     TArray<FVector> Positions,Normals;
     TArray<FVector2D> Channels;
     TArray<FColor> Colors;
