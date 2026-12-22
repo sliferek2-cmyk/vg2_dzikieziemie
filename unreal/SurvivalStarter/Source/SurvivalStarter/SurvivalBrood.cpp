@@ -1,5 +1,7 @@
 #include "SurvivalBrood.h"
-#include "SurvivalDirectionalDeath.h"
+#include "Engine/World.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Materials/MaterialInterface.h"
@@ -54,7 +56,8 @@ bool ASurvivalBrood::Configure(DzCombat::Species Form)
         UE_LOG(LogTemp,Error,TEXT("Bestiary unavailable: %s"),Assets[Index]);
         return false;
     }
-    if(Form==DzCombat::Species::Spider && Model.Bones!=35) return false;
+    constexpr int32 RigSizes[]={35,49,49,43};
+    if(int32(Model.Bones)!=RigSizes[Index]) return false;
     Brain.Reset(Form);
     GetCharacterMovement()->MaxWalkSpeed=DzCombat::Traits(Form).Speed;
     constexpr float Halves[]={48,89,116,102};
@@ -80,25 +83,16 @@ bool ASurvivalBrood::Configure(DzCombat::Species Form)
 void ASurvivalBrood::RenderPose(int32 Clip,float Phase,bool Initial)
 {
     DzBestiary::Matrix Palette[128];
-    const bool Spider=Brain.Form==DzCombat::Species::Spider;
-    if(Spider && Dying) DzTarantula::Pose(LastLivePose,Palette,DeathTime);
-    else if(Dying) DzFall::Animate(Brain.Form,Model,LastLivePose,Palette,DeathTime,FallX,FallY,FallDamage);
+    if(Dying) Doll.skin(LastLivePose,Palette);
     else {
         Model.Sample(Clip,Phase,Palette);
         FMemory::Memcpy(LastLivePose,Palette,Model.Bones*sizeof(Palette[0]));
     }
-    double Lowest=1000.;
     for(int32 I=0;I<Positions.Num();++I){
         float P[3]={},N[3]={};
         DzBestiary::Skin(Model.Vertices[I],Palette,P,N);
         Positions[I]=FVector(P[0],P[1],P[2]);
-        if(Dying) Lowest=FMath::Min(Lowest,Positions[I].Z);
         Normals[I]=FVector(N[0],N[1],N[2]).GetSafeNormal();
-    }
-    // Settle the entire mesh on its original support plane without stretching legs.
-    if(Dying){
-        const double Correction=(.25-Lowest)*DzTarantula::Ease(DeathTime/.23f);
-        for(auto& Pos:Positions) Pos.Z+=Correction;
     }
     if(Initial){
         TArray<int32> Faces;
@@ -135,24 +129,75 @@ void ASurvivalBrood::Defeat(const FVector& Impulse,float Damage)
     if(!Local.IsNearlyZero()){FallX=float(Local.X);FallY=float(Local.Y);}
     FallDamage=Damage;
     GetCharacterMovement()->DisableMovement();
-    SetActorEnableCollision(false);
+    GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
+    Doll.start(Brain.Form,LastLivePose,int(Model.Bones),{FallX,FallY,0},FallDamage);
+    if(FParse::Param(FCommandLine::Get(),TEXT("DuelRagTest")) && FParse::Param(FCommandLine::Get(),TEXT("DuelQA")))
+        Fixture(BodySurface->GetComponentLocation(),Impulse.GetSafeNormal2D());
     Dying=true;
     SetLifeSpan(5.f);
 }
 
-/** Sample the one-shot death clip only after defeat. */
+/** Leave the hero's path clear. Only QA creates these visible, blocking static meshes. */
+void ASurvivalBrood::Fixture(const FVector& Origin,const FVector& Direction)
+{
+    auto* BlockMesh=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
+    if(!BlockMesh) return;
+    auto Block=[&](double Distance,double Z,double Width,double Height,double Slope){
+        auto* Piece=NewObject<UStaticMeshComponent>(this);
+        Piece->SetStaticMesh(BlockMesh);
+        Piece->ComponentTags.Add(FName(TEXT("RagFixture")));
+        Piece->SetCollisionProfileName(TEXT("BlockAll"));
+        Piece->SetWorldLocationAndRotation(Origin+Direction*Distance+FVector(0,0,Z),
+            FRotator(Slope,Direction.Rotation().Yaw,0));
+        Piece->SetWorldScale3D(FVector(Width/100.,2.15,Height/100.));
+        Piece->RegisterComponent();
+    };
+    if(Brain.Form==DzCombat::Species::Warden){
+        for(int32 I=0;I<5;++I) Block(75+I*35,7*(I+1),35,14*(I+1),0);
+    }else if(Brain.Form==DzCombat::Species::Wraith) Block(120,35,34,70,0);
+    else Block(136,9,180,40,18);
+}
+
+/** Sweep in both lateral and vertical directions, using the contact normal for friction. */
+bool ASurvivalBrood::SweepJoint(DzRag::V From,DzRag::V& To,float Radius,DzRag::V& Normal)
+{
+    const FTransform& Frame=BodySurface->GetComponentTransform();
+    const FVector A=Frame.TransformPosition(FVector(From.X,From.Y,From.Z));
+    const FVector B=Frame.TransformPosition(FVector(To.X,To.Y,To.Z));
+    FHitResult Contact;
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(RagdollJoint),false);
+    Query.AddIgnoredComponent(GetCapsuleComponent());
+    Query.AddIgnoredComponent(BodySurface);
+    if(!GetWorld()->SweepSingleByChannel(Contact,A,B,FQuat::Identity,ECC_Visibility,
+        FCollisionShape::MakeSphere(Radius),Query)) return false;
+    const FVector N=Contact.Normal.GetSafeNormal();
+    const FVector Safe=Contact.bStartPenetrating?A+N*(Contact.PenetrationDepth+.08):
+        Contact.Location+N*.08+FVector::VectorPlaneProject(B-Contact.Location,N);
+    const FVector P=Frame.InverseTransformPosition(Safe);
+    const FVector LocalN=Frame.InverseTransformVectorNoScale(N);
+    To={float(P.X),float(P.Y),float(P.Z)};
+    Normal={float(LocalN.X),float(LocalN.Y),float(LocalN.Z)};
+    ++WorldContacts;
+    if(Contact.GetComponent() && Contact.GetComponent()->ComponentHasTag(TEXT("RagFixture"))) ++FixtureContacts;
+    return true;
+}
+
+/** Fixed substeps remain active until despawn, including when a support moves. */
 void ASurvivalBrood::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     if(!Dying) return;
     DeathTime+=DeltaSeconds;
-    RenderPose(3,DeathTime/Model.Clips[3].Duration);
-    if(Brain.Form!=DzCombat::Species::Spider && DeathTime>=DzFall::ProfileFor(Brain.Form).Duration){
-        UE_LOG(LogTemp,Display,TEXT("DuelQA settled form=%d direction=%.3f,%.3f damage=%.1f"),int(Brain.Form),FallX,FallY,FallDamage);
-        SetActorTickEnabled(false);
-    }else if(Brain.Form==DzCombat::Species::Spider && DeathTime>=DzTarantula::End){
-        UE_LOG(LogTemp,Display,TEXT("DuelQA spider settled bones=35"));
-        SetActorTickEnabled(false);
+    Remainder+=FMath::Min(.1f,DeltaSeconds);
+    while(Remainder>=DzRag::Dt){
+        Doll.step([this](DzRag::V A,DzRag::V& B,float R,DzRag::V& N){return SweepJoint(A,B,R,N);});
+        Remainder-=DzRag::Dt;
+    }
+    RenderPose(0,0);
+    if(!Reported && DeathTime>=2.3f){
+        Reported=true;
+        UE_LOG(LogTemp,Display,TEXT("DuelQA rag form=%d contacts=%d fixture=%d rootZ=%.1f chestZ=%.1f"),
+            int(Brain.Form),WorldContacts,FixtureContacts,Doll.nodes[0].p.Z,Doll.nodes[1].p.Z);
     }
 }

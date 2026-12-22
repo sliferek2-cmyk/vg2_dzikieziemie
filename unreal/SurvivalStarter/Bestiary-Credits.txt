@@ -17,3 +17,4 @@ Adaptation for Dzikie Ziemie: changed scale and axes, sampled skinning
 matrices and base colours, emissive eyes, selected and retimed clips, procedural death motion for Tarantula.
 The credited works remain available under CC BY 4.0.
 Directional procedural retargeting of death clips for Werewolf, Horned Demon and Antler Wraith.
+The runtime ragdoll uses derived joint landmarks and procedural contact simulation for all four models.

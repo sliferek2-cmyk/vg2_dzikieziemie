@@ -76,3 +76,6 @@ dodatkowe modele nie są wczytywane.
 ### Kierunek upadku
 Po wyzerowaniu HP wilkołak, rogaty demon i widmo zapamiętują poziomy kierunek prędkości pocisku lub ciosu. Miecz tnie z prawej na lewą, pozostałe ciosy działają wzdłuż celowania. Dla pionowego trafienia przyjęto upadek w tył. Procedura usuwa przechył klipu i wylicza odrzut miednicy oraz obrót szkieletu z zachowaniem pracy kończyn. Podparcie wykorzystuje lokalną płaszczyznę stóp, bez symulacji kontaktów ze schodami. Ciało znika po 5 s. Tarantula zachowuje własną procedurę. Parametr -DuelBowFinish zmienia ostatni atak w -DuelQA na drugi strzał.
 W trakcie upadku barki obracają się wokół osi kręgosłupa, aby uniknąć podparcia całego ciała na wyprostowanej ręce.
+
+### Ragdoll po trafieniu (zastępuje wcześniejszy upadek na płaszczyznę)
+Wszystkie cztery modele przechodzą z aktywnej pozy do symulacji PBD 90 Hz na 5 s. Zderzenia stawów wykorzystują sferyczne zapytania do świata na kanale Visibility. Geometria bez takiej kolizji nie zatrzyma ciała. Ograniczenia długości i rozwarcia stawów oraz uproszczone samokolizje nie obejmują każdego palca ani poroża. Ciało nie blokuje gracza ani nie przekazuje impulsu innym obiektom. W trybie -DuelQA -DuelRagTest przy śmiertelnym ciosie powstaje rampa, pięć stopni lub bariera. W zwykłej rozgrywce używany jest wyłącznie istniejący świat.

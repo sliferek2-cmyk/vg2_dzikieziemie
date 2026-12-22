@@ -116,7 +116,7 @@ void ASurvivalCharacter::HitMonster(float Damage,const FVector& Impulse)
     if(!Killed) return;
     if(DuelFrame>0){
         KillFrame=DuelFrame;
-        FallFocus=DuelTarget->GetActorLocation()+Impulse.GetSafeNormal2D()*50.-FVector(0,0,45);
+        FallFocus=DuelTarget->GetActorLocation()+Impulse.GetSafeNormal2D()*84.-FVector(0,0,45);
         UE_LOG(LogTemp,Display,TEXT("DuelQA lethal frame=%d"),KillFrame);
     }
     DuelTarget->Defeat(Impulse,Damage);DuelTarget.Reset();
@@ -342,8 +342,8 @@ void ASurvivalCharacter::DuelCheck()
     }
     // Widen the shot in the automated replay only, keeping manual controls untouched.
     if(KillFrame && T<KillFrame+145){
-        if(T<KillFrame+36)
-        AddMovementInput(-GetControlRotation().Vector().GetSafeNormal2D(),.55f);
+        if(T<KillFrame+45)
+        AddMovementInput(-GetControlRotation().Vector().GetSafeNormal2D(),.64f);
         const FVector Site=FallFocus;
         const auto Aim=(Site-FollowCamera->GetComponentLocation()).Rotation();
         PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(),Aim,GetWorld()->GetDeltaSeconds(),12.f));

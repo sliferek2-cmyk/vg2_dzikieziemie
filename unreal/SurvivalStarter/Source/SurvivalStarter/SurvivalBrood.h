@@ -3,6 +3,7 @@
 #include "GameFramework/Character.h"
 #include "SurvivalCombatModel.h"
 #include "SurvivalBestiary.h"
+#include "SurvivalRagdoll.h"
 #include "SurvivalBrood.generated.h"
 
 /** A single collision capsule drives a licensed animated opponent. */
@@ -34,6 +35,14 @@ private:
     DzBestiary::Mesh Model;
     /** Capture the current stance so death works during walking and attack. */
     DzBestiary::Matrix LastLivePose[128]{};
+    /** Sweep a joint sphere against the live level in world coordinates. */
+    bool SweepJoint(DzRag::V From,DzRag::V& To,float Radius,DzRag::V& Normal);
+    /** Test-only terrain for deterministic packaged combat replays. */
+    void Fixture(const FVector& Origin,const FVector& Direction);
+    DzRag::Body Doll;
+    float Remainder=0;
+    int32 WorldContacts=0,FixtureContacts=0;
+    bool Reported=false;
     /** Local horizontal impulse latched on the lethal frame. */
     float FallX=-1,FallY=0,FallDamage=0;
     TArray<FVector> Positions,Normals;
