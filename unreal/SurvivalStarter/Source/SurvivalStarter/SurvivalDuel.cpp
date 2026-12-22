@@ -7,6 +7,8 @@
 #include "Engine/World.h"
 #include "InputCoreTypes.h"
 #include "HAL/PlatformMisc.h"
+#include "HAL/PlatformProcess.h"
+#include "UnrealClient.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
@@ -267,6 +269,11 @@ void ASurvivalCharacter::DuelCheck()
     if(BlockConfirmed){
         if(Guarding) Key(EKeys::RightMouseButton,false);
         else if(DuelTarget.IsValid() && T%18==0) Tap(EKeys::LeftMouseButton);
+    }
+    // Capture only the offscreen game viewport for the opt-in packaged QA run.
+    if(FParse::Param(FCommandLine::Get(),TEXT("DuelCapture")) && (T==120 || T==240 || T==328 || T==360 || T==388)){
+        const FString FrameFile=FPaths::Combine(FPlatformProcess::BaseDir(),FString::Printf(TEXT("DuelQA-%d.png"),T));
+        FScreenshotRequest::RequestScreenshot(FrameFile,false,false);
     }
     if(T%60==0){
         UE_LOG(LogTemp,Display,TEXT("DuelQA frame=%d training=%d weapon=%d hp=%.0f range=%.0f shot=%d block=%d"),
