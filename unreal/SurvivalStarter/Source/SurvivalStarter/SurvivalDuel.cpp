@@ -5,6 +5,8 @@
 #include "Camera/CameraComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "InputCoreTypes.h"
+#include "HAL/PlatformMisc.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
@@ -24,6 +26,7 @@ SurvivalInventory::Item ASurvivalCharacter::CombatWeapon() const
 void ASurvivalCharacter::StartDuel()
 {
     if(!Valley.IsValid() || DuelTarget.IsValid() || !Inventory || !Controller) return;
+    if(Training && Vitals && Vitals->GetVitals().Health<=0){PrepareArena();return;}
     if(CombatWeapon()==SurvivalInventory::Item::None){
         Inventory->SetNotice(TEXT("Wybierz broń klawiszem 7 lub 8"));return;
     }
@@ -89,6 +92,7 @@ bool ASurvivalCharacter::SpiderVisible() const
 void ASurvivalCharacter::HitSpider(float Damage)
 {
     if(!DuelTarget.IsValid()) return;
+    if(Missile->IsVisible()) ShotConfirmed=true;
     if(!DuelTarget->Brain.Hurt(Damage)){
         Inventory->SetNotice(FString::Printf(TEXT("Trafienie  −%d"),FMath::RoundToInt(Damage)));return;
     }
@@ -149,6 +153,7 @@ void ASurvivalCharacter::TickSpider(float Dt)
     if(Move!=DzCombat::Intent::Bite) return;
     const float Facing=FVector::DotProduct(-Dir,GetControlRotation().Vector().GetSafeNormal2D());
     const int32 Loss=DzCombat::Defend(Facing,Guarding,GuardTime,Vitals->Vitals.Stamina);
+    if(Loss<22) BlockConfirmed=true;
     if(Loss>0) Vitals->ApplySurvivalDamage(Loss);
     else {Enemy->Brain.Delay=2.2f;Vitals->OnVitalsUpdated.Broadcast();}
     Inventory->SetNotice(Loss==0?TEXT("Parada! Kontratak"):Loss==4?TEXT("Blok  −4 HP"):TEXT("Ugryzienie  −22 HP"));
@@ -204,10 +209,74 @@ void ASurvivalCharacter::PoseCombat(float Dt)
 /** Show health, draw percentage and a readable warning before contact. */
 FString ASurvivalCharacter::DuelLabel() const
 {
-    if(!DuelTarget.IsValid()) return FString();
+    if(!DuelTarget.IsValid()){
+        if(!Training) return FString();
+        if(Vitals->GetVitals().Health<=0) return TEXT("Porażka   |   L — wróć na arenę");
+        return TEXT("L — pająk    7 — miecz    8 — łuk");
+    }
     const auto& Brain=DuelTarget->Brain;
     FString State=Guarding?TEXT("TARCZA"):TEXT("LPM — atak");
     if(Attack.Mode==DzCombat::Phase::Draw) State=FString::Printf(TEXT("Naciąg %d%%"),FMath::RoundToInt(100*Attack.Power));
     if(Brain.Telegraph) State=TEXT("UWAGA! Ugryzienie");
     return FString::Printf(TEXT("Pająk   %d / 105 HP     %s"),FMath::CeilToInt(Brain.Health),*State);
+}
+
+/** Set up an isolated sandbox. Re-entry after defeat restores vitals and arrows. */
+void ASurvivalCharacter::PrepareArena()
+{
+    if(!Inventory || !Vitals || !Valley.IsValid() || !Controller || GetNetMode()!=NM_Standalone) return;
+    Training=true;
+    Vitals->Vitals.Health=100.f;
+    Vitals->Vitals.Stamina=100.f;
+    Vitals->OnVitalsUpdated.Broadcast();
+    EnableSandbox();
+    Inventory->RequestArsenal();
+    for(auto Type:{ESurvivalItem::Branch,ESurvivalItem::Stone}){
+        const int32 Count=Inventory->CountItem(Type);
+        const int32 Supply=Type==ESurvivalItem::Branch?10:4;
+        if(Count<Supply) Inventory->AddItem(Type,Supply-Count);
+    }
+    GetCharacterMovement()->StopMovementImmediately();
+    SetActorLocation(Valley->ValleyOrigin+FVector(20000,0,110),false,nullptr,ETeleportType::TeleportPhysics);
+    Controller->SetControlRotation(FRotator::ZeroRotator);
+    EquipWeapon();
+    Inventory->SetNotice(TEXT("Arena   L — walka   LPM — atak   PPM — blok"));
+}
+
+/** Play a real shot, shield defense and sword finish with the packaged input map. */
+void ASurvivalCharacter::DuelCheck()
+{
+    auto* PC=Cast<APlayerController>(Controller);
+    if(!PC || !bStyleStarted || !Inventory || !Valley.IsValid()) return;
+    const int32 T=++DuelFrame;
+    const auto Key=[&](FKey Button,bool Down){
+        PC->InputKey(FInputKeyEventArgs(nullptr,INPUTDEVICEID_NONE,Button,Down?IE_Pressed:IE_Released,Down?1.f:0.f,false,0));
+    };
+    const auto Tap=[&](FKey Button){Key(Button,true);Key(Button,false);};
+    if(T==8) Tap(EKeys::Enter);
+    if(T==35) Tap(EKeys::Eight);
+    if(T==45) Tap(EKeys::L);
+    if(T==55) Key(EKeys::LeftMouseButton,true);
+    if(T==135) Key(EKeys::LeftMouseButton,false);
+    if(T==165) Tap(EKeys::Seven);
+    if(T==175) Key(EKeys::RightMouseButton,true);
+    if(DuelTarget.IsValid()){
+        const FVector Aim=DuelTarget->GetActorLocation()-FollowCamera->GetComponentLocation();
+        PC->SetControlRotation(Aim.Rotation());
+    }
+    if(BlockConfirmed){
+        if(Guarding) Key(EKeys::RightMouseButton,false);
+        else if(DuelTarget.IsValid() && T%18==0) Tap(EKeys::LeftMouseButton);
+    }
+    if(T%60==0){
+        UE_LOG(LogTemp,Display,TEXT("DuelQA frame=%d training=%d weapon=%d hp=%.0f range=%.0f shot=%d block=%d"),
+            T,int(Training),int(CombatWeapon()),DuelTarget.IsValid()?DuelTarget->Brain.Health:0.f,
+            DuelTarget.IsValid()?double(GetDistanceTo(DuelTarget.Get())):0.,int(ShotConfirmed),int(BlockConfirmed));
+    }
+    if((ShotConfirmed && BlockConfirmed && !DuelTarget.IsValid()) || T>=1200){
+        const bool Passed=Training && ShotConfirmed && BlockConfirmed && !DuelTarget.IsValid()
+            && Inventory->CountItem(ESurvivalItem::Gold)==1 && Inventory->CountItem(ESurvivalItem::Branch)==9;
+        UE_LOG(LogTemp,Display,TEXT("DuelQA result=%s"),Passed?TEXT("PASS"):TEXT("FAIL"));
+        FPlatformMisc::RequestExit(false);
+    }
 }

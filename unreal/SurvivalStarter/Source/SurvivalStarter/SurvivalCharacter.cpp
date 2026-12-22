@@ -147,6 +147,7 @@ void ASurvivalCharacter::EnterWorld()
     ToggleInventory();
     if(bStylePaused) UGameplayStatics::SetGamePaused(this,false);
     bStylePaused=false;
+    if(Valley.IsValid() && FParse::Param(FCommandLine::Get(),TEXT("DuelArena"))) PrepareArena();
 }
 
 /** Registers movement, mouse, sprint, and interaction bindings. */
@@ -217,7 +218,8 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     if(!bStyleStarted) StartCreator();
     static const bool Probe=FParse::Param(FCommandLine::Get(),TEXT("DZCheck"));
     if(Probe && GetNetMode()==NM_Standalone){
-        if(FParse::Param(FCommandLine::Get(),TEXT("ValleyQA"))) ValleyCheck();
+        if(FParse::Param(FCommandLine::Get(),TEXT("DuelQA"))) DuelCheck();
+        else if(FParse::Param(FCommandLine::Get(),TEXT("ValleyQA"))) ValleyCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("CameraQA"))) CameraCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("GuideQA"))) GuideCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("MentorQA"))) MentorCheck();
@@ -1543,6 +1545,7 @@ void ASurvivalCharacter::TickLadder(float Seconds)
 /** Checkpoints do not persist a transient climb state. */
 void ASurvivalCharacter::SaveOutsideLadder()
 {
+    if(FParse::Param(FCommandLine::Get(),TEXT("DuelArena"))) return;
     if(DzMineExplore::IsTestWorld(GetWorld())){if(Inventory)Inventory->SetNotice(TEXT("Session test: save disabled"));return;}
     if(bClimbing){if(Inventory)Inventory->SetNotice(TEXT("Exit the ladder before saving"));return;}
     SaveWorld();
@@ -1551,6 +1554,7 @@ void ASurvivalCharacter::SaveOutsideLadder()
 /** Prevent loading persistent saves inside the disposable secret test map. */
 void ASurvivalCharacter::LoadOutsideMine()
 {
+    if(FParse::Param(FCommandLine::Get(),TEXT("DuelArena"))) return;
     if(MenuVisible) return;
     if(DzMineExplore::IsTestWorld(GetWorld())){if(Inventory)Inventory->SetNotice(TEXT("Session test: load disabled"));return;}
     LoadWorld();
@@ -1559,6 +1563,7 @@ void ASurvivalCharacter::LoadOutsideMine()
 /** Prevent importing legacy persistent saves in the session test map. */
 void ASurvivalCharacter::ImportOutsideMine()
 {
+    if(FParse::Param(FCommandLine::Get(),TEXT("DuelArena"))) return;
     if(MenuVisible) return;
     if(DzMineExplore::IsTestWorld(GetWorld())){if(Inventory)Inventory->SetNotice(TEXT("Session test: import disabled"));return;}
     ImportLegacy();

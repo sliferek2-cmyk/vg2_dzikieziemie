@@ -1,4 +1,5 @@
 DZIKIE ZIEMIE   /   DEMO 8.6   /   DOLINA 1 km × 1 km   /   Win64 DX11
+ARENA: 4-Arena.bat, Enter, L przywołuje pająka. 7 miecz, 8 łuk. LPM atak, przytrzymaj i puść by strzelić. PPM blok z tarczą. Po porażce L wraca na arenę. F5, F6 i Home wyłączone.
 Wypakuj całą paczkę. Do nowego świata wejdź przez 3-Dolina-1km.bat.
 Sosny reagują na pogodę automatycznie. Aby porównać obraz bez ugięcia, dopisz -NoTreeIK do parametrów gry w kopii skrótu 3-Dolina-1km.bat.
 Po kreatorze wciśnij Enter. Na drodze 8 m przed tobą leżą pierwsze zapasy.

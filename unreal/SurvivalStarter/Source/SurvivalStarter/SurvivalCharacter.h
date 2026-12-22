@@ -401,6 +401,13 @@ private:
     int32 ActiveWeaponSlot=-1;
     /** Open a single solo encounter on valid ground. */
     void StartDuel();
+    /** Supply the disposable arena and position the player on the valley road. */
+    void PrepareArena();
+    /** Replay real keyboard and mouse events only under the explicit QA flags. */
+    void DuelCheck();
+    bool Training=false;
+    int32 DuelFrame=0;
+    bool ShotConfirmed=false,BlockConfirmed=false;
     /** Route clicks exclusively to combat when an encounter and weapon are active. */
     bool TryCombat();
     /** Resolve the active inventory slot, excluding UI and traversal modes. */

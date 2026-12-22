@@ -1,5 +1,6 @@
 # Dolina • starcie z pająkiem
 
+Uruchom 4-Arena.bat i naciśnij Enter. Arena wydaje broń, tarczę i amunicję. Po porażce naciśnij L, aby wrócić na drogę. Skróty zapisu i odczytu są wyłączone. Automatyczna próba używa -Dolina1000 -DuelArena -DZCheck -DuelQA -UseFixedTimeStep -FPS=60.
 Próba do kompilacji UE, solo z parametrem `-Dolina1000`. Starcie nie jest
 zapisywane. Nie modyfikuje katalogu MOD ani aktualizacji HTML.
 
