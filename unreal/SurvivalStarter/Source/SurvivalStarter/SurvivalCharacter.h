@@ -9,6 +9,7 @@
 #include "SurvivalAvatarModel.h"
 #include "SurvivalVitalsComponent.h"
 #include "SurvivalLadderModel.h"
+#include "SurvivalCombatModel.h"
 #include "SurvivalCharacter.generated.h"
 
 class USceneComponent;
@@ -398,6 +399,36 @@ private:
     SurvivalHarvest::Tool ActiveHarvestTool() const;
     /** Whether the equipped weapon slot is selected. */
     int32 ActiveWeaponSlot=-1;
+    /** Open a single solo encounter on valid ground. */
+    void StartDuel();
+    /** Route clicks exclusively to combat when an encounter and weapon are active. */
+    bool TryCombat();
+    /** Resolve the active inventory slot, excluding UI and traversal modes. */
+    SurvivalInventory::Item CombatWeapon() const;
+    /** Select a stack of improvised ammunition. */
+    int32 AmmoSlot(SurvivalInventory::Item Weapon) const;
+    /** Advance defense, attacks and the monster once per game frame. */
+    void TickDuel(float Dt);
+    /** Sweep a ballistic projectile against cover and the spider. */
+    void TickMissile(float Dt);
+    /** Face, pursue, warn and resolve one bite. */
+    void TickSpider(float Dt);
+    /** Own the single lethal transition and reward. */
+    void HitSpider(float Damage);
+    /** Animate the weapon and shield in camera space. */
+    void PoseCombat(float Dt);
+    /** Launch a missile after the inventory confirms the cost. */
+    void FireMissile(int32 Slot);
+    /** Test line of sight from the hero to the spider. */
+    bool SpiderVisible() const;
+    /** Provide the HUD with health, warning and action text. */
+    FString DuelLabel() const;
+    TWeakObjectPtr<class ASurvivalBrood> DuelTarget;
+    DzCombat::Action Attack;
+    bool Guarding=false;
+    float GuardTime=0,ShieldLift=0,MissileLife=0,MissileDamage=0;
+    FVector MissileVelocity=FVector::ZeroVector;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Missile;
     /** Swings the selected tool against a reachable node with a cooldown. */
     void SwingTool();
     /** Creates two test nodes on valid floors when no authored nodes exist. */

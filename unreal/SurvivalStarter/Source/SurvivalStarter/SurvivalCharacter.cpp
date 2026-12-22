@@ -75,6 +75,12 @@ ASurvivalCharacter::ASurvivalCharacter()
     HeldVisual=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeldEquipmentVisual"));
     HeldFallback=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeldEquipmentFallback"));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+    Missile=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DuelMissile"));
+    Missile->SetupAttachment(GetRootComponent());
+    Missile->SetAbsolute(true,true,true);
+    Missile->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Missile->SetVisibility(false);
+    if(Cube.Succeeded()) Missile->SetStaticMesh(Cube.Object);
     if(Cube.Succeeded()) {HeldVisual->SetStaticMesh(Cube.Object);HeldFallback->SetStaticMesh(Cube.Object);}
     for(UStaticMeshComponent* Visual:{HeldVisual.Get(),HeldFallback.Get(),GripHand.Get(),GripSleeve.Get()}) {
         Visual->SetupAttachment(Visual==GripSleeve.Get()?static_cast<USceneComponent*>(FollowCamera.Get()):ToolRoot.Get());
@@ -178,6 +184,7 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
     PlayerInputComponent->BindAction(TEXT("InventoryRight"), IE_Pressed, this, &ASurvivalCharacter::SelectRight).bExecuteWhenPaused=true;
     PlayerInputComponent->BindAction(TEXT("InventoryUp"), IE_Pressed, this, &ASurvivalCharacter::SelectUp).bExecuteWhenPaused=true;
     PlayerInputComponent->BindAction(TEXT("InventoryDown"), IE_Pressed, this, &ASurvivalCharacter::SelectDown).bExecuteWhenPaused=true;
+    PlayerInputComponent->BindKey(EKeys::L,IE_Pressed,this,&ASurvivalCharacter::StartDuel);
     PlayerInputComponent->BindKey(EKeys::K,IE_Pressed,this,&ASurvivalCharacter::OpenArmory);
     PlayerInputComponent->BindKey(EKeys::Nine,IE_Pressed,this,&ASurvivalCharacter::EquipHammer);
     PlayerInputComponent->BindAction(TEXT("Slot1"), IE_Pressed, this, &ASurvivalCharacter::SelectOne);
@@ -222,6 +229,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     }
     if(bStartingStyle) return;
     UpdateHeldVisual();
+    TickDuel(DeltaSeconds);
     if(bClimbing) {
         for(auto& Part:DemoParts) Part->SetVisibility(false);
         RidingDemo=false;SetForestView(false);if(RiderMesh) RiderMesh->SetVisibility(false);UpdateCameraZoom(DeltaSeconds);
@@ -232,6 +240,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
         return;
     }
     AnimateTools(DeltaSeconds);
+    PoseCombat(DeltaSeconds);
     TrackWrist();
     ContinueGathering();
     AnimateChips();
@@ -422,6 +431,7 @@ void ASurvivalCharacter::UpdateHeldVisual()
         Inventory->GetWorn(static_cast<int>(SurvivalEquipment::Slot::Shield))==ESurvivalItem::WoodenShield;
     if(ShowShield!=bShieldShown) {
         bShieldShown=ShowShield;
+        ShieldLift=0;
         OffhandShield->SetVisibility(ShowShield && SurvivalArt::ApplyEquipment(*OffhandShield,
             SurvivalInventory::Item::WoodenShield,FVector(72,-50,-32),FRotator(-9,24,0),1.,true));
     }
@@ -715,6 +725,7 @@ void ASurvivalCharacter::InventoryClick()
     if(!bInventoryOpen) {
         if(bBuildMode) BuildClick();
         else {
+            if(TryCombat()) return;
             HeldNode=Cast<ASurvivalHarvestActor>(FindInteractionTarget());
             SwingTool();
         }

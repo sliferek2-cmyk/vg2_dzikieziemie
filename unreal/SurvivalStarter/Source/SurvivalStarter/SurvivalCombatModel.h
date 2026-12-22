@@ -1,0 +1,104 @@
+#pragma once
+#include "SurvivalInventoryModel.h"
+
+/** Solo combat rules. Time in seconds, distances in centimetres. */
+namespace DzCombat {
+using SurvivalInventory::Item;
+struct Weapon {float Damage,Reach,Cost,Contact,Recovery;};
+/** Reach, timing and stamina distinguish the existing weapon slots. */
+inline Weapon Stats(Item W){
+    switch(W){
+    case Item::StoneKnife:return {16,140,8,.12f,.25f};
+    case Item::StoneSpear:return {29,290,17,.29f,.49f};
+    case Item::WoodenClub:return {21,180,13,.24f,.4f};
+    case Item::WoodenStaff:return {20,235,12,.19f,.42f};
+    case Item::StoneMace:return {37,185,22,.35f,.61f};
+    case Item::BattleAxe:return {44,205,27,.42f,.66f};
+    case Item::WoodenSword:return {26,215,14,.2f,.37f};
+    case Item::HuntingBow:return {54,0,18,0,.52f};
+    case Item::Sling:return {32,0,10,0,.37f};
+    default:return {};
+    }
+}
+/** Horizontal aim, real separation and solid cover gate melee contact. */
+inline bool StrikeHits(Item W,float Range,float Aim,bool Clear){
+    const float Reach=Stats(W).Reach;
+    return Reach>0 && Range<=Reach && Aim>.72f && Clear;
+}
+enum class Phase {Idle,Windup,Draw,Recover};
+enum class Event {None,Strike,Fire};
+struct Action {
+    Phase Mode=Phase::Idle;
+    Item Equipped=Item::None;
+    float Time=0,Power=0;
+    /** Reserve a single attack. Ranged stamina is paid only on release. */
+    bool Begin(Item W,float& Energy){
+        const auto S=Stats(W);
+        if(Mode!=Phase::Idle || S.Damage<=0 || Energy<S.Cost) return false;
+        Equipped=W;Time=Power=0;
+        Mode=S.Reach>0?Phase::Windup:Phase::Draw;
+        if(S.Reach>0) Energy-=S.Cost;
+        return true;
+    }
+    /** Cancel on equipment changes, preserve cooldown and emit only one impact. */
+    Event Step(float Dt,Item W,bool Held,bool HasAmmo,float& Energy){
+        if(Mode==Phase::Idle) return Event::None;
+        Time+=Dt;
+        const auto S=Stats(Equipped);
+        if(Mode==Phase::Recover){
+            if(Time>=S.Recovery) Mode=Phase::Idle;
+            return Event::None;
+        }
+        if(W!=Equipped){Mode=Phase::Idle;return Event::None;}
+        if(Mode==Phase::Draw){
+            Power=std::min(1.f,Time/1.1f);
+            if(Held) return Event::None;
+            if(Time<.15f || !HasAmmo || Energy<S.Cost){Mode=Phase::Idle;return Event::None;}
+            Energy-=S.Cost;
+        }else if(Time<S.Contact) return Event::None;
+        Mode=Phase::Recover;Time=0;
+        return S.Reach>0?Event::Strike:Event::Fire;
+    }
+};
+/** A fresh block parries, sustained guard leaks damage. Rear attacks bypass the shield. */
+inline int Defend(float Facing,bool Guard,float Age,float& Energy){
+    if(!Guard || Facing<.5f || Energy<16) return 22;
+    Energy-=16;
+    return Age<=.23f?0:4;
+}
+enum class Intent {Chase,Warn,Bite,Rest};
+struct Spider {
+    float Health=105,Delay=0;
+    bool Telegraph=false;
+    /** Lock heading on warning. A dodge during the warning consumes the bite. */
+    Intent Think(float Dt,float Range,float Facing,bool Clear){
+        Delay=std::max(0.f,Delay-Dt);
+        if(Health<=0) return Intent::Rest;
+        if(Telegraph){
+            if(Delay>0) return Intent::Warn;
+            Telegraph=false;Delay=1.35f;
+            return Clear && Range<=205 && Facing>.7f?Intent::Bite:Intent::Rest;
+        }
+        if(Delay>0) return Intent::Rest;
+        if(!Clear || Range>165) return Intent::Chase;
+        Telegraph=true;Delay=.72f;return Intent::Warn;
+    }
+    /** Heavy impacts interrupt a telegraphed bite. Reward only the lethal transition. */
+    bool Hurt(float Damage){
+        if(Health<=0 || Damage<=0) return false;
+        Health=std::max(0.f,Health-Damage);
+        if(Damage>=35 && Telegraph){Telegraph=false;Delay=.75f;}
+        return Health==0;
+    }
+};
+/** Existing branches and stones are consumed without extending the save format. */
+inline Item Ammunition(Item W){
+    return W==Item::HuntingBow?Item::Branch:W==Item::Sling?Item::Stone:Item::None;
+}
+/** Analytic drop within a single collision segment. */
+inline double Drop(double GravityZ,double Seconds){return .5*GravityZ*Seconds*Seconds;}
+/** Initial speed and impact power for arrows or sling stones. */
+inline float Speed(Item W,float Power){return (W==Item::HuntingBow?4200.f:2900.f)*(.38f+.62f*Power);}
+/** Weak releases retain a fraction of full damage. */
+inline float Impact(Item W,float Power){return Stats(W).Damage*(.32f+.68f*Power);}
+}

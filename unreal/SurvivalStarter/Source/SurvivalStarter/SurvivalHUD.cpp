@@ -310,6 +310,12 @@ void ASurvivalHUD::DrawHUD()
             DrawQuickBar(*Character);
             DrawStory(*Character);
             DrawTracker(*Character);
+            const FString Duel=Character->DuelLabel();
+            if(!Duel.IsEmpty()){
+                const float LeftEdge=Canvas->SizeX*.5f-172.f;
+                DrawRect(FLinearColor(.025f,.012f,.008f,.9f),LeftEdge,Canvas->SizeY*.3f,344,30);
+                DrawText(Duel,FLinearColor(1.f,.72f,.28f),LeftEdge+10,Canvas->SizeY*.3f+6,nullptr,1.1f);
+            }
 
             const auto* Pack=Character->Inventory.Get();
             const float Bottom=Canvas->SizeY-78.f;

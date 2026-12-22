@@ -1,0 +1,114 @@
+#include "SurvivalCombatModel.h"
+#include <cassert>
+#include <iostream>
+
+namespace DuelTests {
+using namespace DzCombat;
+/** Every eligible weapon has valid costs, timing and contact rules. */
+void Weapons(){
+    int Count=0;
+    for(int I=0;I<=int(Item::Gold);++I){
+        const Item W=Item(I);
+        const auto S=Stats(W);
+        assert((S.Damage>0)==SurvivalInventory::IsWeapon(W));
+        if(S.Damage>0){assert(S.Cost>0 && S.Recovery>0);++Count;}
+    }
+    assert(Count==9);
+    assert(!StrikeHits(Item::StoneKnife,175,1,true));
+    assert(StrikeHits(Item::StoneSpear,275,1,true));
+    assert(!StrikeHits(Item::StoneSpear,275,1,false));
+    assert(!StrikeHits(Item::WoodenSword,150,-1,true));
+    assert(!StrikeHits(Item::HuntingBow,0,1,true));
+}
+/** A click produces one contact, without allowing swap or cooldown exploits. */
+void Swing(){
+    Action A;float E=14;
+    const auto W=Item::WoodenSword;
+    assert(!A.Begin(Item::BattleAxe,E));
+    assert(A.Begin(W,E) && E==0 && !A.Begin(W,E));
+    assert(A.Step(.1f,W,false,false,E)==Event::None);
+    assert(A.Step(.12f,W,false,false,E)==Event::Strike);
+    E=100;
+    assert(!A.Begin(W,E));
+    assert(A.Step(1,W,false,false,E)==Event::None);
+    assert(A.Begin(W,E));
+    assert(A.Step(.3f,Item::StoneKnife,false,false,E)==Event::None);
+}
+/** Quick releases, missing ammunition and fatigue cannot produce free arrows. */
+void Ranged(){
+    assert(Ammunition(Item::HuntingBow)==Item::Branch && Ammunition(Item::Sling)==Item::Stone);
+    assert(Ammunition(Item::StoneKnife)==Item::None && Drop(-980,.5)==-122.5);
+    for(Item W:{Item::HuntingBow,Item::Sling}){
+        Action A;float E=100;
+        assert(A.Begin(W,E));
+        assert(A.Step(.08f,W,false,true,E)==Event::None);
+        assert(A.Begin(W,E));
+        assert(A.Step(.6f,W,false,false,E)==Event::None && E==100);
+        assert(A.Begin(W,E));
+        E=0;
+        assert(A.Step(1,W,false,true,E)==Event::None);
+        E=100;
+        assert(A.Begin(W,E));
+        assert(A.Step(2,W,true,true,E)==Event::None && A.Power==1);
+        assert(A.Step(.01f,W,false,true,E)==Event::Fire && E==100-Stats(W).Cost);
+        assert(Speed(W,1)>Speed(W,.5f) && Impact(W,1)>Impact(W,.4f));
+    }
+}
+/** Check direction, timing and stamina. */
+void Guard(){
+    float E=32;
+    assert(Defend(-1,true,.1f,E)==22 && E==32);
+    assert(Defend(1,false,.1f,E)==22 && E==32);
+    assert(Defend(1,true,.2f,E)==0 && E==16);
+    assert(Defend(1,true,.5f,E)==4 && E==0);
+    assert(Defend(1,true,.1f,E)==22);
+}
+/** Cover and dodges prevent a warned attack. A heavy hit cancels it. */
+void Evade(){
+    for(int Escape=0;Escape<4;++Escape){
+        Spider S;
+        assert(S.Think(.1f,151,1,false)==Intent::Chase);
+        assert(S.Think(.1f,151,1,true)==Intent::Warn);
+        if(Escape==3) assert(!S.Hurt(35) && !S.Telegraph);
+        assert(S.Think(.73f,Escape==0?250:151,Escape==1?0:1,Escape!=2)==Intent::Rest);
+    }
+}
+/** Play a complete rules-level encounter at several frame rates. */
+void Duel(int Fps){
+    const float Dt=1.f/Fps;
+    float E=100,Range=1250;
+    Spider S;Action A;
+    SurvivalInventory::Model Pack;
+    assert(Pack.Add(Item::Branch,1)==1);
+    float Travel=0,ArrowPower=0;
+    assert(A.Begin(Item::HuntingBow,E));
+    int Hits=0,Parries=0,Rewards=0;
+    for(int Frame=0;Frame<12*Fps && S.Health>0;++Frame){
+        const Item W=Hits?Item::WoodenSword:Item::HuntingBow;
+        const auto Move=S.Think(Dt,Range,1,true);
+        if(Move==Intent::Chase) Range-=Dt*265;
+        if(Move==Intent::Bite){assert(Defend(1,true,.12f,E)==0);++Parries;}
+        if(Parries && A.Mode==Phase::Idle) assert(A.Begin(W,E));
+        const auto Result=A.Step(Dt,W,Frame<2*Fps,Pack.Count(Item::Branch)>0,E);
+        if(Result==Event::Fire){
+            assert(Pack.RemoveType(Ammunition(W),1));
+            ArrowPower=A.Power;
+        }
+        if(ArrowPower>0){
+            Travel+=Speed(W,ArrowPower)*Dt;
+            if(Travel>=Range){++Hits;Rewards+=S.Hurt(Impact(W,ArrowPower));ArrowPower=0;}
+        }
+        if(Result==Event::Strike && StrikeHits(W,Range,1,true)){++Hits;Rewards+=S.Hurt(Stats(W).Damage);}
+    }
+    assert(S.Health==0 && Hits==3 && Parries==1 && Rewards==1);
+    assert(Pack.Count(Item::Branch)==0 && Pack.Add(Item::Gold,Rewards)==1);
+    assert(!S.Hurt(20) && S.Think(1,100,1,true)==Intent::Rest);
+}
+}
+/** Portable combat regression entry point. */
+int main(){
+    using namespace DuelTests;
+    Weapons();Swing();Ranged();Guard();Evade();
+    for(int Fps:{20,60,144}) Duel(Fps);
+    std::cout<<"Duel: 9 weapons, guard, dodge and 3 encounter rates PASS\n";
+}

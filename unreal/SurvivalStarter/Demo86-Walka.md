@@ -1,0 +1,39 @@
+# Dolina • starcie z pająkiem
+
+Próba do kompilacji UE, solo z parametrem `-Dolina1000`. Starcie nie jest
+zapisywane. Nie modyfikuje katalogu MOD ani aktualizacji HTML.
+
+1. Załóż miecz i drewnianą tarczę, łuk umieść w drugim slocie. Zabierz
+   gałęzie. Wybierz 7 lub 8. Wyjdź z budowania, paneli i trybów podglądu.
+2. Na otwartym terenie skieruj kamerę przed siebie i naciśnij L.
+   Jeden pająk pojawia się ok. 12,5 m przed graczem. Oddalenie na ponad
+   45 m kończy starcie bez nagrody. Ponowne L w trakcie nie tworzy kopii.
+3. Przytrzymaj LPM z łukiem lub procą. Puść po 0,15–1,1 s. Dłuższy
+   naciąg nie zwiększa już siły. Łuk pobiera gałąź, proca kamień.
+   Kolejny strzał jest dostępny po zakończeniu lotu i odpoczynku.
+4. W zwarciu kliknij LPM. Trafienie wymaga odpowiedniego kierunku, dystansu
+   i braku przeszkody w chwili kontaktu. Nóż ma zasięg 1,4 m, miecz 2,15 m,
+   włócznia 2,9 m. Mocne trafienie od 35 obrażeń przerywa zamach pająka.
+5. Gdy pająk uniesie przednie nogi, masz 0,72 s na zejście z drogi lub blok.
+   Przytrzymaj PPM z tarczą oraz mieczem, nożem, pałką, buławą lub toporem
+   bojowym. Blok z przodu wymaga 16 wytrzymałości. Parada w ostatnich
+   0,23 s całkowicie zatrzymuje cios i wydłuża odpoczynek pająka.
+   Wcześniejszy blok przepuszcza 4 obrażenia, brak obrony kosztuje 22 HP.
+6. Pokonanie pająka daje 1 złoto, jeśli plecak ma miejsce.
+
+## Weryfikacja
+
+Z katalogu SurvivalStarter uruchom test zasad w C++17.
+
+```sh
+g++ -std=c++17 -ISource/SurvivalStarter tests/portable/duel_test.cpp -o duel && ./duel
+```
+
+W UE po kompilacji sprawdź osobno celowanie z bliska, tor lotu ponad
+zboczem, uderzenie w ścianę, staminę po paradzie i unik w bok. Sprawdź
+też przerwanie naciągu przez Tab i zmianę broni oraz zwykłe zbieranie
+po zakończeniu pojedynku. Nagraj starcie z widocznym HUD i SHA.
+
+Pierwsza wersja używa proceduralnego modelu z brył i bezpośredniego
+pościgu z kolizją. Pająk nie planuje drogi wokół zabudowy. W świecie
+nie ma jeszcze automatycznych gniazd. Próba nie obejmuje multiplayera.
