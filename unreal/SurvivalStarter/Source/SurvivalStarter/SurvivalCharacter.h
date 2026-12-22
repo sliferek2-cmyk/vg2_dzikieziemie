@@ -401,6 +401,9 @@ private:
     int32 ActiveWeaponSlot=-1;
     /** Open a single solo encounter on valid ground. */
     void StartDuel();
+    /** Cycle the encounter before spawning, never during a fight. */
+    void NextMonster();
+    DzCombat::Species SelectedMonster=DzCombat::Species::Spider;
     /** Supply the disposable arena and position the player on the valley road. */
     void PrepareArena();
     /** Replay real keyboard and mouse events only under the explicit QA flags. */
@@ -416,18 +419,18 @@ private:
     int32 AmmoSlot(SurvivalInventory::Item Weapon) const;
     /** Advance defense, attacks and the monster once per game frame. */
     void TickDuel(float Dt);
-    /** Sweep a ballistic projectile against cover and the spider. */
+    /** Sweep a ballistic projectile against cover and the monster. */
     void TickMissile(float Dt);
     /** Face, pursue, warn and resolve one bite. */
-    void TickSpider(float Dt);
+    void TickMonster(float Dt);
     /** Own the single lethal transition and reward. */
-    void HitSpider(float Damage);
+    void HitMonster(float Damage);
     /** Animate the weapon and shield in camera space. */
     void PoseCombat(float Dt);
     /** Launch a missile after the inventory confirms the cost. */
     void FireMissile(int32 Slot);
-    /** Test line of sight from the hero to the spider. */
-    bool SpiderVisible() const;
+    /** Test line of sight from the hero to the monster. */
+    bool MonsterVisible() const;
     /** Provide the HUD with health, warning and action text. */
     FString DuelLabel() const;
     /** Floating combat results survive the enemy's destruction. */

@@ -185,6 +185,7 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
     PlayerInputComponent->BindAction(TEXT("InventoryRight"), IE_Pressed, this, &ASurvivalCharacter::SelectRight).bExecuteWhenPaused=true;
     PlayerInputComponent->BindAction(TEXT("InventoryUp"), IE_Pressed, this, &ASurvivalCharacter::SelectUp).bExecuteWhenPaused=true;
     PlayerInputComponent->BindAction(TEXT("InventoryDown"), IE_Pressed, this, &ASurvivalCharacter::SelectDown).bExecuteWhenPaused=true;
+    PlayerInputComponent->BindKey(EKeys::Y,IE_Pressed,this,&ASurvivalCharacter::NextMonster);
     PlayerInputComponent->BindKey(EKeys::L,IE_Pressed,this,&ASurvivalCharacter::StartDuel);
     PlayerInputComponent->BindKey(EKeys::K,IE_Pressed,this,&ASurvivalCharacter::OpenArmory);
     PlayerInputComponent->BindKey(EKeys::Nine,IE_Pressed,this,&ASurvivalCharacter::EquipHammer);

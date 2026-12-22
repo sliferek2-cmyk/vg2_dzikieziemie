@@ -83,7 +83,7 @@ void Guard(){
 /** Cover and dodges prevent a warned attack. A heavy hit cancels it. */
 void Evade(){
     for(int Escape=0;Escape<4;++Escape){
-        Spider S;
+        Monster S;
         assert(S.Think(.1f,151,1,false)==Intent::Chase);
         assert(S.Think(.1f,151,1,true)==Intent::Warn);
         if(Escape==3) assert(!S.Hurt(35) && !S.Telegraph);
@@ -94,7 +94,7 @@ void Evade(){
 void Duel(int Fps){
     const float Dt=1.f/Fps;
     float E=100,Range=1250;
-    Spider S;Action A;
+    Monster S;Action A;
     SurvivalInventory::Model Pack;
     assert(Pack.Add(Item::Branch,1)==1);
     float Travel=0,ArrowPower=0;
@@ -136,7 +136,7 @@ static void CheckFeedback(){
     assert(F.Recent[0].Start==2);
     F.Defense(0,4);
     assert(F.Recent[0].Type==K::Parry && F.Recent[0].Amount==22);
-    Spider S;S.Health=24.6f;
+    Monster S;S.Health=24.6f;
     const float Before=S.Health;
     assert(S.Hurt(26));
     F.Damage(K::Dealt,Before,S.Health,5);
@@ -144,10 +144,43 @@ static void CheckFeedback(){
     for(int I=1;I<=8;++I) F.Push(K::Dealt,I,6);
     assert(F.Recent[0].Amount==8 && F.Recent[5].Amount==3);
 }
+/** Replay selection, telegraphs, counterplay, lethal damage and reward guards. */
+static void Roster(){
+    using namespace DzCombat;
+    Species Form=Species::Spider;
+    Monster M;
+    for(int I=0;I<int(Species::Count);++I){
+        assert(int(Form)==I);
+        const auto P=Traits(Form);
+        M.Reset(Form);
+        assert(M.Health==P.HP && !M.Telegraph && M.Delay==0);
+        assert(M.Think(.1f,P.Start+50,1,true)==Intent::Chase);
+        assert(M.Think(.1f,P.Start,1,true)==Intent::Warn);
+        assert(M.Think(P.Warning*.5f,P.Start,1,true)==Intent::Warn);
+        assert(M.Think(P.Warning,P.Start,1,true)==Intent::Bite);
+        float Energy=100;
+        const int Loss=Defend(1,true,.5f,Energy,Form);
+        assert(Loss==P.Chip && Energy==100-P.GuardCost);
+        Feedback F;F.Defense(Loss,0,P.Damage);
+        assert(F.Recent[0].Amount==P.Damage-P.Chip);
+        assert(Defend(1,true,.1f,Energy,Form)==0);
+        assert(Defend(-1,true,.1f,Energy,Form)==P.Damage);
+        assert(Drain(Form,P.Damage,30)==(Form==Species::Wraith?6:30));
+        assert(Drain(Form,P.Chip,30)==30 && Drain(Form,P.Damage,0)==0);
+        assert(M.Think(P.Recovery+.01f,P.Start,1,true)==Intent::Warn);
+        assert(M.Think(P.Warning+.01f,P.Start,0,true)==Intent::Rest);
+        assert(!M.Hurt(54));
+        int Kills=0;
+        for(int J=0;J<6;++J) Kills+=M.Hurt(26);
+        assert(Kills==1 && M.Health==0);
+        Form=Next(Form);
+    }
+    assert(Form==Species::Spider);
+}
 /** Portable combat regression entry point. */
 int main(){
     using namespace DuelTests;
-    CheckFeedback();Weapons();Slash();Swing();Ranged();Guard();Evade();
+    Roster();CheckFeedback();Weapons();Slash();Swing();Ranged();Guard();Evade();
     for(int Fps:{20,60,144}) Duel(Fps);
     std::cout<<"Duel: 9 weapons, guard, dodge and 3 encounter rates PASS\n";
 }

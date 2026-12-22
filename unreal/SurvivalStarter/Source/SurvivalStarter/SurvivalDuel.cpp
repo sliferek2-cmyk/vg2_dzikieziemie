@@ -24,6 +24,15 @@ SurvivalInventory::Item ASurvivalCharacter::CombatWeapon() const
     return SurvivalInventory::IsWeapon(W)?W:Item::None;
 }
 
+/** Keep the current enemy immutable and ignore UI input. */
+void ASurvivalCharacter::NextMonster()
+{
+    if(!Valley.IsValid() || DuelTarget.IsValid() || !Inventory || bInventoryOpen || MenuVisible ||
+       bStartingStyle || bBuildMode || bClimbing || Atlas || bJournalOpen || bTownPanel) return;
+    SelectedMonster=DzCombat::Next(SelectedMonster);
+    Inventory->SetNotice(FString::Printf(TEXT("L — %s"),ASurvivalBrood::Title(SelectedMonster)));
+}
+
 /** Find ground in front of the camera. Never replace an active enemy. */
 void ASurvivalCharacter::StartDuel()
 {
@@ -45,10 +54,11 @@ void ASurvivalCharacter::StartDuel()
     const FVector Site=Floor.ImpactPoint+FVector(0,0,65);
     const auto Facing=(Origin-Site).GetSafeNormal2D().Rotation();
     DuelTarget=GetWorld()->SpawnActor<ASurvivalBrood>(ASurvivalBrood::StaticClass(),Site,Facing,Params);
-    if(!DuelTarget.IsValid() || !SpiderVisible()){
+    if(!DuelTarget.IsValid() || !MonsterVisible()){
         if(DuelTarget.IsValid()) DuelTarget->Destroy();
         DuelTarget.Reset();Inventory->SetNotice(TEXT("Przeszkoda na drodze. Zmień kierunek"));return;
     }
+    DuelTarget->Configure(SelectedMonster);
     DuelFeedback={};
     Attack={};HeldNode.Reset();Guarding=false;GuardTime=0;
     Inventory->SetNotice(TEXT("LPM atak / przytrzymaj i puść łuk   |   PPM tarcza"));
@@ -83,7 +93,7 @@ bool ASurvivalCharacter::TryCombat()
 }
 
 /** A solid obstacle between the two combatants blocks both directions. */
-bool ASurvivalCharacter::SpiderVisible() const
+bool ASurvivalCharacter::MonsterVisible() const
 {
     if(!DuelTarget.IsValid()) return false;
     FCollisionQueryParams Query(SCENE_QUERY_STAT(DuelSight),false,this);
@@ -92,7 +102,7 @@ bool ASurvivalCharacter::SpiderVisible() const
 }
 
 /** Grant the reward once and clean up the local encounter. */
-void ASurvivalCharacter::HitSpider(float Damage)
+void ASurvivalCharacter::HitMonster(float Damage)
 {
     if(!DuelTarget.IsValid()) return;
     if(Missile->IsVisible()) ShotConfirmed=true;
@@ -103,7 +113,7 @@ void ASurvivalCharacter::HitSpider(float Damage)
     if(!Killed) return;
     DuelTarget->Destroy();DuelTarget.Reset();
     const int32 Gold=Inventory->AddItem(ESurvivalItem::Gold,1);
-    Inventory->SetNotice(Gold?TEXT("Pająk pokonany   +1 złoto"):TEXT("Pająk pokonany   Plecak pełny"));
+    Inventory->SetNotice(Gold?TEXT("Zwycięstwo   +1 złoto"):TEXT("Zwycięstwo   Plecak pełny"));
 }
 
 /** Start the arrow at the eye to match the first-person reticle. */
@@ -133,7 +143,7 @@ void ASurvivalCharacter::TickMissile(float Dt)
         FHitResult Hit;
         if(GetWorld()->SweepSingleByChannel(Hit,A,B,FQuat::Identity,ECC_Visibility,FCollisionShape::MakeSphere(2.f),Query)){
             MissileLife=0;
-            if(Hit.GetActor()==DuelTarget.Get()) HitSpider(MissileDamage);
+            if(Hit.GetActor()==DuelTarget.Get()) HitMonster(MissileDamage);
             else Inventory->SetNotice(TEXT("Pocisk trafił w przeszkodę"));
         }else Missile->SetWorldLocationAndRotation(B,MissileVelocity.Rotation());
     }
@@ -141,26 +151,35 @@ void ASurvivalCharacter::TickMissile(float Dt)
 }
 
 /** Lock facing during the tell so stepping aside can evade the bite. */
-void ASurvivalCharacter::TickSpider(float Dt)
+void ASurvivalCharacter::TickMonster(float Dt)
 {
     auto* Enemy=DuelTarget.Get();
     const FVector Gap=GetActorLocation()-Enemy->GetActorLocation();
     const FVector Dir=Gap.GetSafeNormal2D();
     if(!Enemy->Brain.Telegraph) Enemy->SetActorRotation(Dir.Rotation());
     const float Dot=FVector::DotProduct(Dir,Enemy->GetActorForwardVector());
-    const auto Move=Enemy->Brain.Think(Dt,Gap.Size(),Dot,SpiderVisible());
+    const auto Move=Enemy->Brain.Think(Dt,Gap.Size(),Dot,MonsterVisible());
     Enemy->PoseLegs(Dt);
+    const auto Form=Enemy->Brain.Form;
+    const auto Profile=DzCombat::Traits(Form);
+    // The hound accelerates on approach. The wraith weaves across the line of fire.
+    Enemy->GetCharacterMovement()->MaxWalkSpeed=Profile.Speed*(Form==DzCombat::Species::Hound && Gap.Size()<480.?1.45f:1.f);
     if(Move==DzCombat::Intent::Chase){
-        Enemy->AddMovementInput(Dir,1.f,true);
+        FVector Approach=Dir;
+        if(Form==DzCombat::Species::Wraith && Gap.Size()>320.)
+            Approach+=FVector(-Dir.Y,Dir.X,0)*(.62*FMath::Sin(Enemy->Pulse*3.));
+        Enemy->AddMovementInput(Approach.GetSafeNormal2D(),1.f,true);
         return;
     }
     Enemy->GetCharacterMovement()->StopMovementImmediately();
     if(Move!=DzCombat::Intent::Bite) return;
     const float Facing=FVector::DotProduct(-Dir,GetControlRotation().Vector().GetSafeNormal2D());
-    const int32 Loss=DzCombat::Defend(Facing,Guarding,GuardTime,Vitals->Vitals.Stamina);
-    if(Loss<DzCombat::BiteDamage) BlockConfirmed=true;
+    const int32 Loss=DzCombat::Defend(Facing,Guarding,GuardTime,Vitals->Vitals.Stamina,Form);
+    if(Loss<Profile.Damage) BlockConfirmed=true;
+    Vitals->Vitals.Stamina=DzCombat::Drain(Form,Loss,Vitals->Vitals.Stamina);
+    if(Form==DzCombat::Species::Wraith && Loss==Profile.Damage) Inventory->SetNotice(TEXT("Widmo wysysa wytrzymałość"));
     const double Now=GetWorld()->GetTimeSeconds();
-    DuelFeedback.Defense(Loss,Now);
+    DuelFeedback.Defense(Loss,Now,Profile.Damage);
     const float Before=Vitals->GetVitals().Health;
     if(Loss>0) Vitals->ApplySurvivalDamage(Loss);
     else {Enemy->Brain.Delay=2.2f;Vitals->OnVitalsUpdated.Broadcast();}
@@ -198,10 +217,10 @@ void ASurvivalCharacter::TickDuel(float Dt)
         const auto S=DzCombat::Stats(W);
         const FVector Delta=DuelTarget->GetActorLocation()-GetActorLocation();
         const float Aim=FVector::DotProduct(Delta.GetSafeNormal(),GetControlRotation().Vector());
-        if(DzCombat::StrikeHits(W,Delta.Size(),Aim,SpiderVisible())) HitSpider(S.Damage);
+        if(DzCombat::StrikeHits(W,Delta.Size(),Aim,MonsterVisible())) HitMonster(S.Damage);
         else Inventory->SetNotice(TEXT("Pudło"));
     }
-    if(DuelTarget.IsValid()) TickSpider(Dt);
+    if(DuelTarget.IsValid()) TickMonster(Dt);
 }
 
 /** Offset the existing hand pose and lift the off-hand shield smoothly. */
@@ -239,12 +258,12 @@ FString ASurvivalCharacter::DuelLabel() const
     if(!DuelTarget.IsValid()){
         if(!Training) return FString();
         if(Vitals->GetVitals().Health<=0) return TEXT("Porażka   |   L — wróć na arenę");
-        return TEXT("L — pająk    7 — miecz    8 — łuk");
+        return FString::Printf(TEXT("Y — wybór     L — %s"),ASurvivalBrood::Title(SelectedMonster));
     }
     const auto& Brain=DuelTarget->Brain;
     FString State=Guarding?TEXT("TARCZA"):TEXT("LPM — atak");
     if(Attack.Mode==DzCombat::Phase::Draw) State=FString::Printf(TEXT("Naciąg %d%%"),FMath::RoundToInt(100*Attack.Power));
-    if(Brain.Telegraph) State=TEXT("UWAGA! Ugryzienie");
+    if(Brain.Telegraph) State=DuelTarget->Warning();
     return State;
 }
 
@@ -282,6 +301,9 @@ void ASurvivalCharacter::DuelCheck()
     const auto Tap=[&](FKey Button){Key(Button,true);Key(Button,false);};
     if(T==8) Tap(EKeys::Enter);
     if(T==35) Tap(EKeys::Eight);
+    int32 Variant=0;
+    FParse::Value(FCommandLine::Get(),TEXT("DuelForm="),Variant);
+    if(T>=36 && T<36+FMath::Clamp(Variant,0,3)) Tap(EKeys::Y);
     if(T==45) Tap(EKeys::L);
     if(T==55) Key(EKeys::LeftMouseButton,true);
     if(T==135) Key(EKeys::LeftMouseButton,false);
@@ -296,7 +318,7 @@ void ASurvivalCharacter::DuelCheck()
         else if(DuelTarget.IsValid() && T%18==0) Tap(EKeys::LeftMouseButton);
     }
     // Capture only the offscreen game viewport for the opt-in packaged QA run.
-    if(FParse::Param(FCommandLine::Get(),TEXT("DuelCapture")) && (T>=120 && T<=480 && T%6==0)){
+    if(FParse::Param(FCommandLine::Get(),TEXT("DuelCapture")) && (T>=120 && T<=480 && T%18==0)){
         const FString FrameFile=FPaths::Combine(FPlatformProcess::BaseDir(),FString::Printf(TEXT("DuelQA-%d.png"),T));
         FScreenshotRequest::RequestScreenshot(FrameFile,false,false);
     }
@@ -306,9 +328,9 @@ void ASurvivalCharacter::DuelCheck()
             DuelTarget.IsValid()?double(GetDistanceTo(DuelTarget.Get())):0.,int(ShotConfirmed),int(BlockConfirmed));
     }
     if((T>=490 && ShotConfirmed && BlockConfirmed && !DuelTarget.IsValid()) || T>=1200){
-        const bool Passed=Training && ShotConfirmed && BlockConfirmed && !DuelTarget.IsValid()
+        const bool Passed=Training && int(SelectedMonster)==Variant && ShotConfirmed && BlockConfirmed && !DuelTarget.IsValid()
             && Inventory->CountItem(ESurvivalItem::Gold)==1 && Inventory->CountItem(ESurvivalItem::Branch)==9;
-        UE_LOG(LogTemp,Display,TEXT("DuelQA result=%s"),Passed?TEXT("PASS"):TEXT("FAIL"));
+        UE_LOG(LogTemp,Display,TEXT("DuelQA result=%s form=%d"),Passed?TEXT("PASS"):TEXT("FAIL"),int(SelectedMonster));
         FPlatformMisc::RequestExit(false);
     }
 }

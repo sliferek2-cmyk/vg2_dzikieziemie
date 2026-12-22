@@ -1,4 +1,4 @@
-# Dolina • starcie z pająkiem
+# Dolina • starcia z potworami
 
 Uruchom 4-Arena.bat i naciśnij Enter. Arena wydaje broń, tarczę i amunicję. Po porażce naciśnij L, aby wrócić na drogę. Skróty zapisu i odczytu są wyłączone. Automatyczna próba używa -Dolina1000 -DuelArena -DZCheck -DuelQA -UseFixedTimeStep -FPS=60.
 Próba do kompilacji UE, solo z parametrem `-Dolina1000`. Starcie nie jest
@@ -7,7 +7,7 @@ zapisywane. Nie modyfikuje katalogu MOD ani aktualizacji HTML.
 1. Załóż miecz i drewnianą tarczę, łuk umieść w drugim slocie. Zabierz
    gałęzie. Wybierz 7 lub 8. Wyjdź z budowania, paneli i trybów podglądu.
 2. Na otwartym terenie skieruj kamerę przed siebie i naciśnij L.
-   Jeden pająk pojawia się ok. 12,5 m przed graczem. Oddalenie na ponad
+   Wybrany potwór pojawia się ok. 12,5 m przed graczem. Oddalenie na ponad
    45 m kończy starcie bez nagrody. Ponowne L w trakcie nie tworzy kopii.
 3. Przytrzymaj LPM z łukiem lub procą. Puść po 0,15–1,1 s. Dłuższy
    naciąg nie zwiększa już siły. Łuk pobiera gałąź, proca kamień.
@@ -38,3 +38,23 @@ po zakończeniu pojedynku. Nagraj starcie z widocznym HUD i SHA.
 Pierwsza wersja używa proceduralnego modelu z brył i bezpośredniego
 pościgu z kolizją. Pająk nie planuje drogi wokół zabudowy. W świecie
 nie ma jeszcze automatycznych gniazd. Próba nie obejmuje multiplayera.
+
+## Przeciwnicy
+
+Przed walką naciśnij Y, by zmienić przeciwnika, i L, by rozpocząć pojedynek.
+Wybór jest zablokowany w trakcie starcia. W arenie widzisz nazwę kolejnego celu.
+Poza areną w Dolinie wybór pojawia się jako powiadomienie.
+
+| Przeciwnik | HP | Cios | Strata HP przy bloku | Koszt bloku |
+|---|---:|---:|---:|---:|
+| Pająk | 105 | 22 | 4 | 16 |
+| Ogar otchłani | 82 | 17 | 2 | 11 |
+| Rogaty strażnik | 156 | 38 | 8 | 28 |
+| Widmo | 116 | 20 | 3 | 14 |
+
+Ogar przyspiesza na ostatnich 4,8 m. Strażnik unosi obie pięści przed
+szerokim atakiem. Widmo zbliża się zygzakiem i przy nieosłoniętym
+trafieniu odbiera dodatkowo do 24 punktów wytrzymałości.
+Parada w ostatnich 0,23 s całkowicie zatrzymuje każdy z tych ciosów,
+jeśli wystarcza wytrzymałości. W teście DuelQA parametr -DuelForm=0..3
+steruje liczbą naciśnięć Y przed rozpoczęciem walki.

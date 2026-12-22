@@ -62,6 +62,26 @@ struct Action {
 };
 constexpr int BiteDamage=22;
 constexpr int MaxSpiderHP=105;
+enum class Species { Spider,Hound,Warden,Wraith,Count };
+/** Cycle only playable opponents, keeping the spider as the default. */
+inline Species Next(Species S){return Species((int(S)+1)%int(Species::Count));}
+struct Profile {
+    int HP,Damage,GuardCost,Chip;
+    float Speed,Start,Reach,Warning,Recovery,Arc,Interrupt;
+};
+/** World units are centimetres and seconds. */
+inline Profile Traits(Species S){
+    switch(S){
+    case Species::Hound:return {82,17,11,2,315,148,212,.45f,.86f,.66f,28};
+    case Species::Warden:return {156,38,28,8,194,182,251,1.14f,1.78f,.45f,50};
+    case Species::Wraith:return {116,20,14,3,242,176,232,.88f,1.26f,.58f,32};
+    default:return {MaxSpiderHP,BiteDamage,16,4,265,165,205,.72f,1.35f,.7f,35};
+    }
+}
+/** Only an unguarded spectral hit consumes additional stamina. */
+inline float Drain(Species S,int Loss,float Energy){
+    return S==Species::Wraith && Loss==Traits(S).Damage?std::max(0.f,Energy-24.f):Energy;
+}
 /** Time-stamped, bounded HUD history. No timers or per-hit actors. */
 struct Feedback {
     enum class Kind {Dealt,Taken,Block,Parry};
@@ -86,15 +106,16 @@ struct Feedback {
         Push(Type,int(std::ceil(Before))-int(std::ceil(After)),Now);
     }
     /** Count only damage prevented by defense, independently of remaining HP. */
-    void Defense(int Loss,double Now){
-        Push(Loss==0?Kind::Parry:Kind::Block,BiteDamage-Loss,Now);
+    void Defense(int Loss,double Now,int Incoming=BiteDamage){
+        Push(Loss==0?Kind::Parry:Kind::Block,Incoming-Loss,Now);
     }
 };
 /** A fresh block parries, sustained guard leaks damage. Rear attacks bypass the shield. */
-inline int Defend(float Facing,bool Guard,float Age,float& Energy){
-    if(!Guard || Facing<.5f || Energy<16) return BiteDamage;
-    Energy-=16;
-    return Age<=.23f?0:4;
+inline int Defend(float Facing,bool Guard,float Age,float& Energy,Species S=Species::Spider){
+    const auto P=Traits(S);
+    if(!Guard || Facing<.5f || Energy<P.GuardCost) return P.Damage;
+    Energy-=P.GuardCost;
+    return Age<=.23f?0:P.Chip;
 }
 /** Camera-space grip displacement (cm) and blade rotation (degrees). */
 struct CutPose {float Forward,Side,Up,Pitch,Roll;};
@@ -118,27 +139,31 @@ inline CutPose SwordArc(Phase Mode,float Time){
     return T<.32f?BlendCut(Center,Left,T/.32f):BlendCut(Left,{},(T-.32f)/.68f);
 }
 enum class Intent {Chase,Warn,Bite,Rest};
-struct Spider {
+struct Monster {
+    Species Form=Species::Spider;
+    /** Reset health and pending telegraph whenever a new creature is created. */
+    void Reset(Species S){Form=S;Health=float(Traits(S).HP);Delay=0;Telegraph=false;}
     float Health=MaxSpiderHP,Delay=0;
     bool Telegraph=false;
     /** Lock heading on warning. A dodge during the warning consumes the bite. */
     Intent Think(float Dt,float Range,float Facing,bool Clear){
+        const auto P=Traits(Form);
         Delay=std::max(0.f,Delay-Dt);
         if(Health<=0) return Intent::Rest;
         if(Telegraph){
             if(Delay>0) return Intent::Warn;
-            Telegraph=false;Delay=1.35f;
-            return Clear && Range<=205 && Facing>.7f?Intent::Bite:Intent::Rest;
+            Telegraph=false;Delay=P.Recovery;
+            return Clear && Range<=P.Reach && Facing>P.Arc?Intent::Bite:Intent::Rest;
         }
         if(Delay>0) return Intent::Rest;
-        if(!Clear || Range>165) return Intent::Chase;
-        Telegraph=true;Delay=.72f;return Intent::Warn;
+        if(!Clear || Range>P.Start) return Intent::Chase;
+        Telegraph=true;Delay=P.Warning;return Intent::Warn;
     }
     /** Heavy impacts interrupt a telegraphed bite. Reward only the lethal transition. */
     bool Hurt(float Damage){
         if(Health<=0 || Damage<=0) return false;
         Health=std::max(0.f,Health-Damage);
-        if(Damage>=35 && Telegraph){Telegraph=false;Delay=.75f;}
+        if(Damage>=Traits(Form).Interrupt && Telegraph){Telegraph=false;Delay=.75f;}
         return Health==0;
     }
 };

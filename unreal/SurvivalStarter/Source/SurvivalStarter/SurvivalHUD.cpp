@@ -763,9 +763,10 @@ void ASurvivalHUD::DrawDuel(const ASurvivalCharacter& Hero)
     const FString State=Hero.DuelLabel();
     if(const auto* Target=Hero.DuelTarget.Get()){
         const auto& Brain=Target->Brain;
-        const float Fraction=FMath::Clamp(Brain.Health/DzCombat::MaxSpiderHP,0.f,1.f);
+        const int32 Maximum=DzCombat::Traits(Brain.Form).HP;
+        const float Fraction=FMath::Clamp(Brain.Health/Maximum,0.f,1.f);
         DrawRect(Dark,Left,Top,Width,42);
-        const FString HP=FString::Printf(TEXT("Pająk   %d / %d HP"),FMath::CeilToInt(Brain.Health),DzCombat::MaxSpiderHP);
+        const FString HP=FString::Printf(TEXT("%s   %d / %d HP"),ASurvivalBrood::Title(Brain.Form),FMath::CeilToInt(Brain.Health),Maximum);
         DrawText(HP,Paper,Left+10,Top+5,nullptr,1.08f);
         float W=0,H=0;
         GetTextSize(State,W,H,nullptr,1.f);
