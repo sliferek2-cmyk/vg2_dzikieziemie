@@ -60,9 +60,39 @@ struct Action {
         return S.Reach>0?Event::Strike:Event::Fire;
     }
 };
+constexpr int BiteDamage=22;
+constexpr int MaxSpiderHP=105;
+/** Time-stamped, bounded HUD history. No timers or per-hit actors. */
+struct Feedback {
+    enum class Kind {Dealt,Taken,Block,Parry};
+    struct Point {
+        Kind Type=Kind::Dealt;
+        int Amount=0;
+        double Start=0;
+        /** Hold for readability, then fade out during the final third. */
+        float Opacity(double Now) const {
+            return Amount>0 && Now>=Start?float(std::clamp((1.05-(Now-Start))/.35,0.,1.)):0.f;
+        }
+    };
+    Point Recent[6]{};
+    /** Store newest first, skipping zero-damage and empty events. */
+    void Push(Kind Type,int Amount,double Now){
+        if(Amount<=0) return;
+        for(int I=5;I>0;--I) Recent[I]=Recent[I-1];
+        Recent[0]={Type,Amount,Now};
+    }
+    /** Match the rounded HP readout even on fractional and lethal hits. */
+    void Damage(Kind Type,float Before,float After,double Now){
+        Push(Type,int(std::ceil(Before))-int(std::ceil(After)),Now);
+    }
+    /** Count only damage prevented by defense, independently of remaining HP. */
+    void Defense(int Loss,double Now){
+        Push(Loss==0?Kind::Parry:Kind::Block,BiteDamage-Loss,Now);
+    }
+};
 /** A fresh block parries, sustained guard leaks damage. Rear attacks bypass the shield. */
 inline int Defend(float Facing,bool Guard,float Age,float& Energy){
-    if(!Guard || Facing<.5f || Energy<16) return 22;
+    if(!Guard || Facing<.5f || Energy<16) return BiteDamage;
     Energy-=16;
     return Age<=.23f?0:4;
 }
@@ -89,7 +119,7 @@ inline CutPose SwordArc(Phase Mode,float Time){
 }
 enum class Intent {Chase,Warn,Bite,Rest};
 struct Spider {
-    float Health=105,Delay=0;
+    float Health=MaxSpiderHP,Delay=0;
     bool Telegraph=false;
     /** Lock heading on warning. A dodge during the warning consumes the bite. */
     Intent Think(float Dt,float Range,float Facing,bool Clear){

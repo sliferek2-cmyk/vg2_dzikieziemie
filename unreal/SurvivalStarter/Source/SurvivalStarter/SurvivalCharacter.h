@@ -430,6 +430,8 @@ private:
     bool SpiderVisible() const;
     /** Provide the HUD with health, warning and action text. */
     FString DuelLabel() const;
+    /** Floating combat results survive the enemy's destruction. */
+    DzCombat::Feedback DuelFeedback;
     TWeakObjectPtr<class ASurvivalBrood> DuelTarget;
     DzCombat::Action Attack;
     bool Guarding=false;

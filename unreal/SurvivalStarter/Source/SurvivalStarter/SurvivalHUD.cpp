@@ -1,4 +1,6 @@
 #include "SurvivalHUD.h"
+#include "SurvivalBrood.h"
+#include "Engine/World.h"
 #include "Misc/FileHelper.h"
 #include "SurvivalStationModel.h"
 #include "SurvivalBuildActor.h"
@@ -310,12 +312,7 @@ void ASurvivalHUD::DrawHUD()
             DrawQuickBar(*Character);
             DrawStory(*Character);
             DrawTracker(*Character);
-            const FString Duel=Character->DuelLabel();
-            if(!Duel.IsEmpty()){
-                const float LeftEdge=Canvas->SizeX*.5f-172.f;
-                DrawRect(FLinearColor(.025f,.012f,.008f,.9f),LeftEdge,Canvas->SizeY*.3f,344,30);
-                DrawText(Duel,FLinearColor(1.f,.72f,.28f),LeftEdge+10,Canvas->SizeY*.3f+6,nullptr,1.1f);
-            }
+            DrawDuel(*Character);
 
             const auto* Pack=Character->Inventory.Get();
             const float Bottom=Canvas->SizeY-78.f;
@@ -744,4 +741,56 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
     if(Character.IsCreatingPlayer()) DrawText(TEXT("F2 Settlement    F5 Save in world"),Gold,X+470*S,Y+18*S,nullptr,.94f*S);
     DrawText(TEXT("V  Rotate     Z  Face / body"),Gold,X+22*S,Y+600*S,nullptr,1.05f*S);
     DrawText(Character.IsCreatingPlayer()?TEXT("ENTER New    F6 Load    Home Import"):TEXT("Arrows  Adjust     P  Save     Tab  Cancel"),Gold,StyleX,Y+600*S,nullptr,1.02f*S);
+}
+
+/** Text stays readable against both the sky and a dark monster silhouette. */
+void ASurvivalHUD::DrawDuelPoint(const FString& Label,FLinearColor Tint,float X,float Y,float Alpha)
+{
+    float W=0,H=0;
+    GetTextSize(Label,W,H,nullptr,1.45f);
+    const float Left=X-W*.5f;
+    DrawRect(FLinearColor(.012f,.008f,.006f,.8f*Alpha),Left-7,Y-3,W+14,H+6);
+    Tint.A=Alpha;
+    DrawText(Label,Tint,Left,Y,nullptr,1.45f);
+}
+
+/** Keep the center free for aiming. Hostile and friendly events use separate lanes. */
+void ASurvivalHUD::DrawDuel(const ASurvivalCharacter& Hero)
+{
+    const float Mid=Canvas->SizeX*.5f,Top=Canvas->SizeY*.215f;
+    const float Width=FMath::Min(356.f,Canvas->SizeX*.68f),Left=Mid-Width*.5f;
+    const FLinearColor Gold(.98f,.7f,.32f),Paper(1.f,.92f,.74f),Dark(.018f,.012f,.009f,.93f);
+    const FString State=Hero.DuelLabel();
+    if(const auto* Target=Hero.DuelTarget.Get()){
+        const auto& Brain=Target->Brain;
+        const float Fraction=FMath::Clamp(Brain.Health/DzCombat::MaxSpiderHP,0.f,1.f);
+        DrawRect(Dark,Left,Top,Width,42);
+        const FString HP=FString::Printf(TEXT("Pająk   %d / %d HP"),FMath::CeilToInt(Brain.Health),DzCombat::MaxSpiderHP);
+        DrawText(HP,Paper,Left+10,Top+5,nullptr,1.08f);
+        float W=0,H=0;
+        GetTextSize(State,W,H,nullptr,1.f);
+        DrawText(State,Brain.Telegraph?FLinearColor(1.f,.29f,.08f):Gold,Left+Width-W-10,Top+6);
+        DrawRect(FLinearColor(.14f,.035f,.023f),Left+10,Top+27,Width-20,8);
+        DrawRect(FLinearColor(.82f,.054f,.032f),Left+10,Top+27,(Width-20)*Fraction,8);
+        DrawRect(FLinearColor(1.f,.32f,.11f),Left+10,Top+27,(Width-20)*Fraction,2);
+    }else if(!State.IsEmpty()){
+        DrawRect(Dark,Left,Top,Width,30);
+        DrawText(State,Gold,Left+10,Top+6,nullptr,1.1f);
+    }
+    using Kind=DzCombat::Feedback::Kind;
+    const double Now=GetWorld()->GetTimeSeconds();
+    for(const auto& Point:Hero.DuelFeedback.Recent){
+        const float Alpha=Point.Opacity(Now);
+        if(Alpha<=0) continue;
+        const float Y=Canvas->SizeY*.49f-82.f*float(Now-Point.Start);
+        const float Offset=Canvas->SizeX*.13f;
+        if(Point.Type==Kind::Dealt){
+            DrawDuelPoint(FString::Printf(TEXT("−%d"),Point.Amount),Gold,Mid+Offset,Y,Alpha);
+        }else if(Point.Type==Kind::Taken){
+            DrawDuelPoint(FString::Printf(TEXT("−%d HP"),Point.Amount),FLinearColor(1.f,.21f,.13f),Mid-Offset,Y+37,Alpha);
+        }else{
+            const TCHAR* Verb=Point.Type==Kind::Block?TEXT("BLOK"):TEXT("PARADA");
+            DrawDuelPoint(FString::Printf(TEXT("%s %d"),Verb,Point.Amount),FLinearColor(.23f,.84f,1.f),Mid-Offset,Y,Alpha);
+        }
+    }
 }

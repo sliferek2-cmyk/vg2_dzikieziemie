@@ -122,10 +122,32 @@ void Duel(int Fps){
     assert(!S.Hurt(20) && S.Think(1,100,1,true)==Intent::Rest);
 }
 }
+/** Replay a shot, shield block, kill, parry and expiration in display order. */
+static void CheckFeedback(){
+    using namespace DzCombat;
+    using K=Feedback::Kind;
+    Feedback F;
+    F.Damage(K::Dealt,MaxSpiderHP,51,0);
+    assert(F.Recent[0].Amount==54 && F.Recent[0].Opacity(0)==1);
+    assert(F.Recent[0].Opacity(.9)>0 && F.Recent[0].Opacity(.9)<1 && F.Recent[0].Opacity(1.1)==0);
+    F.Defense(4,2);F.Damage(K::Taken,100,96,2);
+    assert(F.Recent[1].Type==K::Block && F.Recent[1].Amount==18 && F.Recent[0].Amount==4);
+    F.Defense(22,3);F.Damage(K::Taken,96,96,3);
+    assert(F.Recent[0].Start==2);
+    F.Defense(0,4);
+    assert(F.Recent[0].Type==K::Parry && F.Recent[0].Amount==22);
+    Spider S;S.Health=24.6f;
+    const float Before=S.Health;
+    assert(S.Hurt(26));
+    F.Damage(K::Dealt,Before,S.Health,5);
+    assert(F.Recent[0].Amount==25);
+    for(int I=1;I<=8;++I) F.Push(K::Dealt,I,6);
+    assert(F.Recent[0].Amount==8 && F.Recent[5].Amount==3);
+}
 /** Portable combat regression entry point. */
 int main(){
     using namespace DuelTests;
-    Weapons();Slash();Swing();Ranged();Guard();Evade();
+    CheckFeedback();Weapons();Slash();Swing();Ranged();Guard();Evade();
     for(int Fps:{20,60,144}) Duel(Fps);
     std::cout<<"Duel: 9 weapons, guard, dodge and 3 encounter rates PASS\n";
 }

@@ -49,6 +49,7 @@ void ASurvivalCharacter::StartDuel()
         if(DuelTarget.IsValid()) DuelTarget->Destroy();
         DuelTarget.Reset();Inventory->SetNotice(TEXT("Przeszkoda na drodze. Zmień kierunek"));return;
     }
+    DuelFeedback={};
     Attack={};HeldNode.Reset();Guarding=false;GuardTime=0;
     Inventory->SetNotice(TEXT("LPM atak / przytrzymaj i puść łuk   |   PPM tarcza"));
 }
@@ -95,9 +96,11 @@ void ASurvivalCharacter::HitSpider(float Damage)
 {
     if(!DuelTarget.IsValid()) return;
     if(Missile->IsVisible()) ShotConfirmed=true;
-    if(!DuelTarget->Brain.Hurt(Damage)){
-        Inventory->SetNotice(FString::Printf(TEXT("Trafienie  −%d"),FMath::RoundToInt(Damage)));return;
-    }
+    auto& Brain=DuelTarget->Brain;
+    const float Before=Brain.Health;
+    const bool Killed=Brain.Hurt(Damage);
+    DuelFeedback.Damage(DzCombat::Feedback::Kind::Dealt,Before,Brain.Health,GetWorld()->GetTimeSeconds());
+    if(!Killed) return;
     DuelTarget->Destroy();DuelTarget.Reset();
     const int32 Gold=Inventory->AddItem(ESurvivalItem::Gold,1);
     Inventory->SetNotice(Gold?TEXT("Pająk pokonany   +1 złoto"):TEXT("Pająk pokonany   Plecak pełny"));
@@ -155,10 +158,14 @@ void ASurvivalCharacter::TickSpider(float Dt)
     if(Move!=DzCombat::Intent::Bite) return;
     const float Facing=FVector::DotProduct(-Dir,GetControlRotation().Vector().GetSafeNormal2D());
     const int32 Loss=DzCombat::Defend(Facing,Guarding,GuardTime,Vitals->Vitals.Stamina);
-    if(Loss<22) BlockConfirmed=true;
+    if(Loss<DzCombat::BiteDamage) BlockConfirmed=true;
+    const double Now=GetWorld()->GetTimeSeconds();
+    DuelFeedback.Defense(Loss,Now);
+    const float Before=Vitals->GetVitals().Health;
     if(Loss>0) Vitals->ApplySurvivalDamage(Loss);
     else {Enemy->Brain.Delay=2.2f;Vitals->OnVitalsUpdated.Broadcast();}
-    Inventory->SetNotice(Loss==0?TEXT("Parada! Kontratak"):Loss==4?TEXT("Blok  −4 HP"):TEXT("Ugryzienie  −22 HP"));
+    DuelFeedback.Damage(DzCombat::Feedback::Kind::Taken,Before,Vitals->GetVitals().Health,Now);
+    if(Loss==0) Inventory->SetNotice(TEXT("Parada! Kontratak"));
 }
 
 /** Drive a single encounter, with no global actor search or per-frame spawning. */
@@ -238,7 +245,7 @@ FString ASurvivalCharacter::DuelLabel() const
     FString State=Guarding?TEXT("TARCZA"):TEXT("LPM — atak");
     if(Attack.Mode==DzCombat::Phase::Draw) State=FString::Printf(TEXT("Naciąg %d%%"),FMath::RoundToInt(100*Attack.Power));
     if(Brain.Telegraph) State=TEXT("UWAGA! Ugryzienie");
-    return FString::Printf(TEXT("Pająk   %d / 105 HP     %s"),FMath::CeilToInt(Brain.Health),*State);
+    return State;
 }
 
 /** Set up an isolated sandbox. Re-entry after defeat restores vitals and arrows. */
@@ -289,7 +296,7 @@ void ASurvivalCharacter::DuelCheck()
         else if(DuelTarget.IsValid() && T%18==0) Tap(EKeys::LeftMouseButton);
     }
     // Capture only the offscreen game viewport for the opt-in packaged QA run.
-    if(FParse::Param(FCommandLine::Get(),TEXT("DuelCapture")) && (T==120 || T==328 || (T>=360 && T<=396 && T%2==0))){
+    if(FParse::Param(FCommandLine::Get(),TEXT("DuelCapture")) && (T>=120 && T<=480 && T%6==0)){
         const FString FrameFile=FPaths::Combine(FPlatformProcess::BaseDir(),FString::Printf(TEXT("DuelQA-%d.png"),T));
         FScreenshotRequest::RequestScreenshot(FrameFile,false,false);
     }
@@ -298,7 +305,7 @@ void ASurvivalCharacter::DuelCheck()
             T,int(Training),int(CombatWeapon()),DuelTarget.IsValid()?DuelTarget->Brain.Health:0.f,
             DuelTarget.IsValid()?double(GetDistanceTo(DuelTarget.Get())):0.,int(ShotConfirmed),int(BlockConfirmed));
     }
-    if((ShotConfirmed && BlockConfirmed && !DuelTarget.IsValid()) || T>=1200){
+    if((T>=490 && ShotConfirmed && BlockConfirmed && !DuelTarget.IsValid()) || T>=1200){
         const bool Passed=Training && ShotConfirmed && BlockConfirmed && !DuelTarget.IsValid()
             && Inventory->CountItem(ESurvivalItem::Gold)==1 && Inventory->CountItem(ESurvivalItem::Branch)==9;
         UE_LOG(LogTemp,Display,TEXT("DuelQA result=%s"),Passed?TEXT("PASS"):TEXT("FAIL"));
