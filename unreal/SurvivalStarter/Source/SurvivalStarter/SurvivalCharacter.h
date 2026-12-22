@@ -1,0 +1,436 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "SurvivalHarvestModel.h"
+#include "SurvivalBuildModel.h"
+#include "SurvivalIntent.h"
+#include "SurvivalMovementModel.h"
+#include "SurvivalAvatarModel.h"
+#include "SurvivalVitalsComponent.h"
+#include "SurvivalLadderModel.h"
+#include "SurvivalCharacter.generated.h"
+
+class USceneComponent;
+class UCameraComponent;
+class USpringArmComponent;
+class USurvivalVitalsComponent;
+class USurvivalInventoryComponent;
+class ASurvivalPreviewActor;
+class ASurvivalMentorActor;
+class ASurvivalMineLadder;
+class UTextureRenderTarget2D;
+class UStaticMeshComponent;
+class USkeletalMeshComponent;
+
+/** Third-person player with movement, stamina-aware sprinting and ray-based item interaction. */
+UCLASS()
+class SURVIVALSTARTER_API ASurvivalCharacter : public ACharacter
+{
+    GENERATED_BODY()
+    bool RidingDemo=false, WalkDemo=false;
+    double DemoPhase=0, DemoSnow=0, DemoWet=0;
+    UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> DemoParts;
+    UPROPERTY(Transient) TObjectPtr<class UProceduralMeshComponent> RiderMesh;
+    double RiderCycle=0;
+    int32 RideTestFrame=0;
+    bool bForestView=false;
+    UPROPERTY(Transient) TArray<TObjectPtr<class UMaterialInterface>> ForestSurfaces;
+    UPROPERTY(Transient) TArray<TObjectPtr<class UMaterialInstanceDynamic>> ForestMasks;
+    /** Change tree materials only at the two ends of a ride. */
+    void SetForestView(bool Active);
+    /** Keep a clear sight line from the local camera to the saddle. */
+    void UpdateForestView();
+    bool DemoGrant=false;
+    bool AnimateRider(float Dt,double Speed);
+    void RideCheck();
+    void MentorCheck();
+    void GuideCheck();
+    void CameraCheck();
+    void ValleyCheck();
+    TWeakObjectPtr<class ASurvivalSceneryActor> Valley;
+    int32 Strip=1;
+    bool Atlas=false;
+    int Survey=0;
+    bool PlanStrip(TArray<FVector>& Centers,FVector& Extent,FQuat& Rotation) const;
+    void PlaceStrip();
+    void GatherLocal();
+    FVector GuideOrigin=FVector::ZeroVector;
+    void DemoTick(float Dt);
+
+
+    /** Test-only access to the actual creator acceptance action. */
+    friend class FDZWorldVisualCommand;
+
+public:
+    /** Creates camera, spring arm, and vital component. */
+    ASurvivalCharacter();
+
+    /** Configures key bindings. */
+    virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+
+    /** Keeps actual movement speed consistent with the energy state. */
+    virtual void Tick(float DeltaSeconds) override;
+
+    /** True when the expanded session journal is shown. */
+    bool IsJournalOpen() const {return bJournalOpen;}
+    /** Locates the mentor in this world for a HUD direction hint. */
+    bool GetMentorLocation(FVector& Location) const;
+    /** Current inventory character preview texture. */
+    UTextureRenderTarget2D* GetPreviewTexture() const;
+    /** Current survival resources (accessible to native HUD and Blueprints). */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Survival")
+    TObjectPtr<USurvivalVitalsComponent> Vitals;
+
+    /** Player backpack. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Inventory")
+    TObjectPtr<USurvivalInventoryComponent> Inventory;
+
+    /** Whether the inventory overlay is visible. */
+    bool IsInventoryOpen() const { return bInventoryOpen; }
+    /** Index of selected slot. */
+    int32 GetSelectedSlot() const { return SelectedSlot; }
+    /** Index of marked source, or -1. */
+    int32 GetMarkedSlot() const { return MarkedSlot; }
+    /** True when click input is used to place constructions. */
+    bool IsBuildMode() const {return bBuildMode;}
+    /** Current recipe and control hints for the HUD. */
+    FString GetBuildHint() const;
+    /** Currently highlighted recipe. */
+    SurvivalBuild::Piece SelectedProject() const { return BuildPiece; }
+    /** Current starter tool name shown on the HUD. */
+    FString GetToolName() const;
+    /** Return the equipped slot selected for use, or -1 for hands. */
+    int32 ActiveGearSlot() const;
+    /** Context prompt for a reachable harvest node, empty otherwise. */
+    FString GetHarvestPrompt() const;
+    /** Select a valid slot from HUD or keyboard. */
+    void SelectSlot(int32 Index);
+
+protected:
+    /** Grants a small starter kit once for this spawned pawn. */
+    virtual void BeginPlay() override;
+    /** Releases the temporary preview when the pawn leaves play. */
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+public:
+    /** Working profile for the HUD and its isolated scene capture. */
+    const SurvivalAvatar::Profile& AvatarStyle() const {return Appearance;}
+    /** True until the initial appearance is accepted. */
+    bool IsCreatingPlayer() const {return bStartingStyle;}
+    /** Selected slider, or -1 outside the editor. */
+    int32 AvatarRow() const {return StyleRow;}
+    /** Camera zoom is deliberately excluded from the saved profile. */
+    bool FaceView() const {return bPortrait;}
+    /** Settlement overlay text is derived from the authoritative clock actor. */
+    FString TownText() const;
+    /** Observe shared world facts once per settlement tick on the server. */
+    void ObserveSettlement(const DzWorld::Town& Town,const DzWorld::Sites& Sites);
+private:
+    /** Owner-only replication keeps inventory private. */
+    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+    UPROPERTY(ReplicatedUsing=OnRepPack)
+    TArray<int32> NetPack;
+    UPROPERTY(ReplicatedUsing=OnRepBars)
+    FSurvivalVitals NetBars;
+    /** Decode an authoritative pack after it changes. */
+    UFUNCTION()
+    void OnRepPack();
+    /** Refresh normalized survival values. */
+    UFUNCTION()
+    void OnRepBars();
+    /** Submit input when a remote player owns this pawn. */
+    bool ForwardIntent(DzWorld::Intent Op,int32 A=0,int32 B=0);
+    /** Recheck action parameters and spend resources only on the server. */
+    UFUNCTION(Server,Reliable)
+    void ServerIntent(int32 Code,int32 A,int32 B);
+    /** Sample replicated data at a bounded cadence. */
+    void SyncOwner(float Seconds);
+    double SyncDelay=0.,NextIntent=0.;
+    /** Ladder interaction is deliberately solo-only and never saved mid-air. */
+    TWeakObjectPtr<ASurvivalMineLadder> MineLadder;
+    DzLadder::State LadderState;
+    bool bClimbing=false;
+    float LadderAxis=0;
+    /** Find a valid grounded approach in the authored shaft. */
+    ASurvivalMineLadder* NearbyLadder() const;
+    /** Handle mounting/dismounting before normal E interactions. */
+    bool InteractLadder();
+    /** Advance a swept ladder step or release invalid anchors. */
+    void TickLadder(float Seconds);
+    /** Optional imported skinned climb visual, only shown while on a ladder. */
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> ClimbVisual;
+    bool bClimbVisualActive=false;
+    bool bClimbPriorMeshVisible=false;
+    /** Load the matching body/clip pair, and leave the normal player unchanged on failure. */
+    void StartClimbVisual();
+    /** Sample the clip by confirmed vertical position; pause/reverse without drift. */
+    void UpdateClimbVisual();
+    /** Restore the character's original mesh visibility. */
+    void StopClimbVisual();
+    /** Block checkpoints while attached to the ladder. */
+    void SaveOutsideLadder();
+    /** Write a rotating solo checkpoint. */
+    void SaveWorld();
+    /** Restore only from the startup screen. */
+    void LoadWorld();
+    /** Disable persistent loading in the intentionally session-only exploration test map. */
+    void LoadOutsideMine();
+    /** Import an optional legacy solo JSON without replacing any checkpoints. */
+    void ImportLegacy();
+    /** Disable importing persistent legacy saves in the exploration test map. */
+    void ImportOutsideMine();
+    /** Stage validated data before committing it to the active world. */
+    void ApplyCheckpoint(const DzWorld::Snapshot& State);
+    /** Open or close the settlement command panel. */
+    void ToggleTown();
+    /** Select a command. */
+    void NextTown();
+    /** Select inventory type or seed. */
+    void NextGoods();
+    /** Request one action from the authority. */
+    void UseTown();
+    /** Validate and apply one settlement command on the server. */
+    UFUNCTION(Server,Reliable)
+    void ServerTown(int32 CommandId,int32 GoodsId);
+    bool bTownPanel=false;
+    int32 TownAction=0;
+    int32 TownGoods=1;
+    double NextTownUse=0.;
+
+    SurvivalAvatar::Profile Appearance,PreviousStyle;
+    /** Open once when the local player controller is ready. */
+    void StartCreator();
+    /** Commit the initial profile and release our pause. */
+    void EnterWorld();
+    bool bStyleStarted=false;
+    bool bStartingStyle=false;
+    bool bStylePaused=false;
+    int32 StyleRow=-1;
+    bool bPortrait=false;
+    /** Open the editor or commit a local profile. */
+    void ToggleStyle();
+    /** Turn on portrait framing without altering gameplay FOV. */
+    void TogglePortrait();
+    /** Move between fields or adjust the selected value. */
+    void EditStyle(int32 RowDelta,int32 ValueDelta);
+    /** Persist only validated numeric preferences. */
+    void StyleConfig(bool Save);
+    /** Opens the passive journal panel, mutually exclusive with the backpack. */
+    void ToggleJournal();
+    /** Enables free testing and freezes the narrative until restarting Play. */
+    void EnableSandbox();
+    /** Request a sandbox loadout and refresh the equipment preview. */
+    void OpenArmory();
+    /** Spawns one mentor if the level has none, using valid nearby ground. */
+    void SpawnMentor();
+    /** Returns the mentor if physically nearby with unobstructed line of sight. */
+    ASurvivalMentorActor* FindNearbyMentor() const;
+    bool bJournalOpen=false;
+    /** Starts capsule-aware crouching while Ctrl is held. */
+    void StartCrouch();
+    /** Releases crouching; native character code handles low ceiling clearance. */
+    void StopCrouch();
+    /** Creates/refreshes the isolated model capture while the backpack is open. */
+    void RefreshPreview();
+    /** Destroys the inventory-only model capture. */
+    void ClosePreview();
+    /** Rotates the displayed model. */
+    void RotatePreview();
+    bool bCrouchHeld=false;
+    UPROPERTY() TObjectPtr<ASurvivalPreviewActor> Preview;
+    /** Opens and closes the backpack without pausing survival simulation. */
+    void ToggleInventory();
+    /** Selects the previous grid cell. */
+    void SelectLeft();
+    /** Selects the next grid cell. */
+    void SelectRight();
+    /** Selects the previous grid row. */
+    void SelectUp();
+    /** Selects the next grid row. */
+    void SelectDown();
+    /** Selects quick slot 1. */
+    void SelectOne();
+    /** Selects quick slot 2. */
+    void SelectTwo();
+    /** Selects quick slot 3. */
+    void SelectThree();
+    /** Selects quick slot 4. */
+    void SelectFour();
+    /** Uses one item from the selected slot. */
+    void UseSelected();
+    /** Drops one item. */
+    void DropOne();
+    /** Drops the entire selected stack. */
+    void DropStack();
+    /** Spawns the pickup before removing the exact quantity. */
+    void DropSelected(bool bWholeStack);
+    /** Splits the selected stack. */
+    void SplitSelected();
+    /** Marks a source or moves it to the currently selected slot. */
+    void MarkOrMove();
+    /** Selects the slot under the mouse pointer. */
+    void InventoryClick();
+    /** A held click is locked to the resource under the initial press. */
+    TWeakObjectPtr<AActor> HeldNode;
+    /** Repeat only after recovery while aim and equipment remain valid. */
+    void ContinueGathering();
+    /** Right-click an occupied equipment slot to return its item to the backpack. */
+    void InventoryUnequipClick();
+    /** Rotates camera horizontally only outside inventory. */
+    void LookYaw(float Value);
+    /** Rotates camera vertically only outside inventory. */
+    void LookPitch(float Value);
+    /** Jumps only when the inventory is closed. */
+    void TryJump();
+    bool bInventoryOpen=false;
+    int32 SelectedSlot=0;
+    int32 MarkedSlot=-1;
+
+    /** Moves on the camera's forward plane. */
+    void MoveForward(float Value);
+
+    /** Moves on the camera's right plane. */
+    void MoveRight(float Value);
+
+    /** Zoom the active view, or route wheel input to the building tools. */
+    void ZoomCamera(float Value);
+
+    /** Anchor the ordinary view at the eyes or position the external camera. */
+    void UpdateCameraZoom(float DeltaSeconds);
+
+    /** Keep optical zoom independent of chase-camera distance. */
+    float TargetEyeFov=90.f;
+    bool EyeView() const;
+    /** Desired external arm length. */
+    float TargetCameraDistance = 340.f;
+
+    /** Maximum collection distance from the character, independent of zoom. */
+    static constexpr float InteractionReach = 150.f;
+
+    /** Activates requested sprint input. */
+    void StartSprint();
+
+    /** Deactivates requested sprint input. */
+    void StopSprint();
+
+    /** Toggle construction, cycle recipe or rotate the piece by 90 degrees. */
+    void ToggleBuild();
+    /** Cycle the selected build recipe. */
+    void NextBuild();
+    /** Rotate a build piece one quarter turn. */
+    void RotateBuild();
+    /** Locate a valid grid cell and reject occupied/unsupported sites. */
+    bool FindBuildSite(FVector& Center,FVector& Extent,FQuat& Rotation,const FVector* Requested=nullptr) const;
+    /** Draw a one-frame valid/invalid build outline. */
+    void DrawBuildPreview() const;
+    /** Spawn and pay for a valid construction, atomically in the solo game. */
+    void PlaceBuild();
+    /** Refund and remove a player-built targeted piece; no duplicate refunds. */
+    void DemolishBuild();
+    friend class ASurvivalHUD;
+    bool MenuVisible=false,MenuPaused=false,ConfirmExit=false,FreeBuildCursor=false;
+    int32 MenuSelection=0;
+    FVector2D TestPointer=FVector2D(-1,-1);
+    void EscapeMenu();
+    void MenuAction(int32 Button);
+    bool BuildPointer() const {return bBuildMode && FreeBuildCursor;}
+    int32 PanelHit(bool Menu) const;
+    bool PointerXY(float& X,float& Y) const;
+    bool BuildRay(FVector& Origin,FVector& Dir) const;
+    void BuilderInput();
+    void BuildClick();
+    bool Removing=false;
+    int32 PageIndex=0,FocusRecipe=0,BuildFinish=0;
+    bool PlanKeyboard=false;
+    FVector2D PlanPointer=FVector2D(-1,-1);
+    void OpenPlans(bool Show);
+    void ChoosePlan(int32 Id);
+    void ShiftPlan(int32 Step);
+    void ShiftPage(int32 Step);
+    class ASurvivalBuildActor* AimedPiece() const;
+    int32 Affordable(int32 Id) const;
+    void CheckBuilding();
+    /** Automated two-launch durability and checkpoint scenario. */
+    void CheckWear();
+    FVector HouseOrigin=FVector::ZeroVector;
+    /** Place the optional furnished home on the valley clearing. */
+    void CreateHouse();
+    /** Offscreen input and geometry verification. */
+    void HouseCheck();
+    /** Scripted lumber test using the live harvesting model. */
+    void TreeCheck();
+    /** Prevent both tool damage and demolition from orphaning another part. */
+    bool CarriesLoad(const ASurvivalBuildActor* Built) const;
+    /** Repair the targeted piece using its original material. */
+    void RepairTarget();
+    /** Confirm close tool reach and line of sight. */
+    ASurvivalBuildActor* SwingPiece(FHitResult* Hit=nullptr) const;
+    bool bBuildMode=false;
+    SurvivalBuild::Piece BuildPiece=SurvivalBuild::Piece::Floor;
+    int32 BuildQuarter=0;
+    /** Locate the first visible actor in interaction range. */
+    AActor* FindInteractionTarget(FHitResult* OutHit=nullptr) const;
+    /** Select starter axe, pickaxe or empty hands. */
+    void EquipAxe();
+    void EquipPickaxe();
+    void EquipHands();
+    /** Selects a weapon if the weapon slot is occupied. */
+    void EquipWeapon();
+    /** Selects the second weapon slot. */
+    void EquipBackupWeapon();
+    /** Resolves either active weapon slot and validates its current contents. */
+    void SelectWeaponSlot(int32 Slot);
+    /** Refreshes selected static equipment only on an actual item or view-state change. */
+    void UpdateHeldVisual();
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> HeldVisual;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> HeldFallback;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> GripHand;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> GripSleeve;
+    /** Aim the cuff away from the wrist toward a camera-local elbow. */
+    void TrackWrist();
+    /** Shield stays camera-relative while the right hand moves independently. */
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> OffhandShield;
+    bool bShieldShown=false;
+    int32 LastVisualItem=-1;
+    bool bLastVisualVisible=false;
+    /** Resolves held harvesting tool against the actual equipped inventory. */
+    SurvivalHarvest::Tool ActiveHarvestTool() const;
+    /** Whether the equipped weapon slot is selected. */
+    int32 ActiveWeaponSlot=-1;
+    /** Swings the selected tool against a reachable node with a cooldown. */
+    void SwingTool();
+    /** Creates two test nodes on valid floors when no authored nodes exist. */
+    void SpawnHarvestDemo();
+    SurvivalHarvest::Tool EquippedTool=SurvivalHarvest::Tool::Hands;
+    SurvivalHarvest::SwingGate SwingCooldown;
+    SurvivalHarvest::StrokeClock StrokeState;
+    TWeakObjectPtr<AActor> StrokeTarget;
+    UPROPERTY() TObjectPtr<USceneComponent> ToolRoot;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Chips;
+    double StepAngle=0., BobStrength=0., ChipStart=-1.;
+    FVector ChipOrigin=FVector::ZeroVector, ChipNormal=FVector::UpVector;
+    /** Select a hammer from the utility slot. */
+    void EquipHammer();
+    /** Advance gait, windup and recovery without accumulating transform drift. */
+    void AnimateTools(float Seconds);
+    /** Recheck aim, reach and authority when the head reaches the target. */
+    void ResolveContact();
+    /** Start a bounded, reusable set of cosmetic fragments. */
+    void EmitChips(const FHitResult& Hit,bool bStone);
+    /** Move fragments on short gravity arcs and hide them at expiry. */
+    void AnimateChips();
+    /** Traces toward the camera center to collect a usable resource. */
+    void Interact();
+
+    /** Whether the sprint key is held. */
+    bool bSprintHeld = false;
+
+    /** Camera follow arm. */
+    UPROPERTY(VisibleAnywhere, Category="Camera")
+    TObjectPtr<USpringArmComponent> CameraBoom;
+
+    /** Perspective camera. */
+    UPROPERTY(VisibleAnywhere, Category="Camera")
+    TObjectPtr<UCameraComponent> FollowCamera;
+};

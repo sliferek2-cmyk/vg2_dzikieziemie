@@ -1,0 +1,31 @@
+// Vertex custom expression. Inputs are in cm, in world axes relative to one instance.
+float height = length(Axis);
+if (Strength <= 0.0f || height < 1.0f) return float3(0,0,0);
+// The crown rotates with the physics hinge. Fade out by 12 degrees.
+float upright = smoothstep(0.97815f,0.99985f,Axis.z / height);
+float span = 0.82f * height;
+float u = saturate((Vertex.z - height * 0.18f) / span);
+if (u <= 0.0f || upright <= 0.0f) return float3(0,0,0);
+
+float phase = Root.x * 0.0013f + Root.y * 0.0007f;
+float wave = sin(Seconds * 1.31f + phase);
+float drift = 0.55f + 0.30f * wave;
+float power = clamp(Strength,0.0f,0.105f) * upright;
+float dx = power * drift * u;
+float dz = 0.0f;
+float range = length(EyeDelta);
+if (range < Radius) {
+    // Solve two equal segments by intersecting circles at the anchor and target.
+    // The target shortens in Z with the gust. Signed offset prevents elbow flips.
+    float detail = 1.0f - smoothstep(Radius * 0.72f,Radius,range);
+    float tx = power * (drift + 0.15f * sin(Seconds * 2.67f + phase * 1.73f));
+    float tz = sqrt(1.0f - 1.36f * tx * tx);
+    float elbow = 0.30f * tx / sqrt(tx * tx + tz * tz);
+    float mx = 0.5f * tx - tz * elbow;
+    float mz = 0.5f * tz + tx * elbow;
+    float lower = saturate(u * 2.0f);
+    float upper = saturate(u * 2.0f - 1.0f);
+    dx = lerp(dx,lower * mx + upper * (tx - mx),detail);
+    dz = detail * (lower * mz + upper * (tz - mz) - u);
+}
+return float3(0.8f * dx,0.6f * dx,dz) * span;

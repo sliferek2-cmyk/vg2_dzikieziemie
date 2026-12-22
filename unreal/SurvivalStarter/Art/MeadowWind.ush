@@ -1,0 +1,38 @@
+// Centimetres. Keep the root fixed and taper to a single wave in the outer band.
+float dist=length(EyeDelta);
+float stopAt=min(15000.0f,Radius*1.5f);
+if(dist>=stopAt || Strength<=0.0f || Vertex.z<=0.0f) return float3(0,0,0);
+float height=saturate(Vertex.z/max(1.0f,length(Axis)));
+float phase=Root.x*.0013f+Root.y*.0007f;
+float gust=.55f+.30f*sin(Seconds*1.31f+phase);
+if(dist<Radius){
+    float detail=1.0f-smoothstep(.88f*Radius,Radius,dist);
+    gust+=detail*.15f*sin(Seconds*3.6f+phase*4.1f);
+}
+float fade=1.0f-smoothstep(stopAt*.91f,stopAt,dist);
+float slope=height*Strength*fade*gust*2.4f;
+float dx=.8f*slope,dy=.6f*slope;
+// Use the strongest nearby footprint so standing still cannot accumulate force.
+if(dist<1000.0f){
+    float3 trail[8]={Track0,Track1,Track2,Track3,Track4,Track5,Track6,Track7};
+    float best=0.0f,px=0.0f,py=0.0f;
+    for(int i=0;i<8;i++){
+        float x=Root.x-trail[i].x,y=Root.y-trail[i].y,z=Root.z-trail[i].z;
+        float r=sqrt(x*x+y*y);
+        float weight=(1.0f-smoothstep(12.0f,86.0f,r))*(1.0f-smoothstep(120.0f,210.0f,abs(z)))*(1.0f-.25f*float(i/2));
+        if(weight>best){
+            best=weight;
+            px=r<.01f?1.0f:x/r;
+            py=r<.01f?0.0f:y/r;
+        }
+    }
+    float press=best*.78f*height*(1.0f-smoothstep(850.0f,1000.0f,dist));
+    dx+=press*px;
+    dy+=press*py;
+}
+// Limit lean to about 55 degrees. Lower the tip to preserve its radius.
+float scale=min(1.0f,.819f/sqrt(max(.000001f,dx*dx+dy*dy)));
+dx*=scale;
+dy*=scale;
+float down=dist<3000.0f?(sqrt(max(0.0f,1.0f-dx*dx-dy*dy))-1.0f)*(1.0f-smoothstep(2500.0f,3000.0f,dist)):0.0f;
+return float3(dx*Vertex.z,dy*Vertex.z,down*Vertex.z);

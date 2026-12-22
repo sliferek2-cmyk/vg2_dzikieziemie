@@ -1,0 +1,194 @@
+﻿#pragma once
+namespace DzWorld { struct Codec; }
+#include <array>
+#include <cmath>
+#include <algorithm>
+
+namespace SurvivalInventory
+{
+    /** Stable item identifiers; None is reserved for empty slots. */
+    enum class Item : int { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8, Rope=9, Torch=10, StoneKnife=11, Cap=12, Tunic=13, Trousers=14, Boots=15, Gloves=16, Cloak=17, WoodenClub=18, WoodenShield=19, StoneAxe=20, StonePickaxe=21, WoodenSword=22, StoneSpear=23, HuntingBow=24, BattleAxe=25, WoodenStaff=26, StoneMace=27, Sling=28, StoneHammer=29, WoodenHoe=30, WoodenShovel=31, WovenHood=32, FiberVest=33, BarkSandals=34, Clay=35, Gold=36 };
+    /** Weapon family is metadata; either equipped weapon slot accepts every weapon family. */
+    enum class WeaponKind { None, Melee, Ranged };
+    /** Classifies combat items independently from the slots they can occupy. */
+    inline WeaponKind KindOfWeapon(Item Type) {
+        switch(Type) {
+            case Item::StoneKnife:
+            case Item::WoodenClub:
+            case Item::WoodenSword:
+            case Item::StoneSpear:
+            case Item::WoodenStaff:case Item::StoneMace:
+            case Item::BattleAxe:return WeaponKind::Melee;
+            case Item::Sling:return WeaponKind::Ranged;
+            case Item::HuntingBow:return WeaponKind::Ranged;
+            default:return WeaponKind::None;
+        }
+    }
+    /** A combat item of any family can use any weapon slot. */
+    inline bool IsWeapon(Item Type) {return KindOfWeapon(Type)!=WeaponKind::None;}
+    constexpr int Slots = 12;
+    constexpr int StackLimit = 20;
+    constexpr int CapacityGrams = 30000;
+
+    /** An empty stack always has None and quantity zero. */
+    struct Stack { Item Type=Item::None; int Count=0; };
+
+    /** Report actual gain. Treat a reserve rounding to 100 on the HUD as full. */
+    inline float ServingGain(Item Type,float Hunger,float Thirst) {
+        const float Current=Type==Item::Food?Hunger:Thirst;
+        if((Type!=Item::Food && Type!=Item::Water) || !std::isfinite(Current) || Current<0 || Current>=99.5f) return 0;
+        return std::min(Type==Item::Food?25.f:30.f,100.f-Current);
+    }
+
+    /** Returns the unit mass, or zero for an invalid item. */
+    inline int UnitGrams(Item Type)
+    {
+        switch(Type) {
+            case Item::Food: return 250;
+            case Item::Water: return 500;
+            case Item::Wood: return 1000;
+            case Item::Stone: return 1500;
+            case Item::Bark: return 300;
+            case Item::Branch: return 500;
+            case Item::IronOre: return 2200;
+            case Item::CopperOre: return 1900;
+            case Item::Rope: return 200;
+            case Item::Torch: return 600;
+            case Item::StoneKnife: return 450;
+            case Item::Cap: return 150;
+            case Item::Tunic: return 500;
+            case Item::Trousers: return 450;
+            case Item::Boots: return 900;
+            case Item::Gloves: return 200;
+            case Item::Cloak: return 700;
+            case Item::WoodenClub: return 1200;
+            case Item::WoodenShield: return 2400;
+            case Item::StoneAxe: return 1500;
+            case Item::StonePickaxe: return 1800;
+            case Item::WoodenSword: return 1100;
+            case Item::StoneSpear: return 1700;
+            case Item::HuntingBow: return 900;
+            case Item::BattleAxe: return 2100;
+            case Item::WoodenStaff: return 850;
+            case Item::StoneMace: return 1900;
+            case Item::Sling: return 250;
+            case Item::StoneHammer: return 1600;
+            case Item::WoodenHoe: return 1000;
+            case Item::WoodenShovel: return 1200;
+            case Item::WovenHood: return 220;
+            case Item::FiberVest: return 650;
+            case Item::BarkSandals: return 350;
+            case Item::Clay:return 600;
+            case Item::Gold:return 100;
+            default: return 0;
+        }
+    }
+
+    /** Fixed-capacity backpack; integer grams avoid floating-point accumulation. */
+    class Model
+    {
+        friend struct DzWorld::Codec;
+        std::array<Stack, Slots> Data{};
+    public:
+        /** Safe lookup; returns an empty stack for an invalid index. */
+        Stack Get(int Index) const { return Index>=0 && Index<Slots ? Data[Index] : Stack{}; }
+
+        /** Calculates mass of all valid stacks. */
+        int Weight() const {
+            int Total=0;
+            for (const auto& S:Data) Total+=UnitGrams(S.Type)*S.Count;
+            return Total;
+        }
+
+        /** Counts all occupied slots. */
+        int Used() const {
+            int N=0; for(const auto& S:Data) if(S.Count>0) ++N; return N;
+        }
+
+        /** Adds as many items as fit; fills existing stacks before empty slots. */
+        int Add(Item Type, int Quantity) {
+            const int Mass=UnitGrams(Type);
+            if(Mass<=0 || Quantity<=0) return 0;
+            int Remaining=std::min(Quantity,(CapacityGrams-Weight())/Mass);
+            const int Allowed=Remaining;
+            for(auto& S:Data) {
+                if(S.Type!=Type || Remaining==0) continue;
+                const int N=std::min(Remaining,StackLimit-S.Count);
+                S.Count+=N; Remaining-=N;
+            }
+            for(auto& S:Data) {
+                if(S.Count!=0 || Remaining==0) continue;
+                const int N=std::min(Remaining,StackLimit);
+                S={Type,N}; Remaining-=N;
+            }
+            return Allowed-Remaining;
+        }
+
+        /** Removes only a valid available quantity, clearing an exhausted slot. */
+        bool Remove(int Index,int Quantity) {
+            if(Index<0 || Index>=Slots || Quantity<=0 || Data[Index].Count<Quantity) return false;
+            auto& S=Data[Index]; S.Count-=Quantity;
+            if(S.Count==0) S={};
+            return true;
+        }
+
+        /** Commit one serving only if beneficial, alive and outside the double-click window. */
+        float TakeServing(int Index,float Health,float Hunger,float Thirst,double Now,double& Ready) {
+            if(!(Health>0) || !std::isfinite(Now) || Now<Ready) return 0;
+            const auto Type=Get(Index).Type;
+            const float Gain=ServingGain(Type,Hunger,Thirst);
+            if(Gain<=0 || !Remove(Index,1)) return 0;
+            Ready=Now+(Type==Item::Food?.8:.55);
+            return Gain;
+        }
+
+        /** Sums a material across all stacks. */
+        int Count(Item Type) const {
+            int Total=0; for(const auto& S:Data) if(S.Type==Type) Total+=S.Count; return Total;
+        }
+
+        /** Removes a complete material bundle across slots, or nothing. */
+        bool RemoveType(Item Type,int Quantity) {
+            if(UnitGrams(Type)<=0 || Quantity<=0 || Count(Type)<Quantity) return false;
+            for(int I=0;I<Slots && Quantity>0;++I) {
+                if(Data[I].Type!=Type) continue;
+                const int N=std::min(Quantity,Data[I].Count);
+                Remove(I,N); Quantity-=N;
+            }
+            return true;
+        }
+
+        /** Consolidate duplicates outside the four fixed quick slots without reordering unlike stacks. */
+        int MergeSpareStacks() {
+            const int Before=Used();
+            for(int I=4;I<Slots;++I) {
+                if(!Data[I].Count) continue;
+                for(int J=0;J<I && Data[I].Count;++J)
+                    if(Data[J].Type==Data[I].Type) Move(I,J);
+            }
+            return Before-Used();
+        }
+
+        /** Splits half a stack into the first empty slot without changing total mass. */
+        bool Split(int Index) {
+            if(Index<0 || Index>=Slots || Data[Index].Count<2) return false;
+            for(auto& S:Data) if(S.Count==0) {
+                const int N=Data[Index].Count/2;
+                S={Data[Index].Type,N}; Data[Index].Count-=N; return true;
+            }
+            return false;
+        }
+
+        /** Moves a stack, swaps unlike items, or merges like items up to the cap. */
+        bool Move(int From,int To) {
+            if(From<0 || From>=Slots || To<0 || To>=Slots || From==To || Data[From].Count==0) return false;
+            auto& A=Data[From]; auto& B=Data[To];
+            if(A.Type==B.Type) {
+                const int N=std::min(A.Count,StackLimit-B.Count);
+                if(N==0) return false;
+                B.Count+=N; A.Count-=N; if(A.Count==0) A={};
+            } else std::swap(A,B);
+            return true;
+        }
+    };
+}
