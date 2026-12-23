@@ -13,7 +13,52 @@ inline Cut sector(Cut cut,float sign){
     if(cut==Cut::Up)return Cut::Down;
     return sign>0?Cut::Left:Cut::Right;
 }
+/** One decision per fall. Reserve a sword attack only after real travel. */
+struct Recovery {
+    DzPlayerFall::State motion;
+    float cooldown=0,window=0;
+    bool checked=false,counter=false;
+    /** Preserve fatigue across repeated shield hits. */
+    void reset(){motion={};checked=counter=false;window=0;}
+    /** Vary reaction by role while leaving a chance to finish early. */
+    bool due(int rank,float remaining)const{
+        return rank>=0 && rank<3 && !checked && remaining<=1.68f-.08f*rank;
+    }
+    /** A wall or insufficient stamina keeps the normal prone animation. */
+    bool start(bool clear,float& energy){
+        if(checked)return false;
+        checked=true;
+        if(!clear || cooldown>0 || energy<20)return false;
+        motion.begin();motion.escaped=true;cooldown=6;energy-=20;return true;
+    }
+    /** Integrate the same displacement curve as the player's roll. */
+    float step(float dt){
+        if(!motion.active)return 0;
+        const float old=motion.retreat();
+        motion.rollTime+=dt;
+        return motion.retreat()-old;
+    }
+    /** Only an unobstructed recovery opens a short counter opportunity. */
+    bool land(float travel){
+        if(!motion.active || motion.rollTime<DzPlayerFall::RollDuration)return false;
+        motion.active=false;
+        if(travel>=DzPlayerFall::RollDistance-2)window=1.6f;
+        return true;
+    }
+    /** Expire unused counters and release interrupted tells. */
+    void tick(float dt,bool warning){
+        cooldown=std::max(0.f,cooldown-dt);window=std::max(0.f,window-dt);
+        if(!warning)counter=false;
+    }
+    /** Consume the window once at windup, never turning a counter into a bash. */
+    void announce(DzPlayerFall::Assault& attack,float distance,float& energy){
+        counter=window>0;window=0;
+        if(counter)attack.shield=false;
+        else attack.choose(distance,energy);
+    }
+};
 struct Fighter {
+    Recovery recovery;
     int rank=-1,reads=0;
     float energy=60,age=0,hold=0,reaction=0,flash=0,recoil=0,step=0;
     Reply intent=Reply::Open,result=Reply::Open;
@@ -39,6 +84,7 @@ struct Fighter {
     }
     /** Decay reactions and regenerate only out of guard. */
     void tick(float dt,const DzNight::Enemy& b,float speed){
+        recovery.tick(dt,b.Telegraph);
         step+=speed*dt*.043f;
         flash=std::max(0.f,flash-dt);recoil=std::max(0.f,recoil-dt);
         if(b.Stunned || b.Telegraph || b.Health<=0)cancel();

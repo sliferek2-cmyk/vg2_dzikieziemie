@@ -274,3 +274,11 @@ Naciśnij X po co najmniej 0,60 s i przed upływem 1,08 s od powalenia. Przewró
 Po przewrocie kamera wraca w kierunku napastnika. Podejdź klawiszem W i naciśnij LPM. Traf mieczem w ciągu 1,2 s, aby uzyskać premię 50% przeciw sprawcy powalenia. Uderzenie nadal wymaga zasięgu i widoczności. Strażnik może ponownie podjąć obronę po 0,55 s.
 
 Test w UE powinien objąć ścianę i skraj urwiska za graczem. Sprawdź również zasłonięcie miednicy przeszkodą, powrót kamery i sterowania po X oraz śmierć bez X. Test przenośny player_fall_test.cpp sprawdza reguły i symulację przy 30, 60 i 120 Hz.
+
+### Kontra strażnika po powaleniu
+
+W walce 1 na 3 użyj W + PPM + LPM z tarczą w odległości do 150 cm. Strażnicy podejmują jedną próbę przewrotu po 0,72 / 0,80 / 0,88 s zależnie od roli. Przewrót kosztuje 20 wytrzymałości i ma 6 s odnowienia. Bez miejsca na 144 cm odwrotu lub bez podparcia strażnik pozostaje na ziemi. W trakcie ruchu cięcie w dół nadal sprawdza położenie miednicy.
+
+Po pełnym przewrocie strażnik ma 1,6 s na rozpoczęcie kontry mieczem. Gdy zwolni się kolejka ataku, ma pierwszeństwo. Podczas sygnału KONTRA można odejść z zasięgu, zrobić unik lub podnieść tarczę w ostatnich 0,23 s. Udana parada ogłusza napastnika. Kolejna próba powalenia podczas odnowienia pozwala sprawdzić zwykłe wstawanie.
+
+Test guard_roll_test.cpp obejmuje kontakt tarczą, ruch szkieletu, chybione dobicie i kontrę przy 30, 60 i 120 Hz. W UE sprawdź dodatkowo ścianę za plecami, krawędź schodów, ruchomą przeszkodę oraz równoległy zamach innego strażnika.

@@ -44,6 +44,7 @@ const TCHAR* ASurvivalBrood::Title(int32 EntryId)
 /** Announce the locked attack before damage is evaluated. */
 const TCHAR* ASurvivalBrood::Warning() const
 {
+    if(Sentinel.recovery.counter)return Brain.high?TEXT("KONTRA • WYSOKO"):TEXT("KONTRA • NISKO");
     if(Sentinel.assault.shield)return TEXT("TARCZA • POWALENIE");
     if(Sentinel.rank>=0)return Brain.high?TEXT("MIECZ • WYSOKO"):TEXT("MIECZ • NISKO");
     static const TCHAR* Warnings[]={TEXT("JAD!"),TEXT("UKĄSZENIE!"),TEXT("PANCERZ!"),TEXT("SZAŁ!"),TEXT("DRENAŻ!"),
@@ -247,7 +248,8 @@ bool ASurvivalBrood::KnockDown(bool Heavy,float Distance,const FVector& Impulse)
     Brain.Delay=FMath::Max(Brain.Delay,Prone.remaining);
     FollowThrough=0;WasWarning=false;Remainder=0;
     if(Sentinel.rank>=0){
-        Sentinel.cancel();
+        Sentinel.cancel();Sentinel.recovery.reset();Sentinel.assault.shield=false;
+        RollPhase=-1;RollTravel=0;
         const FVector Local=GetActorTransform().InverseTransformVectorNoScale(Impulse).GetSafeNormal2D();
         DzSentinel::launch(Doll,SentinelPose,{float(Local.X),float(Local.Y),0},125.f);
         return true;
@@ -361,16 +363,58 @@ void ASurvivalBrood::SweepJoint(DzRag::Particle& Joint,float InverseMass)
     if(Contact.GetComponent() && Contact.GetComponent()->ComponentHasTag(TEXT("RagFixture"))) ++FixtureContacts;
 }
 
-/** Fixed substeps remain active until despawn, including when a support moves. */
+/** Probe the complete retreat before spending stamina. */
+bool ASurvivalBrood::RollCorridor(const ACharacter& Actor,const FVector& Back,const AActor* Ignore)
+{
+    const auto* Capsule=Actor.GetCapsuleComponent();
+    const FVector Start=Actor.GetActorLocation();
+    const FVector Travel=Back*DzPlayerFall::RollDistance;
+    FCollisionQueryParams Q(SCENE_QUERY_STAT(BackRoll),false,&Actor);
+    if(Ignore)Q.AddIgnoredActor(Ignore);
+    FHitResult Hit;
+    const float H=Capsule->GetScaledCapsuleHalfHeight();
+    if(Actor.GetWorld()->SweepSingleByProfile(Hit,Start,Start+Travel,FQuat::Identity,
+        Capsule->GetCollisionProfileName(),FCollisionShape::MakeCapsule(Capsule->GetScaledCapsuleRadius(),H-1),Q))return false;
+    for(int I=1;I<=4;++I){
+        const FVector P=Start+Travel*(I*.25);
+        if(!Actor.GetWorld()->LineTraceSingleByChannel(Hit,P,P-FVector(0,0,H+16),ECC_Visibility,Q)
+            || !Actor.GetCharacterMovement()->IsWalkable(Hit))return false;
+    }
+    return true;
+}
+
+/** Carry the capsule with the roll while keeping the doll in world space. */
+void ASurvivalBrood::TickGuardRoll(float Dt)
+{
+    auto& Roll=Sentinel.recovery;
+    const FVector Back=-GetActorForwardVector();
+    if(Roll.due(Sentinel.rank,Prone.remaining))
+        Roll.start(GetCharacterMovement()->IsMovingOnGround() && RollCorridor(*this,Back,nullptr),Sentinel.energy);
+    if(!Roll.motion.active)return;
+    const FVector Before=GetActorLocation();
+    AddActorWorldOffset(Back*Roll.step(Dt),true);
+    const FVector Delta=GetActorLocation()-Before;
+    RollTravel+=float(FVector::DotProduct(Delta,Back));
+    const auto Local=GetActorTransform().InverseTransformVector(Delta);
+    const DzRag::V Shift{float(Local.X),float(Local.Y),float(Local.Z)};
+    for(auto& Node:Doll.nodes){Node.p=Node.p-Shift;Node.old=Node.old-Shift;}
+    RollPhase=FMath::Min(1.f,Roll.motion.rollTime/DzPlayerFall::RollDuration);
+    if(Roll.land(RollTravel)){
+        RollPhase=-1;Prone={};Brain.Delay=0;Brain.Stunned=false;
+    }
+}
+
+/** Integrate articulated contacts before drawing the current pose. */
 void ASurvivalBrood::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     if(!Dying && Prone.remaining<=0)return;
     if(Dying)DeathTime+=DeltaSeconds;
     else Prone.tick(DeltaSeconds);
+    if(!Dying && Sentinel.rank>=0 && Sentinel.rank<3)TickGuardRoll(DeltaSeconds);
     Remainder+=FMath::Min(.1f,DeltaSeconds);
     while(Remainder>=DzRag::Dt){
-        if(!Dying && RollPhase>=0)DzSentinel::backwardRoll(Doll,RollPhase,RollTravel);
+        if(!Dying && RollPhase>=0)DzSentinel::backwardRoll(Doll,RollPhase,Sentinel.rank==3?RollTravel:0.f);
         else if(Sentinel.rank>=0 && !Dying)DzSentinel::recover(Doll,Prone.remaining);
         Doll.advance([this](DzRag::Particle& Joint,float InverseMass){SweepJoint(Joint,InverseMass);});
         Remainder-=DzRag::Dt;

@@ -360,7 +360,7 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
     }
     const bool Travelling=!Human && Enemy->TryCreatureMove(Gap,Clear);
     const auto Move=Enemy->Brain.decide(Dt,Gap.Size(),Dot,Clear && (!Travelling || Enemy->Brain.Telegraph));
-    if(Human && !Warning && Enemy->Brain.Telegraph)Assault.choose(float(Gap.Size()),Enemy->Sentinel.energy);
+    if(Human && !Warning && Enemy->Brain.Telegraph)Enemy->Sentinel.recovery.announce(Assault,float(Gap.Size()),Enemy->Sentinel.energy);
     Enemy->PoseLegs(Dt);
     if(Travelling && Move!=DzCombat::Intent::Bite)return;
     const auto Form=Enemy->Brain.Form;
@@ -405,7 +405,19 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
 void ASurvivalCharacter::TickPack(float Dt)
 {
     if(!WildGroup.count){TickMonster(Dt,DuelTarget.Get());return;}
-    const int32 Turn=WildGroup.choose(PackView(),Dt);
+    auto Candidates=PackView();
+    // Prefer a recovered guard only when no other attack has been committed.
+    if(WildGroup.active<0){
+        for(int32 S=0;S<DzEco::Slots;++S){
+            const int32 I=WildGroup.ids[S];
+            if(I<0 || !Candidates[S].ready || !Candidates[S].clear || Candidates[S].distance>390)continue;
+            auto* Guard=WildActors[I].Get();
+            if(!Guard || Guard->Sentinel.recovery.window<=0)continue;
+            for(int32 J=0;J<DzEco::Slots;++J)if(J!=S)Candidates[J].ready=false;
+            break;
+        }
+    }
+    const int32 Turn=WildGroup.choose(Candidates,Dt);
     bool Committed=false,Chasing=false;
     for(int32 S=0;S<DzEco::Slots && Vitals->GetVitals().Health>0;S++){
         const int32 I=WildGroup.ids[S];if(I<0)continue;
@@ -495,6 +507,8 @@ void ASurvivalCharacter::PushWithShield(ASurvivalBrood* Enemy)
     Brain.Telegraph=false;Brain.Combo=false;Brain.Stunned=true;
     Brain.Delay=FMath::Max(Brain.Delay,1.28f);
     Enemy->GetCharacterMovement()->StopMovementImmediately();
+    if(HeavyShield && Enemy->Sentinel.rank>=0)
+        Enemy->SetActorRotation((-PushDirection).Rotation());
     if(Enemy->KnockDown(HeavyShield,GetDistanceTo(Enemy),PushDirection)){
         Inventory->SetNotice(TEXT("Powalenie • przygotuj cięcie w dół"));return;
     }
@@ -601,21 +615,7 @@ DzSword::Target ASurvivalCharacter::ExecutionTarget(ASurvivalBrood* Enemy)const
 bool ASurvivalCharacter::CanRollBack() const
 {
     if(!FallenPlayer.IsValid())return false;
-    const auto* Capsule=GetCapsuleComponent();
-    const FVector Start=GetActorLocation();
-    const FVector Travel=-FallenPlayer->GetActorForwardVector()*DzPlayerFall::RollDistance;
-    FCollisionQueryParams Q(SCENE_QUERY_STAT(BackRoll),false,this);
-    Q.AddIgnoredActor(FallenPlayer.Get());
-    FHitResult Hit;
-    const float H=Capsule->GetScaledCapsuleHalfHeight();
-    if(GetWorld()->SweepSingleByProfile(Hit,Start,Start+Travel,FQuat::Identity,
-        Capsule->GetCollisionProfileName(),FCollisionShape::MakeCapsule(Capsule->GetScaledCapsuleRadius(),H-1),Q))return false;
-    for(int I=1;I<=4;++I){
-        const FVector P=Start+Travel*(I*.25);
-        if(!GetWorld()->LineTraceSingleByChannel(Hit,P,P-FVector(0,0,H+16),ECC_Visibility,Q)
-            || !GetCharacterMovement()->IsWalkable(Hit))return false;
-    }
-    return true;
+    return ASurvivalBrood::RollCorridor(*this,-FallenPlayer->GetActorForwardVector(),FallenPlayer.Get());
 }
 
 /** Only the guard who landed the shield attack may attempt the finish. */

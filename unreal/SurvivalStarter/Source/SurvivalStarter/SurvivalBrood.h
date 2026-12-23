@@ -47,6 +47,8 @@ public:
     DzFinish::Down Prone;
     /** Negative while the ordinary fall solver owns the pose. */
     float RollPhase=-1,RollTravel=0;
+    /** Check support and blocking geometry for both combatants. */
+    static bool RollCorridor(const ACharacter& Actor,const FVector& Back,const AActor* Ignore);
     DzGuard::Read GuardRead;
     DzNight::Enemy Brain;
     DzSentinel::Fighter Sentinel;
@@ -56,6 +58,8 @@ public:
     const TCHAR* EncounterName()const;
     double Pulse=0;
 private:
+    /** Move the collider and rebase physical particles without an impulse. */
+    void TickGuardRoll(float Dt);
     /** Reuse one vertex buffer and fixed topology for all clips. */
     void RenderPose(int32 Clip,float Phase,bool Initial=false);
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> BodySurface;
