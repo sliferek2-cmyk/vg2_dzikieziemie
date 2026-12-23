@@ -9,6 +9,12 @@
 #include "SurvivalAvatarModel.h"
 #include "SurvivalVitalsComponent.h"
 #include "SurvivalLadderModel.h"
+#include "SurvivalCombatModel.h"
+#include "SurvivalBladeGuard.h"
+#include "SurvivalEvasion.h"
+#include "SurvivalPlayerFall.h"
+#include "SurvivalPackDuel.h"
+#include "SurvivalOrcVoice.h"
 #include "SurvivalCharacter.generated.h"
 
 class USceneComponent;
@@ -65,6 +71,8 @@ class SURVIVALSTARTER_API ASurvivalCharacter : public ACharacter
 public:
     /** Creates camera, spring arm, and vital component. */
     ASurvivalCharacter();
+    /** Record the direct voice feed at its onset on the fixed-rate capture timeline. */
+    void RecordOrcVoice(int32 Rank,DzVoice::Call Cue,const std::vector<int16_t>& PCM);
 
     /** Configures key bindings. */
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
@@ -398,6 +406,171 @@ private:
     SurvivalHarvest::Tool ActiveHarvestTool() const;
     /** Whether the equipped weapon slot is selected. */
     int32 ActiveWeaponSlot=-1;
+    /** Standalone Dolina ecology. The arena uses isolated tests and no ambient packs. */
+    TSharedPtr<DzEco::World> Wildlife;
+    TArray<TWeakObjectPtr<class ASurvivalBrood>> WildActors;
+    TWeakObjectPtr<class ASurvivalClimateDirector> WildClock;
+    UPROPERTY(Transient) TObjectPtr<class UInstancedStaticMeshComponent> DenStones;
+    DzPack::Group WildGroup;
+    /** Focus the correct body for projectiles and the HP bar. */
+    bool FocusWild(AActor* Target);
+    /** Snapshot range, visibility, aim and pending attacks for the controller. */
+    DzPack::View PackView() const;
+    /** Release a single wildlife slot without clearing surviving attackers. */
+    void ReleaseMember(int32 Index,bool Killed);
+    /** Start an isolated challenge with three militia fighters. */
+    void StartSentinels();
+    /** Attempt a single spawn on visible, walkable ground. */
+    ASurvivalBrood* SpawnSentinel(int32 Rank);
+    /** Inform defenders of the visible start of a paid sword swing. */
+    void WarnSentinels();
+    /** Prune vanished enemies, then choose a surviving target under the reticle. */
+    void RefreshPack();
+    /** Advance every participant once per frame with one shared attack opportunity. */
+    void TickPack(float Dt);
+    int32 WildDuel=INDEX_NONE;
+    float WildAccumulator=0;
+    /** Fixed time population updates, with nearby visuals interpolated each frame. */
+    void TickWildlife(float Dt);
+    /** Instantiate the visible nest markers once per valley. */
+    void CreateDens();
+    /** Project population coordinates to the actual valley triangulation. */
+    FVector WildSite(DzEco::Point Point) const;
+    /** Materialize a nearby animal with its current health and existing animation. */
+    ASurvivalBrood* CreateWildActor(int32 Index);
+    /** Reserve a nearby den for the player encounter. */
+    void EngageWild(int32 Index);
+    /** Return a disengaged animal or register a player kill and its cooldown. */
+    void LeaveWild(bool Killed);
+    /** Dispose of streaming actors on map exit. */
+    void ClearWildlife();
+    /** Open a single solo encounter on valid ground. */
+    void StartDuel();
+    /** Cycle the encounter before spawning, never during a fight. */
+    void NextMonster();
+    int32 SelectedMonster=0;
+    /** Supply the disposable arena and position the player on the valley road. */
+    void PrepareArena();
+    /** Replay real keyboard and mouse events only under the explicit QA flags. */
+    void DuelCheck();
+    bool Training=false;
+    int32 DuelFrame=0,KillFrame=0,FinalDrawFrame=0;
+    /** Cinematic focus used solely by the packaged test. */
+    FVector FallFocus=FVector::ZeroVector;
+    bool ShotConfirmed=false,BlockConfirmed=false;
+    /** Route clicks exclusively to combat when an encounter and weapon are active. */
+    bool TryCombat();
+    /** Resolve the active inventory slot, excluding UI and traversal modes. */
+    SurvivalInventory::Item CombatWeapon() const;
+    /** Select a stack of improvised ammunition. */
+    int32 AmmoSlot(SurvivalInventory::Item Weapon) const;
+    /** Advance defense, attacks and the monster once per game frame. */
+    void TickDuel(float Dt);
+    /** Sweep a ballistic projectile against cover and the monster. */
+    void TickMissile(float Dt);
+    /** Face, pursue, warn and resolve one bite. */
+    void TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed=true,float Wing=0);
+    /** Own the single lethal transition and reward. */
+    void HitMonster(float Damage,const FVector& Impulse,bool Projectile=false);
+    /** Animate the weapon and shield in camera space. */
+    void PoseCombat(float Dt);
+    /** Launch a missile after the inventory confirms the cost. */
+    void FireMissile(int32 Slot);
+    /** Test line of sight from the hero to the monster. */
+    bool MonsterVisible(ASurvivalBrood* Other=nullptr) const;
+    /** Provide the HUD with health, warning and action text. */
+    FString DuelLabel() const;
+    /** Floating combat results survive the enemy's destruction. */
+    DzCombat::Feedback DuelFeedback;
+    TWeakObjectPtr<class ASurvivalBrood> DuelTarget;
+    DzCombat::Action Attack;
+    DzSword::Sweep SwordSweep;
+    DzSword::Chain SwordChain;
+    DzFinish::Cut SwordCut=DzFinish::Cut::Auto;
+    bool HeavyShield=false;
+    /** Resolve a single downward or rising contact at the impact frame. */
+    void StrikeVertical(ASurvivalBrood* Enemy,const DzSword::Target& Target);
+    DzSword::Bash ShieldBash;
+    TWeakObjectPtr<class ASurvivalBrood> PushedEnemy;
+    FVector PushDirection=FVector::ZeroVector;
+    float ShieldExtension=0;
+    /** Interrupt the selected attacker and start swept displacement. */
+    void PushWithShield(ASurvivalBrood* Enemy);
+    /** Resolve shield contact and move the victim up to blocking geometry. */
+    void TickShieldBash(float Dt);
+    DzPlayerFall::State PlayerFall;
+    /** Standalone capture only. Two consecutive takes use the same arena. */
+    void GroundMovie();
+    /** Standalone player-side agent, never enabled in regular play. */
+    void ValleyBattle(float Dt);
+    /** Choose a visible opponent and aim using the normal controller. */
+    ASurvivalBrood* BattleAim(float Dt,int32& Nearby);
+    /** Execute a player command through normal keys or combat bindings. */
+    void BattleInput(ASurvivalBrood* Subject,int32 Nearby);
+    /** Capture consecutive viewport frames until the encounter resolves. */
+    void BattleRecord();
+    DzVoice::Recorder BattleAudio;
+    /** Move each surviving piece once. Failed transfers remain on the fallen actor. */
+    void ClaimGear(ASurvivalBrood* Enemy);
+    /** Resolve mitigation, wear and impact audio after any successful contact. */
+    float HitGear(ASurvivalBrood* Enemy,float Damage,int32 Stress);
+    /** Retry nearby loot after freeing backpack space. */
+    bool RetryGear();
+    /** Track impact changes for the combat HUD and test log. */
+    void GearMessage(const FString& Text);
+    TArray<FString> GearHistory;
+    double GearUntil=0;
+    TArray<TWeakObjectPtr<ASurvivalBrood>> WaitingGear;
+    double VoiceOrigin=0;
+    int32 BattleTicks=0,BattleFrames=0,BattleTail=0,BattleWarnings=0,BattleSwings=0;
+    bool BattleLive=false,BattleWarned=false,BattleShot=false,BattleDone=false;
+    TArray<FKey> BattleKeys,PreviousBattleKeys;
+    /** Sample the physical controller or the standalone agent's held commands. */
+    bool CombatHeld(FKey Key) const;
+    /** Rising edge in the selected input stream. */
+    bool CombatPressed(FKey Key) const;
+    int32 GroundFrame=0;
+    TWeakObjectPtr<ASurvivalBrood> MovieFighters[4];
+    float MovieEnergy=60;
+    /** Recheck frontal reach and sight at the instant a prone kick lands. */
+    void TickGroundKick(ASurvivalBrood* Body,ACharacter* Attacker,float Dt,bool Press,float& Energy);
+    /** Reject a roll into geometry or across a drop. */
+    bool SelectFallRoll(bool PreferRight);
+    TWeakObjectPtr<ASurvivalBrood> FallenPlayer,Executioner;
+    TWeakObjectPtr<class ACameraActor> FallCamera;
+    float DefeatView=0;
+    /** Transfer the view and a human body to the physics solver. */
+    bool FallFromShield(ASurvivalBrood* Enemy);
+    /** Resolve the recovery input and the approaching sword. */
+    void TickPlayerFall(float Dt);
+    /** Check the attacker's actual reach, bearing and line of sight. */
+    DzSword::Target ExecutionTarget(ASurvivalBrood* Enemy)const;
+    /** Restore movement, camera and the normal first-person presentation. */
+    void EndPlayerFall();
+    DzEvade::Motion Evasion;
+    FVector EvadeDirection=FVector::ZeroVector;
+    /** Reserve stamina and lock camera-relative movement. */
+    void StartEvasion(bool Roll);
+    /** Sweep the capsule along the current move. */
+    void TickEvasion(float Dt);
+    /** Rotate the tucked body about the axis perpendicular to travel. */
+    void PoseEvasion(const FTransform& Base);
+    FVector SwordForward=FVector::ForwardVector;
+    /** Resolve at most one contact per stable pack slot over the visible cut. */
+    void SweepSword(bool ShieldContact=false);
+    DzBlade::Guard BladeGuard;
+    /** Sample the four direction keys shared by guards and attacks. */
+    DzFinish::Cut SwordDirection() const;
+    /** Update mutually exclusive shield and blade defence. */
+    void TickDefense(float Dt);
+    /** Match the attack warning to the exact sector used at contact. */
+    DzFinish::Cut IncomingSector(const ASurvivalBrood* Enemy) const;
+    /** Format a warning for solo and group encounters. */
+    FString SectorWarning(const ASurvivalBrood* Enemy) const;
+    bool Guarding=false;
+    float GuardTime=0,ShieldLift=0,MissileLife=0,MissileDamage=0;
+    FVector MissileVelocity=FVector::ZeroVector;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Missile;
     /** Swings the selected tool against a reachable node with a cooldown. */
     void SwingTool();
     /** Creates two test nodes on valid floors when no authored nodes exist. */

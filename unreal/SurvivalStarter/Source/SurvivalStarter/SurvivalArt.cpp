@@ -84,12 +84,21 @@ bool SurvivalArt::ApplyEquipment(UStaticMeshComponent& Component,SurvivalInvento
         Alignment=FQuat(FVector::UpVector,-FMath::Atan2(Edge.Y,Edge.X))*Alignment;
         if(bHeld) Dimensions.X*=View.Width;
     }
+    // After import alignment the bow runs along local Z. Turn the stave
+    // around its grip, keeping the fist upright and catalogue views intact.
+    const bool TurnBow=bHeld && Type==SurvivalInventory::Item::HuntingBow;
+    if(TurnBow) Alignment=FQuat(FVector::UpVector,PI)*Alignment;
     const FQuat Rotation=Pose.Quaternion()*Alignment;
     Component.SetStaticMesh(Mesh);
     Component.EmptyOverrideMaterials();
     Component.SetRelativeScale3D(Dimensions);
     Component.SetRelativeRotation(Rotation);
-    Component.SetRelativeLocation(Center-Rotation.RotateVector(Bounds.Origin*Dimensions));
+    FVector MeshCenter=Center;
+    if(TurnBow){
+        const auto Grip=SurvivalEquipmentVisual::GripFor(Type);
+        MeshCenter+=Pose.Quaternion().RotateVector(FVector(2.*Grip.X,0,0));
+    }
+    Component.SetRelativeLocation(MeshCenter-Rotation.RotateVector(Bounds.Origin*Dimensions));
     const auto Names=Component.GetMaterialSlotNames();
     if(Def.Surface) for(int32 I=0;I<Component.GetNumMaterials();++I) {
         const FString Slot=Names.IsValidIndex(I)?Names[I].ToString():FString();

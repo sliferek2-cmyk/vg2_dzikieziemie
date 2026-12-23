@@ -1,4 +1,6 @@
 #include "SurvivalHUD.h"
+#include "SurvivalBrood.h"
+#include "Engine/World.h"
 #include "Misc/FileHelper.h"
 #include "SurvivalStationModel.h"
 #include "SurvivalBuildActor.h"
@@ -31,6 +33,35 @@ void ASurvivalHUD::DrawVital(const FString& Label, float Value, float Y, const F
 void ASurvivalHUD::DrawHUD()
 {
     Super::DrawHUD();
+    // Display only real transfers and durability changes. Keep the enemy faces clear.
+    const auto* OwnerPC=GetOwningPlayerController();
+    const auto* Hero=OwnerPC?Cast<ASurvivalCharacter>(OwnerPC->GetPawn()):nullptr;
+    if(Canvas && Hero && !Hero->GearHistory.IsEmpty() && !Hero->MenuVisible &&
+        !Hero->bInventoryOpen && GetWorld()->GetTimeSeconds()<Hero->GearUntil){
+        const float Zoom=FMath::Clamp(Canvas->SizeX/1350.f,.75f,1.5f);
+        const float BaseY=Canvas->SizeY-(Hero->BattleLive?124.f:220.f)*Zoom;
+        int32 Row=0;
+        for(const auto& Line:Hero->GearHistory){
+            const float Y=BaseY+Row*33*Zoom;
+            DrawRect(FLinearColor(.009f,.012f,.014f,.87f),27*Zoom,Y,460*Zoom,31*Zoom);
+            DrawRect(FLinearColor(.79f,.43f,.12f),27*Zoom,Y,3*Zoom,31*Zoom);
+            DrawText(Line,Row+1==Hero->GearHistory.Num()?FLinearColor(1.f,.81f,.46f):FLinearColor(.82f,.83f,.8f),
+                39*Zoom,Y+6*Zoom,nullptr,1.16f*Zoom);
+            ++Row;
+        }
+    }
+    // Opt-in inset uses the inventory camera, never an illustrative armour icon.
+    if(Canvas && Hero && Hero->BattleLive && FParse::Param(FCommandLine::Get(),TEXT("DZKitReview"))){
+        if(auto* Image=Hero->GetPreviewTexture()){
+            const float W=Canvas->SizeX*.15f,X=Canvas->SizeX-W-32.f;
+            DrawRect(FLinearColor(.025f,.032f,.037f,.92f),X-4,28,W+8,W*1.25f+46);
+            DrawTexture(Image,X,32,W,W*1.25f,0,0,1,1,FLinearColor::White,BLEND_Opaque);
+            DrawText(TEXT("GRACZ   /   EKWIPUNEK"),FLinearColor(.93f,.74f,.43f),X+12,39+W*1.25f,nullptr,1.3f);
+        }
+    }
+    // Keep eyes and cheek scars visible in the opt-in automated face review.
+    if(FParse::Param(FCommandLine::Get(),TEXT("DZFaceReview")) &&
+       FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle")))return;
     if(!FParse::Param(FCommandLine::Get(),TEXT("ShowTestHUD")) && (FParse::Param(FCommandLine::Get(),TEXT("HouseQA")) || FParse::Param(FCommandLine::Get(),TEXT("TreeQA")))) return;
     bGridVisible=false;StyleH=0;
     if(!Canvas) return;
@@ -310,6 +341,7 @@ void ASurvivalHUD::DrawHUD()
             DrawQuickBar(*Character);
             DrawStory(*Character);
             DrawTracker(*Character);
+            DrawDuel(*Character);
 
             const auto* Pack=Character->Inventory.Get();
             const float Bottom=Canvas->SizeY-78.f;
@@ -431,6 +463,7 @@ int32 ASurvivalHUD::InventorySlotAt(float X,float Y) const
 UTexture2D* ASurvivalHUD::GetItemIcon(int32 ItemID)
 {
     if(ItemID<=0) return nullptr;
+    if(SurvivalInventory::OrcGear(SurvivalInventory::Item(ItemID)))return GetItemIcon(int32(ESurvivalItem::FiberVest));
     if(ItemID==int32(ESurvivalItem::Gold)) return GetItemIcon(int32(ESurvivalItem::CopperOre));
     if(ItemID==int32(ESurvivalItem::Clay)) return GetItemIcon(int32(ESurvivalItem::Stone));
     if(const auto* Cached=ItemIcons.Find(ItemID)) return Cached->Get();
@@ -738,4 +771,72 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
     if(Character.IsCreatingPlayer()) DrawText(TEXT("F2 Settlement    F5 Save in world"),Gold,X+470*S,Y+18*S,nullptr,.94f*S);
     DrawText(TEXT("V  Rotate     Z  Face / body"),Gold,X+22*S,Y+600*S,nullptr,1.05f*S);
     DrawText(Character.IsCreatingPlayer()?TEXT("ENTER New    F6 Load    Home Import"):TEXT("Arrows  Adjust     P  Save     Tab  Cancel"),Gold,StyleX,Y+600*S,nullptr,1.02f*S);
+}
+
+/** Text stays readable against both the sky and a dark monster silhouette. */
+void ASurvivalHUD::DrawDuelPoint(const FString& Label,FLinearColor Tint,float X,float Y,float Alpha)
+{
+    float W=0,H=0;
+    GetTextSize(Label,W,H,nullptr,1.45f);
+    const float Left=X-W*.5f;
+    DrawRect(FLinearColor(.012f,.008f,.006f,.8f*Alpha),Left-7,Y-3,W+14,H+6);
+    Tint.A=Alpha;
+    DrawText(Label,Tint,Left,Y,nullptr,1.45f);
+}
+
+/** Keep the center free for aiming. Hostile and friendly events use separate lanes. */
+void ASurvivalHUD::DrawDuel(const ASurvivalCharacter& Hero)
+{
+    const float Mid=Canvas->SizeX*.5f,Top=Canvas->SizeY*.215f;
+    const float Width=FMath::Min(356.f,Canvas->SizeX*.68f),Left=Mid-Width*.5f;
+    const FLinearColor Gold(.98f,.7f,.32f),Paper(1.f,.92f,.74f),Dark(.018f,.012f,.009f,.93f);
+    const FString State=Hero.DuelLabel();
+    if(const auto* Target=Hero.DuelTarget.Get()){
+        const auto& Brain=Target->Brain;
+        const int32 Maximum=Brain.profile().HP;
+        const float Fraction=FMath::Clamp(Brain.Health/Maximum,0.f,1.f);
+        DrawRect(Dark,Left,Top,Width,42);
+        const FString HP=FString::Printf(TEXT("%s   %d / %d HP"),Target->EncounterName(),FMath::CeilToInt(Brain.Health),Maximum);
+        DrawText(HP,Paper,Left+10,Top+5,nullptr,1.08f);
+        float W=0,H=0;
+        GetTextSize(State,W,H,nullptr,1.f);
+        if(Hero.WildGroup.count>1){
+            DrawRect(Dark,Left,Top+42,Width,26);
+            const bool Alert=State.StartsWith(TEXT("ATAK"));
+            DrawText(State,Alert?FLinearColor(1.f,.29f,.08f):Gold,Left+10,Top+46);
+        }else DrawText(State,Brain.Telegraph?FLinearColor(1.f,.29f,.08f):Gold,Left+Width-W-10,Top+6);
+        DrawRect(FLinearColor(.14f,.035f,.023f),Left+10,Top+27,Width-20,8);
+        DrawRect(FLinearColor(.82f,.054f,.032f),Left+10,Top+27,(Width-20)*Fraction,8);
+        DrawRect(FLinearColor(1.f,.32f,.11f),Left+10,Top+27,(Width-20)*Fraction,2);
+    }else if(!State.IsEmpty()){
+        DrawRect(Dark,Left,Top,Width,30);
+        DrawText(State,Gold,Left+10,Top+6,nullptr,1.1f);
+    }
+    // Separate the defenders' results from the player's own guard feedback.
+    for(int32 I:Hero.WildGroup.ids)if(I>=DzEco::Population){
+        const auto* Fighter=Hero.WildActors[I].Get();
+        if(!Fighter || Fighter->Sentinel.flash<=0)continue;
+        const auto& Info=Fighter->Sentinel;
+        const TCHAR* Verb=Info.result==DzSentinel::Reply::Blade?TEXT("PARADA"):
+            Info.result==DzSentinel::Reply::Shield?TEXT("BLOK"):TEXT("TRAFIENIE");
+        const auto Label=FString::Printf(TEXT("%s   %s"),Fighter->EncounterName(),Verb);
+        DrawDuelPoint(Label,Paper,Mid,Top+96+32*Info.rank,FMath::Min(1.f,Info.flash*8.f));
+    }
+    using Kind=DzCombat::Feedback::Kind;
+    const double Now=GetWorld()->GetTimeSeconds();
+    int32 DealtRow=0;
+    for(const auto& Point:Hero.DuelFeedback.Recent){
+        const float Alpha=Point.Opacity(Now);
+        if(Alpha<=0) continue;
+        const float Y=Canvas->SizeY*.49f-82.f*float(Now-Point.Start);
+        const float Offset=Canvas->SizeX*.13f;
+        if(Point.Type==Kind::Dealt){
+            DrawDuelPoint(FString::Printf(TEXT("−%d"),Point.Amount),Gold,Mid+Offset,Y-25.f*DealtRow++,Alpha);
+        }else if(Point.Type==Kind::Taken){
+            DrawDuelPoint(FString::Printf(TEXT("−%d HP"),Point.Amount),FLinearColor(1.f,.21f,.13f),Mid-Offset,Y+37,Alpha);
+        }else{
+            const TCHAR* Verb=Point.Type==Kind::Block?TEXT("BLOK"):TEXT("PARADA");
+            DrawDuelPoint(FString::Printf(TEXT("%s %d"),Verb,Point.Amount),FLinearColor(.23f,.84f,1.f),Mid-Offset,Y,Alpha);
+        }
+    }
 }

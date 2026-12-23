@@ -98,6 +98,15 @@ FString USurvivalInventoryComponent::ItemName(ESurvivalItem Type)
         case ESurvivalItem::FiberVest: return TEXT("Fiber vest");
         case ESurvivalItem::Clay:return TEXT("Glina");
         case ESurvivalItem::Gold:return TEXT("Złoto");
+        case ESurvivalItem::OrcIron1:return TEXT("Żelazny kirys 1/3");
+        case ESurvivalItem::OrcIron2:return TEXT("Żelazny kirys 2/3");
+        case ESurvivalItem::OrcIron3:return TEXT("Żelazny kirys 3/3");
+        case ESurvivalItem::OrcHide1:return TEXT("Skórzany kaftan 1/3");
+        case ESurvivalItem::OrcHide2:return TEXT("Skórzany kaftan 2/3");
+        case ESurvivalItem::OrcHide3:return TEXT("Skórzany kaftan 3/3");
+        case ESurvivalItem::OrcBronze1:return TEXT("Pancerz z brązu 1/3");
+        case ESurvivalItem::OrcBronze2:return TEXT("Pancerz z brązu 2/3");
+        case ESurvivalItem::OrcBronze3:return TEXT("Pancerz z brązu 3/3");
         case ESurvivalItem::BarkSandals: return TEXT("Bark sandals");
         default: return TEXT("Empty");
     }
@@ -252,3 +261,4 @@ void USurvivalInventoryComponent::ReportProgress(bool Changed)
 {
     if(Changed) SetNotice(FString::Printf(TEXT("Quest updated: %s"),UTF8_TO_TCHAR(SurvivalStory::Title(Story.GetStage()))));
 }
+

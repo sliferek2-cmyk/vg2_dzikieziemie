@@ -31,6 +31,18 @@ class WindTests(unittest.TestCase):
         self.assertIn('-allowcommandletrendering',invocation)
         self.assertNotIn('-nullrhi',invocation)
 
+    def test_brood_material(self):
+        """Check the two creature channels and prevent saving a disconnected shader."""
+        self.mod['brood_material']()
+        self.editor.duplicate_asset.assert_called_with('/Game/SurvivalArt/Materials/M_Stone',
+                                                      '/Game/SurvivalArt/TreeWind/M_Brood')
+        self.assertEqual(self.lib.connect_material_property.call_count,2)
+        self.editor.save_loaded_asset.assert_called_once()
+        self.lib.connect_material_property.return_value=False
+        with self.assertRaises(RuntimeError):
+            self.mod['brood_material']()
+        self.editor.save_loaded_asset.assert_called_once()
+
     def test_graph(self):
         """Exercise all pin, world and relative helpers through complete material generation."""
         for name in ('Bark','Needles','RideBark','RideNeedles','Grass'):

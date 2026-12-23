@@ -62,6 +62,10 @@ private:
     FString Ingredients(const ASurvivalCharacter& Character,int32 Recipe) const;
     /** Draw a tracked recipe in the world HUD. */
     void DrawTracker(const ASurvivalCharacter& Character);
+    /** Draw target health and transient, separate hit and defense readouts. */
+    void DrawDuel(const ASurvivalCharacter& Hero);
+    /** Render one rising message with an outline and independent fade. */
+    void DrawDuelPoint(const FString& Label,FLinearColor Tint,float X,float Y,float Alpha);
     /** Draw crafting rows and their explicit action labels. */
     void DrawRecipes(const ASurvivalCharacter& Character,float Scale);
     float CraftX=0,CraftY=0,CraftW=0,CraftH=0;
