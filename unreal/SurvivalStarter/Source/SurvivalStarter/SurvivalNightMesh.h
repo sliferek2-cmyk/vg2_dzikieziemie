@@ -1,6 +1,7 @@
 #pragma once
 #include "SurvivalNight.h"
 #include "SurvivalRagdoll.h"
+#include "SurvivalTen.h"
 
 /** Construct bone-weighted appendages directly in DZB bind space. */
 namespace DzNight {
@@ -188,6 +189,7 @@ inline bool sculpt(Mesh& mesh,int id){
     const int bones[]={35,49,49,43};
     if(int(mesh.Bones)!=bones[int(rig(id))])return false;
     if(id<4)return true;
+    if(id>=54)return DzTen::build(mesh,id);
     const int group=(id-4)/5,style=(id-4)%5;
     const V tint=Tints[group]*(.69f+style*.055f);
     constexpr V tones[]={{.64f,.74f,.99f},{.93f,.73f,.52f},{.54f,.91f,.86f},{.81f,.5f,.65f},{.96f,.85f,.7f}};

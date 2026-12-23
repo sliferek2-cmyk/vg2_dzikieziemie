@@ -13,7 +13,7 @@ constexpr Record List[]={
 #undef DZ_NIGHT
 };
 constexpr int Count=4+sizeof(List)/sizeof(List[0]);
-static_assert(Count==54);
+static_assert(Count==64);
 enum class Gift {Venom,Leech,Shell,Fury,Drain,Push,Regen,Double,Shield,Revive,Plain};
 /** Wrap both directions and clamp invalid menu entries to the default. */
 inline int cycle(int id,int step){return ((id+step)%Count+Count)%Count;}
@@ -46,7 +46,7 @@ struct Enemy: DzCombat::Monster {
     void select(int id){
         *this=Enemy{};Id=id>=0 && id<Count?id:0;
         Reset(rig(Id));
-        if(Id>=4){Ability=Gift((Id-4)/5);Style=(Id-4)%5;}
+        if(Id>=4){Ability=Gift(Id>=54?Id-54:(Id-4)/5);Style=(Id-4)%5;}
         Health=float(profile().HP);
     }
     /** Resolve mitigation, stagger and the single resurrection before awarding gold. */

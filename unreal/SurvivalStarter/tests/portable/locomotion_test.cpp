@@ -86,5 +86,5 @@ int main(){
             replay(id,mesh);++total;
         }
     }
-    assert(total==54);
+    assert(total==64);
 }

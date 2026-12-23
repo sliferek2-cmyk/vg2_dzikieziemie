@@ -29,7 +29,7 @@ void abilities(){
     e.select(6);assert(e.flank(400)<0 && e.flank(200)==0);
     e.select(7);e.decide(.01f,90,1,true);e.decide(2,90,1,true);assert(e.retreat());
     e.select(8);speed=e.speed(500);e.pulse(1.7f);assert(e.speed(500)>speed);
-    assert(cycle(0,-1)==53 && cycle(53,1)==0 && cycle(53,5)==4);
+    assert(cycle(0,-1)==63 && cycle(63,1)==0 && cycle(63,5)==4);
     assert(channel(-4)==0 && channel(270)==255 && rig(-1)==Species::Spider);
 }
 /** Validate closed shaft geometry, unit weights and degenerate face rejection. */
@@ -40,6 +40,23 @@ void geometry(){
     builder.horn(2,{},{0,1,1},{0,4,0},2);assert(m.Vertices.size()>192);
     for(const auto& v:m.Vertices)assert(v.Weight[0]==1);
     assert(!sculpt(m,-1) && !sculpt(m,4));
+}
+/** Test construction primitives and reject unsupported donor rigs. */
+void originalGeometry(){
+    Mesh m;
+    assert(!DzTen::build(m,53) && !DzTen::build(m,64) && !DzTen::build(m,54));
+    DzTen::Maker maker{m,0,DzRag::Bind[2],DzTen::skin[0],DzTen::light[0]};
+    maker.form(3,{0,0,0},{0,0,8},3,2,{80,70,60});
+    assert(m.Vertices.size()==176 && m.Indices.size()==864);
+    maker.bulb(5,{1,2,3},{1,2,3},maker.glow,true);
+    assert(m.Vertices.back().Color[3]==255 && m.Vertices.back().Joint[0]==5);
+    maker.spike(1,{0,0,0},{0,0,7},1,maker.hide);
+    maker.segment(1,2,3,maker.hide);
+    assert(m.Vertices.size()==704);
+    for(auto& v:m.Vertices){
+        float* n=v.Normal;
+        assert(std::abs(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]-1)<.001f);
+    }
 }
 /** Load a shipped asset from the game tree. */
 Mesh loadRig(int type){
@@ -57,7 +74,7 @@ void verify(const Mesh& mesh,const DzRag::M* palette){
 }
 /** Replay selection, pursuit, blocking, defeat and physical fall for every entry. */
 int main(){
-    abilities();geometry();
+    abilities();geometry();originalGeometry();
     std::set<std::string> names;
     std::set<uint64_t> shapes;
     for(int type=0;type<4;++type){
@@ -67,10 +84,11 @@ int main(){
             Enemy e;e.select(id);
             auto mesh=base;assert(sculpt(mesh,id) && mesh.Valid());
             if(id<4){assert(mesh.Vertices.size()==base.Vertices.size());continue;}
-            assert(mesh.Vertices.size()>base.Vertices.size());
+            if(id<54)assert(mesh.Vertices.size()>base.Vertices.size());
+            else assert(mesh.Vertices.size()>5000 && mesh.Indices.size()>15000 && int(e.Ability)==id-54);
             names.insert(List[id-4].Name);
             uint64_t hash=1469598103934665603ull;
-            for(size_t j=base.Vertices.size();j<mesh.Vertices.size();++j)
+            for(size_t j=id<54?base.Vertices.size():0;j<mesh.Vertices.size();++j)
                 for(float x:mesh.Vertices[j].Position)hash=(hash^uint64_t(int(x*100)))*1099511628211ull;
             shapes.insert(hash);
             DzRag::M pose[128]{},fall[128]{};
@@ -92,6 +110,6 @@ int main(){
             b.skin(pose,fall);verify(mesh,fall);
         }
     }
-    assert(names.size()==50 && shapes.size()==50);
-    printf("PASS: %zu distinct night meshes, 50 encounters, 4 legacy rigs\n",shapes.size());
+    assert(names.size()==60 && shapes.size()==60);
+    printf("PASS: %zu distinct night meshes, 60 encounters, 4 legacy rigs\n",shapes.size());
 }
