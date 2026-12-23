@@ -107,11 +107,29 @@ void ASurvivalBrood::RenderIron(bool Initial,const DzSentinel::Frames* Physical)
     TArray<FVector2D> UV;
     TArray<FColor> Tint;
     std::vector<DzRag::V> Pigment;
-    if(Initial)Pigment=DzIron::sculpt(IronModel,Sentinel.rank);
+    if(Initial){
+        Pigment=DzIron::sculpt(IronModel,Sentinel.rank);
+        FaceShapes=DzIron::prepareFace(IronModel,Sentinel.rank);
+    }
+    const double Now=GetWorld()->GetTimeSeconds();
+    const float StepSeconds=FaceTime<0?0.f:float(FMath::Max(0.,Now-FaceTime));
+    FaceTime=Now;
+    Performance.step(StepSeconds,Brain.Health,Brain.Telegraph || Sentinel.assault.execution>0,
+                     Physical!=nullptr,Sentinel.rank);
+    const auto& Acting=Performance.face;
+    if(FParse::Param(FCommandLine::Get(),TEXT("DZFaceReview")) && StepSeconds>0 &&
+       (Acting.pain>0 || Acting.roar>0 || Acting.anger>0)){
+        UE_LOG(LogTemp,Display,TEXT("OrcFace rank=%d hurt=%.3f threat=%.3f roar=%.3f jaw=%.3f"),
+            Sentinel.rank,Acting.pain,Acting.anger,Acting.roar,Acting.jaw);
+    }
     const int32 Count=int32(IronModel.samples.size());
     P.Reserve(Count);N.Reserve(Count);T.Reserve(Count);
     if(Initial){UV.Reserve(Count);Tint.Reserve(Count);}
-    for(const auto& Bind:IronModel.samples){
+    size_t Cursor=0;
+    for(size_t Index=0;Index<IronModel.samples.size();++Index){
+        auto Bind=IronModel.samples[Index];
+        if(Cursor<FaceShapes.size() && FaceShapes[Cursor].index==Index)
+            Bind=DzIron::perform(Bind,FaceShapes[Cursor++],Acting);
         const auto A=DzIron::place(Bind,SentinelPose,Physical);
         P.Emplace(A.p.X,A.p.Y,A.p.Z);
         N.Emplace(A.n.X,A.n.Y,A.n.Z);
@@ -150,7 +168,17 @@ void ASurvivalBrood::RenderSentinel(bool Initial)
     for(int32 I=0;I<Count;++I){
         const auto& V=Model.Vertices[I];
         DzRag::V P{V.Position[0],V.Position[1],V.Position[2]},N{V.Normal[0],V.Normal[1],V.Normal[2]};
-        if(Physical)DzSentinel::skinVertex(V,Frames,P,N);
+        if(Sentinel.ironBust && V.Joint[0]==DzSentinel::Helmet && V.Joint[1]){
+            using namespace DzRag;
+            const auto Origin=SentinelPose[DzSentinel::Chest]-DzRag::V{0,0,45};
+            P=P-Origin;
+            DzIron::feature(P,N,V.Joint[1],Performance.face);
+            P=P+Origin;
+            if(Physical){
+                const auto& HeadFrame=Frames[DzSentinel::Helmet];
+                P=Apply(HeadFrame,P);N=Apply(HeadFrame,N)-Apply(HeadFrame,{});
+            }
+        }else if(Physical)DzSentinel::skinVertex(V,Frames,P,N);
         Positions[I]=FVector(P.X,P.Y,P.Z);
         Normals[I]=FVector(N.X,N.Y,N.Z);
     }

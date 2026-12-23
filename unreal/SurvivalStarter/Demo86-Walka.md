@@ -307,3 +307,6 @@ Po imporcie z -DZOrcs uruchom grę z -DZOrcs -Dolina1000. Wariant wykorzystuje g
 
 ### Trzy rzeźby twarzy
 W trybie -DZOrcs po załadowaniu IronOrc każdy wojownik ma własny kształt czaszki i rozmieszczenie blizn. Lazur ma wydłużoną czaszkę i rozciętą brew, Ametyst wysuniętą szczękę i skośną bruzdę, Bursztyn zapadniętą skroń i podwójną szramę. Podział trójkątów i modelowanie odbywają się raz przed utworzeniem sekcji. Parametr -DZFaceReview ukrywa HUD wyłącznie razem z -DZValleyBattle. Test tests/portable/orc_faces_test.cpp należy uruchamiać z katalogu projektu zawierającego Content/IronOrc.dzb.
+
+### Mimika podczas walki
+Wariant IronOrc tworzy trzy zestawy przesunięć twarzy przy wczytaniu. Utrata HP uruchamia grymas, pełne parowanie nie wywołuje bólu. Rozpoczęcie zamachu steruje brwiami i otwarciem szczęki. Dolne kły i język podążają za stawem żuchwy. Ruch ust podczas ryku jest wizualny. W trybie -DZFaceReview log OrcFace zawiera wartości hurt, threat, roar i jaw z aktualizacji pozy. Testy portable/orc_acting_test.cpp oraz portable/iron_orc_test.cpp wymagają uruchomienia z katalogu projektu zawierającego Content/IronOrc.dzb.

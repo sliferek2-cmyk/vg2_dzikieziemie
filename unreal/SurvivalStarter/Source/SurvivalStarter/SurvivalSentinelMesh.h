@@ -220,13 +220,24 @@ inline void orcHead(DzTen::Maker& m,V h,int rank,V paint){
 /** Fit visible irises and broken lower canines into the recesses of the imported face. */
 inline void ironFeatures(DzTen::Maker& m,V chest,int rank){
     V origin=chest-V{0,0,49};
+    // Joint slot 1 has zero weight and records the local face attachment.
+    size_t first=m.mesh.Vertices.size();
+    auto mark=[&](uint8_t group){
+        for(;first<m.mesh.Vertices.size();++first)m.mesh.Vertices[first].Joint[1]=group;
+    };
+    m.bulb(Helmet,origin+V{17.2f,0,73.6f},{1.6f,6.2f,3.45f},{27,9,10});
+    mark(3);
+    m.bulb(Helmet,origin+V{17.8f,0,72},{1.15f,3.85f,.81f},{125,48,41});
+    mark(2);
     for(float side:{-1.f,1.f}){
         V eye=origin+V{15.9f,4.1f*side,82.65f};
         m.bulb(Helmet,eye,{1.14f,1.81f,.87f},{28,18,12});
         m.bulb(Helmet,eye+V{1,0,0},{.43f,.83f,.62f},{222,129,28},true);
         m.bulb(Helmet,eye+V{1.4f,0,0},{.18f,.31f,.55f},{9,7,5});
+        mark(1);
         float tip=rank==1 && side<0?75:77.f+rank;
         m.spike(Helmet,origin+V{19.4f,5*side,71},origin+V{20,5.6f*side,tip},1.29f,{211,188,140});
+        mark(2);
     }
     for(int i=-2;i<=2;++i){
         float depth=17.7f-.16f*float(i*i);

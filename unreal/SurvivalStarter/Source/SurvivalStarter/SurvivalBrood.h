@@ -10,7 +10,7 @@
 #include "SurvivalFinisher.h"
 #include "SurvivalSentinel.h"
 #include "SurvivalSentinelRag.h"
-#include "SurvivalIronOrc.h"
+#include "SurvivalOrcActing.h"
 #include "SurvivalBrood.generated.h"
 
 /** A single collision capsule drives a licensed animated opponent. */
@@ -62,6 +62,9 @@ public:
     DzNight::Enemy Brain;
     DzSentinel::Fighter Sentinel;
     DzIron::Bust IronModel;
+    DzIron::Acting Performance;
+    std::vector<DzIron::Morph> FaceShapes;
+    double FaceTime=-1;
     /** Upload the licensed body with live tangent frames. */
     void RenderIron(bool Initial,const DzSentinel::Frames* Physical);
     /** Spawn a human opponent without requiring a donor skeleton. */
