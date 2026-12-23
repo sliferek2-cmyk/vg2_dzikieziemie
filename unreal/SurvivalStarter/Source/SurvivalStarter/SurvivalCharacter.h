@@ -508,7 +508,11 @@ private:
     void BattleRecord();
     int32 BattleTicks=0,BattleFrames=0,BattleTail=0,BattleWarnings=0,BattleSwings=0;
     bool BattleLive=false,BattleWarned=false,BattleShot=false,BattleDone=false;
-    TArray<FKey> BattleKeys;
+    TArray<FKey> BattleKeys,PreviousBattleKeys;
+    /** Sample the physical controller or the standalone agent's held commands. */
+    bool CombatHeld(FKey Key) const;
+    /** Rising edge in the selected input stream. */
+    bool CombatPressed(FKey Key) const;
     int32 GroundFrame=0;
     TWeakObjectPtr<ASurvivalBrood> MovieFighters[4];
     float MovieEnergy=60;

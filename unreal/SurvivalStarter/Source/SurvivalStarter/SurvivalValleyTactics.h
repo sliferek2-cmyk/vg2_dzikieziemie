@@ -10,6 +10,8 @@ struct View {
 /** React to a visible tell, an opening or a vulnerable opponent. */
 inline Move decide(const View& v){
     if(!v.free)return Move::Wait;
+    if(!v.prone && v.shield && v.canBash && v.distance<142 && v.stamina>=42 &&
+       v.tell>.29f && v.nearby<2)return Move::Bash;
     if(v.tell>=0 && v.distance<235){
         if(v.stamina<11)return Move::Retreat;
         if(v.canEvade && v.threats%5==2 && v.stamina>=34)
@@ -24,7 +26,7 @@ inline Move decide(const View& v){
         if(v.distance>132)return Move::Approach;
         return v.exposed && v.stamina>=14?Move::Finish:Move::Wait;
     }
-    if(v.stamina<14)return Move::Retreat;
+    if(v.stamina<14 || (v.stamina<24 && !v.opening && v.nearby<2))return Move::Retreat;
     if(v.distance>179)return Move::Approach;
     if(v.opening || v.nearby>1)return Move::Slash;
     if(v.shield && v.canBash && v.stamina>=36)

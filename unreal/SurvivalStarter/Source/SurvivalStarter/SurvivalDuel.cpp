@@ -143,8 +143,8 @@ int32 ASurvivalCharacter::AmmoSlot(SurvivalInventory::Item Weapon) const
 DzFinish::Cut ASurvivalCharacter::SwordDirection() const
 {
     const auto* PC=Cast<APlayerController>(Controller);
-    return PC?DzFinish::select(PC->IsInputKeyDown(EKeys::Left),PC->IsInputKeyDown(EKeys::Right),
-        PC->IsInputKeyDown(EKeys::Down),PC->IsInputKeyDown(EKeys::Up)):DzFinish::Cut::Auto;
+    return PC?DzFinish::select(CombatHeld(EKeys::Left),CombatHeld(EKeys::Right),
+        CombatHeld(EKeys::Down),CombatHeld(EKeys::Up)):DzFinish::Cut::Auto;
 }
 
 /** One guard owns the contact. PPM retains its existing shield priority unless MMB is held. */
@@ -154,9 +154,9 @@ void ASurvivalCharacter::TickDefense(float Dt)
     const auto W=CombatWeapon();
     const bool Free=PC && !bInventoryOpen && !bBuildMode && !bClimbing && !RidingDemo &&
         !ShieldBash.active && Evasion.remaining<=0 && Attack.Mode==DzCombat::Phase::Idle;
-    const bool Right=Free && PC->IsInputKeyDown(EKeys::RightMouseButton);
+    const bool Right=Free && CombatHeld(EKeys::RightMouseButton);
     const bool Sword=Free && W==DzCombat::Item::WoodenSword &&
-        (PC->IsInputKeyDown(EKeys::MiddleMouseButton) || (!bShieldShown && Right));
+        (CombatHeld(EKeys::MiddleMouseButton) || (!bShieldShown && Right));
     BladeGuard.update(Sword,Sword?SwordDirection():DzFinish::Cut::Auto,Dt);
     Guarding=!Sword && Right && bShieldShown && DzCombat::Stats(W).Reach>0;
     GuardTime=Guarding?GuardTime+Dt:0;
@@ -195,11 +195,12 @@ bool ASurvivalCharacter::TryCombat()
     if(MissileLife>0){Inventory->SetNotice(TEXT("Pocisk w locie"));return true;}
     if(Evasion.remaining>0 || ShieldBash.active || StrokeState.Pending || Attack.Mode!=DzCombat::Phase::Idle)return true;
     auto* PC=Cast<APlayerController>(Controller);
-    if(W==DzCombat::Item::WoodenSword && PC && (PC->IsInputKeyDown(EKeys::MiddleMouseButton) ||
-        (!bShieldShown && PC->IsInputKeyDown(EKeys::RightMouseButton))))return true;
-    if(bShieldShown && PC && PC->IsInputKeyDown(EKeys::RightMouseButton)){
+    if(W==DzCombat::Item::WoodenSword && PC && (CombatHeld(EKeys::MiddleMouseButton) ||
+        (!bShieldShown && CombatHeld(EKeys::RightMouseButton))))return true;
+    if(bShieldShown && PC && CombatHeld(EKeys::RightMouseButton)){
         if(ShieldBash.begin(Vitals->Vitals.Stamina)){
-            HeavyShield=PC->IsInputKeyDown(EKeys::W);
+            HeavyShield=CombatHeld(EKeys::W);
+            if(BattleLive)UE_LOG(LogTemp,Display,TEXT("ValleyLive f=%d bash heavy=%d"),BattleFrames,int(HeavyShield));
             SwordForward=FRotator(0,GetControlRotation().Yaw,0).Vector();
             Guarding=false;GuardTime=0;SwordChain={};
             Vitals->OnVitalsUpdated.Broadcast();
@@ -216,7 +217,8 @@ bool ASurvivalCharacter::TryCombat()
             SwordForward=FRotator(0,GetControlRotation().Yaw,0).Vector();
             SwordChain.start();
             SwordCut=SwordDirection();
-        if(BattleLive)UE_LOG(LogTemp,Display,TEXT("ValleyLive f=%d swing stage=%d cut=%d"),BattleFrames,SwordChain.stage,int(SwordCut));
+            if(BattleLive)++BattleSwings;
+            if(BattleLive)UE_LOG(LogTemp,Display,TEXT("ValleyLive f=%d swing stage=%d cut=%d"),BattleFrames,SwordChain.stage,int(SwordCut));
             SwordSweep.begin(DzFinish::direction(SwordCut,SwordChain));
             WarnSentinels();
         }
@@ -562,7 +564,9 @@ void ASurvivalCharacter::StartEvasion(bool Roll)
     }
     FVector Axis(GetInputAxisValue(TEXT("MoveForward")),GetInputAxisValue(TEXT("MoveRight")),0);
     if(Axis.SizeSquared()<.01)Axis=FVector(-1,0,0);
+    if(BattleLive)UE_LOG(LogTemp,Display,TEXT("ValleyLive f=%d evasion roll=%d"),BattleFrames,int(Roll));
     SwordChain={};
+    if(BattleLive && CombatHeld(EKeys::A))Axis=FVector(0,-1,0);
     EvadeDirection=FRotator(0,GetControlRotation().Yaw,0).RotateVector(Axis.GetSafeNormal2D());
     Guarding=false;GuardTime=0;HeldNode.Reset();
     GetCharacterMovement()->StopMovementImmediately();
@@ -680,13 +684,13 @@ void ASurvivalCharacter::TickPlayerFall(float Dt)
     }
     const bool Ready=Enemy && Enemy->Brain.Health>0 && !Enemy->Brain.Stunned && Enemy->Prone.remaining<=0;
     const auto Target=ExecutionTarget(Enemy);
-    const bool Requested=PC->WasInputKeyJustPressed(EKeys::X) && !PlayerFall.escaped;
+    const bool Requested=CombatPressed(EKeys::X) && !PlayerFall.escaped;
     const bool RouteOpen=Requested && SelectFallRoll(GetInputAxisValue(TEXT("MoveRight"))>0.f);
     if(Requested && !RouteOpen && PlayerFall.canRise())
         Inventory->SetNotice(TEXT("Brak miejsca na przewrót"));
     auto* Fallen=FallenPlayer.Get();
     auto& Shield=Fallen->GroundGuard;
-    const bool Held=PC->IsInputKeyDown(EKeys::RightMouseButton);
+    const bool Held=CombatHeld(EKeys::RightMouseButton);
     const bool Trapped=!PlayerFall.escaped && !PlayerFall.resolved && bShieldShown && Held &&
         PlayerFall.age>=.55f && !SelectFallRoll(false);
     Shield.prepare(Dt,Trapped,bShieldShown,Held,Vitals->Vitals.Stamina);
@@ -695,7 +699,7 @@ void ASurvivalCharacter::TickPlayerFall(float Dt)
     const auto Result=PlayerFall.tick(Dt,RouteOpen,
         Vitals->Vitals.Stamina,Ready,Target,Trapped?&Shield:nullptr,Facing);
     if(Shield.age==0){Vitals->OnVitalsUpdated.Broadcast();Inventory->SetNotice(TEXT("Blok • LPM kopnięcie"));}
-    TickGroundKick(Fallen,Enemy,Dt,PC->WasInputKeyJustPressed(EKeys::LeftMouseButton),Vitals->Vitals.Stamina);
+    TickGroundKick(Fallen,Enemy,Dt,CombatPressed(EKeys::LeftMouseButton),Vitals->Vitals.Stamina);
     if(PlayerFall.escaped && Result!=DzPlayerFall::Event::Lethal){
         auto* Body=FallenPlayer.Get();
         const FVector Back=Body->RollAxis();
@@ -777,14 +781,14 @@ void ASurvivalCharacter::TickDuel(float Dt)
     if(W==DzCombat::Item::WoodenSword)SwordChain.tick(Dt);
     else SwordChain={};
     TickShieldBash(Dt);
-    if(Player->WasInputKeyJustPressed(EKeys::X))StartEvasion(true);
-    else if(Player->WasInputKeyJustPressed(EKeys::LeftAlt))StartEvasion(false);
+    if(CombatPressed(EKeys::X))StartEvasion(true);
+    else if(CombatPressed(EKeys::LeftAlt))StartEvasion(false);
     TickEvasion(Dt);
     TickDefense(Dt);
     if(MissileLife>0) TickMissile(Dt);
     if(!DuelTarget.IsValid()) return;
     const int32 Ammo=Attack.Mode==DzCombat::Phase::Draw && MissileLife<=0?AmmoSlot(W):INDEX_NONE;
-    const auto Result=Attack.Step(Dt,W,Player->IsInputKeyDown(EKeys::LeftMouseButton),Ammo!=INDEX_NONE,Vitals->Vitals.Stamina);
+    const auto Result=Attack.Step(Dt,W,CombatHeld(EKeys::LeftMouseButton),Ammo!=INDEX_NONE,Vitals->Vitals.Stamina);
     if(Result==DzCombat::Event::Fire){FireMissile(Ammo);Vitals->OnVitalsUpdated.Broadcast();}
     if(W!=SurvivalInventory::Item::WoodenSword || Attack.Mode==DzCombat::Phase::Idle)SwordSweep.open=false;
     for(int32 I:WildGroup.ids)if(I>=DzEco::Population){

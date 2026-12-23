@@ -60,7 +60,7 @@ void ASurvivalCharacter::BattleInput(ASurvivalBrood* Subject,int32 Nearby)
             (Subject->GetActorLocation()-GetActorLocation()).GetSafeNormal2D()));
         if(CombatWeapon()==DzCombat::Item::HuntingBow){
             if(Attack.Mode==DzCombat::Phase::Draw){
-                if(Attack.Time<.84f && Range>250)Keys.Add(EKeys::LeftMouseButton);
+                if(Attack.Time<.74f && Range>290)Keys.Add(EKeys::LeftMouseButton);
                 else BattleShot=true;
             }else if(BattleShot || Range<235 || AmmoSlot(CombatWeapon())<0)EquipWeapon();
             else if(Dot>.95f)Keys.Add(EKeys::LeftMouseButton);
@@ -84,22 +84,33 @@ void ASurvivalCharacter::BattleInput(ASurvivalBrood* Subject,int32 Nearby)
             }
             if(Choice==M::Slash && Nearby<2 && BattleSwings%4==3)Keys.Add(EKeys::Up);
             if(Choice==M::Slash && Nearby<2 && BattleSwings%4==2)Keys.Add(EKeys::Left);
+            if(Choice==M::Slash && Nearby<2 && BattleSwings%4==1)Keys.Add(EKeys::Right);
             Click=Choice==M::Bash || Choice==M::Finish || Choice==M::Slash;
         }
     }
-    // Allow a full input pass for the shield and directional modifiers before a strike.
-    if(Click && !BattleKeys.Contains(EKeys::LeftMouseButton)){
-        bool Ready=!PC->IsInputKeyDown(EKeys::MiddleMouseButton);
-        for(auto Key:Keys)Ready=Ready && PC->IsInputKeyDown(Key);
-        if(Choice!=M::Bash && PC->IsInputKeyDown(EKeys::RightMouseButton))Ready=false;
-        if(Ready){Keys.Add(EKeys::LeftMouseButton);if(Choice==M::Slash)++BattleSwings;}
-    }
-    auto Send=[&](FKey Key,bool Down){
-        PC->InputKey(FInputKeyEventArgs(nullptr,INPUTDEVICEID_NONE,Key,Down?IE_Pressed:IE_Released,Down?1.f:0.f,false,0));
-    };
-    for(auto Key:BattleKeys)if(!Keys.Contains(Key))Send(Key,false);
-    for(auto Key:Keys)if(!BattleKeys.Contains(Key))Send(Key,true);
+    if(Click && !BattleKeys.Contains(EKeys::LeftMouseButton))Keys.Add(EKeys::LeftMouseButton);
+    PreviousBattleKeys=BattleKeys;
     BattleKeys=Keys;
+    if(CombatHeld(EKeys::W))MoveForward(1);
+    if(CombatHeld(EKeys::S))MoveForward(-1);
+    if(CombatHeld(EKeys::A))MoveRight(-1);
+    if(CombatPressed(EKeys::LeftMouseButton) && !PlayerFall.active)TryCombat();
+}
+
+/** The automated player uses the same actions without depending on OS focus. */
+bool ASurvivalCharacter::CombatHeld(FKey Key)const
+{
+    if(BattleLive)return BattleKeys.Contains(Key);
+    const auto* PC=Cast<APlayerController>(Controller);
+    return PC && PC->IsInputKeyDown(Key);
+}
+
+/** Keep held movement separate from single-press combat actions. */
+bool ASurvivalCharacter::CombatPressed(FKey Key)const
+{
+    if(BattleLive)return BattleKeys.Contains(Key) && !PreviousBattleKeys.Contains(Key);
+    const auto* PC=Cast<APlayerController>(Controller);
+    return PC && PC->WasInputKeyJustPressed(Key);
 }
 
 /** One continuous sequence, including the first approach and the outcome. */
@@ -111,7 +122,7 @@ void ASurvivalCharacter::BattleRecord()
         const FString Name=Folder/FString::Printf(TEXT("valley%05d.png"),BattleFrames++);
         FScreenshotRequest::RequestScreenshot(Name,false,false);
     }
-    if(BattleFrames%30==0 || BattleTail==1){
+    if((BattleFrames%30==0 && BattleTail<=36) || BattleTail==1){
         UE_LOG(LogTemp,Display,TEXT("ValleyLive frame=%d guards=%d hp=%.0f energy=%.0f weapon=%d shot=%d swings=%d threats=%d"),
             BattleFrames,WildGroup.count,Vitals->GetVitals().Health,Vitals->GetVitals().Stamina,
             int(CombatWeapon()),int(ShotConfirmed),BattleSwings,BattleWarnings);
