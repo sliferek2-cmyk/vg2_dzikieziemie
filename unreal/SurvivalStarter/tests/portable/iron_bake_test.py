@@ -16,7 +16,7 @@ def test_bake(path):
         arrays,images=bake.source(path)
         bake.body(arrays,folder/'IronOrc.dzb')
         assert (folder/'IronOrc.dzb').read_bytes()==Path('Content/IronOrc.dzb').read_bytes()
-        bake.maps(images,folder)
+        bake.maps(images,folder,arrays)
         for key in 'DNR':
             name=f'T_IronOrc_{key}.jpg'
             assert (folder/name).read_bytes()==(Path('Art/IronOrc')/name).read_bytes()

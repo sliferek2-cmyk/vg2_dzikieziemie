@@ -22,7 +22,9 @@ int main(){
         build(mesh,fighter,enemy,0,base);
         fighter.ironBust=true;
         build(mesh,fighter,enemy,0,pose);
-        for(auto& v:mesh.Vertices)assert(v.Joint[0]!=Helmet);
+        int features=0;
+        for(auto& v:mesh.Vertices)if(v.Joint[0]==Helmet)++features;
+        assert(features==13*176);
         for(int i=0;i<JointCount;i++)assert(length(base[i]-pose[i])<.001f);
         Body body;launch(body,pose,{-1,0,0},125);
         for(int i=0;i<85;i++)body.step([](V,V& p,float r,V& n){

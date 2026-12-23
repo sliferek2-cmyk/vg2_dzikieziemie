@@ -81,7 +81,7 @@ bool ASurvivalBrood::ConfigureSentinel(int32 Rank)
         if(Trial){
             Surface=Trial;Sentinel.orc=true;
             TArray<uint8> BustData;
-            auto* IronSurface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/SurvivalArt/Materials/M_IronOrc.M_IronOrc"));
+            auto* IronSurface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/SurvivalArt/Materials/M_IronOrcV2.M_IronOrcV2"));
             const FString BustPath=FPaths::ProjectContentDir()/TEXT("IronOrc.dzb");
             if(IronSurface && FFileHelper::LoadFileToArray(BustData,*BustPath) &&
                 IronModel.load(BustData.GetData(),BustData.Num())){

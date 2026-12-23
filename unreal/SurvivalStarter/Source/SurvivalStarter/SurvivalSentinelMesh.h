@@ -217,6 +217,22 @@ inline void orcHead(DzTen::Maker& m,V h,int rank,V paint){
         n[0]=t.X;n[1]=t.Y;n[2]=t.Z;
     }
 }
+/** Fit visible irises and broken lower canines into the recesses of the imported face. */
+inline void ironFeatures(DzTen::Maker& m,V chest,int rank){
+    V origin=chest-V{0,0,49};
+    for(float side:{-1.f,1.f}){
+        V eye=origin+V{15.9f,4.1f*side,82.65f};
+        m.bulb(Helmet,eye,{1.14f,1.81f,.87f},{28,18,12});
+        m.bulb(Helmet,eye+V{1,0,0},{.43f,.83f,.62f},{222,129,28},true);
+        m.bulb(Helmet,eye+V{1.4f,0,0},{.18f,.31f,.55f},{9,7,5});
+        float tip=rank==1 && side<0?75:77.f+rank;
+        m.spike(Helmet,origin+V{19.4f,5*side,71},origin+V{20,5.6f*side,tip},1.29f,{211,188,140});
+    }
+    for(int i=-2;i<=2;++i){
+        float depth=17.7f-.16f*float(i*i);
+        m.form(Helmet,origin+V{depth,1.5f*i,74.9f},origin+V{depth+.7f,1.45f*i,72.9f+.25f*(i==rank)},.74f,.79f,{194,172,119},.16f);
+    }
+}
 /** Keep the same vertex layout through movement, guard, strike and recovery. */
 inline void build(DzBestiary::Mesh& mesh,const Fighter& f,const DzNight::Enemy& b,float speed,Pose& pose){
     mesh.Vertices.clear();mesh.Indices.clear();
@@ -253,6 +269,7 @@ inline void build(DzBestiary::Mesh& mesh,const Fighter& f,const DzNight::Enemy& 
     }
     if(orc && f.ironBust){
         m.bulb(Torso,hip,{19,24,12},hide);
+        ironFeatures(m,chest,f.rank);
     }else if(orc){
         m.form(Torso,hip-V{0,0,16},chest+V{0,0,19},18,21,cloth,-.18f);
         m.bulb(Torso,chest-V{0,0,6},{21,26.f+f.rank,26},steel);

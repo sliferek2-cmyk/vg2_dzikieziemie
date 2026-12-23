@@ -27,7 +27,7 @@ def source_signature():
 
 def import_texture(filename):
     """Refresh only managed inventory sprites whose source digest changed."""
-    name=filename.stem; package=f"{TEXTURES}/{name}"
+    name=filename.stem.replace("T_IronOrc_","T_IronOrcV2_"); package=f"{TEXTURES}/{name}"
     sprite=name in {f"T_Icon_{i}" for i in range(1,35)}
     tag="SurvivalIconSHA256"
     digest=hashlib.sha256(filename.read_bytes()).hexdigest() if sprite else ""
@@ -170,7 +170,7 @@ def create_orc_trial(folder):
 
 def create_iron_orc():
     """Combine stable per-part UVs with vertex tint and packed surface properties."""
-    name="M_IronOrc"
+    name="M_IronOrcV2"
     if unreal.EditorAssetLibrary.does_asset_exist(f"{MATERIALS}/{name}"):
         return
     maps=[import_texture(HERE/"IronOrc"/f"T_IronOrc_{suffix}.jpg") for suffix in ("D","R","N")]
