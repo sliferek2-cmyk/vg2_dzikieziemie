@@ -63,6 +63,8 @@ const TCHAR* ASurvivalBrood::Warning() const
 const TCHAR* ASurvivalBrood::EncounterName()const
 {
     static const TCHAR* Names[]={TEXT("Strażnik • Lazur"),TEXT("Strażnik • Ametyst"),TEXT("Strażnik • Bursztyn"),TEXT("Gracz")};
+    static const TCHAR* Clans[]={TEXT("Ork • Lazur"),TEXT("Ork • Ametyst"),TEXT("Ork • Bursztyn")};
+    if(Sentinel.orc && Sentinel.rank>=0 && Sentinel.rank<3)return Clans[Sentinel.rank];
     return Sentinel.rank>=0?Names[Sentinel.rank]:Title(Brain.Id);
 }
 
@@ -74,6 +76,13 @@ bool ASurvivalBrood::ConfigureSentinel(int32 Rank)
     if(!Surface)Surface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/SurvivalArt/Materials/M_AvatarV1.M_AvatarV1"));
     if(!Surface || Rank<0 || Rank>=4)return false;
     Sentinel.equip(Rank,Brain);
+    if(Rank<3 && FParse::Param(FCommandLine::Get(),TEXT("DZOrcs"))){
+        auto* Trial=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/SurvivalArt/Materials/M_OrcTrial.M_OrcTrial"));
+        if(Trial){
+            Surface=Trial;Sentinel.orc=true;
+            UE_LOG(LogTemp,Display,TEXT("OrcTrial applied rank=%d"),Rank);
+        }
+    }
     GetCapsuleComponent()->SetCapsuleSize(40.f,92.f);
     BodySurface->SetRelativeLocation(FVector(0,0,-92));
     BodySurface->SetMaterial(0,Surface);
@@ -93,7 +102,8 @@ void ASurvivalBrood::RenderSentinel(bool Initial)
         Positions.SetNum(Count);Normals.SetNum(Count);
         for(const auto& V:Model.Vertices){
             Colors.Emplace(V.Color[0],V.Color[1],V.Color[2],255);
-            Channels.Emplace(0,0);
+            const auto UV=DzSentinel::orcUV(V);
+            Channels.Emplace(UV[0],UV[1]);
         }
     }
     for(int32 I=0;I<Count;++I){

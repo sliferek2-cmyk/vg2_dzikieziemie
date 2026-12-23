@@ -294,3 +294,7 @@ Przewrót boczny obraca tułów wokół osi kręgosłupa i kończy się powrotem
 Gdy nie ma miejsca na przewrót ani w tył, ani na boki, z założoną tarczą przytrzymaj PPM przed uderzeniem. Po zablokowaniu dobicia naciśnij LPM w ciągu 0,42 s. Blok kosztuje 12 punktów wytrzymałości, kopnięcie kolejne 10. Cios spoza przedniego sektora omija tarczę. W chwili kontaktu stopy napastnik musi być przed postacią, bez przeszkody i w odległości do 145 cm od środka postaci. Odepchnięcie korzysta z ruchu postaci UE. Strażnicy w takiej samej sytuacji sami podejmują próbę obrony.
 
 Test ground_guard_test.cpp obejmuje obie role. Do nagrania na osobnym stanowisku uruchom projekt po imporcie materiałów w trybie -game -DZGroundMovie -windowed -ResX=1280 -ResY=720 -unattended -nosound. Sekwencja testowa ma dwie inscenizowane próby z czterema postaciami. Wymaga 200 klatek Saved/GroundMovie/take%04d.png oraz wpisów BLOCK i PUSH dla ról 3 i 1 w logu. Scena sprawdza mechanikę, bez rozgrywania całej walki przez AI.
+
+### Opcjonalny wygląd orków
+
+Przy imporcie Art/ImportSurvivalArt.py dodaj parametr -DZOrcs. Powstaną dwie mapy 512 × 512 oraz materiał M_OrcTrial. Uruchom grę z -Dolina1000 -DZOrcs i wybierz spotkanie z trzema strażnikami przez Shift+L. Automatyczna próba używa dodatkowo -DZValleyBattle -UseFixedTimeStep -FPS=25. Bez parametru lub bez materiału pozostają hełmy strażników. Wygląd gracza, zasięg, obrażenia i punkty szkieletu są wspólne dla obu wersji. Na próbę zmieniono głowy oraz materiały, pozostawiając dotychczasowe proporcje i konstrukcję zbroi.

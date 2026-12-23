@@ -43,11 +43,64 @@ inline void arm(DzTen::Maker& m,V root,V& hand,float side,V cloth,Pose& pose){
     m.bulb(part,root,{17,16,13},steel);m.bulb(part,root-V{0,0,7},{18,17,4},brass);
     m.bulb(part+1,elbow,{9,9,9},dark);m.bulb(part+1,hand,{8,7,9},hide);
 }
+/** Distinct skin tones for the three patrol roles. */
+constexpr V complexions[]={{90,151,96},{117,139,66},{77,124,111}};
+/** Four inset atlas tiles. Compute once from bind coordinates, never from a fallen pose. */
+inline std::array<float,2> orcUV(const DzBestiary::Vertex& vertex){
+    const auto* c=vertex.Color;
+    const int part=vertex.Joint[0];
+    const bool green=c[1]>c[0] && c[1]>c[2];
+    const bool dyed=(c[2]>c[0]*2 && c[1]>c[0]*2) || (c[2]>c[1]*1.7f && c[0]>c[1]) ||
+        (c[0]>c[1]*1.45f && c[1]>c[2]*2 && c[0]>90);
+    const int tile=dyed?3:green?0:(part==Blade || (c[2]>=c[0] && c[2]-c[0]<65) ||
+        (c[0]>c[1] && c[1]>c[2]*1.65f))?1:(c[0]>c[1] && c[1]>c[2])?2:3;
+    const float* p=vertex.Position;
+    const float dx=p[0]-(part==Helmet?11.f:0.f),dz=p[2]-(part==Helmet?166.f:93.f);
+    const float size=part==Helmet?85.f:235.f;
+    const float u=std::clamp(.5f+(p[1]+.31f*dx)/size,.04f,.96f);
+    const float v=std::clamp(.5f-(dz+.29f*dx)/size,.04f,.96f);
+    return {{.5f*(float(tile%2)+u),.5f*(float(tile/2)+v)}};
+}
+/** Sculpt the brow, broad nose, tusks, long ears and asymmetric clan markings. */
+inline void orcHead(DzTen::Maker& m,V h,int rank,V paint){
+    const V flesh=complexions[rank],shadow=flesh*.63f,ivory{245,223,174},ink{24,18,16};
+    h=h+V{6,0,-1};
+    m.bulb(Helmet,h,{16,15,18},flesh);
+    m.bulb(Helmet,h+V{7,0,-10},{14,14,10},shadow);
+    m.bulb(Helmet,h+V{13,0,-11},{10,13,8},flesh);
+    m.bulb(Helmet,h+V{16,0,-6},{7,11,3.8f},shadow);
+    m.bulb(Helmet,h+V{22,0,-8},{1.6f,10,1.3f},ink);
+    for(float s:{-1.f,1.f}){
+        m.spike(Helmet,h+V{-2,11*s,0},h+V{-12,30*s,12},6.6f,flesh);
+        m.spike(Helmet,h+V{2,13*s,1},h+V{-8,25*s,9},3.4f,shadow);
+        m.bulb(Helmet,h+V{11,10*s,-3},{6,5,5},flesh*1.1f);
+        m.bulb(Helmet,h+V{14,6*s,2},{3.7f,5,3.2f},ink);
+        m.bulb(Helmet,h+V{17,6*s,2},{1.35f,2.7f,1.6f},{255,172,26},true);
+        m.bulb(Helmet,h+V{18.25f,5.7f*s,2},{.57f,.62f,1.3f},ink);
+        m.form(Helmet,h+V{18,s,3.1f},h+V{10,14*s,8},3.7f,3.4f,flesh*.91f);
+        m.spike(Helmet,h+V{21,8*s,-12},h+V{23,10*s,float(rank*2+1)},2.8f,ivory);
+        m.form(Helmet,h+V{16,10*s,-2},h+V{12,14*s,-10},1.6f,1.3f,paint);
+        m.bulb(Helmet,h+V{18,3*s,-3},{3.5f,3,2.7f},shadow);
+        m.bulb(Helmet,h+V{21,3*s,-4},{.85f,1.3f,.88f},ink);
+    }
+    m.form(Helmet,h+V{14,0,7},h+V{21,0,-4},3.5f,4.2f,flesh);
+    if(rank==0){
+        for(int i=-2;i<=2;++i)m.spike(Helmet,h+V{float(i*5),0,13},h+V{float(i*6-7),0,float(30-i*i*2)},4.8f,ink);
+    }else if(rank==1){
+        m.bulb(Helmet,h+V{-3,0,11},{16,16,10},hide);
+        m.bulb(Helmet,h+V{-1,0,10},{17,17,3.8f},paint);
+        for(float s:{-1.f,1.f})m.spike(Helmet,h+V{0,12*s,13},h+V{4,23*s,29},5,ivory);
+    }else{
+        m.form(Helmet,h+V{17,-2,7},h+V{5,-3,19},2.4f,2.4f,paint);
+        for(int i=-2;i<=2;i++)m.spike(Helmet,h+V{14,float(i*4),-15},h+V{10,float(i*5),float(-32+i*i*2)},3.8f,ink);
+    }
+}
 /** Keep the same vertex layout through movement, guard, strike and recovery. */
 inline void build(DzBestiary::Mesh& mesh,const Fighter& f,const DzNight::Enemy& b,float speed,Pose& pose){
     mesh.Vertices.clear();mesh.Indices.clear();
     DzTen::Maker m{mesh,0,nullptr,{},{}};
     V cloth=liveries[std::clamp(f.rank,0,3)];
+    const bool orc=f.orc && f.rank>=0 && f.rank<3;
     float gait=std::min(1.f,speed/150.f),stride=std::sin(f.step)*gait;
     float tell=b.Telegraph?std::clamp(1-b.Delay/b.profile().Warning,0.f,1.f):0.f;
     float hit=b.Telegraph?std::clamp((tell-.62f)/.38f,0.f,1.f):
@@ -74,12 +127,23 @@ inline void build(DzBestiary::Mesh& mesh,const Fighter& f,const DzNight::Enemy& 
     m.bulb(0,chest+V{0,0,17},{16,19,10},cloth);
     V head=chest+V{1,0,36};
     pose[Skull]=head;
-    m.bulb(Helmet,head,{17,16,21},steel);
-    m.bulb(Helmet,head+V{8,0,0},{12,15,12},dark);
-    m.bulb(Helmet,head+V{4,0,6},{17,17,4},brass);
-    m.bulb(Helmet,head+V{10,0,-8},{10,13,9},steel);
-    m.bulb(Helmet,head+V{19,0,-1},{2,2,12},brass);
-    m.spike(Helmet,head+V{0,0,17},head+V{-20,0,32},7,cloth);
+    if(orc){
+        orcHead(m,head,f.rank,cloth);
+        m.form(Torso,chest+V{20,-20,15},hip+V{20,18,3},4.4f,5.3f,hide);
+        for(float s:{-1.f,1.f}){
+            const int part=s<0?LeftArm:RightArm;
+            V root=chest+V{0,26*s,5};
+            m.spike(part,root+V{0,6*s,9},root+V{-3,13*s,26},5.3f,DzTen::bone);
+            m.spike(part,root+V{6,10*s,6},root+V{12,22*s,15},4,DzTen::bone);
+        }
+    }else{
+        m.bulb(Helmet,head,{17,16,21},steel);
+        m.bulb(Helmet,head+V{8,0,0},{12,15,12},dark);
+        m.bulb(Helmet,head+V{4,0,6},{17,17,4},brass);
+        m.bulb(Helmet,head+V{10,0,-8},{10,13,9},steel);
+        m.bulb(Helmet,head+V{19,0,-1},{2,2,12},brass);
+        m.spike(Helmet,head+V{0,0,17},head+V{-20,0,32},7,cloth);
+    }
     V left=chest+V{23+28*block+9*bash,-43+32*block,-31+26*block};
     arm(m,chest+V{0,-26,5},left,-1,cloth,pose);shield(m,left,cloth,block,pose);
     float lead=b.leadLeft()?-1.f:1.f;

@@ -59,6 +59,7 @@ struct Recovery {
 };
 struct Fighter {
     Recovery recovery;
+    bool orc=false;
     int rank=-1,reads=0;
     float energy=60,age=0,hold=0,reaction=0,flash=0,recoil=0,step=0;
     Reply intent=Reply::Open,result=Reply::Open;
