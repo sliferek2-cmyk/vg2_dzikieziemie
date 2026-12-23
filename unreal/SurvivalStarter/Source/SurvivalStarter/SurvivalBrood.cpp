@@ -99,7 +99,17 @@ bool ASurvivalBrood::Configure(int32 EntryId)
 void ASurvivalBrood::RenderPose(int32 Clip,float Phase,bool Initial)
 {
     DzBestiary::Matrix Palette[128];
-    if(Dying) Doll.skin(LastLivePose,Palette);
+    if(Dying || Prone.remaining>0){
+        FMemory::Memcpy(Palette,LastLivePose,sizeof(Palette));
+        Doll.skin(LastLivePose,Palette);
+        if(!Dying && Prone.weight()<1.f){
+            DzBestiary::Matrix Idle[128]{};
+            Model.Sample(0,0,Idle);
+            for(int32 I=0;I<int32(Model.Bones);++I)
+                for(int32 J=0;J<12;++J)
+                    Palette[I].M[J]=FMath::Lerp(Idle[I].M[J],Palette[I].M[J],Prone.weight());
+        }
+    }
     else {
         Model.Sample(Clip,Phase,Palette);
         DzLocomotion::animate(Palette,Brain.Id,Gait,SickleDrive,Clip==2,
@@ -159,6 +169,16 @@ void ASurvivalBrood::PoseLegs(float Dt,float WildlifeSpeed)
     else RenderPose(0,FMath::Fmod(float(Pulse)/Model.Clips[0].Duration,1.f));
 }
 
+/** Freeze the live skeleton and keep the capsule available for a follow-up. */
+bool ASurvivalBrood::KnockDown(bool Heavy,float Distance)
+{
+    if(Dying || !Prone.begin(Heavy,Distance))return false;
+    Brain.Delay=FMath::Max(Brain.Delay,Prone.remaining);
+    FollowThrough=0;WasWarning=false;Remainder=0;
+    Doll.start(Brain.Form,LastLivePose,int(Model.Bones),{-.25f,-.48f,0},12);
+    return true;
+}
+
 /** Unblock shots and navigation while the death clip finishes. */
 void ASurvivalBrood::Defeat(const FVector& Impulse,float Damage)
 {
@@ -169,7 +189,8 @@ void ASurvivalBrood::Defeat(const FVector& Impulse,float Damage)
     GetCharacterMovement()->DisableMovement();
     GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
-    Doll.start(Brain.Form,LastLivePose,int(Model.Bones),{FallX,FallY,0},FallDamage);
+    if(Prone.remaining<=0)Doll.start(Brain.Form,LastLivePose,int(Model.Bones),{FallX,FallY,0},FallDamage);
+    Prone={};
     if(FParse::Param(FCommandLine::Get(),TEXT("DuelRagTest")) && FParse::Param(FCommandLine::Get(),TEXT("DuelQA")))
         Fixture(BodySurface->GetComponentLocation(),Impulse.GetSafeNormal2D());
     Dying=true;
@@ -257,15 +278,16 @@ void ASurvivalBrood::SweepJoint(DzRag::Particle& Joint,float InverseMass)
 void ASurvivalBrood::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if(!Dying) return;
-    DeathTime+=DeltaSeconds;
+    if(!Dying && Prone.remaining<=0)return;
+    if(Dying)DeathTime+=DeltaSeconds;
+    else Prone.tick(DeltaSeconds);
     Remainder+=FMath::Min(.1f,DeltaSeconds);
     while(Remainder>=DzRag::Dt){
         Doll.advance([this](DzRag::Particle& Joint,float InverseMass){SweepJoint(Joint,InverseMass);});
         Remainder-=DzRag::Dt;
     }
     RenderPose(0,0);
-    if(!Reported && DeathTime>=2.3f){
+    if(Dying && !Reported && DeathTime>=2.3f){
         Reported=true;
         if(TestBox.IsValid()){
             const double Travel=FVector::Dist2D(BoxStart,TestBox->GetComponentLocation());

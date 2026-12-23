@@ -10,7 +10,7 @@
 #include "SurvivalVitalsComponent.h"
 #include "SurvivalLadderModel.h"
 #include "SurvivalCombatModel.h"
-#include "SurvivalSwordSweep.h"
+#include "SurvivalFinisher.h"
 #include "SurvivalEvasion.h"
 #include "SurvivalPackDuel.h"
 #include "SurvivalCharacter.generated.h"
@@ -476,6 +476,10 @@ private:
     DzCombat::Action Attack;
     DzSword::Sweep SwordSweep;
     DzSword::Chain SwordChain;
+    DzFinish::Cut SwordCut=DzFinish::Cut::Auto;
+    bool HeavyShield=false;
+    /** Resolve a single downward or rising contact at the impact frame. */
+    void StrikeVertical(ASurvivalBrood* Enemy,const DzSword::Target& Target);
     DzSword::Bash ShieldBash;
     TWeakObjectPtr<class ASurvivalBrood> PushedEnemy;
     FVector PushDirection=FVector::ZeroVector;

@@ -7,6 +7,7 @@
 #include "SurvivalNight.h"
 #include "SurvivalLocomotion.h"
 #include "SurvivalGuardRead.h"
+#include "SurvivalFinisher.h"
 #include "SurvivalBrood.generated.h"
 
 /** A single collision capsule drives a licensed animated opponent. */
@@ -35,6 +36,9 @@ public:
     bool TryCreatureMove(const FVector& Gap,bool Clear);
     /** Step around repeated shield blocks when there is walkable ground. */
     bool ReadGuard(float Dt,float Range,bool Clear,bool Guarding,float Facing);
+    /** Enter a temporary ragdoll without triggering loot or death. */
+    bool KnockDown(bool Heavy,float Distance);
+    DzFinish::Down Prone;
     DzGuard::Read GuardRead;
     DzNight::Enemy Brain;
     double Pulse=0;

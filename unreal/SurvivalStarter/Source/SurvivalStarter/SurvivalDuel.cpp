@@ -68,7 +68,7 @@ void ASurvivalCharacter::StartDuel()
     SwordChain={};ShieldBash={};PushedEnemy.Reset();
     DuelFeedback={};
     Attack={};HeldNode.Reset();Guarding=false;GuardTime=0;
-    Inventory->SetNotice(TEXT("LPM atak / przytrzymaj i puść łuk   |   PPM tarcza"));
+    Inventory->SetNotice(TEXT("Strzałki + LPM • miecz   |   W + PPM + LPM • powalenie"));
 }
 
 /** Use existing resources without changing inventory save identifiers. */
@@ -93,6 +93,7 @@ bool ASurvivalCharacter::TryCombat()
     auto* PC=Cast<APlayerController>(Controller);
     if(bShieldShown && PC && PC->IsInputKeyDown(EKeys::RightMouseButton)){
         if(ShieldBash.begin(Vitals->Vitals.Stamina)){
+            HeavyShield=PC->IsInputKeyDown(EKeys::W);
             SwordForward=FRotator(0,GetControlRotation().Yaw,0).Vector();
             Guarding=false;GuardTime=0;SwordChain={};
             Vitals->OnVitalsUpdated.Broadcast();
@@ -108,7 +109,9 @@ bool ASurvivalCharacter::TryCombat()
         if(W==SurvivalInventory::Item::WoodenSword){
             SwordForward=FRotator(0,GetControlRotation().Yaw,0).Vector();
             SwordChain.start();
-            SwordSweep.begin(SwordChain.sign());
+            SwordCut=PC?DzFinish::select(PC->IsInputKeyDown(EKeys::Left),PC->IsInputKeyDown(EKeys::Right),
+                PC->IsInputKeyDown(EKeys::Down),PC->IsInputKeyDown(EKeys::Up)):DzFinish::Cut::Auto;
+            SwordSweep.begin(DzFinish::direction(SwordCut,SwordChain));
         }
         Vitals->OnVitalsUpdated.Broadcast();
     }
@@ -198,6 +201,10 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
         Vitals->ApplySurvivalDamage(Venom);
         DuelFeedback.Damage(DzCombat::Feedback::Kind::Taken,OldHealth,Vitals->GetVitals().Health,GetWorld()->GetTimeSeconds());
         if(Vitals->GetVitals().Health<=0)return;
+    }
+    if(Enemy->Prone.remaining>0){
+        Enemy->Brain.Delay=FMath::Max(0.f,Enemy->Brain.Delay-Dt);
+        return;
     }
     const FVector Gap=GetActorLocation()-Enemy->GetActorLocation();
     const FVector Dir=Gap.GetSafeNormal2D();
@@ -316,6 +323,15 @@ void ASurvivalCharacter::SweepSword(bool ShieldContact)
         else Inventory->SetNotice(TEXT("Tarcza • pudło"));
         return;
     }
+    if(DzFinish::vertical(SwordCut)){
+        if(Attack.Mode!=DzCombat::Phase::Recover)return;
+        SwordSweep.open=false;
+        const int32 Slot=DzFinish::nearest(Targets);
+        if(Slot>=0)StrikeVertical(Bodies[Slot].Get(),Targets[Slot]);
+        else Inventory->SetNotice(TEXT("Pudło"));
+        if(Pack && Saved.IsValid())FocusWild(Saved.Get());
+        return;
+    }
     const auto Hits=SwordSweep.step(Attack,Targets);
     for(int32 K=0;K<Hits.count;K++){
         const auto Contact=Hits.list[K];
@@ -323,16 +339,25 @@ void ASurvivalCharacter::SweepSword(bool ShieldContact)
         if(!Enemy || Enemy->Brain.Health<=0 || (Pack && !FocusWild(Enemy)))continue;
         const FVector Radial=SwordForward*FMath::Cos(Contact.angle)+Right*FMath::Sin(Contact.angle);
         const FVector Tangent=SwordForward*FMath::Sin(Contact.angle)-Right*FMath::Cos(Contact.angle);
-        HitMonster(SwordChain.damage(Enemy->Brain.swordDamage()),Radial*.37+Tangent*(.93*SwordChain.sign()));
+        HitMonster(SwordChain.damage(Enemy->Brain.swordDamage()),Radial*.37+Tangent*(.93*SwordSweep.sign));
     }
     if(Pack && Saved.IsValid())FocusWild(Saved.Get());
     if(!SwordSweep.open && !SwordSweep.mask)Inventory->SetNotice(TEXT("Pudło"));
 }
 
+/** Aimed finishers reuse normal damage, revival and reward bookkeeping. */
+void ASurvivalCharacter::StrikeVertical(ASurvivalBrood* Enemy,const DzSword::Target& Target)
+{
+    if(!Enemy || (WildGroup.count && !FocusWild(Enemy)))return;
+    const bool Finish=Enemy->Prone.finish(SwordCut,Target);
+    const float Damage=Finish?Enemy->Brain.Health*2.f:SwordChain.damage(Enemy->Brain.swordDamage());
+    HitMonster(Damage,SwordForward+FVector(0,0,SwordCut==DzFinish::Cut::Down?-.8:.8));
+}
+
 /** Break the tell without granting a parry bonus or dealing sword damage. */
 void ASurvivalCharacter::PushWithShield(ASurvivalBrood* Enemy)
 {
-    if(!Enemy)return;
+    if(!Enemy || Enemy->Prone.remaining>0)return;
     PushedEnemy=Enemy;
     PushDirection=(Enemy->GetActorLocation()-GetActorLocation()).GetSafeNormal2D();
     Enemy->GuardRead.cancel();
@@ -340,6 +365,9 @@ void ASurvivalCharacter::PushWithShield(ASurvivalBrood* Enemy)
     Brain.Telegraph=false;Brain.Combo=false;Brain.Stunned=true;
     Brain.Delay=FMath::Max(Brain.Delay,1.28f);
     Enemy->GetCharacterMovement()->StopMovementImmediately();
+    if(Enemy->KnockDown(HeavyShield,GetDistanceTo(Enemy))){
+        Inventory->SetNotice(TEXT("Powalenie • przygotuj cięcie w dół"));return;
+    }
     Enemy->ReactToImpact(PushDirection);
     ShieldBash.pushTime=.32f;
     Inventory->SetNotice(TEXT("Tarcza • odepchnięcie"));
@@ -451,7 +479,7 @@ void ASurvivalCharacter::PoseCombat(float Dt)
     if(Attack.Mode==DzCombat::Phase::Idle || CombatWeapon()!=Attack.Equipped) return;
     if(Attack.Equipped==SurvivalInventory::Item::WoodenSword){
         // Keep the pivot in the fist. TrackWrist then fits the sleeve to this motion.
-        const auto Cut=SwordChain.pose(Attack.Mode,Attack.Time);
+        const auto Cut=DzFinish::pose(SwordCut,SwordChain,Attack.Mode,Attack.Time);
         const FVector Pivot=GripHand->IsVisible()?GripHand->GetRelativeLocation():HeldVisual->GetRelativeLocation();
         const FQuat Turn=FRotator(Cut.Pitch,0,Cut.Roll).Quaternion();
         const FTransform Base=ToolRoot->GetRelativeTransform();
@@ -486,11 +514,13 @@ FString ASurvivalCharacter::DuelLabel() const
     if(Attack.Mode==DzCombat::Phase::Draw) State=FString::Printf(TEXT("Naciąg %d%%"),FMath::RoundToInt(100*Attack.Power));
     const bool Sword=CombatWeapon()==DzCombat::Item::WoodenSword;
     if(Sword && SwordChain.window>0)State=FString::Printf(TEXT("SERIA %d/3"),SwordChain.stage);
+    if(Sword && DuelTarget->Prone.exposed())State=TEXT("DOBICIE • ↓ + LPM");
     if(Sword && Brain.RiposteTime>0)State=TEXT("KONTRA +50% • MIECZ");
     if(WildGroup.count>1){
         for(int32 I:WildGroup.ids)if(I>=0){
             auto* Attacker=WildActors[I].Get();
             if(!Attacker)continue;
+            if(Sword && Attacker->Prone.exposed())State=TEXT("DOBICIE • ↓ + LPM");
             if(Sword && Attacker->Brain.RiposteTime>0)State=TEXT("KONTRA +50% • MIECZ");
             if(!Attacker->Brain.Telegraph)continue;
             const FVector Local=FRotator(0,GetControlRotation().Yaw,0).UnrotateVector(

@@ -174,3 +174,27 @@ Próba 1 na 3 w tests/portable/combo_test.cpp obejmuje sekwencję 2 + 2 + 3
 trafień przy kontrolowanym powrocie środkowego ogara. Po kompilacji UE
 sprawdź też przerwanie ataku, przeszkodę za potworem, zużycie przy pudle
 i powrót tarczy do pozycji wyjściowej po zmianie wyposażenia.
+
+## Powalenie, dobicie i kierunek ciosu
+
+Przytrzymaj W i PPM, kliknij LPM, gdy cel jest do 1,50 m od gracza.
+Tarcza powala najbliższy dostępny cel w swoim łuku. Bez W oraz w przedziale
+powyżej 1,50 do 1,65 m działa zwykłe odepchnięcie. Koszt pozostaje równy 20.
+Powalenie nie przyznaje złota. Po kontakcie tarczy przeciwnik upada przez
+0,60 s, pozostaje odsłonięty przez 1,32 s, a następnie wstaje przez 0,48 s.
+
+Puść PPM i ustaw środek widoku na powalonym celu. Przytrzymaj strzałkę
+w dół i kliknij LPM. Kontakt ostrza musi wypaść w oknie dobicia, w odległości
+do 1,80 m bez zasłony. Bliższy przeciwnik może przejąć cios. Dobijanie
+nie chroni gracza przed atakami stada. Stworzenia zdolne do wskrzeszenia
+zachowują tę cechę. Poza oknem jest to normalny cios pionowy.
+
+Strzałka z LPM wybiera kierunek ruchu ostrza. Lewo i prawo to szerokie
+cięcia przez grupę, góra to cięcie od dołu, dół to cięcie z góry.
+Pionowe cięcie trafia jeden cel w wąskim sektorze około ±18°. Bez strzałek
+działa automatyczna seria. Koszt każdego ciosu mieczem wynosi 14.
+
+Test przenośny w tests/portable/finisher_test.cpp sprawdza kierunki,
+czas, zasłony, zasięg i rozstrzygnięcie dobicia podczas ataku z boku.
+Po kompilacji UE sprawdź wstawanie na stoku, przejście z powalenia do
+śmierci bez powtórnego upadku, nagrodę i utrzymanie walki z resztą stada.
