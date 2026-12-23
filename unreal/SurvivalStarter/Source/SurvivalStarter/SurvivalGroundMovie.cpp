@@ -41,7 +41,7 @@ static void View(APlayerController* PC,FVector Base){
 /** Position the red player and three guards with a different victim each take. */
 static ASurvivalBrood* Spawn(UWorld* World,FVector Base,int Rank,int Victim){
     const FVector Offset=Rank==Victim?FVector(0,0,94):
-        (Rank==3 || Rank==1)?FVector(102,0,94):FVector(190,Rank?152:-152,94);
+        (Rank==3 || Rank==1)?FVector(102,0,94):FVector(195,Rank?162:-162,94);
     FActorSpawnParameters Params;
     Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
     auto* Actor=World->SpawnActor<ASurvivalBrood>(ASurvivalBrood::StaticClass(),Base+Offset,
@@ -65,7 +65,10 @@ void ASurvivalCharacter::GroundMovie()
         IFileManager::Get().MakeDirectory(*Folder,true);
     }
     if(GroundFrame==1){
-        DzGroundMovie::Arena(this,Base);
+        // Keep floor and walls independent of the hidden controller's collision settings.
+        auto* Stage=GetWorld()->SpawnActor<AActor>();
+        if(!Stage){FPlatformMisc::RequestExit(false);return;}
+        DzGroundMovie::Arena(Stage,Base);
         DzGroundMovie::View(PC,Base);
     }
     const int32 Frame=GroundFrame++-75;
@@ -84,6 +87,16 @@ void ASurvivalCharacter::GroundMovie()
     }
     auto* Body=MovieFighters[Victim].Get();
     auto* Foe=MovieFighters[4-Victim].Get();
+    // Flanking sentinels keep circling while the active pair resolve the strike.
+    for(int I:{0,2}){
+        auto* Wing=MovieFighters[I].Get();
+        const double Side=I==0?-1.:1.;
+        const double Phase=K*.035+I;
+        const FVector Spot=Base+FVector(180+39*FMath::Cos(Phase),Side*(151+18*FMath::Sin(Phase)),94);
+        Wing->AddMovementInput((Spot-Wing->GetActorLocation()).GetSafeNormal2D(),.23f,true);
+        Wing->SetActorRotation((MovieFighters[3]->GetActorLocation()-Wing->GetActorLocation()).GetSafeNormal2D().Rotation());
+        Wing->Sentinel.tick(.02f,Wing->Brain,float(Wing->GetVelocity().Size2D()));
+    }
     auto& Guard=Body->GroundGuard;
     auto& Assault=Foe->Sentinel.assault;
     Assault.extension=FMath::Clamp(1.f-FMath::Abs(K-32)/12.f,0.f,1.f);
