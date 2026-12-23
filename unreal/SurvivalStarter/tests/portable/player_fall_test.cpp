@@ -41,22 +41,50 @@ void fight(int rate,bool escape){
     for(int k=1;k<=3*rate;k++){
         while(steps<k*90/rate){
             ++steps;
+            if(s.escaped)backwardRoll(body,s.rollTime/RollDuration,s.retreat());
             body.step([](V,V& p,float r,V& n){
                 if(p.Z>=r)return false;
                 p.Z=r;n={0,0,1};return true;
             });
         }
         auto hip=body.nodes[Pelvis].p;
-        auto event=s.tick(1.f/rate,escape && k==rate,energy,true,{103-hip.X,-hip.Y,hip.Z-92,true});
+        auto event=s.tick(1.f/rate,escape && k==rate*4/5,energy,true,{103-hip.X,-hip.Y,hip.Z-92,true});
         if(!s.active){
             assert(event==(escape?Event::Standing:Event::Lethal));
-            assert(energy==(escape?80:100));return;
+            assert(energy==(escape?80:100));
+            if(escape){
+                assert(s.retreat()==RollDistance && hip.X< -135 && hip.Z>75);
+                assert(body.nodes[Skull].p.Z>145);
+                auto& b=brains[1];b.recordDefense(0);
+                DzSword::Targets targets{};targets[1]={103+s.retreat(),0,0,true};
+                assert(!DzSword::eligible(targets[1]));
+                targets[1].forward-=123;
+                DzCombat::Action a;DzSword::Sweep sweep;
+                assert(a.Begin(DzCombat::Item::WoodenSword,energy));sweep.begin();
+                int hits=0;float hp=b.Health;
+                for(int j=0;j<rate;j++){
+                    a.Step(1.f/rate,a.Equipped,false,false,energy);
+                    if(sweep.step(a,targets).count){b.wound(b.swordDamage(),false);hits++;}
+                }
+                assert(hits==1 && hp-b.Health==39 && energy==66 && b.RiposteTime==0);
+            }
+            return;
         }
     }
     assert(false);
 }
+/** A blocked retreat or late key never grants invulnerability. */
+void blocked(){
+    for(float t:{.59f,.8f,1.08f}){
+        State s;s.begin();float e=100;
+        DzSword::Target p{110,0,-70,true};
+        auto start=s.tick(t,true,e,true,p);
+        assert((start==Event::Rise)==(t==.8f));
+        assert(s.tick(1.53f-t,false,e,true,p)==Event::Lethal);
+    }
+}
 /** Exercise frame-rate independence. */
 int main(){
-    shieldTest();timingTest();
+    shieldTest();timingTest();blocked();
     for(int hz:{30,60,120})for(bool rise:{false,true})fight(hz,rise);
 }

@@ -597,6 +597,27 @@ DzSword::Target ASurvivalCharacter::ExecutionTarget(ASurvivalBrood* Enemy)const
     return {float(Delta.X),float(Delta.Y),float(Delta.Z),Clear};
 }
 
+/** Test the capsule corridor and require support along the retreat. */
+bool ASurvivalCharacter::CanRollBack() const
+{
+    if(!FallenPlayer.IsValid())return false;
+    const auto* Capsule=GetCapsuleComponent();
+    const FVector Start=GetActorLocation();
+    const FVector Travel=-FallenPlayer->GetActorForwardVector()*DzPlayerFall::RollDistance;
+    FCollisionQueryParams Q(SCENE_QUERY_STAT(BackRoll),false,this);
+    Q.AddIgnoredActor(FallenPlayer.Get());
+    FHitResult Hit;
+    const float H=Capsule->GetScaledCapsuleHalfHeight();
+    if(GetWorld()->SweepSingleByProfile(Hit,Start,Start+Travel,FQuat::Identity,
+        Capsule->GetCollisionProfileName(),FCollisionShape::MakeCapsule(Capsule->GetScaledCapsuleRadius(),H-1),Q))return false;
+    for(int I=1;I<=4;++I){
+        const FVector P=Start+Travel*(I*.25);
+        if(!GetWorld()->LineTraceSingleByChannel(Hit,P,P-FVector(0,0,H+16),ECC_Visibility,Q)
+            || !GetCharacterMovement()->IsWalkable(Hit))return false;
+    }
+    return true;
+}
+
 /** Only the guard who landed the shield attack may attempt the finish. */
 void ASurvivalCharacter::TickPlayerFall(float Dt)
 {
@@ -617,11 +638,24 @@ void ASurvivalCharacter::TickPlayerFall(float Dt)
     }
     const bool Ready=Enemy && Enemy->Brain.Health>0 && !Enemy->Brain.Stunned && Enemy->Prone.remaining<=0;
     const auto Target=ExecutionTarget(Enemy);
-    const auto Result=PlayerFall.tick(Dt,PC->WasInputKeyJustPressed(EKeys::X),
+    const bool Requested=PC->WasInputKeyJustPressed(EKeys::X) && !PlayerFall.escaped;
+    const bool ClearBehind=Requested && CanRollBack();
+    if(Requested && !ClearBehind && PlayerFall.canRise())
+        Inventory->SetNotice(TEXT("Brak miejsca na przewrót"));
+    const auto Result=PlayerFall.tick(Dt,ClearBehind,
         Vitals->Vitals.Stamina,Ready,Target);
+    if(PlayerFall.escaped && Result!=DzPlayerFall::Event::Lethal){
+        auto* Body=FallenPlayer.Get();
+        const FVector Back=-Body->GetActorForwardVector();
+        const float Travel=PlayerFall.retreat();
+        AddActorWorldOffset(Back*(Travel-Body->RollTravel),true);
+        Body->RollTravel=float(FVector::DotProduct(GetActorLocation()-Body->GetActorLocation(),Back));
+        Body->RollPhase=FMath::Min(1.f,PlayerFall.rollTime/DzPlayerFall::RollDuration);
+        Body->Prone.remaining=1.f;
+    }
     for(int32 I:WildGroup.ids)if(I>=0){
         auto* Guard=WildActors[I].Get();if(!Guard)continue;
-        const bool Closing=Guard==Enemy && Ready && Target.visible && Target.forward>145 && PlayerFall.age<1.f;
+        const bool Closing=!PlayerFall.escaped && Guard==Enemy && Ready && Target.visible && Target.forward>145 && PlayerFall.age<1.f;
         if(!Closing)Guard->GetCharacterMovement()->StopMovementImmediately();
         auto& Assault=Guard->Sentinel.assault;
         Assault.tick(Dt,false,0);
@@ -632,14 +666,23 @@ void ASurvivalCharacter::TickPlayerFall(float Dt)
     }
     using Event=DzPlayerFall::Event;
     if(Result==Event::Rise){
-        FallenPlayer->Prone.remaining=.48f;Vitals->OnVitalsUpdated.Broadcast();
-        Inventory->SetNotice(TEXT("Powrót do walki"));
+        Vitals->OnVitalsUpdated.Broadcast();
+        Inventory->SetNotice(TEXT("Przewrót w tył"));
     }else if(Result==Event::Lethal){
         Enemy->Sentinel.assault.execution=1;Enemy->PoseLegs(.04f);
         FallenPlayer->Defeat(Enemy->GetActorForwardVector()-FVector(0,0,.8),100);
         DefeatView=1.1f;
         Vitals->ApplySurvivalDamage(Vitals->GetVitals().Health);
-    }else if(Result==Event::Standing)EndPlayerFall();
+    }else if(Result==Event::Standing){
+        if(PlayerFall.escaped && Ready){
+            PC->SetControlRotation((Enemy->GetActorLocation()-GetActorLocation()).GetSafeNormal2D().Rotation());
+            Enemy->Brain.recordDefense(0);
+            Enemy->Brain.Delay=FMath::Max(.65f,Enemy->Brain.Delay);
+            Enemy->Sentinel.cancel();Enemy->Sentinel.recoil=.55f;
+            Inventory->SetNotice(TEXT("Kontra • W + LPM"));
+        }
+        EndPlayerFall();
+    }
 }
 
 /** Release transient actors on recovery, defeat or map exit. */
@@ -750,8 +793,8 @@ FString ASurvivalCharacter::DuelLabel() const
     }
     if(DefeatView>0)return TEXT("DOBICIE • PORAŻKA");
     if(PlayerFall.active){
-        if(PlayerFall.canRise())return Vitals->GetVitals().Stamina>=20?TEXT("X • WSTAŃ • 20"):TEXT("BRAK WYTRZYMAŁOŚCI");
-        return PlayerFall.escaped?TEXT("WSTAWANIE"):TEXT("POWALENIE");
+        if(PlayerFall.canRise())return Vitals->GetVitals().Stamina>=20?TEXT("X • PRZEWRÓT W TYŁ • 20"):TEXT("BRAK WYTRZYMAŁOŚCI");
+        return PlayerFall.escaped?TEXT("PRZEWRÓT W TYŁ"):TEXT("POWALENIE");
     }
     if(ShieldBash.active)return TEXT("UDERZENIE TARCZĄ");
     if(Evasion.remaining>0)return Evasion.roll?TEXT("PRZEWRÓT"):TEXT("UNIK");

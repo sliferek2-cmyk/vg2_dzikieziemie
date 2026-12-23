@@ -267,8 +267,10 @@ schody, ruchome przeszkody, wydajność i pozycja celownika po upadku.
 
 ### Powalenie gracza przez strażnika
 
-W próbie 1 na 3 (Shift+L z bronią poza walką) podejdź na mniej niż 150 cm. Uderzenie tarczą wymaga 20 punktów wytrzymałości strażnika i odnawia się po 6 s. Blok, parada lub unik mogą zapobiec powaleniu. Po trafieniu kamera pokazuje tymczasowy model gracza w czerwonej zbroi z 24 punktami fizycznymi. Kapsuła pozostaje w miejscu upadku.
+W próbie 1 na 3 (Shift+L z bronią poza walką) podejdź na mniej niż 150 cm. Uderzenie tarczą wymaga 20 punktów wytrzymałości strażnika i odnawia się po 6 s. Blok, parada lub unik mogą zapobiec powaleniu. Po trafieniu kamera pokazuje tymczasowy model gracza w czerwonej zbroi z 24 punktami fizycznymi.
 
-Naciśnij X po co najmniej 0,60 s i przed upływem 1,38 s od powalenia. Wstanie kosztuje 20 punktów wytrzymałości. Bez reakcji tylko sprawny sprawca powalenia może dobić gracza po 1,52 s. Miecz musi dosięgnąć widocznej miednicy w zasięgu 180 cm i kącie ±18°. Po chybieniu gracz wstaje po 2,4 s. Pozostali strażnicy czekają na rozstrzygnięcie.
+Naciśnij X po co najmniej 0,60 s i przed upływem 1,08 s od powalenia. Przewrót w tył kosztuje 20 punktów wytrzymałości i trwa 1,16 s. Gracz wycofuje się o 144 cm wzdłuż osi ataku. Ruch wymaga wolnego miejsca i podparcia. Przewrót nie daje niewrażliwości. Bez reakcji tylko sprawny sprawca powalenia może dobić gracza po 1,52 s. Miecz musi dosięgnąć widocznej miednicy w zasięgu 180 cm i kącie ±18°. Po chybieniu gracz wstaje po 2,4 s. Pozostali strażnicy czekają na rozstrzygnięcie.
 
-Test w UE powinien objąć zasłonięcie miednicy przeszkodą, powrót kamery i sterowania po X oraz śmierć bez X. Test przenośny player_fall_test.cpp sprawdza reguły i symulację przy 30, 60 i 120 Hz.
+Po przewrocie kamera wraca w kierunku napastnika. Podejdź klawiszem W i naciśnij LPM. Traf mieczem w ciągu 1,2 s, aby uzyskać premię 50% przeciw sprawcy powalenia. Uderzenie nadal wymaga zasięgu i widoczności. Strażnik może ponownie podjąć obronę po 0,55 s.
+
+Test w UE powinien objąć ścianę i skraj urwiska za graczem. Sprawdź również zasłonięcie miednicy przeszkodą, powrót kamery i sterowania po X oraz śmierć bez X. Test przenośny player_fall_test.cpp sprawdza reguły i symulację przy 30, 60 i 120 Hz.

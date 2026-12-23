@@ -370,7 +370,8 @@ void ASurvivalBrood::Tick(float DeltaSeconds)
     else Prone.tick(DeltaSeconds);
     Remainder+=FMath::Min(.1f,DeltaSeconds);
     while(Remainder>=DzRag::Dt){
-        if(Sentinel.rank>=0 && !Dying)DzSentinel::recover(Doll,Prone.remaining);
+        if(!Dying && RollPhase>=0)DzSentinel::backwardRoll(Doll,RollPhase,RollTravel);
+        else if(Sentinel.rank>=0 && !Dying)DzSentinel::recover(Doll,Prone.remaining);
         Doll.advance([this](DzRag::Particle& Joint,float InverseMass){SweepJoint(Joint,InverseMass);});
         Remainder-=DzRag::Dt;
     }

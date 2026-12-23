@@ -87,6 +87,29 @@ inline void recover(Body& body,float remaining){
         q.old=q.p-v*std::min(1.f,6.f/std::max(.001f,length(v)));
     }
 }
+/** Roll over the shoulders, tuck knees and extend into the original facing.
+ * Positions stay relative to the stationary physics origin. */
+inline void backwardRoll(Body& body,float t,float distance){
+    const auto ease=[](float v){return DzTarantula::Ease(std::clamp(v,0.f,1.f));};
+    const float spin=ease((t-.03f)/.87f),rise=ease((t-.70f)/.29f);
+    const float angle=1.57f+4.713185f*spin;
+    const float tuck=ease(t/.18f)*(1-rise);
+    const float c=std::cos(angle),s=std::sin(angle);
+    const V centre{-distance-27*(1-ease(t/.46f)),0,
+        22+66*std::max(0.f,-c)+63*rise};
+    for(int i=0;i<JointCount;i++){
+        auto& q=body.nodes[i];
+        V p=q.rest-body.nodes[Pelvis].rest;
+        if(i==Skull)p=p*(1-tuck)+V{34,0,60}*tuck;
+        if(i==LKnee || i==RKnee)p=p*(1-tuck)+V{43,p.Y,6}*tuck;
+        if(i==LAnkle || i==RAnkle || i==LToe || i==RToe)
+            p=p*(1-tuck)+V{i==LToe || i==RToe?27.f:12.f,p.Y,-25}*tuck;
+        V goal=centre+V{c*p.X-s*p.Z,p.Y,s*p.X+c*p.Z};
+        goal.Z=std::max(q.radius,goal.Z);
+        V speed=(q.p-q.old)*.45f+(goal-q.p)*(.34f*ease(t/.13f));
+        q.old=q.p-speed*std::min(1.f,12.f/std::max(.001f,length(speed)));
+    }
+}
 /** Skin the captured stance using the solved segment frames, including during recovery. */
 inline Frames frames(const Body& body){
     Frames out{};

@@ -45,6 +45,8 @@ public:
     /** Current physical pelvis, also during the first and last phases of the fall. */
     FVector PhysicalHip()const;
     DzFinish::Down Prone;
+    /** Negative while the ordinary fall solver owns the pose. */
+    float RollPhase=-1,RollTravel=0;
     DzGuard::Read GuardRead;
     DzNight::Enemy Brain;
     DzSentinel::Fighter Sentinel;
