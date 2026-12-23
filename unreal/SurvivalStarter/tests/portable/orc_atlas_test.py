@@ -18,7 +18,8 @@ def test_atlas():
                 assert image.size==(512,512) and image.mode=='RGB'
                 image.verify()
         with Image.open(mask) as image:
-            assert image.getpixel((310,80))[1]==188
+            assert image.crop((256,0,512,256)).getextrema()[1]==(15,238)
+            assert image.crop((256,0,512,256)).getextrema()[0]==(76,220)
             assert image.getpixel((10,80))[1]==0
             assert image.getextrema()[0][0]>0
         assert data==OrcAtlas.generate(dest)[0].read_bytes()

@@ -140,7 +140,7 @@ def create_avatar_material():
 def create_orc_trial(folder):
     """Combine stable per-part UVs with vertex tint and packed surface properties."""
     import OrcAtlas
-    name="M_OrcTrial"
+    name="M_OrcAsh"
     if unreal.EditorAssetLibrary.does_asset_exist(f"{MATERIALS}/{name}"):
         return
     folder.mkdir(exist_ok=True,parents=True)

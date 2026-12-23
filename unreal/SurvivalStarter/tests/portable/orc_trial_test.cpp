@@ -11,6 +11,15 @@ int main(){
         build(mesh,f,b,0,pose);auto human=mesh.Vertices.size();auto initial=pose;
         f.orc=true;build(mesh,f,b,0,pose);
         assert((mesh.Vertices.size()>human)==(id<3));
+        if(id<3){
+            assert(complexions[id].Y<70);
+            int scarsFound=0,plates=0;
+            for(const auto& v:mesh.Vertices){
+                if(v.Joint[0]==Helmet && v.Color[0]==157)++scarsFound;
+                if(v.Joint[0]==Torso && v.Color[0]==85)++plates;
+            }
+            assert(scarsFound>0 && plates>0);
+        }
         if(id<3)variants.insert(mesh.Vertices.size());
         for(int i=0;i<JointCount;i++)assert(length(pose[i]-initial[i])<.001f);
         auto faces=mesh.Indices;auto count=mesh.Vertices.size();

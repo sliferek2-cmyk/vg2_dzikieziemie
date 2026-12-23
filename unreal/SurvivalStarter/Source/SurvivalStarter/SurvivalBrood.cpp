@@ -77,7 +77,7 @@ bool ASurvivalBrood::ConfigureSentinel(int32 Rank)
     if(!Surface || Rank<0 || Rank>=4)return false;
     Sentinel.equip(Rank,Brain);
     if(Rank<3 && FParse::Param(FCommandLine::Get(),TEXT("DZOrcs"))){
-        auto* Trial=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/SurvivalArt/Materials/M_OrcTrial.M_OrcTrial"));
+        auto* Trial=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/SurvivalArt/Materials/M_OrcAsh.M_OrcAsh"));
         if(Trial){
             Surface=Trial;Sentinel.orc=true;
             UE_LOG(LogTemp,Display,TEXT("OrcTrial applied rank=%d"),Rank);

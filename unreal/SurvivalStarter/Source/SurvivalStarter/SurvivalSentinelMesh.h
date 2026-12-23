@@ -44,7 +44,7 @@ inline void arm(DzTen::Maker& m,V root,V& hand,float side,V cloth,Pose& pose){
     m.bulb(part+1,elbow,{9,9,9},dark);m.bulb(part+1,hand,{8,7,9},hide);
 }
 /** Distinct skin tones for the three patrol roles. */
-constexpr V complexions[]={{90,151,96},{117,139,66},{77,124,111}};
+constexpr V complexions[]={{35,65,28},{56,66,21},{21,52,40}};
 /** Four inset atlas tiles. Compute once from bind coordinates, never from a fallen pose. */
 inline std::array<float,2> orcUV(const DzBestiary::Vertex& vertex){
     const auto* c=vertex.Color;
@@ -60,6 +60,27 @@ inline std::array<float,2> orcUV(const DzBestiary::Vertex& vertex){
     const float u=std::clamp(.5f+(p[1]+.31f*dx)/size,.04f,.96f);
     const float v=std::clamp(.5f-(dz+.29f*dx)/size,.04f,.96f);
     return {{.5f*(float(tile%2)+u),.5f*(float(tile/2)+v)}};
+}
+/** Raise two uneven healed cuts across the brow and cheek, mirrored by clan. */
+inline void scars(DzTen::Maker& m,V h,int rank){
+    const float side=rank==1?-1.f:1.f;
+    const V welt{157,69,48};
+    m.form(Helmet,h+V{11,10*side,13},h+V{15,11*side,6},.36f,1.15f,welt);
+    m.form(Helmet,h+V{15,11*side,6},h+V{18,7*side,3},1.15f,.44f,welt);
+    m.form(Helmet,h+V{17,9*side,0},h+V{16,12*side,-6},.91f,.23f,welt);
+    if(rank==2)m.form(Helmet,h+V{16,-12,-4},h+V{23,-5,-9},.88f,.28f,welt);
+}
+/** Overlap abdominal lames, fasten with rivets and score the breastplate. */
+inline void wornPlate(DzTen::Maker& m,V chest){
+    for(int i=0;i<3;i++){
+        V centre=chest+V{4,0,float(-12-i*7)};
+        m.bulb(Torso,centre,{20.f-i,28.f-i,7},V{85,91,96});
+        m.bulb(Torso,centre-V{0,0,3},{20.f-i,28.f-i,4},V{130,99,53});
+        for(float side:{-1.f,1.f})
+            m.bulb(Torso,centre+V{17.f-i,side*13,0},{1.6f,1.6f,1.6f},brass);
+    }
+    for(int i=0;i<3;i++)
+        m.form(Torso,chest+V{19,float(9+3*i),6},chest+V{23,float(-2+4*i),-10},.26f,.71f,V{165,167,174});
 }
 /** Sculpt the brow, broad nose, tusks, long ears and asymmetric clan markings. */
 inline void orcHead(DzTen::Maker& m,V h,int rank,V paint){
@@ -84,6 +105,7 @@ inline void orcHead(DzTen::Maker& m,V h,int rank,V paint){
         m.bulb(Helmet,h+V{21,3*s,-4},{.85f,1.3f,.88f},ink);
     }
     m.form(Helmet,h+V{14,0,7},h+V{21,0,-4},3.5f,4.2f,flesh);
+    scars(m,h,rank);
     if(rank==0){
         for(int i=-2;i<=2;++i)m.spike(Helmet,h+V{float(i*5),0,13},h+V{float(i*6-7),0,float(30-i*i*2)},4.8f,ink);
     }else if(rank==1){
@@ -129,6 +151,7 @@ inline void build(DzBestiary::Mesh& mesh,const Fighter& f,const DzNight::Enemy& 
     pose[Skull]=head;
     if(orc){
         orcHead(m,head,f.rank,cloth);
+        wornPlate(m,chest);
         m.form(Torso,chest+V{20,-20,15},hip+V{20,18,3},4.4f,5.3f,hide);
         for(float s:{-1.f,1.f}){
             const int part=s<0?LeftArm:RightArm;

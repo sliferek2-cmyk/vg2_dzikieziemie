@@ -21,21 +21,25 @@ def surface(tile,x,y,grain):
     """Return tint, roughness and metallic response for skin, iron, hide or weave."""
     sin=math.sin
     blot=sin(x*.096+sin(y*.19))*sin(y*.117+sin(x*.14))+sin((x+y)*.031)*.65
+    # Break up dried mud with finer specks and irregular edges.
+    mud=max(0,min(1,(blot+.45*grain-.27)*1.8))
     if tile==0:
-        pores=42 if grain<-.81 else 0
-        shade=215+blot*20+grain*14-pores
-        return shade,shade+7,shade-8,161+grain*22,0
+        shade=135+blot*14+grain*21-74*mud
+        return shade+16*mud,shade+5,shade-17,193+grain*22+25*mud,0
     if tile==1:
-        scratch=38 if sin(x*.35+y*1.53)>.96 and blot>.15 else 0
-        shade=182+grain*28+blot*24+scratch
-        return shade+6,shade,shade-5,123+grain*30-scratch,188
+        # Interrupt cuts at pits. Exposed metal reflects more than rust.
+        cut=abs((x+.48*y+.6*sin(y*.26))%37-18)<1 and blot<-.2
+        if cut:return 240,226,207,76,238
+        if blot+grain*.36>.55:return 124+grain*33,61+grain*22,29,220,15
+        shade=103+grain*32+blot*34-52*mud
+        return shade+10,shade,shade-6,146+grain*39+35*mud,181
     if tile==2:
         seam=55 if y%56<3 else 0
-        shade=192+25*blot+grain*23+sin(x*.55+blot*5)*13-seam
-        return shade+9,shade,shade-13,185+grain*18,0
+        shade=150+18*blot+grain*26+sin(x*.55+blot*5)*17-seam-70*mud
+        return shade+9,shade,shade-13,185+grain*18+35*mud,0
     weave=sin(x*1.52)*sin(y*1.52)
-    shade=205+weave*32+grain*17+blot*12
-    return shade,shade,shade,219+weave*14,0
+    shade=114+weave*32+grain*24+blot*12-74*mud
+    return shade+12,shade,shade-10,219+weave*14,0
 
 
 def generate(folder,size=512):
@@ -49,6 +53,6 @@ def generate(folder,size=512):
             a.extend(max(0,min(255,int(c))) for c in (r,g,blue))
             b.extend((int(rough),metal,0))
         colour.append(a);masks.append(b)
-    paths=[folder/'T_OrcTrial_D.png',folder/'T_OrcTrial_R.png']
+    paths=[folder/'T_OrcAsh_D.png',folder/'T_OrcAsh_R.png']
     write_map(paths[0],colour);write_map(paths[1],masks)
     return paths
