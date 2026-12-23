@@ -432,6 +432,7 @@ void ASurvivalBrood::TickGuardRoll(float Dt)
 void ASurvivalBrood::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if(MovieStep)DeltaSeconds=.02f;
     if(!Dying && Prone.remaining<=0)return;
     if(Dying)DeathTime+=DeltaSeconds;
     else Prone.tick(DeltaSeconds);

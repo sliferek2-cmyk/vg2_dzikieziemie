@@ -55,6 +55,8 @@ public:
     /** Check support and blocking geometry for both combatants. */
     static bool RollCorridor(const ACharacter& Actor,const FVector& Back,const AActor* Ignore);
     DzPlayerFall::Ground GroundGuard;
+    /** Replay actors advance exactly one 50 Hz simulation tick per rendered frame. */
+    bool MovieStep=false;
     DzGuard::Read GuardRead;
     DzNight::Enemy Brain;
     DzSentinel::Fighter Sentinel;

@@ -30,9 +30,9 @@ static void Arena(AActor* Owner,FVector Base){
 }
 /** Use a fixed perspective for both takes and leave room for the backward impulse. */
 static void View(APlayerController* PC,FVector Base){
-    const FVector Eye=Base+FVector(213,-495,405);
+    const FVector Eye=Base+FVector(152,-550,474);
     auto* Camera=PC->GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(),Eye,
-        (Base+FVector(70,0,65)-Eye).Rotation());
+        (Base+FVector(83,0,65)-Eye).Rotation());
     if(!Camera)return;
     Camera->GetCameraComponent()->SetFieldOfView(57);
     PC->SetViewTarget(Camera);
@@ -41,12 +41,13 @@ static void View(APlayerController* PC,FVector Base){
 /** Position the red player and three guards with a different victim each take. */
 static ASurvivalBrood* Spawn(UWorld* World,FVector Base,int Rank,int Victim){
     const FVector Offset=Rank==Victim?FVector(0,0,94):
-        (Rank==3 || Rank==1)?FVector(102,0,94):FVector(195,Rank?162:-162,94);
+        (Rank==3 || Rank==1)?FVector(102,0,94):FVector(Rank?180:260,Rank?160:-100,94);
     FActorSpawnParameters Params;
     Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
     auto* Actor=World->SpawnActor<ASurvivalBrood>(ASurvivalBrood::StaticClass(),Base+Offset,
         (-Offset).GetSafeNormal2D().Rotation(),Params);
     if(!Actor || !Actor->ConfigureSentinel(Rank))return nullptr;
+    Actor->MovieStep=true;
     if(Rank==Victim)Actor->SetActorRotation(FRotator::ZeroRotator);
     return Actor;
 }
@@ -92,7 +93,7 @@ void ASurvivalCharacter::GroundMovie()
         auto* Wing=MovieFighters[I].Get();
         const double Side=I==0?-1.:1.;
         const double Phase=K*.035+I;
-        const FVector Spot=Base+FVector(180+39*FMath::Cos(Phase),Side*(151+18*FMath::Sin(Phase)),94);
+        const FVector Spot=Base+FVector((I==0?260:180)+28*FMath::Cos(Phase),Side*((I==0?100:160)+14*FMath::Sin(Phase)),94);
         Wing->AddMovementInput((Spot-Wing->GetActorLocation()).GetSafeNormal2D(),.23f,true);
         Wing->SetActorRotation((MovieFighters[3]->GetActorLocation()-Wing->GetActorLocation()).GetSafeNormal2D().Rotation());
         Wing->Sentinel.tick(.02f,Wing->Brain,float(Wing->GetVelocity().Size2D()));
