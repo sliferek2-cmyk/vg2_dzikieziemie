@@ -143,6 +143,9 @@ void ASurvivalBrood::Fixture(const FVector& Origin,const FVector& Direction)
 {
     auto* BlockMesh=LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
     if(!BlockMesh) return;
+    int32 BoxKg=0;
+    FParse::Value(FCommandLine::Get(),TEXT("DuelBoxKg="),BoxKg);
+    const bool TestPhysics=BoxKg==8 || BoxKg==120;
     auto Block=[&](double Distance,double Z,double Width,double Height,double Slope){
         auto* Piece=NewObject<UStaticMeshComponent>(this);
         Piece->SetStaticMesh(BlockMesh);
@@ -152,7 +155,14 @@ void ASurvivalBrood::Fixture(const FVector& Origin,const FVector& Direction)
             FRotator(Slope,Direction.Rotation().Yaw,0));
         Piece->SetWorldScale3D(FVector(Width/100.,2.15,Height/100.));
         Piece->RegisterComponent();
+        if(TestPhysics){
+            Piece->SetSimulatePhysics(true);
+            Piece->SetMassOverrideInKg(NAME_None,float(BoxKg),true);
+            TestBox=Piece;
+            BoxStart=Piece->GetComponentLocation();
+        }
     };
+    if(TestPhysics){Block(148.5,53,77,105,0);return;}
     if(Brain.Form==DzCombat::Species::Warden){
         for(int32 I=0;I<5;++I) Block(75+I*35,7*(I+1),35,14*(I+1),0);
     }else if(Brain.Form==DzCombat::Species::Wraith) Block(120,35,34,70,0);
@@ -195,6 +205,7 @@ void ASurvivalBrood::SweepJoint(DzRag::Particle& Joint,float InverseMass)
         Joint.old=Joint.p-Result.velocity*Dt;
         // Transfer momentum only for an approaching contact, never for depenetration alone.
         if(Dynamic && length(Result.impulse)>.001f){
+            if(Other==TestBox.Get()) ++BoxHits;
             const auto I=Result.impulse;
             Other->AddImpulseAtLocation(Frame.TransformVectorNoScale(FVector(I.X,I.Y,I.Z)),
                 Contact.ImpactPoint,Contact.BoneName);
@@ -218,6 +229,11 @@ void ASurvivalBrood::Tick(float DeltaSeconds)
     RenderPose(0,0);
     if(!Reported && DeathTime>=2.3f){
         Reported=true;
+        if(TestBox.IsValid()){
+            const double Travel=FVector::Dist2D(BoxStart,TestBox->GetComponentLocation());
+            UE_LOG(LogTemp,Display,TEXT("DuelQA box impulses=%d travel_cm=%.2f moved=%d"),
+                BoxHits,Travel,int(BoxHits>0 && Travel>1.));
+        }
         UE_LOG(LogTemp,Display,TEXT("DuelQA rag form=%d contacts=%d fixture=%d rootZ=%.1f chestZ=%.1f"),
             int(Brain.Form),WorldContacts,FixtureContacts,Doll.nodes[0].p.Z,Doll.nodes[1].p.Z);
     }

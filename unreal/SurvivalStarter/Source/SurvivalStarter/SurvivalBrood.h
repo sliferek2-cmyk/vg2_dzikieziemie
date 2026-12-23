@@ -42,6 +42,10 @@ private:
     DzRag::Body Doll;
     float Remainder=0;
     int32 WorldContacts=0,FixtureContacts=0;
+    /** Check actual travel of the opt-in Chaos test prop independently of contact count. */
+    TWeakObjectPtr<class UStaticMeshComponent> TestBox;
+    FVector BoxStart=FVector::ZeroVector;
+    int32 BoxHits=0;
     bool Reported=false;
     /** Local horizontal impulse latched on the lethal frame. */
     float FallX=-1,FallY=0,FallDamage=0;
