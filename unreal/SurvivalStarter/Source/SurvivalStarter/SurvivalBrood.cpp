@@ -1,4 +1,5 @@
 #include "SurvivalBrood.h"
+#include "SurvivalArmourCuts.h"
 #include "SurvivalCharacter.h"
 #include "Components/AudioComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -93,7 +94,9 @@ bool ASurvivalBrood::ConfigureSentinel(int32 Rank)
                 Sentinel.ironBust=true;
                 Garments.separate(IronModel);
                 Armour.equip(Rank);
-                for(int32 Section=1;Section<=4;++Section)BodySurface->SetMaterial(Section,IronSurface);
+                BodySurface->SetMaterial(1,IronSurface);
+                auto* Finish=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/SurvivalArt/Materials/M_AvatarV1.M_AvatarV1"));
+                for(int32 Section=2;Section<=4;++Section)BodySurface->SetMaterial(Section,Finish?Finish:Surface);
             }
             UE_LOG(LogTemp,Display,TEXT("OrcTrial applied rank=%d"),Rank);
         }
@@ -208,9 +211,15 @@ void ASurvivalBrood::RenderPlate(int32 Piece,const DzSentinel::Frames* Physical)
         if(DzKit::Sections::visible(DrawnGear,Piece))BodySurface->ClearMeshSection(Section);
         return;
     }
-    const auto& Part=Garments.parts[Piece];
+
     const bool Rebuild=DrawnGear!=Armour.worn;
-    const FColor Finishes[]={FColor(113,169,220),FColor(164,74,45),FColor(252,151,46)};
+    auto& Part=Garments.parts[Piece];
+    std::vector<DzRag::V> Palette;
+    if(Rebuild){
+        auto Cut=DzCuts::make(Armour.worn,Piece);
+        Part=std::move(Cut.mesh);
+        Palette=std::move(Cut.dye);
+    }
     TArray<FVector> P,N;
     TArray<FProcMeshTangent> T;
     TArray<FVector2D> UV;
@@ -224,7 +233,8 @@ void ASurvivalBrood::RenderPlate(int32 Piece,const DzSentinel::Frames* Physical)
         T.Emplace(FVector(A.t.X,A.t.Y,A.t.Z),A.sign<0);
         if(Rebuild){
             UV.Emplace(A.u,A.v);
-            Tint.Add(Finishes[SurvivalInventory::Alloy(Armour.worn)]);
+            const auto RGB=Palette[Tint.Num()];
+            Tint.Emplace(uint8(RGB.X),uint8(RGB.Y),uint8(RGB.Z),255);
         }
     }
     if(Rebuild){

@@ -259,6 +259,7 @@ void ASurvivalCharacter::GearMessage(const FString& Text)
     GearHistory.Add(Text);
     if(GearHistory.Num()>3)GearHistory.RemoveAt(0);
     GearUntil=GetWorld()->GetTimeSeconds()+3.8;
+    if(BattleLive && FParse::Param(FCommandLine::Get(),TEXT("DZKitReview")))RefreshPreview();
     UE_LOG(LogTemp,Display,TEXT("OrcKit f=%d %s"),BattleFrames,*Text);
 }
 

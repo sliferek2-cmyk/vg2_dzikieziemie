@@ -1274,7 +1274,7 @@ void ASurvivalCharacter::StopCrouch()
 /** Opens only a local, collision-free preview, far away from normal scene geometry. */
 void ASurvivalCharacter::RefreshPreview()
 {
-    if(!bInventoryOpen || !IsLocallyControlled() || !GetWorld() || !Inventory) return;
+    if((!bInventoryOpen && !BattleLive) || !IsLocallyControlled() || !GetWorld() || !Inventory) return;
     if(!IsValid(Preview)) {
         FActorSpawnParameters Params; Params.Owner=this;
         Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;

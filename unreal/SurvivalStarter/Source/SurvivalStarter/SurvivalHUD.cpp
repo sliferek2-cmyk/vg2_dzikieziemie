@@ -50,6 +50,15 @@ void ASurvivalHUD::DrawHUD()
             ++Row;
         }
     }
+    // Opt-in inset uses the inventory camera, never an illustrative armour icon.
+    if(Canvas && Hero && Hero->BattleLive && FParse::Param(FCommandLine::Get(),TEXT("DZKitReview"))){
+        if(auto* Image=Hero->GetPreviewTexture()){
+            const float W=Canvas->SizeX*.15f,X=Canvas->SizeX-W-32.f;
+            DrawRect(FLinearColor(.025f,.032f,.037f,.92f),X-4,28,W+8,W*1.25f+46);
+            DrawTexture(Image,X,32,W,W*1.25f,0,0,1,1,FLinearColor::White,BLEND_Opaque);
+            DrawText(TEXT("GRACZ   /   EKWIPUNEK"),FLinearColor(.93f,.74f,.43f),X+12,39+W*1.25f,nullptr,1.3f);
+        }
+    }
     // Keep eyes and cheek scars visible in the opt-in automated face review.
     if(FParse::Param(FCommandLine::Get(),TEXT("DZFaceReview")) &&
        FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle")))return;
