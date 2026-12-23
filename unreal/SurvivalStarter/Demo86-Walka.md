@@ -198,3 +198,26 @@ Test przenośny w tests/portable/finisher_test.cpp sprawdza kierunki,
 czas, zasłony, zasięg i rozstrzygnięcie dobicia podczas ataku z boku.
 Po kompilacji UE sprawdź wstawanie na stoku, przejście z powalenia do
 śmierci bez powtórnego upadku, nagrodę i utrzymanie walki z resztą stada.
+
+## Garda mieczem i kierunkowa parada
+
+W walce z mieczem przytrzymaj środkowy przycisk myszy (ŚPM). Gdy nie
+masz tarczy, możesz też użyć PPM. Z tarczą PPM nadal podnosi tarczę,
+a PPM + LPM wykonuje uderzenie tarczą. ŚPM wybiera obronę mieczem.
+Aby zaatakować po paradzie, puść gardę i kliknij LPM.
+
+- Bez strzałki blok zostawia 30% obrażeń zaokrąglone w górę.
+- Przy podnoszeniu gardy dobierz strzałkę do ostrzeżenia. Boczne ataki
+  wymagają lewej lub prawej gardy, frontalne górnej lub dolnej.
+- Zgodny kierunek przez pierwsze 0,18 s umożliwia jedną paradę bez utraty
+  HP i otwiera okno kontry przeciw sparowanemu przeciwnikowi. Po tym
+  czasie zgodna garda działa jak blok. Kolejną paradę można przygotować
+  po 0,38 s od podniesienia gardy. Zmiana strzałki nie odnawia czasu.
+- Zła strona, brak wytrzymałości lub atak spoza przednich 120° oznaczają
+  pełne obrażenia. Skuteczna obrona kosztuje o 4 więcej niż tarczą.
+- Przytrzymywanie gardy wyklucza atak mieczem. Unik przerywa obronę.
+
+Test przenośny w tests/portable/blade_guard_test.cpp obejmuje 64 profile
+i pięć kontaktów trzech ogarów. Po kompilacji UE sprawdź ŚPM z tarczą
+i bez niej, przełączanie PPM, ostrzeżenia przy obracaniu kamery, pozycję
+nadgarstka i kontrę po udanej paradzie.

@@ -65,7 +65,7 @@ void ASurvivalCharacter::StartDuel()
         DuelTarget->Destroy();DuelTarget.Reset();
         Inventory->SetNotice(TEXT("Brak modelu przeciwnika"));return;
     }
-    SwordChain={};ShieldBash={};PushedEnemy.Reset();
+    SwordChain={};ShieldBash={};BladeGuard={};PushedEnemy.Reset();
     DuelFeedback={};
     Attack={};HeldNode.Reset();Guarding=false;GuardTime=0;
     Inventory->SetNotice(TEXT("Strzałki + LPM • miecz   |   W + PPM + LPM • powalenie"));
@@ -81,6 +81,51 @@ int32 ASurvivalCharacter::AmmoSlot(SurvivalInventory::Item Weapon) const
     return INDEX_NONE;
 }
 
+/** Sample direction once per attack and continuously while guarding. */
+DzFinish::Cut ASurvivalCharacter::SwordDirection() const
+{
+    const auto* PC=Cast<APlayerController>(Controller);
+    return PC?DzFinish::select(PC->IsInputKeyDown(EKeys::Left),PC->IsInputKeyDown(EKeys::Right),
+        PC->IsInputKeyDown(EKeys::Down),PC->IsInputKeyDown(EKeys::Up)):DzFinish::Cut::Auto;
+}
+
+/** One guard owns the contact. PPM retains its existing shield priority unless MMB is held. */
+void ASurvivalCharacter::TickDefense(float Dt)
+{
+    const auto* PC=Cast<APlayerController>(Controller);
+    const auto W=CombatWeapon();
+    const bool Free=PC && !bInventoryOpen && !bBuildMode && !bClimbing && !RidingDemo &&
+        !ShieldBash.active && Evasion.remaining<=0 && Attack.Mode==DzCombat::Phase::Idle;
+    const bool Right=Free && PC->IsInputKeyDown(EKeys::RightMouseButton);
+    const bool Sword=Free && W==DzCombat::Item::WoodenSword &&
+        (PC->IsInputKeyDown(EKeys::MiddleMouseButton) || (!bShieldShown && Right));
+    BladeGuard.update(Sword,Sword?SwordDirection():DzFinish::Cut::Auto,Dt);
+    Guarding=!Sword && Right && bShieldShown && DzCombat::Stats(W).Reach>0;
+    GuardTime=Guarding?GuardTime+Dt:0;
+}
+
+/** Front attacks use height, side attacks use the attacker's actual camera bearing. */
+DzFinish::Cut ASurvivalCharacter::IncomingSector(const ASurvivalBrood* Enemy) const
+{
+    const FVector Local=FRotator(0,GetControlRotation().Yaw,0).UnrotateVector(
+        (Enemy->GetActorLocation()-GetActorLocation()).GetSafeNormal2D());
+    return DzBlade::incoming(float(Local.X),float(Local.Y),Enemy->Brain.high);
+}
+
+/** Show the same direction during the tell that the guard checks on impact. */
+FString ASurvivalCharacter::SectorWarning(const ASurvivalBrood* Enemy) const
+{
+    const TCHAR* Label=TEXT("POZA GARDĄ");
+    switch(IncomingSector(Enemy)){
+    case DzFinish::Cut::Left:Label=TEXT("← LEWA");break;
+    case DzFinish::Cut::Right:Label=TEXT("→ PRAWA");break;
+    case DzFinish::Cut::Up:Label=TEXT("↑ GÓRA");break;
+    case DzFinish::Cut::Down:Label=TEXT("↓ DÓŁ");break;
+    default:break;
+    }
+    return FString::Printf(TEXT("ATAK • %s   |   %s"),Label,Enemy->Warning());
+}
+
 /** Consume the click during duels so gathering cannot also fire. */
 bool ASurvivalCharacter::TryCombat()
 {
@@ -91,6 +136,8 @@ bool ASurvivalCharacter::TryCombat()
     if(MissileLife>0){Inventory->SetNotice(TEXT("Pocisk w locie"));return true;}
     if(Evasion.remaining>0 || ShieldBash.active || StrokeState.Pending || Attack.Mode!=DzCombat::Phase::Idle)return true;
     auto* PC=Cast<APlayerController>(Controller);
+    if(W==DzCombat::Item::WoodenSword && PC && (PC->IsInputKeyDown(EKeys::MiddleMouseButton) ||
+        (!bShieldShown && PC->IsInputKeyDown(EKeys::RightMouseButton))))return true;
     if(bShieldShown && PC && PC->IsInputKeyDown(EKeys::RightMouseButton)){
         if(ShieldBash.begin(Vitals->Vitals.Stamina)){
             HeavyShield=PC->IsInputKeyDown(EKeys::W);
@@ -109,8 +156,7 @@ bool ASurvivalCharacter::TryCombat()
         if(W==SurvivalInventory::Item::WoodenSword){
             SwordForward=FRotator(0,GetControlRotation().Yaw,0).Vector();
             SwordChain.start();
-            SwordCut=PC?DzFinish::select(PC->IsInputKeyDown(EKeys::Left),PC->IsInputKeyDown(EKeys::Right),
-                PC->IsInputKeyDown(EKeys::Down),PC->IsInputKeyDown(EKeys::Up)):DzFinish::Cut::Auto;
+            SwordCut=SwordDirection();
             SwordSweep.begin(DzFinish::direction(SwordCut,SwordChain));
         }
         Vitals->OnVitalsUpdated.Broadcast();
@@ -258,7 +304,9 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
         Inventory->SetNotice(Evasion.roll?TEXT("Przewrót • uniknięto ciosu"):TEXT("Unik • bez obrażeń"));
         return;
     }
-    const int32 Loss=Enemy->Brain.defend(Facing,Guarding,GuardTime,Vitals->Vitals.Stamina);
+    const int32 Loss=BladeGuard.held?
+        BladeGuard.defend(IncomingSector(Enemy),Profile,Vitals->Vitals.Stamina):
+        Enemy->Brain.defend(Facing,Guarding,GuardTime,Vitals->Vitals.Stamina);
     Enemy->Brain.recordDefense(Loss);
     Enemy->GuardRead.observe(Loss,Profile);
     if(Loss<Profile.Damage) BlockConfirmed=true;
@@ -422,7 +470,7 @@ void ASurvivalCharacter::TickEvasion(float Dt)
 /** Drive a single encounter, with no global actor search or per-frame spawning. */
 void ASurvivalCharacter::TickDuel(float Dt)
 {
-    if(!DuelTarget.IsValid()){Evasion={};SwordChain={};ShieldBash={};PushedEnemy.Reset();}
+    if(!DuelTarget.IsValid()){Evasion={};SwordChain={};ShieldBash={};BladeGuard={};PushedEnemy.Reset();}
     // Finish a lethal slash instead of snapping to idle as soon as the target dies.
     if(!DuelTarget.IsValid() && Attack.Mode==DzCombat::Phase::Recover &&
        Attack.Equipped==SurvivalInventory::Item::WoodenSword && CombatWeapon()==Attack.Equipped){
@@ -434,7 +482,7 @@ void ASurvivalCharacter::TickDuel(float Dt)
        GetDistanceTo(DuelTarget.Get())>4500.f){
         LeaveWild(false);
         if(DuelTarget.IsValid()) DuelTarget->Destroy();
-        DuelTarget.Reset();Evasion={};Guarding=false;Attack={};MissileLife=0;Missile->SetVisibility(false);return;
+        DuelTarget.Reset();Evasion={};BladeGuard={};Guarding=false;Attack={};MissileLife=0;Missile->SetVisibility(false);return;
     }
     auto* Player=Cast<APlayerController>(Controller);
     if(!Player) return;
@@ -445,9 +493,7 @@ void ASurvivalCharacter::TickDuel(float Dt)
     if(Player->WasInputKeyJustPressed(EKeys::X))StartEvasion(true);
     else if(Player->WasInputKeyJustPressed(EKeys::LeftAlt))StartEvasion(false);
     TickEvasion(Dt);
-    Guarding=!ShieldBash.active && Evasion.remaining<=0 && bShieldShown && DzCombat::Stats(W).Reach>0 && Attack.Mode==DzCombat::Phase::Idle &&
-        Player->IsInputKeyDown(EKeys::RightMouseButton);
-    GuardTime=Guarding?GuardTime+Dt:0;
+    TickDefense(Dt);
     if(MissileLife>0) TickMissile(Dt);
     if(!DuelTarget.IsValid()) return;
     const int32 Ammo=Attack.Mode==DzCombat::Phase::Draw && MissileLife<=0?AmmoSlot(W):INDEX_NONE;
@@ -476,10 +522,12 @@ void ASurvivalCharacter::PoseCombat(float Dt)
     ShieldExtension=Extension;
     ShieldLift=FMath::FInterpConstantTo(Old,(Guarding || ShieldBash.active)?1.f:0.f,Dt,8.f);
     if(Old!=ShieldLift && bShieldShown) OffhandShield->AddRelativeLocation(FVector(-8,26,23)*(ShieldLift-Old));
-    if(Attack.Mode==DzCombat::Phase::Idle || CombatWeapon()!=Attack.Equipped) return;
-    if(Attack.Equipped==SurvivalInventory::Item::WoodenSword){
+    if(!BladeGuard.held && (Attack.Mode==DzCombat::Phase::Idle || CombatWeapon()!=Attack.Equipped))return;
+    if(BladeGuard.held || Attack.Equipped==SurvivalInventory::Item::WoodenSword){
         // Keep the pivot in the fist. TrackWrist then fits the sleeve to this motion.
-        const auto Cut=DzFinish::pose(SwordCut,SwordChain,Attack.Mode,Attack.Time);
+        const auto Cut=BladeGuard.held?
+            DzCombat::BlendCut({},BladeGuard.pose(),BladeGuard.age/.09f):
+            DzFinish::pose(SwordCut,SwordChain,Attack.Mode,Attack.Time);
         const FVector Pivot=GripHand->IsVisible()?GripHand->GetRelativeLocation():HeldVisual->GetRelativeLocation();
         const FQuat Turn=FRotator(Cut.Pitch,0,Cut.Roll).Quaternion();
         const FTransform Base=ToolRoot->GetRelativeTransform();
@@ -513,7 +561,8 @@ FString ASurvivalCharacter::DuelLabel() const
     FString State=Guarding?TEXT("TARCZA"):TEXT("LPM — atak");
     if(Attack.Mode==DzCombat::Phase::Draw) State=FString::Printf(TEXT("Naciąg %d%%"),FMath::RoundToInt(100*Attack.Power));
     const bool Sword=CombatWeapon()==DzCombat::Item::WoodenSword;
-    if(Sword && SwordChain.window>0)State=FString::Printf(TEXT("SERIA %d/3"),SwordChain.stage);
+    if(BladeGuard.held)State=TEXT("GARDA MIECZEM");
+    else if(Sword && SwordChain.window>0)State=FString::Printf(TEXT("SERIA %d/3"),SwordChain.stage);
     if(Sword && DuelTarget->Prone.exposed())State=TEXT("DOBICIE • ↓ + LPM");
     if(Sword && Brain.RiposteTime>0)State=TEXT("KONTRA +50% • MIECZ");
     if(WildGroup.count>1){
@@ -523,15 +572,11 @@ FString ASurvivalCharacter::DuelLabel() const
             if(Sword && Attacker->Prone.exposed())State=TEXT("DOBICIE • ↓ + LPM");
             if(Sword && Attacker->Brain.RiposteTime>0)State=TEXT("KONTRA +50% • MIECZ");
             if(!Attacker->Brain.Telegraph)continue;
-            const FVector Local=FRotator(0,GetControlRotation().Yaw,0).UnrotateVector(
-                (Attacker->GetActorLocation()-GetActorLocation()).GetSafeNormal2D());
-            const int32 Side=DzPack::bearing(float(Local.X),float(Local.Y));
-            const TCHAR* Direction=Side==2?TEXT("TYŁ"):Side==1?TEXT("PRAWA"):Side==-1?TEXT("LEWA"):TEXT("PRZÓD");
-            return FString::Printf(TEXT("ATAK • %s   |   %s"),Direction,Attacker->Warning());
+            return SectorWarning(Attacker);
         }
         return FString::Printf(TEXT("Stado × %d   |   %s"),WildGroup.count,*State);
     }
-    if(Brain.Telegraph) State=DuelTarget->Warning();
+    if(Brain.Telegraph) State=SectorWarning(DuelTarget.Get());
     else if(DuelTarget->GuardRead.phase==DzGuard::Phase::Circle)State=TEXT("OBEJŚCIE GARDY");
     else if(Brain.Poison>0)State=TEXT("ZATRUCIE");
     return State;

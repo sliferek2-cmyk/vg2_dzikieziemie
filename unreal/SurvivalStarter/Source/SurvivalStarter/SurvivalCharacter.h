@@ -10,7 +10,7 @@
 #include "SurvivalVitalsComponent.h"
 #include "SurvivalLadderModel.h"
 #include "SurvivalCombatModel.h"
-#include "SurvivalFinisher.h"
+#include "SurvivalBladeGuard.h"
 #include "SurvivalEvasion.h"
 #include "SurvivalPackDuel.h"
 #include "SurvivalCharacter.generated.h"
@@ -499,6 +499,15 @@ private:
     FVector SwordForward=FVector::ForwardVector;
     /** Resolve at most one contact per stable pack slot over the visible cut. */
     void SweepSword(bool ShieldContact=false);
+    DzBlade::Guard BladeGuard;
+    /** Sample the four direction keys shared by guards and attacks. */
+    DzFinish::Cut SwordDirection() const;
+    /** Update mutually exclusive shield and blade defence. */
+    void TickDefense(float Dt);
+    /** Match the attack warning to the exact sector used at contact. */
+    DzFinish::Cut IncomingSector(const ASurvivalBrood* Enemy) const;
+    /** Format a warning for solo and group encounters. */
+    FString SectorWarning(const ASurvivalBrood* Enemy) const;
     bool Guarding=false;
     float GuardTime=0,ShieldLift=0,MissileLife=0,MissileDamage=0;
     FVector MissileVelocity=FVector::ZeroVector;
