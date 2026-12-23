@@ -195,7 +195,7 @@ void ASurvivalBrood::SweepJoint(DzRag::Particle& Joint,float InverseMass)
     FHitResult Contact;
     FCollisionQueryParams Query(SCENE_QUERY_STAT(RagdollJoint),false);
     Query.AddIgnoredComponent(GetCapsuleComponent());
-    Query.AddIgnoredComponent(BodySurface);
+    Query.AddIgnoredComponent(BodySurface.Get());
     if(!GetWorld()->SweepSingleByChannel(Contact,A,B,FQuat::Identity,ECC_Visibility,
         FCollisionShape::MakeSphere(Joint.radius*DzNight::sizeOf(Brain.Id)),Query)) return;
     const FVector N=Contact.Normal.GetSafeNormal();
