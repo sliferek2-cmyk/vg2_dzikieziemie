@@ -1,3 +1,4 @@
+#include "SurvivalEcology.h"
 #include "SurvivalCharacter.h"
 #include "SurvivalBrood.h"
 #include "SurvivalClimateDirector.h"

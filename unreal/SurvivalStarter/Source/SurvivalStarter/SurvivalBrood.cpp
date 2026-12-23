@@ -419,7 +419,7 @@ void ASurvivalBrood::TickGuardRoll(float Dt)
     RollTravel+=float(FVector::DotProduct(Delta,Back));
     const auto Local=GetActorTransform().InverseTransformVector(Delta);
     const DzRag::V Shift{float(Local.X),float(Local.Y),float(Local.Z)};
-    for(auto& Node:Doll.nodes){Node.p=Node.p-Shift;Node.old=Node.old-Shift;}
+    for(auto& Node:Doll.nodes){Node.p=DzRag::operator-(Node.p,Shift);Node.old=DzRag::operator-(Node.old,Shift);}
     RollPhase=FMath::Min(1.f,Roll.motion.rollTime/DzPlayerFall::RollDuration);
     if(Roll.land(RollTravel)){
         RollPhase=-1;Prone={};Brain.Delay=0;Brain.Stunned=false;
