@@ -251,7 +251,9 @@ inline void build(DzBestiary::Mesh& mesh,const Fighter& f,const DzNight::Enemy& 
         m.form(part,socket,knee,12,12,dark);m.form(part+1,knee,foot,10,10,steel,.24f);
         m.bulb(part,knee,{12,11,10},brass);m.bulb(part+2,foot+V{6,0,0},{18,10,9},hide);
     }
-    if(orc){
+    if(orc && f.ironBust){
+        m.bulb(Torso,hip,{19,24,12},hide);
+    }else if(orc){
         m.form(Torso,hip-V{0,0,16},chest+V{0,0,19},18,21,cloth,-.18f);
         m.bulb(Torso,chest-V{0,0,6},{21,26.f+f.rank,26},steel);
         m.bulb(Torso,hip+V{0,0,7},{20,22,6},hide);
@@ -264,7 +266,7 @@ inline void build(DzBestiary::Mesh& mesh,const Fighter& f,const DzNight::Enemy& 
     }
     V head=chest+V{1,0,36};
     pose[Skull]=head;
-    if(orc){
+    if(orc && !f.ironBust){
         orcHead(m,head,f.rank,cloth);
         wornPlate(m,chest);
         m.form(Torso,chest+V{20,-20,15},hip+V{20,18,3},4.4f,5.3f,hide);
@@ -274,7 +276,7 @@ inline void build(DzBestiary::Mesh& mesh,const Fighter& f,const DzNight::Enemy& 
             m.spike(part,root+V{0,6*s,9},root+V{-3,13*s,26},5.3f,DzTen::bone);
             m.spike(part,root+V{6,10*s,6},root+V{12,22*s,15},4,DzTen::bone);
         }
-    }else{
+    }else if(!orc){
         m.bulb(Helmet,head,{17,16,21},steel);
         m.bulb(Helmet,head+V{8,0,0},{12,15,12},dark);
         m.bulb(Helmet,head+V{4,0,6},{17,17,4},brass);

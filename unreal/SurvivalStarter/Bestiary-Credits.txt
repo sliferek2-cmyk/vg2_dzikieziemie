@@ -25,3 +25,10 @@ crystal clusters, wings, claws and halos. The exported GLB previews use a
 single idle pose, scale in metres and vertex colour. CC BY 4.0.
 
 Sierpnica (41) adapts the Tarantula by vinish.dev with modified chitin guards, original two-strike IK, parry response and simulated death.
+
+Orc Warrior — Mint, CC0 1.0 Universal
+https://mint.gg/free-3d-models/orc-warrior
+https://mint.gg/free-3d-models/download/orc-warrior.glb
+https://creativecommons.org/publicdomain/zero/1.0/
+Adaptation: upper body cut, centimetre coordinates, sentinel rig, pigmentation,
+pore relief, tangent-space normal conversion and packed material masks.

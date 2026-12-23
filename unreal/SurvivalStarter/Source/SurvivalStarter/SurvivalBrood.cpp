@@ -80,6 +80,14 @@ bool ASurvivalBrood::ConfigureSentinel(int32 Rank)
         auto* Trial=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/SurvivalArt/Materials/M_OrcAsh.M_OrcAsh"));
         if(Trial){
             Surface=Trial;Sentinel.orc=true;
+            TArray<uint8> BustData;
+            auto* IronSurface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/SurvivalArt/Materials/M_IronOrc.M_IronOrc"));
+            const FString BustPath=FPaths::ProjectContentDir()/TEXT("IronOrc.dzb");
+            if(IronSurface && FFileHelper::LoadFileToArray(BustData,*BustPath) &&
+                IronModel.load(BustData.GetData(),BustData.Num())){
+                Sentinel.ironBust=true;
+                BodySurface->SetMaterial(1,IronSurface);
+            }
             UE_LOG(LogTemp,Display,TEXT("OrcTrial applied rank=%d"),Rank);
         }
     }
@@ -90,6 +98,35 @@ bool ASurvivalBrood::ConfigureSentinel(int32 Rank)
     return true;
 }
 
+/** Section one shares the same physical pose as the gloves, sword and shield in section zero. */
+void ASurvivalBrood::RenderIron(bool Initial,const DzSentinel::Frames* Physical)
+{
+    TArray<FVector> P,N;
+    TArray<FProcMeshTangent> T;
+    TArray<FVector2D> UV;
+    TArray<FColor> Tint;
+    const FColor Tones[]={FColor(206,221,195),FColor(253,194,163),FColor(160,198,200)};
+    const int32 Count=int32(IronModel.samples.size());
+    P.Reserve(Count);N.Reserve(Count);T.Reserve(Count);
+    if(Initial){UV.Reserve(Count);Tint.Reserve(Count);}
+    for(const auto& Bind:IronModel.samples){
+        const auto A=DzIron::place(Bind,SentinelPose,Physical);
+        P.Emplace(A.p.X,A.p.Y,A.p.Z);
+        N.Emplace(A.n.X,A.n.Y,A.n.Z);
+        T.Emplace(FVector(A.t.X,A.t.Y,A.t.Z),A.sign<0);
+        if(Initial){
+            UV.Emplace(A.u,A.v);
+            Tint.Add(Tones[Sentinel.rank]);
+        }
+    }
+    if(Initial){
+        TArray<int32> Faces;
+        Faces.Append(IronModel.faces.data(),int32(IronModel.faces.size()));
+        BodySurface->CreateMeshSection(1,P,Faces,N,UV,Tint,T,false);
+        UE_LOG(LogTemp,Display,TEXT("IronOrc active rank=%d vertices=%d"),Sentinel.rank,Count);
+    }else BodySurface->UpdateMeshSection(1,P,N,UV,Tint,T);
+}
+
 /** Preserve topology and upload the new joint positions at the normal pose frequency. */
 void ASurvivalBrood::RenderSentinel(bool Initial)
 {
@@ -97,6 +134,7 @@ void ASurvivalBrood::RenderSentinel(bool Initial)
     DzSentinel::Frames Frames{};
     if(Physical)Frames=DzSentinel::frames(Doll);
     else DzSentinel::build(Model,Sentinel,Brain,float(GetVelocity().Size2D()),SentinelPose);
+    if(Sentinel.ironBust)RenderIron(Initial,Physical?&Frames:nullptr);
     const int32 Count=int32(Model.Vertices.size());
     if(Initial){
         Positions.SetNum(Count);Normals.SetNum(Count);
