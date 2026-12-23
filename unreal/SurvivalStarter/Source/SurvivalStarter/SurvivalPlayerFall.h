@@ -34,6 +34,36 @@ template<class Probe> Route chooseRoute(bool preferRight,Probe clear){
     if(clear(first))return first;
     return clear(other)?other:Route::Blocked;
 }
+/** Last-resort defence. Only a confirmed frontal block unlocks a kick. */
+struct Ground {
+    float lift=0,age=-1,kick=-1;
+    bool spent=false;
+    /** Raise the shield only while all three escape paths are unavailable. */
+    void prepare(float dt,bool trapped,bool shield,bool held,float energy){
+        const bool ready=trapped && shield && held && energy>=12 && age<0;
+        lift=std::clamp(lift+(ready || (age>=0 && age<.19f)?dt:-dt)*6.f,0.f,1.f);
+        if(age>=0)age+=dt;
+    }
+    /** Pay once at the blade contact. Rear and side strikes bypass the shield. */
+    bool block(bool lethal,bool trapped,float facing,float& energy){
+        if(!lethal || !trapped || facing<.55f || lift<.95f || energy<12 || age>=0)return false;
+        energy-=12;age=0;return true;
+    }
+    /** Start a paid kick, then recheck reach and cover on the contact frame. */
+    bool advance(float dt,bool press,float& energy,float distance,float facing,bool clear){
+        if(press && age>=0 && age<=.42f && kick<0 && energy>=10){
+            kick=0;energy-=10;
+        }
+        if(kick<0)return false;
+        kick+=dt;
+        if(spent || kick<.14f)return false;
+        spent=true;return clear && distance<=145 && facing>=.65f;
+    }
+    /** Normalized knee extension and retraction for the joint motors. */
+    float extension()const{
+        return std::clamp(std::min(kick/.14f,(.36f-kick)/.22f),0.f,1.f);
+    }
+};
 struct State {
     float rollTime=0;
     /** Ease the capsule backwards along the original attack axis. */
@@ -54,7 +84,7 @@ struct State {
         return std::clamp((age-.72f)/.8f,0.f,1.f);
     }
     /** Resolve a single lethal strike against the actual displaced pelvis. */
-    Event tick(float dt,bool recover,float& stamina,bool attackerReady,const DzSword::Target& target){
+    Event tick(float dt,bool recover,float& stamina,bool attackerReady,const DzSword::Target& target,Ground* guard=nullptr,float facing=0){
         if(!active)return Event::None;
         age+=dt;
         if(canRise() && recover && stamina>=20){
@@ -65,6 +95,7 @@ struct State {
             resolved=true;
             DzFinish::Down down{2.4f-1.52f};
             if(attackerReady && down.finish(DzFinish::Cut::Down,target)){
+                if(guard && !escaped && guard->block(true,true,facing,stamina))return Event::Miss;
                 active=false;return Event::Lethal;
             }
             if(age<2.4f && (!escaped || rollTime<RollDuration))return Event::Miss;

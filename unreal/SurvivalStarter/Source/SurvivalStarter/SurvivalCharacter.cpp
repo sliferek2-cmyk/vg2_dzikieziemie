@@ -100,6 +100,7 @@ ASurvivalCharacter::ASurvivalCharacter()
 void ASurvivalCharacter::BeginPlay()
 {
     Super::BeginPlay();
+    if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZGroundMovie")))return;
     StyleConfig(false);
     if(Inventory) {
         Inventory->AddItem(ESurvivalItem::Food,2);
@@ -215,6 +216,7 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 void ASurvivalCharacter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZGroundMovie"))){GroundMovie();return;}
     SyncOwner(DeltaSeconds);
     if(!bStyleStarted) StartCreator();
     static const bool Probe=FParse::Param(FCommandLine::Get(),TEXT("DZCheck"));

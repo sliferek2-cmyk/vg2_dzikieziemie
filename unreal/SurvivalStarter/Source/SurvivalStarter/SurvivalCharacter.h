@@ -496,6 +496,13 @@ private:
     /** Resolve shield contact and move the victim up to blocking geometry. */
     void TickShieldBash(float Dt);
     DzPlayerFall::State PlayerFall;
+    /** Standalone capture only. Two consecutive takes use the same arena. */
+    void GroundMovie();
+    int32 GroundFrame=0;
+    TWeakObjectPtr<ASurvivalBrood> MovieFighters[4];
+    float MovieEnergy=60;
+    /** Recheck frontal reach and sight at the instant a prone kick lands. */
+    void TickGroundKick(ASurvivalBrood* Body,ACharacter* Attacker,float Dt,bool Press,float& Energy);
     /** Reject a roll into geometry or across a drop. */
     bool SelectFallRoll(bool PreferRight);
     TWeakObjectPtr<ASurvivalBrood> FallenPlayer,Executioner;

@@ -320,6 +320,8 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
         if(Vitals->GetVitals().Health<=0)return;
     }
     if(Enemy->Prone.remaining>0){
+        if(Human && Enemy->GroundGuard.age>=0)
+            TickGroundKick(Enemy,this,Dt,Enemy->GroundGuard.age>=.07f,Enemy->Sentinel.energy);
         Enemy->Brain.Delay=FMath::Max(0.f,Enemy->Brain.Delay-Dt);
         return;
     }
@@ -492,6 +494,15 @@ void ASurvivalCharacter::StrikeVertical(ASurvivalBrood* Enemy,const DzSword::Tar
 {
     if(!Enemy || (WildGroup.count && !FocusWild(Enemy)))return;
     const bool Finish=Enemy->Prone.finish(SwordCut,Target);
+    if(Finish && Enemy->Sentinel.rank>=0 && Enemy->GroundGuard.lift>=.95f){
+        const float Facing=FVector::DotProduct(Enemy->GetActorForwardVector(),
+            (GetActorLocation()-Enemy->GetActorLocation()).GetSafeNormal2D());
+        const bool Trapped=!Enemy->SelectRoll(*Enemy,false);
+        if(Enemy->GroundGuard.block(true,Trapped,Facing,Enemy->Sentinel.energy)){
+            Enemy->Prone.remaining=FMath::Max(Enemy->Prone.remaining,1.05f);
+            Inventory->SetNotice(TEXT("Strażnik zablokował dobicie"));return;
+        }
+    }
     const float Damage=Finish?Enemy->Brain.Health*2.f:SwordChain.damage(Enemy->Brain.swordDamage());
     HitMonster(Damage,SwordForward+FVector(0,0,SwordCut==DzFinish::Cut::Down?-.8:.8));
 }
@@ -618,6 +629,28 @@ bool ASurvivalCharacter::SelectFallRoll(bool PreferRight)
     return FallenPlayer->SelectRoll(*this,PreferRight);
 }
 
+/** A paid kick can miss if the attacker retreats or steps behind cover. */
+void ASurvivalCharacter::TickGroundKick(ASurvivalBrood* Body,ACharacter* Attacker,float Dt,bool Press,float& Energy)
+{
+    if(!Attacker || Body->GroundGuard.age<0)return;
+    const FVector Gap=Attacker->GetActorLocation()-Body->GetActorLocation();
+    const FVector Dir=Gap.GetSafeNormal2D();
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(GroundKick),false,Body);
+    Query.AddIgnoredActor(Attacker);Query.AddIgnoredActor(this);
+    const bool Clear=!GetWorld()->LineTraceTestByChannel(Body->PhysicalHip(),Attacker->GetActorLocation(),ECC_Visibility,Query);
+    const float Before=Energy;
+    const bool Hit=Body->GroundGuard.advance(Dt,Press,Energy,float(Gap.Size()),
+        float(FVector::DotProduct(Body->GetActorForwardVector(),Dir)),Clear);
+    if(Energy<Before && Attacker!=this)Vitals->OnVitalsUpdated.Broadcast();
+    if(!Hit)return;
+    Attacker->LaunchCharacter(Dir*520.+FVector(0,0,155),true,true);
+    if(Attacker!=this && Executioner.IsValid()){
+        Executioner->Brain.Stunned=true;Executioner->Brain.Delay=1.35f;
+        Executioner->Sentinel.recoil=.7f;
+    }
+    Inventory->SetNotice(Attacker==this?TEXT("Strażnik odpycha kopnięciem"):TEXT("Kopnięcie • odepchnięcie"));
+}
+
 /** Only the guard who landed the shield attack may attempt the finish. */
 void ASurvivalCharacter::TickPlayerFall(float Dt)
 {
@@ -642,8 +675,18 @@ void ASurvivalCharacter::TickPlayerFall(float Dt)
     const bool RouteOpen=Requested && SelectFallRoll(GetInputAxisValue(TEXT("MoveRight"))>0.f);
     if(Requested && !RouteOpen && PlayerFall.canRise())
         Inventory->SetNotice(TEXT("Brak miejsca na przewrót"));
+    auto* Fallen=FallenPlayer.Get();
+    auto& Shield=Fallen->GroundGuard;
+    const bool Held=PC->IsInputKeyDown(EKeys::RightMouseButton);
+    const bool Trapped=!PlayerFall.escaped && !PlayerFall.resolved && bShieldShown && Held &&
+        PlayerFall.age>=.55f && !SelectFallRoll(false);
+    Shield.prepare(Dt,Trapped,bShieldShown,Held,Vitals->Vitals.Stamina);
+    const float Facing=Enemy?float(FVector::DotProduct(Fallen->GetActorForwardVector(),
+        (Enemy->GetActorLocation()-Fallen->GetActorLocation()).GetSafeNormal2D())):0;
     const auto Result=PlayerFall.tick(Dt,RouteOpen,
-        Vitals->Vitals.Stamina,Ready,Target);
+        Vitals->Vitals.Stamina,Ready,Target,Trapped?&Shield:nullptr,Facing);
+    if(Shield.age==0){Vitals->OnVitalsUpdated.Broadcast();Inventory->SetNotice(TEXT("Blok • LPM kopnięcie"));}
+    TickGroundKick(Fallen,Enemy,Dt,PC->WasInputKeyJustPressed(EKeys::LeftMouseButton),Vitals->Vitals.Stamina);
     if(PlayerFall.escaped && Result!=DzPlayerFall::Event::Lethal){
         auto* Body=FallenPlayer.Get();
         const FVector Back=Body->RollAxis();
@@ -656,7 +699,7 @@ void ASurvivalCharacter::TickPlayerFall(float Dt)
     for(int32 I:WildGroup.ids)if(I>=0){
         auto* Guard=WildActors[I].Get();if(!Guard)continue;
         const bool Closing=!PlayerFall.escaped && Guard==Enemy && Ready && Target.visible && Target.forward>145 && PlayerFall.age<1.f;
-        if(!Closing)Guard->GetCharacterMovement()->StopMovementImmediately();
+        if(!Closing && !(Guard==Enemy && Shield.spent))Guard->GetCharacterMovement()->StopMovementImmediately();
         auto& Assault=Guard->Sentinel.assault;
         Assault.tick(Dt,false,0);
         Assault.execution=Guard==Enemy && Ready?PlayerFall.stroke():0;
@@ -795,6 +838,9 @@ FString ASurvivalCharacter::DuelLabel() const
     }
     if(DefeatView>0)return TEXT("DOBICIE • PORAŻKA");
     if(PlayerFall.active){
+        if(FallenPlayer.IsValid() && FallenPlayer->GroundGuard.age>=0)
+            return FallenPlayer->GroundGuard.kick>=0?TEXT("KOPNIĘCIE"):TEXT("BLOK • LPM KOPNIĘCIE");
+        if(bShieldShown && !PlayerFall.escaped && PlayerFall.age>=1.08f)return TEXT("PPM • BLOK PRZY BRAKU MIEJSCA");
         if(PlayerFall.canRise())return Vitals->GetVitals().Stamina>=20?TEXT("X • PRZEWRÓT • A / D PRZY ŚCIANIE • 20"):TEXT("BRAK WYTRZYMAŁOŚCI");
         if(!PlayerFall.escaped || !FallenPlayer.IsValid())return TEXT("POWALENIE");
         const auto Route=FallenPlayer->RollRoute;

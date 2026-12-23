@@ -249,7 +249,7 @@ bool ASurvivalBrood::KnockDown(bool Heavy,float Distance,const FVector& Impulse)
     FollowThrough=0;WasWarning=false;Remainder=0;
     if(Sentinel.rank>=0){
         Sentinel.cancel();Sentinel.recovery.reset();Sentinel.assault.shield=false;
-        RollPhase=-1;RollTravel=0;RollRoute=DzPlayerFall::Route::Back;
+        GroundGuard={};RollPhase=-1;RollTravel=0;RollRoute=DzPlayerFall::Route::Back;
         const FVector Local=GetActorTransform().InverseTransformVectorNoScale(Impulse).GetSafeNormal2D();
         DzSentinel::launch(Doll,SentinelPose,{float(Local.X),float(Local.Y),0},125.f);
         return true;
@@ -407,7 +407,11 @@ void ASurvivalBrood::TickGuardRoll(float Dt)
     auto& Roll=Sentinel.recovery;
     if(Roll.due(Sentinel.rank,Prone.remaining))
         Roll.start(GetCharacterMovement()->IsMovingOnGround() && SelectRoll(*this,Sentinel.rank%2==1),Sentinel.energy);
-    if(!Roll.motion.active)return;
+    if(!Roll.motion.active){
+        GroundGuard.prepare(Dt,RollRoute==DzPlayerFall::Route::Blocked && Roll.checked,true,
+            Prone.exposed(),Sentinel.energy);
+        return;
+    }
     const FVector Back=RollAxis();
     const FVector Before=GetActorLocation();
     AddActorWorldOffset(Back*Roll.step(Dt),true);
@@ -438,6 +442,8 @@ void ASurvivalBrood::Tick(float DeltaSeconds)
             else DzSentinel::shoulderRoll(Doll,RollPhase,Travel,int(RollRoute));
         }
         else if(Sentinel.rank>=0 && !Dying)DzSentinel::recover(Doll,Prone.remaining);
+        if(!Dying && Sentinel.rank>=0 && RollPhase<0)
+            DzSentinel::groundPose(Doll,GroundGuard.lift,GroundGuard.extension());
         Doll.advance([this](DzRag::Particle& Joint,float InverseMass){SweepJoint(Joint,InverseMass);});
         Remainder-=DzRag::Dt;
     }

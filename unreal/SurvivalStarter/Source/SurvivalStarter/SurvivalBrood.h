@@ -54,6 +54,7 @@ public:
     FVector RollAxis() const;
     /** Check support and blocking geometry for both combatants. */
     static bool RollCorridor(const ACharacter& Actor,const FVector& Back,const AActor* Ignore);
+    DzPlayerFall::Ground GroundGuard;
     DzGuard::Read GuardRead;
     DzNight::Enemy Brain;
     DzSentinel::Fighter Sentinel;

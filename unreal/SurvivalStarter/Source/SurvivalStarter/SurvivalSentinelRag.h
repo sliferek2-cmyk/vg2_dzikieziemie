@@ -133,6 +133,25 @@ inline void shoulderRoll(Body& body,float t,float distance,int side){
         q.old=q.p-speed*std::min(1.f,12.f/std::max(.001f,length(speed)));
     }
 }
+/** Raise the buckler over the chest and extend a boot from the supine pose. */
+inline void groundPose(Body& body,float lift,float kick){
+    const V hip=body.nodes[Pelvis].p;
+    const auto drive=[&](int i,V offset,float strength){
+        auto& q=body.nodes[i];V delta=hip+offset-q.p;
+        q.old=q.p-(q.p-q.old)*.62f-delta*(strength*std::min(.23f,7.f/std::max(.01f,length(delta))));
+    };
+    if(lift>0){
+        V hand{-22,-9,45};
+        drive(LGrip,hand,lift);drive(Boss,hand+V{0,0,14},lift);
+        drive(RimA,hand+V{38,0,9},lift);drive(RimC,hand+V{-38,0,9},lift);
+        drive(RimB,hand+V{0,38,9},lift);drive(RimD,hand+V{0,-38,9},lift);
+    }
+    if(kick>0){
+        drive(RKnee,{26+11*kick,14,32-12*kick},1);
+        drive(RAnkle,{28+50*kick,12,35},1);
+        drive(RToe,{40+50*kick,12,44},1);
+    }
+}
 /** Skin the captured stance using the solved segment frames, including during recovery. */
 inline Frames frames(const Body& body){
     Frames out{};

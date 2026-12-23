@@ -288,3 +288,9 @@ Test guard_roll_test.cpp obejmuje kontakt tarczą, ruch szkieletu, chybione dobi
 Po powaleniu kierunki liczymy z perspektywy leżącej postaci zwróconej w stronę napastnika. Gdy za plecami jest przeszkoda, przytrzymaj A lub D i naciśnij X w normalnym oknie reakcji. A preferuje lewy bok, D prawy. Samo X próbuje najpierw lewej strony. Strażnicy na skrzydłach preferują lewą stronę, środkowy prawą. Jeśli wybrany bok jest zajęty, postać sprawdza przeciwny. Brak drogi nie zużywa wytrzymałości. Kierunek zostaje ustalony przy rozpoczęciu przewrotu. Nowa przeszkoda może zatrzymać ruch.
 
 Przewrót boczny obraca tułów wokół osi kręgosłupa i kończy się powrotem na nogi. Obowiązują te same zasady trafienia i kontry. Test side_roll_test.cpp obejmuje kombinacje dostępnych dróg, obie strony i oba typy postaci przy 30, 60 i 120 Hz. W UE sprawdź też narożnik, wąską wnękę, skraj urwiska i zajęcie drogi przez innego strażnika.
+
+### Blok dobicia i kopnięcie z ziemi
+
+Gdy nie ma miejsca na przewrót ani w tył, ani na boki, z założoną tarczą przytrzymaj PPM przed uderzeniem. Po zablokowaniu dobicia naciśnij LPM w ciągu 0,42 s. Blok kosztuje 12 punktów wytrzymałości, kopnięcie kolejne 10. Cios spoza przedniego sektora omija tarczę. W chwili kontaktu stopy napastnik musi być przed postacią, bez przeszkody i w odległości do 145 cm od środka postaci. Odepchnięcie korzysta z ruchu postaci UE. Strażnicy w takiej samej sytuacji sami podejmują próbę obrony.
+
+Test ground_guard_test.cpp obejmuje obie role. Do nagrania na osobnym stanowisku uruchom projekt po imporcie materiałów w trybie -game -DZGroundMovie -windowed -ResX=1280 -ResY=720 -unattended -nosound. Sekwencja testowa ma dwie inscenizowane próby z czterema postaciami. Wymaga 200 klatek Saved/GroundMovie/take%04d.png oraz wpisów BLOCK i PUSH dla ról 3 i 1 w logu. Scena sprawdza mechanikę, bez rozgrywania całej walki przez AI.
