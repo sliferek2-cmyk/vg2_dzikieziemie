@@ -23,6 +23,16 @@ inline Species rig(int id){return id<0||id>=Count?Species::Spider:id<4?Species(i
 inline float sizeOf(int id){return id>=4 && id<Count?List[id-4].Percent*.01f:1.f;}
 struct Enemy: DzCombat::Monster {
     int Id=0,Poison=0;
+    float RiposteTime=0;
+    /** Open a personal counter window only for an actual player parry. */
+    void recordDefense(int loss){RiposteTime=loss==0?1.2f:0.f;}
+    /** Consume the bonus on a confirmed sword contact before armour mitigation. */
+    float swordDamage(){
+        const float base=DzCombat::Stats(DzCombat::Item::WoodenSword).Damage;
+        if(RiposteTime<=0 || Health<=0)return base;
+        RiposteTime=0;
+        return base*1.5f;
+    }
     float Quiet=0,VenomClock=0,Time=0;
     bool Broken=false,Returned=false,Combo=false;
     Gift Ability=Gift::Plain;
@@ -87,6 +97,7 @@ struct Enemy: DzCombat::Monster {
     /** Tick poison only during the encounter. Return damage due, including long frames. */
     int pulse(float dt){
         if(Health<=0)return 0;
+        RiposteTime=std::max(0.f,RiposteTime-dt);
         Time+=dt;
         const float healing=std::min(dt,std::max(0.f,Quiet+dt-4.f));Quiet+=dt;
         if(Ability==Gift::Regen)Health=std::min(float(profile().HP),Health+4*healing);

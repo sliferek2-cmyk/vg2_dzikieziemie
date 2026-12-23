@@ -233,6 +233,7 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
     if(!Travelling)Enemy->GetCharacterMovement()->StopMovementImmediately();
     if(Move!=DzCombat::Intent::Bite) return;
     const int32 Loss=Enemy->Brain.defend(Facing,Guarding,GuardTime,Vitals->Vitals.Stamina);
+    Enemy->Brain.recordDefense(Loss);
     Enemy->GuardRead.observe(Loss,Profile);
     if(Loss<Profile.Damage) BlockConfirmed=true;
     const float Shove=Enemy->Brain.contact(Loss,Vitals->Vitals.Stamina);
@@ -297,7 +298,7 @@ void ASurvivalCharacter::SweepSword()
         if(!Enemy || Enemy->Brain.Health<=0 || (Pack && !FocusWild(Enemy)))continue;
         const FVector Radial=SwordForward*FMath::Cos(Contact.angle)+Right*FMath::Sin(Contact.angle);
         const FVector Tangent=SwordForward*FMath::Sin(Contact.angle)-Right*FMath::Cos(Contact.angle);
-        HitMonster(DzCombat::Stats(Attack.Equipped).Damage,Radial*.37+Tangent*.93);
+        HitMonster(Enemy->Brain.swordDamage(),Radial*.37+Tangent*.93);
     }
     if(Pack && Saved.IsValid())FocusWild(Saved.Get());
     if(!SwordSweep.open && !SwordSweep.mask)Inventory->SetNotice(TEXT("Pudło"));
@@ -384,10 +385,14 @@ FString ASurvivalCharacter::DuelLabel() const
     const auto& Brain=DuelTarget->Brain;
     FString State=Guarding?TEXT("TARCZA"):TEXT("LPM — atak");
     if(Attack.Mode==DzCombat::Phase::Draw) State=FString::Printf(TEXT("Naciąg %d%%"),FMath::RoundToInt(100*Attack.Power));
+    const bool Sword=CombatWeapon()==DzCombat::Item::WoodenSword;
+    if(Sword && Brain.RiposteTime>0)State=TEXT("KONTRA +50% • MIECZ");
     if(WildGroup.count>1){
         for(int32 I:WildGroup.ids)if(I>=0){
             auto* Attacker=WildActors[I].Get();
-            if(!Attacker || !Attacker->Brain.Telegraph)continue;
+            if(!Attacker)continue;
+            if(Sword && Attacker->Brain.RiposteTime>0)State=TEXT("KONTRA +50% • MIECZ");
+            if(!Attacker->Brain.Telegraph)continue;
             const FVector Local=FRotator(0,GetControlRotation().Yaw,0).UnrotateVector(
                 (Attacker->GetActorLocation()-GetActorLocation()).GetSafeNormal2D());
             const int32 Side=DzPack::bearing(float(Local.X),float(Local.Y));

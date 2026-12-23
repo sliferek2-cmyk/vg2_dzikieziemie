@@ -127,3 +127,14 @@ Test w UE do wykonania po kompilacji: trzy cele na wprost w odległości
 z filarem zasłaniającym środkowy cel, potem z jednym celem za graczem.
 W obu powtórkach powinny ucierpieć tylko dwa dostępne cele.
 Test przenośny: tests/portable/sword_sweep_test.cpp.
+
+## Kontra mieczem po paradzie
+
+Unieś tarczę do 0,23 s przed uderzeniem, mając dość wytrzymałości
+i napastnika przed sobą. Puść PPM i zaatakuj LPM. Ostrze musi dotrzeć
+do sparowanego napastnika w ciągu 1,2 s od parady. Pierwsze takie
+trafienie zadaje 39 zamiast 26 obrażeń przed redukcją przez pancerz.
+Pozostałe cele tego samego cięcia otrzymują standardowe obrażenia.
+Zwykły blok nie daje premii. Zasłonięty cel nie zużywa okazji do kontry.
+Test przenośny w tests/portable/riposte_test.cpp obejmuje też wygaśnięcie
+okna i brak wytrzymałości. W UE sprawdź zmianę komunikatu po paradzie.
