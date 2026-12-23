@@ -31,6 +31,7 @@ namespace SurvivalEquipment
     /** Item to equipment slot; non-equippable items return Count (invalid). */
     inline Slot EquipmentSlot(Item Type)
     {
+        if(SurvivalInventory::OrcGear(Type))return Slot::Chest;
         if(SurvivalInventory::IsWeapon(Type)) return Slot::Weapon;
         switch(Type) {
             case Item::Cap:return Slot::Head;
@@ -185,6 +186,8 @@ namespace SurvivalEquipment
             }
             return Missing;
         }
+        /** Wear the equipped cuirass only after guard and evasion have resolved. */
+        int Absorb(int loss){return int(SurvivalInventory::Dent(Worn[int(Slot::Chest)],float(loss)));}
         /** Total mass worn separately from backpack capacity. */
         int Weight() const {
             int Total=0; for(auto Type:Worn) Total+=SurvivalInventory::UnitGrams(Type); return Total;

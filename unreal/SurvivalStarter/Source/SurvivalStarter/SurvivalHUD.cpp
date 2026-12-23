@@ -33,6 +33,23 @@ void ASurvivalHUD::DrawVital(const FString& Label, float Value, float Y, const F
 void ASurvivalHUD::DrawHUD()
 {
     Super::DrawHUD();
+    // Display only real transfers and durability changes. Keep the enemy faces clear.
+    const auto* OwnerPC=GetOwningPlayerController();
+    const auto* Hero=OwnerPC?Cast<ASurvivalCharacter>(OwnerPC->GetPawn()):nullptr;
+    if(Canvas && Hero && !Hero->GearHistory.IsEmpty() && !Hero->MenuVisible &&
+        !Hero->bInventoryOpen && GetWorld()->GetTimeSeconds()<Hero->GearUntil){
+        const float Zoom=FMath::Clamp(Canvas->SizeX/1350.f,.75f,1.5f);
+        const float BaseY=Canvas->SizeY-(Hero->BattleLive?124.f:220.f)*Zoom;
+        int32 Row=0;
+        for(const auto& Line:Hero->GearHistory){
+            const float Y=BaseY+Row*33*Zoom;
+            DrawRect(FLinearColor(.009f,.012f,.014f,.87f),27*Zoom,Y,460*Zoom,31*Zoom);
+            DrawRect(FLinearColor(.79f,.43f,.12f),27*Zoom,Y,3*Zoom,31*Zoom);
+            DrawText(Line,Row+1==Hero->GearHistory.Num()?FLinearColor(1.f,.81f,.46f):FLinearColor(.82f,.83f,.8f),
+                39*Zoom,Y+6*Zoom,nullptr,1.16f*Zoom);
+            ++Row;
+        }
+    }
     // Keep eyes and cheek scars visible in the opt-in automated face review.
     if(FParse::Param(FCommandLine::Get(),TEXT("DZFaceReview")) &&
        FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle")))return;
@@ -437,6 +454,7 @@ int32 ASurvivalHUD::InventorySlotAt(float X,float Y) const
 UTexture2D* ASurvivalHUD::GetItemIcon(int32 ItemID)
 {
     if(ItemID<=0) return nullptr;
+    if(SurvivalInventory::OrcGear(SurvivalInventory::Item(ItemID)))return GetItemIcon(int32(ESurvivalItem::FiberVest));
     if(ItemID==int32(ESurvivalItem::Gold)) return GetItemIcon(int32(ESurvivalItem::CopperOre));
     if(ItemID==int32(ESurvivalItem::Clay)) return GetItemIcon(int32(ESurvivalItem::Stone));
     if(const auto* Cached=ItemIcons.Find(ItemID)) return Cached->Get();

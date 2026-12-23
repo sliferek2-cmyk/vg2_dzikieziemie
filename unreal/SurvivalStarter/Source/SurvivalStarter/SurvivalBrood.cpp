@@ -91,7 +91,9 @@ bool ASurvivalBrood::ConfigureSentinel(int32 Rank)
             if(IronSurface && FFileHelper::LoadFileToArray(BustData,*BustPath) &&
                 IronModel.load(BustData.GetData(),BustData.Num())){
                 Sentinel.ironBust=true;
-                BodySurface->SetMaterial(1,IronSurface);
+                Garments.separate(IronModel);
+                Armour.equip(Rank);
+                for(int32 Section=1;Section<=4;++Section)BodySurface->SetMaterial(Section,IronSurface);
             }
             UE_LOG(LogTemp,Display,TEXT("OrcTrial applied rank=%d"),Rank);
         }
@@ -103,6 +105,35 @@ bool ASurvivalBrood::ConfigureSentinel(int32 Rank)
     return true;
 }
 
+/** Queue mono PCM on a dedicated actor component and stop it at the end of the phrase. */
+static void PlayOrcBuffer(ASurvivalBrood* Host,UProceduralMeshComponent* Root,TObjectPtr<UAudioComponent>& Speaker,
+                          double& StopTime,const std::vector<int16_t>& PCM,float Height)
+{
+    if(!Speaker){
+        Speaker=NewObject<UAudioComponent>(Host);
+        Speaker->bAutoActivate=false;
+        Speaker->SetupAttachment(Root);
+        Speaker->RegisterComponent();
+    }
+    Speaker->Stop();
+    Speaker->SetRelativeLocation(FVector(0,0,Height));
+    USoundWaveProcedural* Wave=NewObject<USoundWaveProcedural>(Host);
+    Wave->SetSampleRate(DzVoice::Rate);
+    Wave->NumChannels=1;
+    Wave->Duration=float(PCM.size())/DzVoice::Rate;
+    Wave->QueueAudio(reinterpret_cast<const uint8*>(PCM.data()),int32(PCM.size()*sizeof(int16)));
+    Speaker->SetSound(Wave);
+    Speaker->SetVolumeMultiplier(.82f);
+    Speaker->Play();
+    StopTime=Host->GetWorld()->GetTimeSeconds()+Wave->Duration;
+}
+
+/** An impact can overlap a cry from the same fighter. */
+void ASurvivalBrood::StrikeSound(int32 MaterialIndex,bool Broken)
+{
+    PlayOrcBuffer(this,BodySurface,PlateSpeaker,PlateStop,DzVoice::impact(MaterialIndex,Broken),122);
+}
+
 /** Play one mono source per actor. Replacement stops the interrupted roar immediately. */
 void ASurvivalBrood::SpeakOrc()
 {
@@ -111,23 +142,7 @@ void ASurvivalBrood::SpeakOrc()
     const auto PCM=DzVoice::speak(Cue,Sentinel.rank,++VoiceSequence+uint32(Sentinel.rank)*103u,
         Cue==DzVoice::Call::Pain?Performance.strength:1.f);
     if(PCM.empty())return;
-    if(!OrcSpeaker){
-        OrcSpeaker=NewObject<UAudioComponent>(this);
-        OrcSpeaker->bAutoActivate=false;
-        OrcSpeaker->SetupAttachment(BodySurface);
-        OrcSpeaker->RegisterComponent();
-    }
-    OrcSpeaker->Stop();
-    OrcSpeaker->SetRelativeLocation(FVector(0,0,158));
-    USoundWaveProcedural* Wave=NewObject<USoundWaveProcedural>(this);
-    Wave->SetSampleRate(DzVoice::Rate);
-    Wave->NumChannels=1;
-    Wave->Duration=float(PCM.size())/DzVoice::Rate;
-    Wave->QueueAudio(reinterpret_cast<const uint8*>(PCM.data()),int32(PCM.size()*sizeof(int16)));
-    OrcSpeaker->SetSound(Wave);
-    OrcSpeaker->SetVolumeMultiplier(.82f);
-    OrcSpeaker->Play();
-    VoiceStop=GetWorld()->GetTimeSeconds()+Wave->Duration;
+    PlayOrcBuffer(this,BodySurface,OrcSpeaker,VoiceStop,PCM,158);
     if(FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle"))){
         auto* PC=GetWorld()->GetFirstPlayerController();
         if(auto* Hero=PC?Cast<ASurvivalCharacter>(PC->GetPawn()):nullptr)
@@ -185,6 +200,40 @@ void ASurvivalBrood::RenderIron(bool Initial,const DzSentinel::Frames* Physical)
     }else BodySurface->UpdateMeshSection(1,P,N,UV,Tint,T);
 }
 
+/** Rebuild the draw section only on an equipment change. Keep the underlying tunic intact. */
+void ASurvivalBrood::RenderPlate(int32 Piece,const DzSentinel::Frames* Physical)
+{
+    const int32 Section=2+Piece;
+    if(!DzKit::Sections::visible(Armour.worn,Piece)){
+        if(DzKit::Sections::visible(DrawnGear,Piece))BodySurface->ClearMeshSection(Section);
+        return;
+    }
+    const auto& Part=Garments.parts[Piece];
+    const bool Rebuild=DrawnGear!=Armour.worn;
+    const FColor Finishes[]={FColor(113,169,220),FColor(164,74,45),FColor(252,151,46)};
+    TArray<FVector> P,N;
+    TArray<FProcMeshTangent> T;
+    TArray<FVector2D> UV;
+    TArray<FColor> Tint;
+    const int32 Count=int32(Part.samples.size());
+    P.Reserve(Count);N.Reserve(Count);T.Reserve(Count);
+    for(const auto& Bind:Part.samples){
+        const auto A=DzIron::place(Bind,SentinelPose,Physical);
+        P.Emplace(A.p.X,A.p.Y,A.p.Z);
+        N.Emplace(A.n.X,A.n.Y,A.n.Z);
+        T.Emplace(FVector(A.t.X,A.t.Y,A.t.Z),A.sign<0);
+        if(Rebuild){
+            UV.Emplace(A.u,A.v);
+            Tint.Add(Finishes[SurvivalInventory::Alloy(Armour.worn)]);
+        }
+    }
+    if(Rebuild){
+        TArray<int32> Faces;
+        Faces.Append(Part.faces.data(),int32(Part.faces.size()));
+        BodySurface->CreateMeshSection(Section,P,Faces,N,UV,Tint,T,false);
+    }else BodySurface->UpdateMeshSection(Section,P,N,UV,Tint,T);
+}
+
 /** Preserve topology and upload the new joint positions at the normal pose frequency. */
 void ASurvivalBrood::RenderSentinel(bool Initial)
 {
@@ -192,7 +241,15 @@ void ASurvivalBrood::RenderSentinel(bool Initial)
     DzSentinel::Frames Frames{};
     if(Physical)Frames=DzSentinel::frames(Doll);
     else DzSentinel::build(Model,Sentinel,Brain,float(GetVelocity().Size2D()),SentinelPose);
-    if(Sentinel.ironBust)RenderIron(Initial,Physical?&Frames:nullptr);
+    if(Sentinel.ironBust){
+        RenderIron(Initial,Physical?&Frames:nullptr);
+        for(int32 Piece=0;Piece<3;Piece++)RenderPlate(Piece,Physical?&Frames:nullptr);
+        if(DrawnGear!=Armour.worn){
+            UE_LOG(LogTemp,Display,TEXT("OrcKit render rank=%d item=%d sections=%d"),
+                Sentinel.rank,int(Armour.worn),SurvivalInventory::Plates(Armour.worn));
+            DrawnGear=Armour.worn;
+        }
+    }
     const int32 Count=int32(Model.Vertices.size());
     if(Initial){
         Positions.SetNum(Count);Normals.SetNum(Count);
@@ -548,6 +605,9 @@ void ASurvivalBrood::TickGuardRoll(float Dt)
 void ASurvivalBrood::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if(PlateSpeaker && PlateStop>=0 && GetWorld()->GetTimeSeconds()>=PlateStop){
+        PlateSpeaker->Stop();PlateStop=-1;
+    }
     if(OrcSpeaker && VoiceStop>=0 && GetWorld()->GetTimeSeconds()>=VoiceStop){
         OrcSpeaker->Stop();VoiceStop=-1;
     }

@@ -31,13 +31,13 @@ struct Codec {
     static void Player(Stream& S,Model& Pack,SurvivalEquipment::Outfit& Gear,
                        SurvivalStory::Model& Story,SurvivalAvatar::Profile& Look,int MaxStage=SurvivalStory::LastStage) {
         for(auto& Stack:Pack.Data){
-            S.Field(Stack.Type,0,36); S.Field(Stack.Count,0,SurvivalInventory::StackLimit);
+            S.Field(Stack.Type,0,45); S.Field(Stack.Count,0,SurvivalInventory::StackLimit);
             if((Stack.Type==Item::None)!=(Stack.Count==0)) S.Good=false;
         }
         if(Pack.Weight()>SurvivalInventory::CapacityGrams) S.Good=false;
         int Index=0;
         for(auto& I:Gear.Worn){
-            S.Field(I,0,34);
+            S.Field(I,0,45);
             if(I!=Item::None && !SurvivalEquipment::CanEquipInSlot(I,static_cast<SurvivalEquipment::Slot>(Index))) S.Good=false;
             ++Index;
         }
@@ -263,7 +263,7 @@ struct Record {
                 if(!House50::Allowed(Piece(Type%SurvivalBuild::Stride),Profile)) S.Good=false;
             }else Profile=0;
         }
-        else if(Group==1){S.Field(Type,1,36);S.Field(Amount,1,100000);}
+        else if(Group==1){S.Field(Type,1,45);S.Field(Amount,1,100000);}
         else Codec::Resource(S,Node);
     }
 };
@@ -303,3 +303,4 @@ struct Snapshot {
     }
 };
 }
+

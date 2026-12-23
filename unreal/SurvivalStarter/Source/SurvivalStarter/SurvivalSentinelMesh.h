@@ -86,15 +86,18 @@ inline void sword(DzTen::Maker& m,V hand,V dir,Pose& pose,bool detailed=false){
     m.form(Blade,guard-dir*4,guard+dir*94,3.8f,2.4f,{214,230,242},.65f);
 }
 /** Two-bone arm and articulated pauldrons. */
-inline void arm(DzTen::Maker& m,V root,V& hand,float side,V cloth,Pose& pose,bool detailed=false){
+inline void arm(DzTen::Maker& m,V root,V& hand,float side,V cloth,Pose& pose,bool detailed=false,bool underlayer=false){
     V elbow=DzSickle::solve(root,hand,{-1,side,-1},35,34);
     const int base=side<0?LShoulder:RShoulder,part=side<0?LeftArm:RightArm;
     pose[base]=root;pose[base+1]=elbow;pose[base+2]=hand;
     if(detailed){
         m.form(part,root,elbow,10,9,cloth,.17f);
         m.form(part+1,elbow,hand,8,7,steel,.31f);
-        m.bulb(part,root,{14,14,12},steel);
-        m.bulb(part,root-V{0,0,6},{15,15,3},brass);
+        if(underlayer)m.bulb(part,root,{10,11,10},cloth);
+        else{
+            m.bulb(part,root,{14,14,12},steel);
+            m.bulb(part,root-V{0,0,6},{15,15,3},brass);
+        }
         m.bulb(part+1,elbow,{8,8,8},dark);
         m.bulb(part+1,hand+(elbow-hand)*.14f,{6,6,6},hide);
         return;
@@ -279,6 +282,11 @@ inline void build(DzBestiary::Mesh& mesh,const Fighter& f,const DzNight::Enemy& 
         m.bulb(part,knee,{12,11,10},brass);m.bulb(part+2,foot+V{6,0,0},{18,10,9},hide);
     }
     if(orc && f.ironBust){
+        // Closed cloth torso and collar remain behind every removable armour section.
+        m.form(Torso,hip-V{0,0,15},chest+V{0,0,16},16,20,cloth,-.16f);
+        m.bulb(Torso,chest-V{0,0,7},{17,24,21},cloth);
+        m.bulb(Torso,chest+V{0,0,5},{12,22,10},cloth);
+        m.bulb(Torso,chest+V{3,0,16},{12,13,12},dark);
         m.bulb(Torso,hip,{19,24,12},hide);
         ironFeatures(m,chest,f.rank);
     }else if(orc){
@@ -313,7 +321,7 @@ inline void build(DzBestiary::Mesh& mesh,const Fighter& f,const DzNight::Enemy& 
         m.spike(Helmet,head+V{0,0,17},head+V{-20,0,32},7,cloth);
     }
     V left=chest+V{23+28*block+9*bash,-43+32*block,-31+26*block};
-    arm(m,chest+V{0,-26,5},left,-1,cloth,pose,orc);shield(m,left,cloth,block,pose,orc);
+    arm(m,chest+V{0,-26,5},left,-1,cloth,pose,orc,f.ironBust);shield(m,left,cloth,block,pose,orc);
     float lead=b.leadLeft()?-1.f:1.f;
     V hand=chest+V{26+34*hit,39-35*hit,-26+40*tell+21*hit};
     V dir={.54f,lead*(.38f+tell*.7f-hit),.89f+tell*.24f-hit*1.12f};
@@ -326,6 +334,6 @@ inline void build(DzBestiary::Mesh& mesh,const Fighter& f,const DzNight::Enemy& 
         hand=hand*(1-wind)+(chest+V{28+24*chop,12,52-69*chop})*wind;
         dir=dir*(1-wind)+V{.12f+.88f*chop,0,1.3f-2.25f*chop}*wind;
     }
-    arm(m,chest+V{0,26,5},hand,1,cloth,pose,orc);sword(m,hand,unit(dir),pose,orc);
+    arm(m,chest+V{0,26,5},hand,1,cloth,pose,orc,f.ironBust);sword(m,hand,unit(dir),pose,orc);
 }
 }

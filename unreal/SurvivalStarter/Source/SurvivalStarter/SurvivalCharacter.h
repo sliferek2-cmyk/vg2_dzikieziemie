@@ -510,6 +510,17 @@ private:
     /** Capture consecutive viewport frames until the encounter resolves. */
     void BattleRecord();
     DzVoice::Recorder BattleAudio;
+    /** Move each surviving piece once. Failed transfers remain on the fallen actor. */
+    void ClaimGear(ASurvivalBrood* Enemy);
+    /** Resolve mitigation, wear and impact audio after any successful contact. */
+    float HitGear(ASurvivalBrood* Enemy,float Damage,int32 Stress);
+    /** Retry nearby loot after freeing backpack space. */
+    bool RetryGear();
+    /** Track impact changes for the combat HUD and test log. */
+    void GearMessage(const FString& Text);
+    TArray<FString> GearHistory;
+    double GearUntil=0;
+    TArray<TWeakObjectPtr<ASurvivalBrood>> WaitingGear;
     double VoiceOrigin=0;
     int32 BattleTicks=0,BattleFrames=0,BattleTail=0,BattleWarnings=0,BattleSwings=0;
     bool BattleLive=false,BattleWarned=false,BattleShot=false,BattleDone=false;

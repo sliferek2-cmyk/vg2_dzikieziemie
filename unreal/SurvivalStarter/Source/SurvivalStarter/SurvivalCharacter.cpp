@@ -350,6 +350,7 @@ void ASurvivalCharacter::Interact()
     if(BuildPointer()) return;
     if(ForwardIntent(DzWorld::Intent::Interact)) return;
     if(bInventoryOpen || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
+    if(RetryGear())return;
     if(InteractLadder())return;
     if(auto* Light=SwingPiece(); Light && Light->GetPiece()==SurvivalBuild::Piece::Candelabra){
         Light->SetCandle(!Light->IsLit());

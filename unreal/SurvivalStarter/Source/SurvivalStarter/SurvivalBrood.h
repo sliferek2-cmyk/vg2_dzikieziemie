@@ -11,6 +11,7 @@
 #include "SurvivalSentinel.h"
 #include "SurvivalSentinelRag.h"
 #include "SurvivalOrcActing.h"
+#include "SurvivalOrcArmour.h"
 #include "SurvivalBrood.generated.h"
 
 /** A single collision capsule drives a licensed animated opponent. */
@@ -62,12 +63,21 @@ public:
     DzNight::Enemy Brain;
     DzSentinel::Fighter Sentinel;
     DzIron::Bust IronModel;
+    DzKit::Loadout Armour;
+    DzKit::Sections Garments;
+    SurvivalInventory::Item DrawnGear=SurvivalInventory::Item::None;
+    /** Animate one independently removable chest or shoulder section. */
+    void RenderPlate(int32 Piece,const DzSentinel::Frames* Physical);
     DzIron::Acting Performance;
     UPROPERTY(Transient) TObjectPtr<class UAudioComponent> OrcSpeaker;
     uint32 VoiceSequence=0;
     double VoiceStop=-1;
     /** Submit each new phrase to UE and, during the demo, to the frame-locked recorder. */
     void SpeakOrc();
+    UPROPERTY(Transient) TObjectPtr<class UAudioComponent> PlateSpeaker;
+    double PlateStop=-1;
+    /** Play an equipment impact separately from the face. */
+    void StrikeSound(int32 MaterialIndex,bool Broken);
     std::vector<DzIron::Morph> FaceShapes;
     double FaceTime=-1;
     /** Upload the licensed body with live tangent frames. */

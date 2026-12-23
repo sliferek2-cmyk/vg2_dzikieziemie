@@ -75,9 +75,35 @@ inline std::vector<int16_t> speak(Call call,int rank,uint32_t seed,float force){
     }
     return pcm;
 }
+/** Damped metal overtones or a short leather thump, followed by loose hardware on fracture. */
+inline std::vector<int16_t> impact(int material,bool broken){
+    const float hz=material==0?763.f:material==1?124.f:491.f;
+    std::vector<int16_t> pcm(broken?Rate/2:Rate/4);
+    uint32_t seed=79;
+    for(size_t i=0;i<pcm.size();i++){
+        const float t=float(i)/Rate;
+        seed=1664525u*seed+1013904223u;
+        const float noise=float(seed>>8)/8388608.f-1.f;
+        float value=std::exp(-62*t)*(noise+.64f*std::sin(Tau*126*t));
+        value+=std::exp(-(material==1?37.f:17.f)*t)*(.52f*std::sin(Tau*hz*t)+.33f*std::sin(Tau*hz*2.71f*t));
+        if(broken)for(float delay:{.048f,.126f,.207f,.276f}){
+            const float u=t-delay;
+            if(u>0)value+=.56f*std::exp(-27*u)*(noise+.55f*std::sin(Tau*(1642-2380*delay)*u));
+        }
+        pcm[i]=int16_t(19100*std::tanh(value)*ramp(t/.0012f));
+    }
+    return pcm;
+}
 /** Deterministic recording of the very buffers submitted to UE, before device resampling. */
 struct Recorder {
-    std::vector<int16_t> tracks[3];
+    std::vector<int16_t> tracks[3],effects;
+    /** Layer simultaneous equipment impacts without interrupting the vocal tracks. */
+    void clash(int frame,const std::vector<int16_t>& pcm){
+        if(frame<0 || frame>=1800 || pcm.empty())return;
+        const size_t start=size_t(frame)*PerFrame;
+        effects.resize(std::max(effects.size(),start+pcm.size()));
+        for(size_t i=0;i<pcm.size();++i)effects[start+i]=int16_t(std::clamp(int(effects[start+i])+pcm[i],-32000,32000));
+    }
     /** Interrupt the old phrase of this actor only, preserving concurrent voices. */
     void submit(int frame,int rank,const std::vector<int16_t>& pcm){
         if(frame<0 || frame>=1800 || rank<0 || rank>=3 || pcm.empty())return;
@@ -95,7 +121,7 @@ struct Recorder {
         if(frames<=0 || frames>1800)return {};
         std::vector<int16_t> out(size_t(frames)*PerFrame*2);
         for(size_t i=0;i<out.size()/2;i++){
-            float l=0,r=0;
+            float l=i<effects.size()?effects[i]/32768.f:0.f,r=l;
             for(int j=0;j<3;j++)if(i<tracks[j].size()){
                 const float f=tracks[j][i]/32768.f;
                 l+=f*(.92f-.19f*j);r+=f*(.54f+.19f*j);

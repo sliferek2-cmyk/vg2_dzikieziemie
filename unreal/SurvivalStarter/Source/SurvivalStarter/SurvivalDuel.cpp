@@ -237,6 +237,70 @@ bool ASurvivalCharacter::MonsterVisible(ASurvivalBrood* Other) const
     return !GetWorld()->LineTraceTestByChannel(GetActorLocation(),Subject->GetActorLocation(),ECC_Visibility,Query);
 }
 
+/** A shield can shear a plate without applying the nominal impact to health. */
+float ASurvivalCharacter::HitGear(ASurvivalBrood* Enemy,float Damage,int32 Stress)
+{
+    auto& Kit=Enemy->Armour;
+    const int32 MaterialIndex=SurvivalInventory::Alloy(Kit.worn);
+    if(MaterialIndex<0 || Damage<=0)return Damage;
+    const float Left=Kit.strike(Damage,Stress);
+    const bool Broken=Kit.worn==SurvivalInventory::Item::None;
+    Enemy->StrikeSound(MaterialIndex,Broken);
+    if(BattleLive)BattleAudio.clash(FMath::RoundToInt((GetWorld()->GetTimeSeconds()-VoiceOrigin)*25.),DzVoice::impact(MaterialIndex,Broken));
+    const FString Label=Broken?FString(TEXT("Pancerz rozbity")):USurvivalInventoryComponent::ItemName(static_cast<ESurvivalItem>(Kit.worn));
+    GearMessage(FString::Printf(TEXT("%s   •   %s"),Enemy->EncounterName(),*Label));
+    return Left;
+}
+
+/** Store the last three changes independently of the ordinary gold and damage notifications. */
+void ASurvivalCharacter::GearMessage(const FString& Text)
+{
+    if(GetWorld()->GetTimeSeconds()>GearUntil)GearHistory.Reset();
+    GearHistory.Add(Text);
+    if(GearHistory.Num()>3)GearHistory.RemoveAt(0);
+    GearUntil=GetWorld()->GetTimeSeconds()+3.8;
+    UE_LOG(LogTemp,Display,TEXT("OrcKit f=%d %s"),BattleFrames,*Text);
+}
+
+/** Keep original durability in the real backpack. Only the automated player equips immediately. */
+void ASurvivalCharacter::ClaimGear(ASurvivalBrood* Enemy)
+{
+    if(!Enemy || Enemy->Brain.Health>0 || !Enemy->Sentinel.ironBust || !Inventory)return;
+    for(auto* Source:{&Enemy->Armour.worn,&Enemy->Armour.reserve}){
+        if(!SurvivalInventory::OrcGear(*Source))continue;
+        const auto Type=static_cast<ESurvivalItem>(*Source);
+        if(Inventory->AddItem(Type,1)!=1){
+            WaitingGear.AddUnique(TWeakObjectPtr<ASurvivalBrood>(Enemy));
+            Enemy->SetLifeSpan(60.f);
+            GearMessage(TEXT("Pełny plecak  •  zwolnij miejsce i naciśnij E przy ciele"));
+            return;
+        }
+        *Source=SurvivalInventory::Item::None;
+        const FString Label=USurvivalInventoryComponent::ItemName(Type);
+        GearMessage(FString(TEXT("Łup  +  "))+Label);
+        if(BattleLive){
+            for(int32 I=0;I<SurvivalInventory::Slots;++I){
+                if(Inventory->GetSlot(I).Type==static_cast<SurvivalInventory::Item>(Type) && Inventory->Equip(I)){
+                    GearMessage(FString(TEXT("Założono  •  "))+Label);break;
+                }
+            }
+        }
+    }
+}
+
+/** Empty weak entries never retain a corpse. Retry only in reach and line of sight. */
+bool ASurvivalCharacter::RetryGear()
+{
+    for(int32 I=WaitingGear.Num()-1;I>=0;--I){
+        auto* Enemy=WaitingGear[I].Get();
+        if(!Enemy){WaitingGear.RemoveAt(I);continue;}
+        if(FVector::Dist(GetActorLocation(),Enemy->PhysicalHip())>InteractionReach+75 || !MonsterVisible(Enemy))continue;
+        WaitingGear.RemoveAt(I);
+        ClaimGear(Enemy);return true;
+    }
+    return false;
+}
+
 /** Grant the reward once and clean up the local encounter. */
 void ASurvivalCharacter::HitMonster(float Damage,const FVector& Impulse,bool Projectile)
 {
@@ -251,6 +315,8 @@ void ASurvivalCharacter::HitMonster(float Damage,const FVector& Impulse,bool Pro
         if(BattleLive)UE_LOG(LogTemp,Display,TEXT("ValleyLive f=%d defender=%d reply=%d"),BattleFrames,Defender.rank,int(Defender.result));
         if(Damage<=0)return;
     }
+    if(Defender.ironBust && !DuelTarget->Prone.exposed())
+        Damage=HitGear(DuelTarget.Get(),Damage,Projectile?2:1);
     const float Before=Brain.Health;
     const bool Revived=Brain.Returned,ArmourGone=Brain.Broken;
     const bool Killed=Brain.wound(Damage,Projectile);
@@ -266,7 +332,9 @@ void ASurvivalCharacter::HitMonster(float Damage,const FVector& Impulse,bool Pro
         UE_LOG(LogTemp,Display,TEXT("DuelQA lethal frame=%d"),KillFrame);
     }
     LeaveWild(true);
-    DuelTarget->Defeat(Impulse,Damage);DuelTarget.Reset();RefreshPack();
+    DuelTarget->Defeat(Impulse,Damage);
+    ClaimGear(DuelTarget.Get());
+    DuelTarget.Reset();RefreshPack();
     const int32 Gold=Inventory->AddItem(ESurvivalItem::Gold,1);
     if(WildGroup.count){
         Inventory->SetNotice(FString::Printf(TEXT("Pozostali przeciwnicy: %d   |   %s"),WildGroup.count,
@@ -316,6 +384,10 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
     const int32 Venom=Enemy->Brain.pulse(Dt);
     const bool Human=Enemy->Sentinel.rank>=0;
     auto& Assault=Enemy->Sentinel.assault;
+    if(Enemy->Sentinel.ironBust && Enemy->Armour.change(Dt,Enemy->Brain.Health>0 &&
+       !Enemy->Brain.Telegraph && !Enemy->Brain.Stunned && Enemy->Prone.remaining<=0)){
+        GearMessage(FString::Printf(TEXT("%s   •   zapasowy kirys 1/3"),Enemy->EncounterName()));
+    }
     const bool Warning=Enemy->Brain.Telegraph;
     if(Human)Assault.tick(Dt,Warning,Enemy->Brain.Delay);
     if(Venom>0){
@@ -404,7 +476,15 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
     DuelFeedback.Defense(Loss,Now,Profile.Damage);
     const float Before=Vitals->GetVitals().Health;
     if(Human && Assault.connects(float(Gap.Size()),Clear,Loss==Profile.Damage) && FallFromShield(Enemy))return;
-    if(Loss>0) Vitals->ApplySurvivalDamage(Loss);
+    if(Loss>0){
+        const int32 ChestSlot=int32(SurvivalEquipment::Slot::Chest);
+        const auto Old=Inventory->GetWorn(ChestSlot);
+        const int32 NetLoss=Inventory->AbsorbOrcHit(Loss);
+        Vitals->ApplySurvivalDamage(NetLoss);
+        if(Inventory->GetWorn(ChestSlot)!=Old)
+            GearMessage(FString::Printf(TEXT("Twój pancerz   •   −%d obrażeń   •   %d/3"),Loss-NetLoss,
+                SurvivalInventory::Plates(static_cast<SurvivalInventory::Item>(Inventory->GetWorn(ChestSlot)))));
+    }
     else {Enemy->Brain.Delay=2.2f;Vitals->OnVitalsUpdated.Broadcast();}
     DuelFeedback.Damage(DzCombat::Feedback::Kind::Taken,Before,Vitals->GetVitals().Health,Now);
     if(Loss==0) Inventory->SetNotice(TEXT("Parada! Kontratak"));
@@ -519,6 +599,7 @@ void ASurvivalCharacter::StrikeVertical(ASurvivalBrood* Enemy,const DzSword::Tar
 void ASurvivalCharacter::PushWithShield(ASurvivalBrood* Enemy)
 {
     if(!Enemy || Enemy->Prone.remaining>0)return;
+    if(Enemy->Sentinel.ironBust)HitGear(Enemy,1,HeavyShield?2:1);
     PushedEnemy=Enemy;
     PushDirection=(Enemy->GetActorLocation()-GetActorLocation()).GetSafeNormal2D();
     Enemy->GuardRead.cancel();
