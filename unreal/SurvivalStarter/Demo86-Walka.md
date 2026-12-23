@@ -299,3 +299,4 @@ Test ground_guard_test.cpp obejmuje obie role. Do nagrania na osobnym stanowisku
 
 Przy imporcie Art/ImportSurvivalArt.py dodaj parametr -DZOrcs. Powstaną dwie mapy 512 × 512 oraz materiał M_OrcAsh. Uruchom grę z -Dolina1000 -DZOrcs i wybierz spotkanie z trzema strażnikami przez Shift+L. Automatyczna próba używa dodatkowo -DZValleyBattle -UseFixedTimeStep -FPS=25. Bez parametru lub bez materiału pozostają hełmy strażników. Wygląd gracza, zasięg, obrażenia i punkty szkieletu są wspólne dla obu wersji. Na próbę zmieniono głowy oraz materiały, pozostawiając dotychczasowe proporcje i konstrukcję zbroi.
 Wariant M_OrcAsh ma przyciemnione twarze, wypukłe blizny, nitowane płyty i oddzielną odpowiedź metalu, rdzy i brudu na światło. Po zmianie z M_OrcTrial powtórz import z -DZOrcs.
+W próbie z poprawionymi proporcjami orków osie chwytu rękawic, ostrzy i tarcz są związane z dotychczasowymi punktami fizyki. Palce mają stały chwyt. Zasięg miecza od dłoni wynosi 104 cm.

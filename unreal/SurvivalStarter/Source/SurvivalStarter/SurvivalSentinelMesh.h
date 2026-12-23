@@ -9,10 +9,54 @@ namespace DzSentinel {
 using namespace DzRag;
 constexpr V steel{126,148,167},dark{35,38,47},brass{215,161,78},hide{72,46,38};
 constexpr V liveries[]={{30,115,128},{132,64,155},{190,94,31},{183,31,42}};
+/** Wrap four segmented glove fingers and an opposing thumb around the grip axis. */
+inline void gauntlet(DzTen::Maker& m,int part,V palm,V axis,V out){
+    V across=unit(cross(axis,out));
+    m.form(part,palm-axis*7-out*3,palm+axis*7-out*3,5,5,hide);
+    for(int i=0;i<4;i++){
+        V q=palm+axis*(3.f*i-4.5f);
+        V knuckle=q+across*4+out*2;
+        m.form(part,q+across*3-out*5,knuckle,2,1.8f,steel);
+        m.form(part,knuckle-out,q-across*3+out*3,1.8f,1.7f,hide);
+    }
+    m.form(part,palm+axis*6-across*4-out*3,palm+axis*2-across*3+out*5,2.4f,2,hide);
+}
+/** Forge a tapered diamond section with distinct bevels and a pointed end. */
+inline void forged(DzTen::Maker& m,V hand,V dir,V edge){
+    V normal=unit(cross(dir,edge));
+    V ring[]={edge*3.6f,normal*.85f,edge*(-3.6f),normal*(-.85f)};
+    auto& mesh=m.mesh;
+    for(int i=0;i<4;i++){
+        V a=ring[i],b=ring[(i+1)%4],n=unit(cross(b-a,dir));
+        int k=int(mesh.Vertices.size());
+        for(V p:{dir*11+a,dir*11+b,dir*88+a*.64f,dir*88+b*.64f,dir*104}){
+            p=p+hand;
+            mesh.Vertices.push_back({{p.X,p.Y,p.Z},{n.X,n.Y,n.Z},{183,196,207,0},{Blade,0,0,0},{1,0,0,0}});
+        }
+        mesh.Indices.insert(mesh.Indices.end(),{k,k+2,k+1,k+1,k+2,k+3,k+2,k+4,k+3});
+    }
+}
+/** Reinforce the wooden face with iron bands and a riveted rim. */
+inline void reinforce(DzTen::Maker& m,V p,V n,V u,V z){
+    for(int i=0;i<12;i++){
+        float angle=i*.523598776f;
+        V radial=u*std::cos(angle)+z*std::sin(angle);
+        V tangent=cross(n,radial);
+        V rim=p+n*3+radial*37;
+        m.form(Buckler,rim-tangent*13,rim+tangent*13,3,3,steel);
+        m.bulb(Buckler,rim+n*2,{1.7f,1.7f,1.7f},brass);
+        if(i%3==0)m.form(Buckler,p+n*8,p+n*3+radial*38,2,2,steel);
+    }
+}
 /** Build a shield from overlapping discs, a metal boss and four rivets. */
-inline void shield(DzTen::Maker& m,V hand,V cloth,float lift,Pose& pose){
+inline void shield(DzTen::Maker& m,V hand,V cloth,float lift,Pose& pose,bool detailed=false){
     V n=unit({.65f+.35f*lift,-.76f*(1-lift),0}),u={-n.Y,n.X,0},z={0,0,1};
     V p=hand+n*9;
+    if(detailed){
+        gauntlet(m,Buckler,hand,z,n);
+        m.form(Buckler,hand-z*12,hand+z*12,2,2,hide);
+        reinforce(m,p,n,u,z);
+    }
     pose[Boss]=p+n*5;
     pose[RimA]=p+u*38;pose[RimB]=p+z*38;
     pose[RimC]=p-u*38;pose[RimD]=p-z*38;
@@ -25,20 +69,36 @@ inline void shield(DzTen::Maker& m,V hand,V cloth,float lift,Pose& pose){
     }
 }
 /** Sword follows the warning, return stroke or selected parry plane. */
-inline void sword(DzTen::Maker& m,V hand,V dir,Pose& pose){
+inline void sword(DzTen::Maker& m,V hand,V dir,Pose& pose,bool detailed=false){
     pose[MidBlade]=hand+dir*52;pose[Tip]=hand+dir*104;
     V edge=unit(cross(dir,{0,1,0}));
     m.form(Blade,hand-dir*19,hand+dir*11,3,3,hide);
     V guard=hand+dir*10;
     m.form(Blade,guard-edge*15,guard+edge*15,3,3,brass);
     m.bulb(Blade,hand-dir*18,{5,5,5},brass);
+    if(detailed){
+        gauntlet(m,Blade,hand,dir,unit(cross(dir,edge)));
+        for(float side:{-1.f,1.f})
+            m.form(Blade,guard+edge*(side*9),guard+edge*(side*18)+dir*6,2.4f,2,steel);
+        forged(m,hand,dir,edge);
+        return;
+    }
     m.form(Blade,guard-dir*4,guard+dir*94,3.8f,2.4f,{214,230,242},.65f);
 }
 /** Two-bone arm and articulated pauldrons. */
-inline void arm(DzTen::Maker& m,V root,V& hand,float side,V cloth,Pose& pose){
+inline void arm(DzTen::Maker& m,V root,V& hand,float side,V cloth,Pose& pose,bool detailed=false){
     V elbow=DzSickle::solve(root,hand,{-1,side,-1},35,34);
     const int base=side<0?LShoulder:RShoulder,part=side<0?LeftArm:RightArm;
     pose[base]=root;pose[base+1]=elbow;pose[base+2]=hand;
+    if(detailed){
+        m.form(part,root,elbow,10,9,cloth,.17f);
+        m.form(part+1,elbow,hand,8,7,steel,.31f);
+        m.bulb(part,root,{14,14,12},steel);
+        m.bulb(part,root-V{0,0,6},{15,15,3},brass);
+        m.bulb(part+1,elbow,{8,8,8},dark);
+        m.bulb(part+1,hand+(elbow-hand)*.14f,{6,6,6},hide);
+        return;
+    }
     m.form(part,root,elbow,11,11,cloth);m.form(part+1,elbow,hand,10,9,steel,.24f);
     m.bulb(part,root,{17,16,13},steel);m.bulb(part,root-V{0,0,7},{18,17,4},brass);
     m.bulb(part+1,elbow,{9,9,9},dark);m.bulb(part+1,hand,{8,7,9},hide);
@@ -84,6 +144,7 @@ inline void wornPlate(DzTen::Maker& m,V chest){
 }
 /** Sculpt the brow, broad nose, tusks, long ears and asymmetric clan markings. */
 inline void orcHead(DzTen::Maker& m,V h,int rank,V paint){
+    const auto start=m.mesh.Vertices.size();
     const V flesh=complexions[rank],shadow=flesh*.63f,ivory{245,223,174},ink{24,18,16};
     h=h+V{6,0,-1};
     m.bulb(Helmet,h,{16,15,18},flesh);
@@ -92,14 +153,18 @@ inline void orcHead(DzTen::Maker& m,V h,int rank,V paint){
     m.bulb(Helmet,h+V{16,0,-6},{7,11,3.8f},shadow);
     m.bulb(Helmet,h+V{22,0,-8},{1.6f,10,1.3f},ink);
     for(float s:{-1.f,1.f}){
+        m.form(Helmet,h+V{17,3*s,1},h+V{15,10*s,.1f},1.12f,1.1f,shadow);
+        m.form(Helmet,h+V{15,11*s,-2},h+V{19,7*s,-7},1.8f,1.6f,flesh);
+        m.form(Helmet,h+V{21,4*s,-5},h+V{20,9*s,-9},.46f,.51f,shadow);
+        m.form(Helmet,h+V{21,0,-10},h+V{21,8*s,-9},1.3f,1.5f,shadow);
         m.spike(Helmet,h+V{-2,11*s,0},h+V{-12,30*s,12},6.6f,flesh);
         m.spike(Helmet,h+V{2,13*s,1},h+V{-8,25*s,9},3.4f,shadow);
         m.bulb(Helmet,h+V{11,10*s,-3},{6,5,5},flesh*1.1f);
         m.bulb(Helmet,h+V{14,6*s,2},{3.7f,5,3.2f},ink);
-        m.bulb(Helmet,h+V{17,6*s,2},{1.35f,2.7f,1.6f},{255,172,26},true);
+        m.bulb(Helmet,h+V{17,6*s,2},{1.35f,2.3f,1.25f},{255,172,26},true);
         m.bulb(Helmet,h+V{18.25f,5.7f*s,2},{.57f,.62f,1.3f},ink);
         m.form(Helmet,h+V{18,s,3.1f},h+V{10,14*s,8},3.7f,3.4f,flesh*.91f);
-        m.spike(Helmet,h+V{21,8*s,-12},h+V{23,10*s,float(rank*2+1)},2.8f,ivory);
+        m.spike(Helmet,h+V{21,8*s,-12},h+V{23,10*s,float(rank*2-3)},1.95f,ivory);
         m.form(Helmet,h+V{16,10*s,-2},h+V{12,14*s,-10},1.6f,1.3f,paint);
         m.bulb(Helmet,h+V{18,3*s,-3},{3.5f,3,2.7f},shadow);
         m.bulb(Helmet,h+V{21,3*s,-4},{.85f,1.3f,.88f},ink);
@@ -115,6 +180,18 @@ inline void orcHead(DzTen::Maker& m,V h,int rank,V paint){
     }else{
         m.form(Helmet,h+V{17,-2,7},h+V{5,-3,19},2.4f,2.4f,paint);
         for(int i=-2;i<=2;i++)m.spike(Helmet,h+V{14,float(i*4),-15},h+V{10,float(i*5),float(-32+i*i*2)},3.8f,ink);
+    }
+    // Scale around the neck attachment and transform normals by inverse transpose.
+    const V scale{.66f,.66f+.035f*rank,.74f};
+    for(auto i=start;i<m.mesh.Vertices.size();++i){
+        auto& v=m.mesh.Vertices[i];
+        auto* p=v.Position;
+        p[0]=h.X+(p[0]-h.X)*scale.X;
+        p[1]=h.Y+(p[1]-h.Y)*scale.Y;
+        p[2]=h.Z-3+(p[2]-h.Z)*scale.Z;
+        auto* n=v.Normal;
+        V t=unit({n[0]/scale.X,n[1]/scale.Y,n[2]/scale.Z});
+        n[0]=t.X;n[1]=t.Y;n[2]=t.Z;
     }
 }
 /** Keep the same vertex layout through movement, guard, strike and recovery. */
@@ -140,13 +217,28 @@ inline void build(DzBestiary::Mesh& mesh,const Fighter& f,const DzNight::Enemy& 
         V knee=DzSickle::solve(socket,foot,{1,.15f*s,0},44,43);
         const int base=s<0?LHip:RHip,part=s<0?LeftThigh:RightThigh;
         pose[base]=socket;pose[base+1]=knee;pose[base+2]=foot;pose[base+3]=foot+V{16,0,0};
+        if(orc){
+            m.form(part,socket,knee,11,10,dark,.19f);
+            m.form(part+1,knee,foot,8,8,steel,.28f);
+            m.bulb(part,knee,{9,9,8},steel);
+            m.bulb(part+2,foot+V{6,0,0},{16,7,8},hide);
+            m.bulb(part+2,foot+V{7,0,-5},{16,7,3},dark);
+            continue;
+        }
         m.form(part,socket,knee,12,12,dark);m.form(part+1,knee,foot,10,10,steel,.24f);
         m.bulb(part,knee,{12,11,10},brass);m.bulb(part+2,foot+V{6,0,0},{18,10,9},hide);
     }
+    if(orc){
+        m.form(Torso,hip-V{0,0,16},chest+V{0,0,19},18,21,cloth,-.18f);
+        m.bulb(Torso,chest-V{0,0,6},{21,26.f+f.rank,26},steel);
+        m.bulb(Torso,hip+V{0,0,7},{20,22,6},hide);
+        m.bulb(Torso,chest+V{3,0,17},{12,14,12},cloth);
+    }else{
     m.form(0,hip-V{0,0,27},chest+V{0,0,18},22,26,cloth,.12f);
     m.bulb(0,chest-V{0,0,8},{22,28,30},steel);
     m.bulb(0,hip+V{0,0,7},{24,26,7},hide);
     m.bulb(0,chest+V{0,0,17},{16,19,10},cloth);
+    }
     V head=chest+V{1,0,36};
     pose[Skull]=head;
     if(orc){
@@ -168,7 +260,7 @@ inline void build(DzBestiary::Mesh& mesh,const Fighter& f,const DzNight::Enemy& 
         m.spike(Helmet,head+V{0,0,17},head+V{-20,0,32},7,cloth);
     }
     V left=chest+V{23+28*block+9*bash,-43+32*block,-31+26*block};
-    arm(m,chest+V{0,-26,5},left,-1,cloth,pose);shield(m,left,cloth,block,pose);
+    arm(m,chest+V{0,-26,5},left,-1,cloth,pose,orc);shield(m,left,cloth,block,pose,orc);
     float lead=b.leadLeft()?-1.f:1.f;
     V hand=chest+V{26+34*hit,39-35*hit,-26+40*tell+21*hit};
     V dir={.54f,lead*(.38f+tell*.7f-hit),.89f+tell*.24f-hit*1.12f};
@@ -181,6 +273,6 @@ inline void build(DzBestiary::Mesh& mesh,const Fighter& f,const DzNight::Enemy& 
         hand=hand*(1-wind)+(chest+V{28+24*chop,12,52-69*chop})*wind;
         dir=dir*(1-wind)+V{.12f+.88f*chop,0,1.3f-2.25f*chop}*wind;
     }
-    arm(m,chest+V{0,26,5},hand,1,cloth,pose);sword(m,hand,unit(dir),pose);
+    arm(m,chest+V{0,26,5},hand,1,cloth,pose,orc);sword(m,hand,unit(dir),pose,orc);
 }
 }

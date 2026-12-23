@@ -2,8 +2,27 @@
 #include <cassert>
 #include <set>
 using namespace DzSentinel;
+/** Check individual attachments, blade reach and normals before testing combat. */
+static void checkGear(){
+    DzBestiary::Mesh mesh;
+    DzTen::Maker maker{mesh,0,nullptr,{},{}};
+    V x{1,0,0},y{0,1,0},z{0,0,1};
+    forged(maker,{},x,y);
+    assert(mesh.Vertices.size()==20 && mesh.Indices.size()==36);
+    assert(mesh.Vertices.back().Position[0]==104);
+    gauntlet(maker,Blade,{},x,z);
+    auto count=mesh.Vertices.size();
+    assert(count==20+10*176);
+    reinforce(maker,{},x,y,z);
+    assert(mesh.Vertices.size()==count+28*176);
+    for(auto& v:mesh.Vertices){
+        auto n=v.Normal;
+        assert(std::abs(length({n[0],n[1],n[2]})-1)<.001f);
+    }
+}
 /** Test bind coordinates, stable animated topology and every attachment after knockdown. */
 int main(){
+    checkGear();
     std::set<size_t> variants;
     for(int id=0;id<4;id++){
         Fighter f;DzNight::Enemy b;f.equip(id,b);
@@ -15,6 +34,7 @@ int main(){
             assert(complexions[id].Y<70);
             int scarsFound=0,plates=0;
             for(const auto& v:mesh.Vertices){
+                if(v.Joint[0]==Helmet)assert(std::abs(v.Position[1])<23);
                 if(v.Joint[0]==Helmet && v.Color[0]==157)++scarsFound;
                 if(v.Joint[0]==Torso && v.Color[0]==85)++plates;
             }
