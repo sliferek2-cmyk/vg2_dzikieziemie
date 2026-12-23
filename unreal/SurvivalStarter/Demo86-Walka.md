@@ -89,12 +89,26 @@ Test tests/portable/impact_test.cpp porównuje skrzynie o masie 8 i 120 kg na je
 W teście pakietu Win64 parametry -DuelQA -DuelRagTest -DuelBoxKg=8 lub -DuelBoxKg=120 uruchamiają skrzynię symulowaną przez Chaos. Warunek to przynajmniej jeden impuls od stawu oraz ruch poziomy powyżej 1 cm po 2,3 s.
 
 ### Nocne bestiarium
-Pełna rozpiska w [Bestiariusz-50.md](Bestiariusz-50.md). Wybór Y, cofnięcie Shift + Y, przesunięcie o grupę Ctrl + Y, przywołanie L. Po czterech pierwotnych wpisach występuje 50 nowych. Tylko jeden przeciwnik jest wczytywany przy starciu. Ręczne starcia solo są niezależne od populacji Doliny. Zatrucie wygasa z końcem starcia. Rozmiar dotyczy siatki, kapsuły i promienia kontaktu stawów. Wyrostki nie mają osobnych hitboksów.
+Opisy wpisów 05–54 w [Bestiariusz-50.md](Bestiariusz-50.md). Wybór Y, cofnięcie Shift + Y, przesunięcie o grupę Ctrl + Y, przywołanie L. Po czterech pierwotnych wpisach występuje 60 nowych. Tylko jeden przeciwnik jest wczytywany przy starciu. Ręczne starcia solo są niezależne od populacji Doliny. Zatrucie wygasa z końcem starcia. Rozmiar dotyczy siatki, kapsuły i promienia kontaktu stawów. Wyrostki nie mają osobnych hitboksów.
 
-W Dolinie poza areną działa [ekosystem 50 stad](Ekosystem.md). Zasada jednego celu dotyczy walki bohatera. Pozostali przeciwnicy polują i walczą niezależnie od gracza.
+W Dolinie poza areną działa [ekosystem 60 stad](Ekosystem.md). Zasada jednego celu dotyczy walki bohatera. Pozostali przeciwnicy polują i walczą niezależnie od gracza.
 
 ### Sierpnica (41)
 
-Wybierz Sierpnicę w bestiariuszu i przywołaj ją klawiszem L. Stań przed nią w zasięgu pazurów. Po zamachu prawym pazurem następuje cięcie lewym po 0,38 s. Sześć pozostałych nóg podpiera tułów. Sparowanie pierwszego cięcia przerywa serię. Sprawdź również śmierć w trakcie zamachu. Fizyka powinna przejąć bieżącą pozę.
+Wybierz Sierpnicę w bestiariuszu i przywołaj ją klawiszem L. Stań przed nią w zasięgu pazurów. Pierwszy cios może wyjść z obu stron. Drugi następuje po 0,38 s przeciwnym pazurem. Sześć pozostałych nóg podpiera tułów. Sparowanie pierwszego cięcia przerywa serię. Sprawdź również śmierć w trakcie zamachu. Fizyka powinna przejąć bieżącą pozę.
 
 Proceduralny ruch wykorzystuje istniejący szkielet Tarantuli. Test geometrii i przebiegu starcia znajduje się w tests/portable/sickle_test.cpp.
+
+### Reakcja na powtarzaną gardę
+
+W pojedynku z graczem potwór pamięta zwykły blok przez 8 s. Po dwóch kolejnych blokach może spróbować obejścia, jeśli gracz wciąż osłania się od przodu. Przed zmianą kierunku potwór wykonuje 0,48 s zamachu próbnego. Zwód nie odbiera zdrowia ani wytrzymałości. Obejście trwa od 0,66 do 0,98 s, zależnie od szkieletu. Po zatrzymaniu na 0,16 s przeciwnik ponownie sprawdza dystans i zaczyna normalny zamach z pełnym ostrzeżeniem.
+
+Potwór nie omija reguł tarczy. Kierunek gracza w momencie trafienia rozstrzyga o osłonie. Manewr ma 6 s przerwy między próbami. Trafienie potwora, udana parada, utrata widoczności i wyjście poza zasięg obserwacji kasują zapamiętane bloki. Ściana może ograniczyć ruch. Przed krokiem w bok przeciwnik sprawdza podłoże.
+
+Próba na arenie z Dzikopyskiem (58)
+
+1. Przywołaj go klawiszem L, wyposaż tarczę i broń do walki wręcz. Przed pierwszym zamachem przytrzymaj PPM i zablokuj dwa ciosy.
+2. Przy trzecim ciosie porównaj pozostanie w miejscu z obracaniem się za przeciwnikiem. Zadbaj o zapas wytrzymałości.
+3. W następnej próbie puść PPM podczas obejścia i podnieś tarczę w ostatnich 0,23 s prawdziwego zamachu. Zbadaj też odejście poza zasięg oraz walkę przy krawędzi zbocza.
+
+Test guard_read_test.cpp wykonuje 1024 scenariusze bez silnika. Ruch kapsuły, tarcie, krawędzie i kolizje wymagają sprawdzenia w UE.

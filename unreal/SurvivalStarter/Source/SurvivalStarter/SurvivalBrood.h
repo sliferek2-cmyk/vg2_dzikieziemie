@@ -6,6 +6,7 @@
 #include "SurvivalRagdoll.h"
 #include "SurvivalNight.h"
 #include "SurvivalLocomotion.h"
+#include "SurvivalGuardRead.h"
 #include "SurvivalBrood.generated.h"
 
 /** A single collision capsule drives a licensed animated opponent. */
@@ -32,6 +33,9 @@ public:
     void ReactToImpact(const FVector& Impulse);
     /** Try a leap, avoidance step or low obstacle traversal before regular chase. */
     bool TryCreatureMove(const FVector& Gap,bool Clear);
+    /** Step around repeated shield blocks when there is walkable ground. */
+    bool ReadGuard(float Dt,float Range,bool Clear,bool Guarding,float Facing);
+    DzGuard::Read GuardRead;
     DzNight::Enemy Brain;
     double Pulse=0;
 private:

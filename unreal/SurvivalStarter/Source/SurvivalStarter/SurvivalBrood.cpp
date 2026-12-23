@@ -141,6 +141,14 @@ void ASurvivalBrood::PoseLegs(float Dt,float WildlifeSpeed)
     FollowThrough=FMath::Max(0.f,FollowThrough-Dt);
     if(Elapsed<1.f/30.f) return;
     Elapsed=0;
+    if(GuardRead.phase==DzGuard::Phase::Feint){
+        const float Lift=GuardRead.lift();
+        if(Brain.Id==DzSickle::Id){
+            SickleDrive.time=.41f*Lift;SickleDrive.weight=Lift;
+            RenderPose(0,0);
+        }else RenderPose(2,Impact*.4f*Lift);
+        return;
+    }
     if(Brain.Id==DzSickle::Id){
         // A single gait generator owns foot trajectories, including the support phase.
         RenderPose(0,FMath::Fmod(float(Pulse)/Model.Clips[0].Duration,1.f));
@@ -287,6 +295,7 @@ float ASurvivalBrood::FloorAt(DzRag::V Point) const
 void ASurvivalBrood::ReactToImpact(const FVector& Impulse)
 {
     const FVector Local=GetActorRotation().UnrotateVector(Impulse.GetSafeNormal2D());
+    GuardRead.cancel();
     Gait.hit({float(Local.X),float(Local.Y),0});
     if(!Brain.Telegraph && !Brain.Stunned && GetCharacterMovement()->IsMovingOnGround()){
         DodgeSide=FMath::Abs(Local.Y)>.15?(Local.Y>0?1.f:-1.f):-DodgeSide;
@@ -315,5 +324,29 @@ bool ASurvivalBrood::TryCreatureMove(const FVector& Gap,bool Clear)
     const float Horizontal=(Distance-130.f)/Flight;
     LaunchCharacter(Gap.GetSafeNormal2D()*Horizontal+FVector(0,0,-.5f*Movement->GetGravityZ()*Flight),true,true);
     LeapCooldown=3.4f;
+    return true;
+}
+
+/** Probe the next step before circling. Character movement still sweeps the capsule against walls. */
+bool ASurvivalBrood::ReadGuard(float Dt,float Range,bool Clear,bool Guarding,float Facing)
+{
+    auto* Movement=GetCharacterMovement();
+    if(!GuardRead.advance(Brain,Dt,Range,Clear,Movement->IsMovingOnGround() && DodgeTime<=0,Guarding,Facing))
+        return false;
+    if(GuardRead.phase!=DzGuard::Phase::Circle){
+        Movement->StopMovementImmediately();
+        return true;
+    }
+    const FVector Side=GetActorRightVector()*GuardRead.side;
+    const FVector Ahead=GetActorLocation()+Side*(GetCapsuleComponent()->GetScaledCapsuleRadius()+36);
+    FHitResult Ground;
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(GuardFlank),false,this);
+    const double Depth=GetCapsuleComponent()->GetScaledCapsuleHalfHeight()+Movement->MaxStepHeight;
+    if(!GetWorld()->LineTraceSingleByChannel(Ground,Ahead,Ahead-FVector(0,0,Depth),ECC_WorldStatic,Query)
+       || !Movement->IsWalkable(Ground)){
+        GuardRead.cancel();Movement->StopMovementImmediately();return false;
+    }
+    Movement->MaxWalkSpeed=GuardRead.speed(Range);
+    AddMovementInput(Side,1.f,true);
     return true;
 }

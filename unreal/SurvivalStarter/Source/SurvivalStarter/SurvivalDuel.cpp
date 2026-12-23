@@ -183,6 +183,11 @@ void ASurvivalCharacter::TickMonster(float Dt)
     const float Dot=Enemy->Brain.strikeFacing(float(FVector::DotProduct(Dir,Enemy->GetActorForwardVector())),
         float(FVector::DotProduct(Dir,Enemy->GetActorRightVector())));
     const bool Clear=MonsterVisible();
+    const float Facing=FVector::DotProduct(-Dir,GetControlRotation().Vector().GetSafeNormal2D());
+    if(Enemy->ReadGuard(Dt,float(Gap.Size()),Clear,Guarding,Facing)){
+        Enemy->PoseLegs(Dt);
+        return;
+    }
     const bool Travelling=Enemy->TryCreatureMove(Gap,Clear);
     const auto Move=Enemy->Brain.decide(Dt,Gap.Size(),Dot,Clear && (!Travelling || Enemy->Brain.Telegraph));
     Enemy->PoseLegs(Dt);
@@ -201,8 +206,8 @@ void ASurvivalCharacter::TickMonster(float Dt)
     }
     if(!Travelling)Enemy->GetCharacterMovement()->StopMovementImmediately();
     if(Move!=DzCombat::Intent::Bite) return;
-    const float Facing=FVector::DotProduct(-Dir,GetControlRotation().Vector().GetSafeNormal2D());
     const int32 Loss=Enemy->Brain.defend(Facing,Guarding,GuardTime,Vitals->Vitals.Stamina);
+    Enemy->GuardRead.observe(Loss,Profile);
     if(Loss<Profile.Damage) BlockConfirmed=true;
     const float Shove=Enemy->Brain.contact(Loss,Vitals->Vitals.Stamina);
     if(Shove>0)LaunchCharacter(Dir*Shove+FVector(0,0,125),true,true);
@@ -299,6 +304,7 @@ FString ASurvivalCharacter::DuelLabel() const
     FString State=Guarding?TEXT("TARCZA"):TEXT("LPM — atak");
     if(Attack.Mode==DzCombat::Phase::Draw) State=FString::Printf(TEXT("Naciąg %d%%"),FMath::RoundToInt(100*Attack.Power));
     if(Brain.Telegraph) State=DuelTarget->Warning();
+    else if(DuelTarget->GuardRead.phase==DzGuard::Phase::Circle)State=TEXT("OBEJŚCIE GARDY");
     else if(Brain.Poison>0)State=TEXT("ZATRUCIE");
     return State;
 }
