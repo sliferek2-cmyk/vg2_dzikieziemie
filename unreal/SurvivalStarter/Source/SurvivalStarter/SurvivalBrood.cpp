@@ -80,9 +80,10 @@ bool ASurvivalBrood::ConfigureSentinel(int32 Rank)
 /** Preserve topology and upload the new joint positions at the normal pose frequency. */
 void ASurvivalBrood::RenderSentinel(bool Initial)
 {
-    const float Fall=Dying?FMath::Min(1.f,DeathTime/.48f):
-        FMath::Min(Prone.weight(),(2.4f-Prone.remaining)/.48f);
-    DzSentinel::build(Model,Sentinel,Brain,float(GetVelocity().Size2D()),Fall);
+    const bool Physical=Dying || Prone.remaining>0;
+    DzSentinel::Frames Frames{};
+    if(Physical)Frames=DzSentinel::frames(Doll);
+    else DzSentinel::build(Model,Sentinel,Brain,float(GetVelocity().Size2D()),SentinelPose);
     const int32 Count=int32(Model.Vertices.size());
     if(Initial){
         Positions.SetNum(Count);Normals.SetNum(Count);
@@ -93,8 +94,10 @@ void ASurvivalBrood::RenderSentinel(bool Initial)
     }
     for(int32 I=0;I<Count;++I){
         const auto& V=Model.Vertices[I];
-        Positions[I]=FVector(V.Position[0],V.Position[1],V.Position[2]);
-        Normals[I]=FVector(V.Normal[0],V.Normal[1],V.Normal[2]);
+        DzRag::V P{V.Position[0],V.Position[1],V.Position[2]},N{V.Normal[0],V.Normal[1],V.Normal[2]};
+        if(Physical)DzSentinel::skinVertex(V,Frames,P,N);
+        Positions[I]=FVector(P.X,P.Y,P.Z);
+        Normals[I]=FVector(N.X,N.Y,N.Z);
     }
     if(Initial){
         TArray<int32> Faces;Faces.Append(Model.Indices.data(),int32(Model.Indices.size()));
@@ -221,13 +224,26 @@ void ASurvivalBrood::PoseLegs(float Dt,float WildlifeSpeed)
     else RenderPose(0,FMath::Fmod(float(Pulse)/Model.Clips[0].Duration,1.f));
 }
 
+/** Sample the target in world space so the hero must actually reach the fallen body. */
+FVector ASurvivalBrood::StrikePoint()const
+{
+    if(Sentinel.rank<0 || !Prone.exposed() || Doll.nodes.empty())return GetActorLocation();
+    const auto P=Doll.nodes[DzSentinel::Pelvis].p;
+    return BodySurface->GetComponentTransform().TransformPosition(FVector(P.X,P.Y,P.Z));
+}
+
 /** Freeze the live skeleton and keep the capsule available for a follow-up. */
-bool ASurvivalBrood::KnockDown(bool Heavy,float Distance)
+bool ASurvivalBrood::KnockDown(bool Heavy,float Distance,const FVector& Impulse)
 {
     if(Dying || !Prone.begin(Heavy,Distance))return false;
     Brain.Delay=FMath::Max(Brain.Delay,Prone.remaining);
     FollowThrough=0;WasWarning=false;Remainder=0;
-    if(Sentinel.rank>=0){Sentinel.cancel();return true;}
+    if(Sentinel.rank>=0){
+        Sentinel.cancel();
+        const FVector Local=GetActorTransform().InverseTransformVectorNoScale(Impulse).GetSafeNormal2D();
+        DzSentinel::launch(Doll,SentinelPose,{float(Local.X),float(Local.Y),0},125.f);
+        return true;
+    }
     Doll.start(Brain.Form,LastLivePose,int(Model.Bones),{-.25f,-.48f,0},12);
     return true;
 }
@@ -243,8 +259,13 @@ void ASurvivalBrood::Defeat(const FVector& Impulse,float Damage)
     GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
     if(Sentinel.rank>=0){
-        if(Prone.remaining>0)DeathTime=.48f;
-        Dying=true;Sentinel.cancel();SetLifeSpan(5.f);return;
+        if(Prone.remaining>0){
+            const auto Strike=GetActorTransform().InverseTransformVectorNoScale(Impulse).GetSafeNormal();
+            DzSentinel::finishImpulse(Doll,{float(Strike.X)*55,float(Strike.Y)*55,float(Strike.Z)*336});
+        }else{
+            DzSentinel::launch(Doll,SentinelPose,{FallX,FallY,0},190.f+FMath::Min(80.f,Damage));
+        }
+        Prone={};Dying=true;Sentinel.cancel();SetLifeSpan(5.f);return;
     }
     if(Prone.remaining<=0)Doll.start(Brain.Form,LastLivePose,int(Model.Bones),{FallX,FallY,0},FallDamage);
     Prone={};
@@ -338,12 +359,13 @@ void ASurvivalBrood::Tick(float DeltaSeconds)
     if(!Dying && Prone.remaining<=0)return;
     if(Dying)DeathTime+=DeltaSeconds;
     else Prone.tick(DeltaSeconds);
-    if(Sentinel.rank>=0){RenderSentinel();return;}
     Remainder+=FMath::Min(.1f,DeltaSeconds);
     while(Remainder>=DzRag::Dt){
+        if(Sentinel.rank>=0 && !Dying)DzSentinel::recover(Doll,Prone.remaining);
         Doll.advance([this](DzRag::Particle& Joint,float InverseMass){SweepJoint(Joint,InverseMass);});
         Remainder-=DzRag::Dt;
     }
+    if(Sentinel.rank>=0){RenderSentinel();return;}
     RenderPose(0,0);
     if(Dying && !Reported && DeathTime>=2.3f){
         Reported=true;

@@ -238,9 +238,29 @@ obrońcy. Strażnik zajęty atakiem, ogłuszony lub trafiony od tyłu nie broni
 się. Uderzenie tarczą przerywa gardę. Odejście na ponad 45 m kończy starcie.
 
 Model proceduralny wykorzystuje własne pozy broni i kończyn. Parametry
-ataku i zdrowia pochodzą z profilu 1. Upadek strażnika jest uproszczony,
-bez symulacji stawów ragdoll potworów. Test przenośny w
+ataku i zdrowia pochodzą z profilu 1. Test przenośny w
 tests/portable/sentinel_test.cpp sprawdza reguły, geometrię i trzy różne
 wyniki jednego cięcia. W UE należy sprawdzić klawisze, przeszkody przy
 przywołaniu, przełączanie celu po zabiciu, rozliczenie nagród i ponowne
 rozpoczęcie starcia po ucieczce.
+
+### Fizyczne powalenie strażnika i dobicie
+
+Zbliż się na 1,50 m, przytrzymaj W i PPM, a następnie kliknij LPM.
+Przy kontakcie tarczy strażnik traci gardę. Ragdoll przejmuje ostatnią
+pozę ciała, miecza i tarczy. Symulacja obejmuje 24 punkty z rozkładem
+masy, ograniczenia długości i zgięcia oraz kolizje ze sceną w kroku 1/90 s.
+Miecz i tarcza pozostają w dłoniach.
+
+- Jeśli zrezygnujesz z dobicia, po 1,92 s układ zaczyna przywracać
+  pozycję stojącą. Powrót trwa ostatnie 0,48 s powalenia.
+- Aby dobić, puść gardę, wyceluj w biodra leżącego i wciśnij ↓ + LPM.
+  O trafieniu decyduje aktualna pozycja miednicy, zasięg 1,80 m, sektor
+  i widoczność w chwili kontaktu ostrza. Okno trwa od 0,60 do 1,92 s.
+  Trafienie przekazuje impuls do klatki piersiowej bez ponownego
+  uruchamiania upadku. Pozostali strażnicy mogą nadal atakować.
+
+Test tests/portable/sentinel_rag_test.cpp obejmuje ciągłość pozy, upadki
+w obu kierunkach, podłogę, stopień, stabilność ekwipunku, wstawanie
+i dobicie. Do weryfikacji po kompilacji UE pozostają kolizje sceny,
+schody, ruchome przeszkody, wydajność i pozycja celownika po upadku.

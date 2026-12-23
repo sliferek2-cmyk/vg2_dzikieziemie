@@ -29,7 +29,7 @@ void model(){
             if(frame==1)f.watch(b,Cut::Up,true);
             if(frame==3){b.Telegraph=true;b.Delay=.05f;}
             f.tick(.08f,b,120);
-            build(mesh,f,b,120,frame>3?(frame-3)*.5f:0);
+            Pose pose{};build(mesh,f,b,120,pose);
             if(!vertices){vertices=mesh.Vertices.size();indices=mesh.Indices.size();}
             assert(vertices>1000 && vertices==mesh.Vertices.size() && indices==mesh.Indices.size());
             for(int index:mesh.Indices)assert(index>=0 && size_t(index)<vertices);

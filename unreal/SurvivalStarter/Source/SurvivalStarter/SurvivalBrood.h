@@ -9,6 +9,7 @@
 #include "SurvivalGuardRead.h"
 #include "SurvivalFinisher.h"
 #include "SurvivalSentinel.h"
+#include "SurvivalSentinelRag.h"
 #include "SurvivalBrood.generated.h"
 
 /** A single collision capsule drives a licensed animated opponent. */
@@ -38,7 +39,9 @@ public:
     /** Step around repeated shield blocks when there is walkable ground. */
     bool ReadGuard(float Dt,float Range,bool Clear,bool Guarding,float Facing);
     /** Enter a temporary ragdoll without triggering loot or death. */
-    bool KnockDown(bool Heavy,float Distance);
+    bool KnockDown(bool Heavy,float Distance,const FVector& Impulse);
+    /** Use the displaced pelvis for close-range finishing attacks. */
+    FVector StrikePoint()const;
     DzFinish::Down Prone;
     DzGuard::Read GuardRead;
     DzNight::Enemy Brain;
@@ -67,6 +70,7 @@ private:
     float DodgeTime=0,DodgeSide=1,LeapCooldown=0;
     /** Return surface height in the unscaled skin frame. */
     float FloorAt(DzRag::V Point) const;
+    DzSentinel::Pose SentinelPose{};
     DzRag::Body Doll;
     float Remainder=0;
     int32 WorldContacts=0,FixtureContacts=0;

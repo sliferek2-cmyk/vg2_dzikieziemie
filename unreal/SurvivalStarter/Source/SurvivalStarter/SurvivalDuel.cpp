@@ -429,11 +429,13 @@ void ASurvivalCharacter::SweepSword(bool ShieldContact)
     for(int32 I=0;I<DzSword::Capacity;I++){
         auto* Enemy=Bodies[I].Get();
         if(!Enemy || Enemy->Brain.Health<=0 || (!ShieldContact && (SwordSweep.mask&(1u<<I))))continue;
-        const FVector Delta=Enemy->GetActorLocation()-Origin;
+        const FVector Point=!ShieldContact && SwordCut==DzFinish::Cut::Down?
+            Enemy->StrikePoint():Enemy->GetActorLocation();
+        const FVector Delta=Point-Origin;
         auto& P=Targets[I];
         P={float(FVector::DotProduct(Delta,SwordForward)),float(FVector::DotProduct(Delta,Right)),float(Delta.Z),true};
         if(DzSword::eligible(P))
-            P.visible=!GetWorld()->LineTraceTestByChannel(Origin,Enemy->GetActorLocation(),ECC_Visibility,Query);
+            P.visible=!GetWorld()->LineTraceTestByChannel(Origin,Point,ECC_Visibility,Query);
     }
     if(ShieldContact){
         const int32 Slot=ShieldBash.pick(Targets);
@@ -483,7 +485,7 @@ void ASurvivalCharacter::PushWithShield(ASurvivalBrood* Enemy)
     Brain.Telegraph=false;Brain.Combo=false;Brain.Stunned=true;
     Brain.Delay=FMath::Max(Brain.Delay,1.28f);
     Enemy->GetCharacterMovement()->StopMovementImmediately();
-    if(Enemy->KnockDown(HeavyShield,GetDistanceTo(Enemy))){
+    if(Enemy->KnockDown(HeavyShield,GetDistanceTo(Enemy),PushDirection)){
         Inventory->SetNotice(TEXT("Powalenie • przygotuj cięcie w dół"));return;
     }
     Enemy->Sentinel.cancel();
