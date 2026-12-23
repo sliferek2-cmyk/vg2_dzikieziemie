@@ -498,6 +498,17 @@ private:
     DzPlayerFall::State PlayerFall;
     /** Standalone capture only. Two consecutive takes use the same arena. */
     void GroundMovie();
+    /** Standalone player-side agent, never enabled in regular play. */
+    void ValleyBattle(float Dt);
+    /** Choose a visible opponent and aim using the normal controller. */
+    ASurvivalBrood* BattleAim(float Dt,int32& Nearby);
+    /** Execute a player command through normal keys or combat bindings. */
+    void BattleInput(ASurvivalBrood* Subject,int32 Nearby);
+    /** Capture consecutive viewport frames until the encounter resolves. */
+    void BattleRecord();
+    int32 BattleTicks=0,BattleFrames=0,BattleTail=0,BattleWarnings=0,BattleSwings=0;
+    bool BattleLive=false,BattleWarned=false,BattleShot=false,BattleDone=false;
+    TArray<FKey> BattleKeys;
     int32 GroundFrame=0;
     TWeakObjectPtr<ASurvivalBrood> MovieFighters[4];
     float MovieEnergy=60;

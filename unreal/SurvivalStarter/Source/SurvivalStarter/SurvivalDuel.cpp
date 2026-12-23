@@ -216,6 +216,7 @@ bool ASurvivalCharacter::TryCombat()
             SwordForward=FRotator(0,GetControlRotation().Yaw,0).Vector();
             SwordChain.start();
             SwordCut=SwordDirection();
+        if(BattleLive)UE_LOG(LogTemp,Display,TEXT("ValleyLive f=%d swing stage=%d cut=%d"),BattleFrames,SwordChain.stage,int(SwordCut));
             SwordSweep.begin(DzFinish::direction(SwordCut,SwordChain));
             WarnSentinels();
         }
@@ -245,11 +246,13 @@ void ASurvivalCharacter::HitMonster(float Damage,const FVector& Impulse,bool Pro
         const FVector ToHero=(GetActorLocation()-DuelTarget->GetActorLocation()).GetSafeNormal2D();
         Damage=Defender.receive(Brain,Damage,float(FVector::DotProduct(ToHero,DuelTarget->GetActorForwardVector())),
             DzSentinel::sector(SwordCut,SwordSweep.sign));
+        if(BattleLive)UE_LOG(LogTemp,Display,TEXT("ValleyLive f=%d defender=%d reply=%d"),BattleFrames,Defender.rank,int(Defender.result));
         if(Damage<=0)return;
     }
     const float Before=Brain.Health;
     const bool Revived=Brain.Returned,ArmourGone=Brain.Broken;
     const bool Killed=Brain.wound(Damage,Projectile);
+        if(BattleLive)UE_LOG(LogTemp,Display,TEXT("ValleyLive f=%d hit rank=%d ranged=%d damage=%.0f hp=%.0f kill=%d"),BattleFrames,Defender.rank,int(Projectile),Before-Brain.Health,Brain.Health,int(Killed));
     if(!Killed && Brain.Health<Before)DuelTarget->ReactToImpact(Impulse);
     if(!Revived && Brain.Returned)Inventory->SetNotice(TEXT("Powrót zza grobu!"));
     if(!ArmourGone && Brain.Broken)Inventory->SetNotice(TEXT("Pancerz rozbity"));
@@ -380,6 +383,7 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
     if(!Travelling)Enemy->GetCharacterMovement()->StopMovementImmediately();
     if(Move!=DzCombat::Intent::Bite) return;
     if(Evasion.avoids()){
+        if(BattleLive)UE_LOG(LogTemp,Display,TEXT("ValleyLive f=%d evade roll=%d"),BattleFrames,int(Evasion.roll));
         Inventory->SetNotice(Evasion.roll?TEXT("Przewrót • uniknięto ciosu"):TEXT("Unik • bez obrażeń"));
         return;
     }
@@ -388,6 +392,7 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
         BladeGuard.defend(IncomingSector(Enemy),Profile,Vitals->Vitals.Stamina):
         Enemy->Brain.defend(Facing,Guarding,GuardTime,Vitals->Vitals.Stamina);
     Enemy->Brain.recordDefense(Loss);
+        if(BattleLive)UE_LOG(LogTemp,Display,TEXT("ValleyLive f=%d defence blade=%d shield=%d loss=%d"),BattleFrames,int(BladeGuard.held),int(Guarding),Loss);
     Enemy->GuardRead.observe(Loss,Profile);
     if(Loss<Profile.Damage) BlockConfirmed=true;
     const float Shove=Enemy->Brain.contact(Loss,Vitals->Vitals.Stamina);
@@ -504,6 +509,7 @@ void ASurvivalCharacter::StrikeVertical(ASurvivalBrood* Enemy,const DzSword::Tar
         }
     }
     const float Damage=Finish?Enemy->Brain.Health*2.f:SwordChain.damage(Enemy->Brain.swordDamage());
+        if(BattleLive)UE_LOG(LogTemp,Display,TEXT("ValleyLive f=%d vertical finish=%d"),BattleFrames,int(Finish));
     HitMonster(Damage,SwordForward+FVector(0,0,SwordCut==DzFinish::Cut::Down?-.8:.8));
 }
 
@@ -521,6 +527,7 @@ void ASurvivalCharacter::PushWithShield(ASurvivalBrood* Enemy)
     if(HeavyShield && Enemy->Sentinel.rank>=0)
         Enemy->SetActorRotation((-PushDirection).Rotation());
     if(Enemy->KnockDown(HeavyShield,GetDistanceTo(Enemy),PushDirection)){
+        if(BattleLive)UE_LOG(LogTemp,Display,TEXT("ValleyLive f=%d knockdown=%d"),BattleFrames,Enemy->Sentinel.rank);
         Inventory->SetNotice(TEXT("Powalenie • przygotuj cięcie w dół"));return;
     }
     Enemy->Sentinel.cancel();
@@ -602,6 +609,7 @@ bool ASurvivalCharacter::FallFromShield(ASurvivalBrood* Enemy)
     auto* Camera=GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(),Eye,(Origin-Eye).Rotation(),Params);
     if(!Camera){Body->Destroy();return false;}
     FallCamera=Camera;FallenPlayer=Body;Executioner=Enemy;PlayerFall.begin();
+        if(BattleLive)UE_LOG(LogTemp,Display,TEXT("ValleyLive f=%d playerDown=%d"),BattleFrames,Enemy->Sentinel.rank);
     Attack={};SwordSweep.open=false;SwordChain={};Guarding=false;BladeGuard={};GuardTime=0;
     HeldNode.Reset();StopJumping();ConsumeMovementInputVector();
     GetCharacterMovement()->DisableMovement();Vitals->SetWantsSprint(false);
@@ -644,6 +652,7 @@ void ASurvivalCharacter::TickGroundKick(ASurvivalBrood* Body,ACharacter* Attacke
     if(Energy<Before && Attacker!=this)Vitals->OnVitalsUpdated.Broadcast();
     if(!Hit)return;
     Attacker->LaunchCharacter(Dir*520.+FVector(0,0,155),true,true);
+        if(BattleLive)UE_LOG(LogTemp,Display,TEXT("ValleyLive f=%d kick=%d"),BattleFrames,Body->Sentinel.rank);
     if(Attacker!=this && Executioner.IsValid()){
         Executioner->Brain.Stunned=true;Executioner->Brain.Delay=1.35f;
         Executioner->Sentinel.recoil=.7f;
@@ -709,6 +718,7 @@ void ASurvivalCharacter::TickPlayerFall(float Dt)
     }
     using Event=DzPlayerFall::Event;
     if(Result==Event::Rise){
+        if(BattleLive)UE_LOG(LogTemp,Display,TEXT("ValleyLive f=%d escape=%d"),BattleFrames,int(FallenPlayer->RollRoute));
         Vitals->OnVitalsUpdated.Broadcast();
         const auto Route=FallenPlayer->RollRoute;
         Inventory->SetNotice(Route==DzPlayerFall::Route::Left?TEXT("Przewrót w lewo"):

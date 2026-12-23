@@ -128,7 +128,7 @@ void ASurvivalCharacter::StartCreator()
     if(StyleRow<0) return;
     bStyleStarted=true;
     bStartingStyle=true;
-    bStylePaused=!FParse::Param(FCommandLine::Get(),TEXT("DZCheck")) && !UGameplayStatics::IsGamePaused(this) && UGameplayStatics::SetGamePaused(this,true);
+    bStylePaused=!FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle")) && !FParse::Param(FCommandLine::Get(),TEXT("DZCheck")) && !UGameplayStatics::IsGamePaused(this) && UGameplayStatics::SetGamePaused(this,true);
 }
 
 /** Save before restoring movement and the game input mode. */
@@ -141,7 +141,7 @@ void ASurvivalCharacter::EnterWorld()
         return;
     }
     if(!bStartingStyle) return;
-    if(!FParse::Param(FCommandLine::Get(),TEXT("DZCheck"))) StyleConfig(true);
+    if(!FParse::Param(FCommandLine::Get(),TEXT("DZCheck")) && !FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle"))) StyleConfig(true);
     StyleRow=-1;
     bPortrait=false;
     bStartingStyle=false;
@@ -219,6 +219,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZGroundMovie"))){GroundMovie();return;}
     SyncOwner(DeltaSeconds);
     if(!bStyleStarted) StartCreator();
+    if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle")))ValleyBattle(DeltaSeconds);
     static const bool Probe=FParse::Param(FCommandLine::Get(),TEXT("DZCheck"));
     if(Probe && GetNetMode()==NM_Standalone){
         if(FParse::Param(FCommandLine::Get(),TEXT("DuelQA"))) DuelCheck();
@@ -1487,7 +1488,7 @@ void ASurvivalCharacter::ToggleStyle()
         if(!bInventoryOpen) ToggleInventory();
         PreviousStyle=Appearance;StyleRow=0;
     } else {
-        if(!FParse::Param(FCommandLine::Get(),TEXT("DZCheck"))) StyleConfig(true);StyleRow=-1;bPortrait=false;
+        if(!FParse::Param(FCommandLine::Get(),TEXT("DZCheck")) && !FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle"))) StyleConfig(true);StyleRow=-1;bPortrait=false;
         Inventory->SetNotice(TEXT("Character appearance saved"));
     }
     RefreshPreview();
