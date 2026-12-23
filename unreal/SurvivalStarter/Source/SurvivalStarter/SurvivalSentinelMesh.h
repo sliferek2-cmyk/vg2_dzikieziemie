@@ -1,0 +1,87 @@
+#pragma once
+#include "SurvivalSentinel.h"
+#include "SurvivalTen.h"
+#include "SurvivalSickle.h"
+
+/** Original closed-helmet militia, in centimetres, +X forward and +Y sword hand. */
+namespace DzSentinel {
+using namespace DzRag;
+constexpr V steel{126,148,167},dark{35,38,47},brass{215,161,78},hide{72,46,38};
+constexpr V liveries[]={{30,115,128},{132,64,155},{190,94,31}};
+/** Build a shield from overlapping discs, a metal boss and four rivets. */
+inline void shield(DzTen::Maker& m,V hand,V cloth,float lift){
+    V n=unit({.65f+.35f*lift,-.76f*(1-lift),0}),u={-n.Y,n.X,0},z={0,0,1};
+    V p=hand+n*9;
+    m.form(0,p-n*5,p+n*5,41,41,brass);
+    m.form(0,p-n*5,p+n*7,37,37,cloth);
+    m.form(0,p+n*5,p+n*14,12,12,steel);
+    for(float side:{-1.f,1.f}){
+        m.bulb(0,p+n*5+u*(side*30),{3,3,3},brass);
+        m.bulb(0,p+n*5+z*(side*30),{3,3,3},brass);
+    }
+}
+/** Sword follows the warning, return stroke or selected parry plane. */
+inline void sword(DzTen::Maker& m,V hand,V dir){
+    V edge=unit(cross(dir,{0,1,0}));
+    m.form(0,hand-dir*19,hand+dir*11,3,3,hide);
+    V guard=hand+dir*10;
+    m.form(0,guard-edge*15,guard+edge*15,3,3,brass);
+    m.bulb(0,hand-dir*18,{5,5,5},brass);
+    m.form(0,guard-dir*4,guard+dir*94,3.8f,2.4f,{214,230,242},.65f);
+}
+/** Two-bone arm and articulated pauldrons. */
+inline void arm(DzTen::Maker& m,V root,V& hand,float side,V cloth){
+    V elbow=DzSickle::solve(root,hand,{-1,side,-1},35,34);
+    m.form(0,root,elbow,11,11,cloth);m.form(0,elbow,hand,10,9,steel,.24f);
+    m.bulb(0,root,{17,16,13},steel);m.bulb(0,root-V{0,0,7},{18,17,4},brass);
+    m.bulb(0,elbow,{9,9,9},dark);m.bulb(0,hand,{8,7,9},hide);
+}
+/** Keep the same vertex layout through movement, guard, strike and recovery. */
+inline void build(DzBestiary::Mesh& mesh,const Fighter& f,const DzNight::Enemy& b,float speed,float fall){
+    mesh.Vertices.clear();mesh.Indices.clear();
+    DzTen::Maker m{mesh,0,nullptr,{},{}};
+    V cloth=liveries[std::clamp(f.rank,0,2)];
+    float gait=std::min(1.f,speed/150.f),stride=std::sin(f.step)*gait;
+    float tell=b.Telegraph?std::clamp(1-b.Delay/b.profile().Warning,0.f,1.f):0.f;
+    float hit=b.Telegraph?std::clamp((tell-.62f)/.38f,0.f,1.f):
+        (!b.Stunned && b.Delay>0?std::clamp((b.Delay-b.profile().Recovery+.26f)/.26f,0.f,1.f):0);
+    float block=f.intent==Reply::Shield?f.lift():0,parry=f.intent==Reply::Blade?f.lift():0;
+    V hip{0,0,85-4*std::abs(stride)},chest=hip+V{4+11*hit-42*f.recoil,0,45};
+    for(float s:{-1.f,1.f}){
+        V foot{s*(14+stride*24),s*18,8+14*gait*std::max(0.f,s*std::cos(f.step))},socket=hip+V{0,s*12,0};
+        V knee=DzSickle::solve(socket,foot,{1,.15f*s,0},44,43);
+        m.form(0,socket,knee,12,12,dark);m.form(0,knee,foot,10,10,steel,.24f);
+        m.bulb(0,knee,{12,11,10},brass);m.bulb(0,foot+V{6,0,0},{18,10,9},hide);
+    }
+    m.form(0,hip-V{0,0,27},chest+V{0,0,18},22,26,cloth,.12f);
+    m.bulb(0,chest-V{0,0,8},{22,28,30},steel);
+    m.bulb(0,hip+V{0,0,7},{24,26,7},hide);
+    m.bulb(0,chest+V{0,0,17},{16,19,10},cloth);
+    V head=chest+V{1,0,36};
+    m.bulb(0,head,{17,16,21},steel);
+    m.bulb(0,head+V{8,0,0},{12,15,12},dark);
+    m.bulb(0,head+V{4,0,6},{17,17,4},brass);
+    m.bulb(0,head+V{10,0,-8},{10,13,9},steel);
+    m.bulb(0,head+V{19,0,-1},{2,2,12},brass);
+    m.spike(0,head+V{0,0,17},head+V{-20,0,32},7,cloth);
+    V left=chest+V{23+28*block,-43+32*block,-31+26*block};
+    arm(m,chest+V{0,-26,5},left,-1,cloth);shield(m,left,cloth,block);
+    float lead=b.leadLeft()?-1.f:1.f;
+    V hand=chest+V{26+34*hit,39-35*hit,-26+40*tell+21*hit};
+    V dir={.54f,lead*(.38f+tell*.7f-hit),.89f+tell*.24f-hit*1.12f};
+    dir.X+=hit*1.05f;
+    float flank=f.side==Cut::Left?-1.f:f.side==Cut::Right?1.f:0;
+    float height=f.side==Cut::Up?1.f:f.side==Cut::Down?-1.f:0;
+    hand=hand*(1-parry)+(chest+V{44,flank*40+12,32*height})*parry;
+    dir=dir*(1-parry)+V{.18f,-std::abs(height)-.15f*flank,1-std::abs(height)}*parry;
+    arm(m,chest+V{0,26,5},hand,1,cloth);sword(m,hand,unit(dir));
+    if(fall<=0)return;
+    const float a=fall*1.5707963f,c=std::cos(a),s=std::sin(a);
+    for(auto& v:mesh.Vertices){
+        float x=v.Position[0],z=v.Position[2];
+        v.Position[0]=x*c-(z-72)*s;v.Position[2]=std::max(1.f,x*s+z*c+24*s);
+        float nx=v.Normal[0],nz=v.Normal[2];
+        v.Normal[0]=nx*c-nz*s;v.Normal[2]=nx*s+nz*c;
+    }
+}
+}

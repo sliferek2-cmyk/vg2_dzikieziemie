@@ -84,7 +84,18 @@ void ASurvivalCharacter::EngageWild(int32 Index)
 /** Save a single combatant back into the abstract simulation. A defeated body belongs to ragdoll. */
 void ASurvivalCharacter::ReleaseMember(int32 Index,bool Killed)
 {
-    if(!Wildlife || WildGroup.find(Index)<0)return;
+    const int32 Slot=WildGroup.find(Index);
+    if(Slot<0)return;
+    if(Index>=DzEco::Population){
+        if(!Killed && WildActors[Index].IsValid())WildActors[Index]->Destroy();
+        WildActors[Index].Reset();
+        WildGroup.ids[Slot]=-1;
+        if(WildGroup.active==Slot){WildGroup.active=-1;WildGroup.pause=.55f;}
+        if(--WildGroup.count==0)WildGroup={};
+        if(WildDuel==Index)WildDuel=INDEX_NONE;
+        return;
+    }
+    if(!Wildlife)return;
     auto& Animal=Wildlife->animals[Index];
     if(auto* Actor=WildActors[Index].Get()){
         Animal.brain=Actor->Brain;
@@ -102,7 +113,7 @@ void ASurvivalCharacter::ReleaseMember(int32 Index,bool Killed)
 /** On escape release the whole party. Killing releases only the focused slot. */
 void ASurvivalCharacter::LeaveWild(bool Killed)
 {
-    if(!Wildlife || !WildGroup.count)return;
+    if(!WildGroup.count)return;
     if(Killed){ReleaseMember(WildDuel,true);return;}
     for(int32 I:WildGroup.ids)if(I>=0)ReleaseMember(I,false);
     DuelTarget.Reset();
@@ -155,7 +166,7 @@ void ASurvivalCharacter::TickWildlife(float Dt)
     if(!Wildlife){
         Wildlife=MakeShared<DzEco::World>();
         Wildlife->seed();
-        WildActors.SetNum(DzEco::Population);
+        WildActors.SetNum(DzEco::Population+DzEco::Slots);
         CreateDens();
     }
     RefreshPack();

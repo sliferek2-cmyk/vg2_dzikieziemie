@@ -221,3 +221,26 @@ Test przenośny w tests/portable/blade_guard_test.cpp obejmuje 64 profile
 i pięć kontaktów trzech ogarów. Po kompilacji UE sprawdź ŚPM z tarczą
 i bez niej, przełączanie PPM, ostrzeżenia przy obracaniu kamery, pozycję
 nadgarstka i kontrę po udanej paradzie.
+
+## Trzej strażnicy • Shift + L
+
+W Dolinie lub na arenie wybierz broń (7 albo 8), wyjdź z paneli i skieruj
+kamerę na otwarty teren. Poza walką naciśnij Shift + L. Trzej strażnicy
+pojawiają się na osobnych stanowiskach 6,5 m przed graczem. Gdy brakuje
+miejsca dla całej grupy, próba zostaje anulowana. Zwykłe L nadal wywołuje
+wybranego potwora. Strażnicy są tymczasowi i nie zajmują legowisk.
+
+Lazur, Ametyst i Bursztyn mają po 82 HP, miecz, tarczę i niezależną pulę
+60 wytrzymałości. Każdy osobno odczytuje widoczny zamach gracza w promieniu
+3 m. Obrona dotyczy miecza gracza. Blok tarczą przepuszcza 20% obrażeń
+zaokrąglone w górę, a udana parada mieczem anuluje trafienie tylko u danego
+obrońcy. Strażnik zajęty atakiem, ogłuszony lub trafiony od tyłu nie broni
+się. Uderzenie tarczą przerywa gardę. Odejście na ponad 45 m kończy starcie.
+
+Model proceduralny wykorzystuje własne pozy broni i kończyn. Parametry
+ataku i zdrowia pochodzą z profilu 1. Upadek strażnika jest uproszczony,
+bez symulacji stawów ragdoll potworów. Test przenośny w
+tests/portable/sentinel_test.cpp sprawdza reguły, geometrię i trzy różne
+wyniki jednego cięcia. W UE należy sprawdzić klawisze, przeszkody przy
+przywołaniu, przełączanie celu po zabiciu, rozliczenie nagród i ponowne
+rozpoczęcie starcia po ucieczce.

@@ -8,6 +8,7 @@
 #include "SurvivalLocomotion.h"
 #include "SurvivalGuardRead.h"
 #include "SurvivalFinisher.h"
+#include "SurvivalSentinel.h"
 #include "SurvivalBrood.generated.h"
 
 /** A single collision capsule drives a licensed animated opponent. */
@@ -41,12 +42,19 @@ public:
     DzFinish::Down Prone;
     DzGuard::Read GuardRead;
     DzNight::Enemy Brain;
+    DzSentinel::Fighter Sentinel;
+    /** Spawn a human opponent without requiring a donor skeleton. */
+    bool ConfigureSentinel(int32 Rank);
+    /** Resolve the name displayed above the opponent's health bar. */
+    const TCHAR* EncounterName()const;
     double Pulse=0;
 private:
     /** Reuse one vertex buffer and fixed topology for all clips. */
     void RenderPose(int32 Clip,float Phase,bool Initial=false);
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> BodySurface;
     DzBestiary::Mesh Model;
+    /** Update the articulated militia model using the current guard and attack state. */
+    void RenderSentinel(bool Initial=false);
     /** Capture the current stance so death works during walking and attack. */
     DzBestiary::Matrix LastLivePose[128]{};
     /** Sweep a joint sphere against the live level in world coordinates. */

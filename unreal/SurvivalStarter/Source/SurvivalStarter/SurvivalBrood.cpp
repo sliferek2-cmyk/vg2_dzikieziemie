@@ -1,5 +1,6 @@
 #include "SurvivalBrood.h"
 #include "SurvivalNightMesh.h"
+#include "SurvivalSentinelMesh.h"
 #include "Engine/World.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -43,6 +44,7 @@ const TCHAR* ASurvivalBrood::Title(int32 EntryId)
 /** Announce the locked attack before damage is evaluated. */
 const TCHAR* ASurvivalBrood::Warning() const
 {
+    if(Sentinel.rank>=0)return Brain.high?TEXT("MIECZ • WYSOKO"):TEXT("MIECZ • NISKO");
     static const TCHAR* Warnings[]={TEXT("JAD!"),TEXT("UKĄSZENIE!"),TEXT("PANCERZ!"),TEXT("SZAŁ!"),TEXT("DRENAŻ!"),
         TEXT("ODRZUT!"),TEXT("ODROST!"),TEXT("DWUCIOS!"),TEXT("OSŁONA!"),TEXT("POWRÓT!")};
     if(Brain.Id==DzSickle::Id)return Brain.leadLeft()?TEXT("LEWY PAZUR!"):TEXT("PRAWY PAZUR!");
@@ -53,6 +55,51 @@ const TCHAR* ASurvivalBrood::Warning() const
     case DzCombat::Species::Wraith:return TEXT("WYSSANIE!");
     default:return TEXT("Ugryzienie!");
     }
+}
+
+/** Give each member an identifiable tabard and name. */
+const TCHAR* ASurvivalBrood::EncounterName()const
+{
+    static const TCHAR* Names[]={TEXT("Strażnik • Lazur"),TEXT("Strażnik • Ametyst"),TEXT("Strażnik • Bursztyn")};
+    return Sentinel.rank>=0?Names[Sentinel.rank]:Title(Brain.Id);
+}
+
+/** Match the collider to the upright mesh and reuse the arena vertex-colour material. */
+bool ASurvivalBrood::ConfigureSentinel(int32 Rank)
+{
+    auto* Surface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/SurvivalArt/TreeWind/M_Brood.M_Brood"));
+    if(!Surface || Rank<0 || Rank>=3)return false;
+    Sentinel.equip(Rank,Brain);
+    GetCapsuleComponent()->SetCapsuleSize(40.f,92.f);
+    BodySurface->SetRelativeLocation(FVector(0,0,-92));
+    BodySurface->SetMaterial(0,Surface);
+    RenderSentinel(true);
+    return true;
+}
+
+/** Preserve topology and upload the new joint positions at the normal pose frequency. */
+void ASurvivalBrood::RenderSentinel(bool Initial)
+{
+    const float Fall=Dying?FMath::Min(1.f,DeathTime/.48f):
+        FMath::Min(Prone.weight(),(2.4f-Prone.remaining)/.48f);
+    DzSentinel::build(Model,Sentinel,Brain,float(GetVelocity().Size2D()),Fall);
+    const int32 Count=int32(Model.Vertices.size());
+    if(Initial){
+        Positions.SetNum(Count);Normals.SetNum(Count);
+        for(const auto& V:Model.Vertices){
+            Colors.Emplace(V.Color[0],V.Color[1],V.Color[2],255);
+            Channels.Emplace(0,0);
+        }
+    }
+    for(int32 I=0;I<Count;++I){
+        const auto& V=Model.Vertices[I];
+        Positions[I]=FVector(V.Position[0],V.Position[1],V.Position[2]);
+        Normals[I]=FVector(V.Normal[0],V.Normal[1],V.Normal[2]);
+    }
+    if(Initial){
+        TArray<int32> Faces;Faces.Append(Model.Indices.data(),int32(Model.Indices.size()));
+        BodySurface->CreateMeshSection(0,Positions,Faces,Normals,Channels,Colors,TArray<FProcMeshTangent>(),false);
+    }else BodySurface->UpdateMeshSection(0,Positions,Normals,Channels,Colors,TArray<FProcMeshTangent>());
 }
 
 /** Load only the selected skin. Missing content aborts instead of showing an invisible target. */
@@ -134,6 +181,11 @@ void ASurvivalBrood::RenderPose(int32 Clip,float Phase,bool Initial)
 void ASurvivalBrood::PoseLegs(float Dt,float WildlifeSpeed)
 {
     Pulse+=Dt;
+    if(Sentinel.rank>=0){
+        Elapsed+=Dt;
+        if(Elapsed>=1.f/30.f){Elapsed=0;RenderSentinel();}
+        return;
+    }
     SickleDrive.advance(Brain,Dt);
     const auto P=Brain.profile();
     const float Impact=Brain.Form==DzCombat::Species::Spider?.79f:.57f;
@@ -175,6 +227,7 @@ bool ASurvivalBrood::KnockDown(bool Heavy,float Distance)
     if(Dying || !Prone.begin(Heavy,Distance))return false;
     Brain.Delay=FMath::Max(Brain.Delay,Prone.remaining);
     FollowThrough=0;WasWarning=false;Remainder=0;
+    if(Sentinel.rank>=0){Sentinel.cancel();return true;}
     Doll.start(Brain.Form,LastLivePose,int(Model.Bones),{-.25f,-.48f,0},12);
     return true;
 }
@@ -189,6 +242,10 @@ void ASurvivalBrood::Defeat(const FVector& Impulse,float Damage)
     GetCharacterMovement()->DisableMovement();
     GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
+    if(Sentinel.rank>=0){
+        if(Prone.remaining>0)DeathTime=.48f;
+        Dying=true;Sentinel.cancel();SetLifeSpan(5.f);return;
+    }
     if(Prone.remaining<=0)Doll.start(Brain.Form,LastLivePose,int(Model.Bones),{FallX,FallY,0},FallDamage);
     Prone={};
     if(FParse::Param(FCommandLine::Get(),TEXT("DuelRagTest")) && FParse::Param(FCommandLine::Get(),TEXT("DuelQA")))
@@ -281,6 +338,7 @@ void ASurvivalBrood::Tick(float DeltaSeconds)
     if(!Dying && Prone.remaining<=0)return;
     if(Dying)DeathTime+=DeltaSeconds;
     else Prone.tick(DeltaSeconds);
+    if(Sentinel.rank>=0){RenderSentinel();return;}
     Remainder+=FMath::Min(.1f,DeltaSeconds);
     while(Remainder>=DzRag::Dt){
         Doll.advance([this](DzRag::Particle& Joint,float InverseMass){SweepJoint(Joint,InverseMass);});

@@ -36,6 +36,58 @@ void ASurvivalCharacter::NextMonster()
     Inventory->SetNotice(FString::Printf(TEXT("%02d/%d   L — %s"),SelectedMonster+1,DzNight::Count,ASurvivalBrood::Title(SelectedMonster)));
 }
 
+/** Spawn on separate rays so one failed trace can roll the whole party back. */
+ASurvivalBrood* ASurvivalCharacter::SpawnSentinel(int32 Rank)
+{
+    const FVector Origin=GetActorLocation();
+    const FVector Aim=Origin+FRotator(0,GetControlRotation().Yaw+(1-Rank)*22.,0).Vector()*650.;
+    FHitResult Floor;
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(SentinelFloor),false,this);
+    if(!GetWorld()->LineTraceSingleByChannel(Floor,Aim+FVector(0,0,350),Aim-FVector(0,0,700),ECC_Visibility,Query)
+       || Floor.ImpactNormal.Z<.72 || FMath::Abs(Floor.ImpactPoint.Z-Origin.Z)>340.)return nullptr;
+    FActorSpawnParameters Params;
+    Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
+    const FVector Site=Floor.ImpactPoint+FVector(0,0,95);
+    auto* Actor=GetWorld()->SpawnActor<ASurvivalBrood>(ASurvivalBrood::StaticClass(),Site,
+        (Origin-Site).GetSafeNormal2D().Rotation(),Params);
+    if(!Actor)return nullptr;
+    if(!Actor->ConfigureSentinel(Rank) || !MonsterVisible(Actor)){Actor->Destroy();return nullptr;}
+    return Actor;
+}
+
+/** Reserve extra transient indices, leaving the animal catalogue and dens untouched. */
+void ASurvivalCharacter::StartSentinels()
+{
+    if(WildGroup.count)return;
+    WildActors.SetNum(DzEco::Population+DzEco::Slots);
+    for(int32 Rank=0;Rank<DzEco::Slots;++Rank){
+        auto* Actor=SpawnSentinel(Rank);
+        if(!Actor){
+            LeaveWild(false);
+            Inventory->SetNotice(TEXT("Potrzebne wolne miejsce dla trzech strażników"));return;
+        }
+        const int32 Index=DzEco::Population+Rank;
+        WildActors[Index]=Actor;WildGroup.ids[Rank]=Index;++WildGroup.count;
+    }
+    WildDuel=WildGroup.ids[1];DuelTarget=WildActors[WildDuel];
+    SwordChain={};ShieldBash={};BladeGuard={};PushedEnemy.Reset();
+    DuelFeedback={};Attack={};HeldNode.Reset();Guarding=false;GuardTime=0;
+    Inventory->SetNotice(TEXT("Trzej strażnicy • przełam gardę tarczą"));
+}
+
+/** Read the visible windup before any victim has taken damage. */
+void ASurvivalCharacter::WarnSentinels()
+{
+    for(int32 I:WildGroup.ids)if(I>=DzEco::Population){
+        auto* Enemy=WildActors[I].Get();
+        if(!Enemy)continue;
+        const FVector Delta=GetActorLocation()-Enemy->GetActorLocation();
+        const bool Seen=Delta.SizeSquared()<=300.*300. &&
+            FVector::DotProduct(Delta.GetSafeNormal2D(),Enemy->GetActorForwardVector())>=.5 && MonsterVisible(Enemy);
+        Enemy->Sentinel.watch(Enemy->Brain,DzSentinel::sector(SwordCut,SwordSweep.sign),Seen);
+    }
+}
+
 /** Find ground in front of the camera. Never replace an active enemy. */
 void ASurvivalCharacter::StartDuel()
 {
@@ -43,6 +95,10 @@ void ASurvivalCharacter::StartDuel()
     if(Training && Vitals && Vitals->GetVitals().Health<=0){PrepareArena();return;}
     if(CombatWeapon()==SurvivalInventory::Item::None){
         Inventory->SetNotice(TEXT("Wybierz broń klawiszem 7 lub 8"));return;
+    }
+    const auto* Player=Cast<APlayerController>(Controller);
+    if(Player && (Player->IsInputKeyDown(EKeys::LeftShift)||Player->IsInputKeyDown(EKeys::RightShift))){
+        StartSentinels();return;
     }
     const FVector Origin=GetActorLocation();
     const FVector Aim=Origin+GetControlRotation().Vector().GetSafeNormal2D()*1250.;
@@ -158,6 +214,7 @@ bool ASurvivalCharacter::TryCombat()
             SwordChain.start();
             SwordCut=SwordDirection();
             SwordSweep.begin(DzFinish::direction(SwordCut,SwordChain));
+            WarnSentinels();
         }
         Vitals->OnVitalsUpdated.Broadcast();
     }
@@ -180,6 +237,13 @@ void ASurvivalCharacter::HitMonster(float Damage,const FVector& Impulse,bool Pro
     if(!DuelTarget.IsValid()) return;
     if(Projectile) ShotConfirmed=true;
     auto& Brain=DuelTarget->Brain;
+    auto& Defender=DuelTarget->Sentinel;
+    if(Defender.rank>=0 && !Projectile && Attack.Equipped==DzCombat::Item::WoodenSword && !DuelTarget->Prone.exposed()){
+        const FVector ToHero=(GetActorLocation()-DuelTarget->GetActorLocation()).GetSafeNormal2D();
+        Damage=Defender.receive(Brain,Damage,float(FVector::DotProduct(ToHero,DuelTarget->GetActorForwardVector())),
+            DzSentinel::sector(SwordCut,SwordSweep.sign));
+        if(Damage<=0)return;
+    }
     const float Before=Brain.Health;
     const bool Revived=Brain.Returned,ArmourGone=Brain.Broken;
     const bool Killed=Brain.wound(Damage,Projectile);
@@ -242,6 +306,7 @@ void ASurvivalCharacter::TickMissile(float Dt)
 void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed,float Wing)
 {
     const int32 Venom=Enemy->Brain.pulse(Dt);
+    const bool Human=Enemy->Sentinel.rank>=0;
     if(Venom>0){
         const float OldHealth=Vitals->GetVitals().Health;
         Vitals->ApplySurvivalDamage(Venom);
@@ -258,6 +323,11 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
     const float Dot=Enemy->Brain.strikeFacing(float(FVector::DotProduct(Dir,Enemy->GetActorForwardVector())),
         float(FVector::DotProduct(Dir,Enemy->GetActorRightVector())));
     const bool Clear=MonsterVisible(Enemy);
+    if(Human && Enemy->Sentinel.hold>0 && !Enemy->Brain.Telegraph){
+        Enemy->Brain.decide(Dt,float(Gap.Size()),Dot,false);
+        Enemy->GetCharacterMovement()->StopMovementImmediately();
+        Enemy->PoseLegs(Dt);return;
+    }
     if(Enemy==PushedEnemy.Get() && Enemy->Brain.Stunned && Enemy->Brain.Delay>0){
         Enemy->Brain.decide(Dt,float(Gap.Size()),Dot,false);
         Enemy->PoseLegs(Dt);return;
@@ -266,7 +336,7 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
         auto* Movement=Enemy->GetCharacterMovement();
         Enemy->Brain.decide(Dt,float(Gap.Size()),Dot,false);
         if(Movement->IsMovingOnGround()){
-            const float Radius=Enemy->Brain.profile().Start+70.f;
+            const float Radius=Human?178.f:Enemy->Brain.profile().Start+70.f;
             const float Forward=FMath::Clamp((float(Gap.Size2D())-Radius)/115.f,-1.f,1.f);
             const float Side=Gap.Size2D()<650.?Wing*.56f:Wing*.19f;
             const FVector Offset=Dir*Forward+FVector(-Dir.Y,Dir.X,0)*Side;
@@ -278,11 +348,11 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
         return;
     }
     const float Facing=FVector::DotProduct(-Dir,GetControlRotation().Vector().GetSafeNormal2D());
-    if(Enemy->ReadGuard(Dt,float(Gap.Size()),Clear,Guarding,Facing)){
+    if(!Human && Enemy->ReadGuard(Dt,float(Gap.Size()),Clear,Guarding,Facing)){
         Enemy->PoseLegs(Dt);
         return;
     }
-    const bool Travelling=Enemy->TryCreatureMove(Gap,Clear);
+    const bool Travelling=!Human && Enemy->TryCreatureMove(Gap,Clear);
     const auto Move=Enemy->Brain.decide(Dt,Gap.Size(),Dot,Clear && (!Travelling || Enemy->Brain.Telegraph));
     Enemy->PoseLegs(Dt);
     if(Travelling && Move!=DzCombat::Intent::Bite)return;
@@ -416,6 +486,7 @@ void ASurvivalCharacter::PushWithShield(ASurvivalBrood* Enemy)
     if(Enemy->KnockDown(HeavyShield,GetDistanceTo(Enemy))){
         Inventory->SetNotice(TEXT("Powalenie • przygotuj cięcie w dół"));return;
     }
+    Enemy->Sentinel.cancel();
     Enemy->ReactToImpact(PushDirection);
     ShieldBash.pushTime=.32f;
     Inventory->SetNotice(TEXT("Tarcza • odepchnięcie"));
@@ -500,6 +571,10 @@ void ASurvivalCharacter::TickDuel(float Dt)
     const auto Result=Attack.Step(Dt,W,Player->IsInputKeyDown(EKeys::LeftMouseButton),Ammo!=INDEX_NONE,Vitals->Vitals.Stamina);
     if(Result==DzCombat::Event::Fire){FireMissile(Ammo);Vitals->OnVitalsUpdated.Broadcast();}
     if(W!=SurvivalInventory::Item::WoodenSword || Attack.Mode==DzCombat::Phase::Idle)SwordSweep.open=false;
+    for(int32 I:WildGroup.ids)if(I>=DzEco::Population){
+        if(auto* Enemy=WildActors[I].Get())
+            Enemy->Sentinel.tick(Dt,Enemy->Brain,float(Enemy->GetVelocity().Size2D()));
+    }
     if(SwordSweep.open)SweepSword();
     if(Result==DzCombat::Event::Strike && W!=SurvivalInventory::Item::WoodenSword){
         const auto S=DzCombat::Stats(W);
@@ -553,7 +628,7 @@ FString ASurvivalCharacter::DuelLabel() const
     if(!DuelTarget.IsValid()){
         if(!Training) return FString();
         if(Vitals->GetVitals().Health<=0) return TEXT("Porażka   |   L — wróć na arenę");
-        return FString::Printf(TEXT("Y   %02d/%d     L — %s"),SelectedMonster+1,DzNight::Count,ASurvivalBrood::Title(SelectedMonster));
+        return FString::Printf(TEXT("Y   %02d/%d     L — %s    Shift+L • Strażnicy"),SelectedMonster+1,DzNight::Count,ASurvivalBrood::Title(SelectedMonster));
     }
     if(ShieldBash.active)return TEXT("UDERZENIE TARCZĄ");
     if(Evasion.remaining>0)return Evasion.roll?TEXT("PRZEWRÓT"):TEXT("UNIK");
@@ -574,6 +649,7 @@ FString ASurvivalCharacter::DuelLabel() const
             if(!Attacker->Brain.Telegraph)continue;
             return SectorWarning(Attacker);
         }
+        if(DuelTarget->Sentinel.rank>=0)return FString::Printf(TEXT("Strażnicy × %d   |   %s"),WildGroup.count,*State);
         return FString::Printf(TEXT("Stado × %d   |   %s"),WildGroup.count,*State);
     }
     if(Brain.Telegraph) State=SectorWarning(DuelTarget.Get());

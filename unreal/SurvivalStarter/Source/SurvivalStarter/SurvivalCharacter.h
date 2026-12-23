@@ -414,6 +414,12 @@ private:
     DzPack::View PackView() const;
     /** Release a single wildlife slot without clearing surviving attackers. */
     void ReleaseMember(int32 Index,bool Killed);
+    /** Start an isolated challenge with three militia fighters. */
+    void StartSentinels();
+    /** Attempt a single spawn on visible, walkable ground. */
+    ASurvivalBrood* SpawnSentinel(int32 Rank);
+    /** Inform defenders of the visible start of a paid sword swing. */
+    void WarnSentinels();
     /** Prune vanished enemies, then choose a surviving target under the reticle. */
     void RefreshPack();
     /** Advance every participant once per frame with one shared attack opportunity. */

@@ -766,7 +766,7 @@ void ASurvivalHUD::DrawDuel(const ASurvivalCharacter& Hero)
         const int32 Maximum=Brain.profile().HP;
         const float Fraction=FMath::Clamp(Brain.Health/Maximum,0.f,1.f);
         DrawRect(Dark,Left,Top,Width,42);
-        const FString HP=FString::Printf(TEXT("%s   %d / %d HP"),ASurvivalBrood::Title(Brain.Id),FMath::CeilToInt(Brain.Health),Maximum);
+        const FString HP=FString::Printf(TEXT("%s   %d / %d HP"),Target->EncounterName(),FMath::CeilToInt(Brain.Health),Maximum);
         DrawText(HP,Paper,Left+10,Top+5,nullptr,1.08f);
         float W=0,H=0;
         GetTextSize(State,W,H,nullptr,1.f);
@@ -781,6 +781,16 @@ void ASurvivalHUD::DrawDuel(const ASurvivalCharacter& Hero)
     }else if(!State.IsEmpty()){
         DrawRect(Dark,Left,Top,Width,30);
         DrawText(State,Gold,Left+10,Top+6,nullptr,1.1f);
+    }
+    // Separate the defenders' results from the player's own guard feedback.
+    for(int32 I:Hero.WildGroup.ids)if(I>=DzEco::Population){
+        const auto* Fighter=Hero.WildActors[I].Get();
+        if(!Fighter || Fighter->Sentinel.flash<=0)continue;
+        const auto& Info=Fighter->Sentinel;
+        const TCHAR* Verb=Info.result==DzSentinel::Reply::Blade?TEXT("PARADA"):
+            Info.result==DzSentinel::Reply::Shield?TEXT("BLOK"):TEXT("TRAFIENIE");
+        const auto Label=FString::Printf(TEXT("%s   %s"),Fighter->EncounterName(),Verb);
+        DrawDuelPoint(Label,Paper,Mid,Top+96+32*Info.rank,FMath::Min(1.f,Info.flash*8.f));
     }
     using Kind=DzCombat::Feedback::Kind;
     const double Now=GetWorld()->GetTimeSeconds();
