@@ -784,13 +784,14 @@ void ASurvivalHUD::DrawDuel(const ASurvivalCharacter& Hero)
     }
     using Kind=DzCombat::Feedback::Kind;
     const double Now=GetWorld()->GetTimeSeconds();
+    int32 DealtRow=0;
     for(const auto& Point:Hero.DuelFeedback.Recent){
         const float Alpha=Point.Opacity(Now);
         if(Alpha<=0) continue;
         const float Y=Canvas->SizeY*.49f-82.f*float(Now-Point.Start);
         const float Offset=Canvas->SizeX*.13f;
         if(Point.Type==Kind::Dealt){
-            DrawDuelPoint(FString::Printf(TEXT("−%d"),Point.Amount),Gold,Mid+Offset,Y,Alpha);
+            DrawDuelPoint(FString::Printf(TEXT("−%d"),Point.Amount),Gold,Mid+Offset,Y-25.f*DealtRow++,Alpha);
         }else if(Point.Type==Kind::Taken){
             DrawDuelPoint(FString::Printf(TEXT("−%d HP"),Point.Amount),FLinearColor(1.f,.21f,.13f),Mid-Offset,Y+37,Alpha);
         }else{

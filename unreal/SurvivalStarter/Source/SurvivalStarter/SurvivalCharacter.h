@@ -10,6 +10,7 @@
 #include "SurvivalVitalsComponent.h"
 #include "SurvivalLadderModel.h"
 #include "SurvivalCombatModel.h"
+#include "SurvivalSwordSweep.h"
 #include "SurvivalPackDuel.h"
 #include "SurvivalCharacter.generated.h"
 
@@ -472,6 +473,10 @@ private:
     DzCombat::Feedback DuelFeedback;
     TWeakObjectPtr<class ASurvivalBrood> DuelTarget;
     DzCombat::Action Attack;
+    DzSword::Sweep SwordSweep;
+    FVector SwordForward=FVector::ForwardVector;
+    /** Resolve at most one contact per stable pack slot over the visible cut. */
+    void SweepSword();
     bool Guarding=false;
     float GuardTime=0,ShieldLift=0,MissileLife=0,MissileDamage=0;
     FVector MissileVelocity=FVector::ZeroVector;

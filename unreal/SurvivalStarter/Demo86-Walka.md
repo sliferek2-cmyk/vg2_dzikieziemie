@@ -112,3 +112,18 @@ Próba na arenie z Dzikopyskiem (58)
 3. W następnej próbie puść PPM podczas obejścia i podnieś tarczę w ostatnich 0,23 s prawdziwego zamachu. Zbadaj też odejście poza zasięg oraz walkę przy krawędzi zbocza.
 
 Test guard_read_test.cpp wykonuje 1024 scenariusze bez silnika. Ruch kapsuły, tarcie, krawędzie i kolizje wymagają sprawdzenia w UE.
+
+## Cięcie mieczem w grupie
+
+Ustaw do trzech przeciwników aktywnej grupy przed graczem i kliknij LPM.
+Kierunek zostaje ustalony przy rozpoczęciu zamachu. Ostrze przechodzi
+od 65° po prawej do 65° po lewej. Każdy cel może dostać raz, do 2,15 m
+od gracza i przy różnicy wysokości środków do 1,10 m. Przeszkody są
+sprawdzane osobno dla każdego celu. Zamach kosztuje 14 wytrzymałości,
+a bazowe obrażenia wynoszą 26 na cel przed modyfikatorami obrony.
+
+Test w UE do wykonania po kompilacji: trzy cele na wprost w odległości
+1,5 m pod kątami +50°, 0° i −50°. Sprawdź kolejność spadku HP. Powtórz
+z filarem zasłaniającym środkowy cel, potem z jednym celem za graczem.
+W obu powtórkach powinny ucierpieć tylko dwa dostępne cele.
+Test przenośny: tests/portable/sword_sweep_test.cpp.

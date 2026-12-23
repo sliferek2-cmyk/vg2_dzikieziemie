@@ -94,7 +94,13 @@ bool ASurvivalCharacter::TryCombat()
         return true;
     }
     if(!Attack.Begin(W,Vitals->Vitals.Stamina)) Inventory->SetNotice(TEXT("Brak wytrzymałości"));
-    else Vitals->OnVitalsUpdated.Broadcast();
+    else{
+        if(W==SurvivalInventory::Item::WoodenSword){
+            SwordForward=FRotator(0,GetControlRotation().Yaw,0).Vector();
+            SwordSweep.begin();
+        }
+        Vitals->OnVitalsUpdated.Broadcast();
+    }
     return true;
 }
 
@@ -259,6 +265,44 @@ void ASurvivalCharacter::TickPack(float Dt)
     WildGroup.finish(Committed,Chasing);
 }
 
+/** Probe the whole active party before applying damage. A kill may transfer focus mid-frame. */
+void ASurvivalCharacter::SweepSword()
+{
+    static_assert(DzSword::Capacity==DzEco::Slots);
+    const bool Pack=WildGroup.count>0;
+    const FVector Right(-SwordForward.Y,SwordForward.X,0);
+    const FVector Origin=GetActorLocation();
+    const auto Saved=DuelTarget;
+    TWeakObjectPtr<ASurvivalBrood> Bodies[DzSword::Capacity];
+    DzSword::Targets Targets{};
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(SwordSweepSight),false,this);
+    for(int32 I=0;I<DzSword::Capacity;I++){
+        if(Pack && WildGroup.ids[I]>=0)Bodies[I]=WildActors[WildGroup.ids[I]];
+        if(!Pack && I==0)Bodies[I]=Saved;
+        if(Bodies[I].IsValid())Query.AddIgnoredActor(Bodies[I].Get());
+    }
+    for(int32 I=0;I<DzSword::Capacity;I++){
+        auto* Enemy=Bodies[I].Get();
+        if(!Enemy || Enemy->Brain.Health<=0 || (SwordSweep.mask&(1u<<I)))continue;
+        const FVector Delta=Enemy->GetActorLocation()-Origin;
+        auto& P=Targets[I];
+        P={float(FVector::DotProduct(Delta,SwordForward)),float(FVector::DotProduct(Delta,Right)),float(Delta.Z),true};
+        if(DzSword::eligible(P))
+            P.visible=!GetWorld()->LineTraceTestByChannel(Origin,Enemy->GetActorLocation(),ECC_Visibility,Query);
+    }
+    const auto Hits=SwordSweep.step(Attack,Targets);
+    for(int32 K=0;K<Hits.count;K++){
+        const auto Contact=Hits.list[K];
+        auto* Enemy=Bodies[Contact.slot].Get();
+        if(!Enemy || Enemy->Brain.Health<=0 || (Pack && !FocusWild(Enemy)))continue;
+        const FVector Radial=SwordForward*FMath::Cos(Contact.angle)+Right*FMath::Sin(Contact.angle);
+        const FVector Tangent=SwordForward*FMath::Sin(Contact.angle)-Right*FMath::Cos(Contact.angle);
+        HitMonster(DzCombat::Stats(Attack.Equipped).Damage,Radial*.37+Tangent*.93);
+    }
+    if(Pack && Saved.IsValid())FocusWild(Saved.Get());
+    if(!SwordSweep.open && !SwordSweep.mask)Inventory->SetNotice(TEXT("Pudło"));
+}
+
 /** Drive a single encounter, with no global actor search or per-frame spawning. */
 void ASurvivalCharacter::TickDuel(float Dt)
 {
@@ -286,15 +330,14 @@ void ASurvivalCharacter::TickDuel(float Dt)
     const int32 Ammo=Attack.Mode==DzCombat::Phase::Draw && MissileLife<=0?AmmoSlot(W):INDEX_NONE;
     const auto Result=Attack.Step(Dt,W,Player->IsInputKeyDown(EKeys::LeftMouseButton),Ammo!=INDEX_NONE,Vitals->Vitals.Stamina);
     if(Result==DzCombat::Event::Fire){FireMissile(Ammo);Vitals->OnVitalsUpdated.Broadcast();}
-    if(Result==DzCombat::Event::Strike){
+    if(W!=SurvivalInventory::Item::WoodenSword || Attack.Mode==DzCombat::Phase::Idle)SwordSweep.open=false;
+    if(SwordSweep.open)SweepSword();
+    if(Result==DzCombat::Event::Strike && W!=SurvivalInventory::Item::WoodenSword){
         const auto S=DzCombat::Stats(W);
         const FVector Delta=DuelTarget->GetActorLocation()-GetActorLocation();
         const float Aim=FVector::DotProduct(Delta.GetSafeNormal(),GetControlRotation().Vector());
         if(DzCombat::StrikeHits(W,Delta.Size(),Aim,MonsterVisible())){
-            // Sword contact follows the right-to-left arc. Straight blows follow the aim.
-            const FVector Forward=GetControlRotation().Vector().GetSafeNormal2D();
-            const FVector Right(-Forward.Y,Forward.X,0);
-            HitMonster(S.Damage,W==SurvivalInventory::Item::WoodenSword?Forward*.37-Right*.93:Forward);
+            HitMonster(S.Damage,GetControlRotation().Vector().GetSafeNormal2D());
         }
         else Inventory->SetNotice(TEXT("Pudło"));
     }
