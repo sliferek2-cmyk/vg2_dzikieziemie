@@ -22,7 +22,12 @@ inline bool night(float hour){return hour>=19 || hour<6;}
 enum class Mode {Rest,Patrol,Hunt,Defend,Flee,Return,Dead,Duel};
 /** Existing den pairs keep their positions. Extra dens join regions 1 through 10. */
 constexpr int region(int d){return d<Pairs?d/2:d-Pairs+1;}
+enum class Role { Free, Front, Left, Right };
 struct Den {
+    int formationTarget=-1,front=-1,opener=-1,last=-1;
+    float spacing=0;
+    Point axis{1,0};
+    int leftWing=-1;
     float border=Border;
     Point home;
     int species=0,count=0,leader=-1,target=-1;
@@ -33,6 +38,7 @@ struct Animal {
     DzNight::Enemy brain;
     Point pos,heading{1,0},impact{};
     Mode state=Mode::Rest;
+    Role role=Role::Free;
     float wake=0,rest=0,stride=0;
     int prey=-1;
     float poisonDue=0;int poisonTicks=0;
@@ -112,7 +118,7 @@ struct World {
             int i=d*Slots+j;
             auto& a=animals[i];
             if(a.state==Mode::Dead && a.wake>0 && seconds>=a.wake){spawn(i);++births;}
-            if(a.live() && a.rest<=0 && den.leader<0)den.leader=i;
+            if(ready(i) && (den.leader<0 || i==den.front))den.leader=i;
         }
         if(den.leader<0)return;
         const auto& leader=animals[den.leader];
@@ -133,8 +139,64 @@ struct World {
                     if(trespass)score-=6000;
                     if(other.prey>=0 && other.prey/Slots==d)score-=300;
                 }
+                // Prefer a committed target when nearby rivals cross paths.
+                if(index==den.formationTarget)score-=160;
                 if(score<best){best=score;den.target=index;}
             }
+        }
+    }
+    /** A wounded, claimed or resting member must not reserve a place in the attack. */
+    bool ready(int i)const{
+        const auto& a=animals[i];
+        return a.live() && a.rest<=0 && a.brain.Health>=a.brain.profile().HP*.19f;
+    }
+    /** Keep the initial approach axis fixed so both wings do not spiral after the victim. */
+    Point approach(int i)const{
+        const auto& den=dens[i/Slots];const auto& a=animals[i];
+        const Point goal=animals[den.target].pos;
+        if(a.role==Role::Front || a.role==Role::Free)return goal;
+        const float gap=distance(a.pos,goal);
+        const float side=a.role==Role::Left?-1.f:1.f;
+        const Point lateral{-den.axis.y,den.axis.x};
+        const float width=std::min(350.f,a.brain.profile().Start*.77f+std::max(0.f,gap-210)*.23f);
+        return goal+lateral*(side*width)+den.axis*std::min(58.f,gap*.16f);
+    }
+    /** Keep one front, allocate opposite wings and allow one fresh wind-up per interval.
+     * Mid-combo attacks keep their existing clocks. A ready neighbour can replace a recovering striker.
+     */
+    void coordinate(int d){
+        auto& den=dens[d];
+        den.spacing=std::max(0.f,den.spacing-Step);den.opener=-1;
+        const int base=d*Slots;
+        for(int i=base;i<base+den.count;i++)animals[i].role=Role::Free;
+        if(den.target<0){den.formationTarget=-1;den.front=-1;return;}
+        const Point goal=animals[den.target].pos;
+        if(den.front<0 || !ready(den.front) || den.formationTarget!=den.target){
+            den.front=-1;den.leftWing=-1;den.formationTarget=den.target;
+            for(int i=base;i<base+den.count;i++)if(ready(i)){den.front=i;break;}
+            if(den.front<0)return;
+            den.axis=direction(animals[den.front].pos,goal);
+            if(distance({},den.axis)<.9f)den.axis={1,0};
+        }
+        den.leader=den.front;
+        if(den.leftWing<0){
+            float smallest=1e9f;
+            for(int i=base;i<base+den.count;i++){
+                if(i==den.front || !ready(i))continue;
+                const Point off=animals[i].pos-animals[den.front].pos;
+                const float projection=off.y*den.axis.x-off.x*den.axis.y;
+                if(projection<smallest){smallest=projection;den.leftWing=i;}
+            }
+        }
+        float best=1e6f;
+        for(int i=base;i<base+den.count;i++){
+            if(!ready(i))continue;
+            auto& a=animals[i];
+            a.role=i==den.front?Role::Front:i==den.leftWing?Role::Left:Role::Right;
+            const float gap=distance(a.pos,goal);
+            if(den.spacing>0 || a.brain.Telegraph || a.brain.Delay>Step || gap>a.brain.profile().Start)continue;
+            const float score=gap+(i==den.last?500.f:0.f)-(i==den.front?40.f:0.f);
+            if(score<best){best=score;den.opener=i;}
         }
     }
     /** Local steering separates pack mates and keeps them inside the pursuit limit. */
@@ -182,7 +244,10 @@ struct World {
         const float home=distance(a.pos,bed(i));
         int j=a.rest>0?-1:den.target;
         if(j>=0 && (!animals[j].live() || distance(animals[j].pos,den.home)>Leash))j=-1;
-        if(a.prey!=j){mind.Telegraph=false;mind.Combo=false;mind.Delay=0;a.prey=j;}
+        if(a.prey!=j){
+            if(mind.Telegraph)mind.Delay=.25f;
+            mind.Telegraph=false;mind.Combo=false;a.prey=j;
+        }
         if(j>=0){
             auto& victim=animals[j];Point toward=direction(a.pos,victim.pos);
             a.state=distance(victim.pos,den.home)<den.border?Mode::Defend:Mode::Hunt;
@@ -190,13 +255,20 @@ struct World {
             if(!mind.Telegraph)a.heading=toward;
             float aim=mind.strikeFacing(a.heading.x*toward.x+a.heading.y*toward.y,
                 a.heading.x*toward.y-a.heading.y*toward.x);
-            auto intent=mind.decide(Step,range,aim,true);
+            const bool committed=mind.Telegraph;
+            const bool permitted=committed || den.opener==i || den.count==1;
+            auto intent=mind.decide(Step,range,aim,permitted);
+            if(!committed && mind.Telegraph){
+                den.last=i;den.spacing=.48f;
+            }
             if(intent==DzCombat::Intent::Chase){
-                float flank=(i%3==1?1.f:i%3==2?-1.f:0.f)*std::min(215.f,range*.24f);
-                move(i,victim.pos+Point{-toward.y,toward.x}*flank,mind.speed(range));
+                if(a.role!=Role::Front || range>mind.profile().Start)
+                    move(i,approach(i),mind.speed(range));
+                if(range<=mind.profile().Start)a.heading=toward;
             }else if(intent==DzCombat::Intent::Bite)hit(i,j);
             return;
         }
+        if(mind.Delay>0)mind.Delay=std::max(0.f,mind.Delay-Step);
         if(a.rest>0||dark!=den.nocturnal||den.leader<0||home>den.border+300){
             a.state=home<28?Mode::Rest:mind.Health<mind.profile().HP*.2f?Mode::Flee:Mode::Return;
             if(home>=28)move(i,bed(i),mind.profile().Speed*.85f);
@@ -213,6 +285,7 @@ struct World {
     void tick(float hour){
         seconds+=Step;const bool dark=night(hour);
         for(int d=0;d<Dens;++d)plan(d,dark);
+        for(int d=0;d<Dens;++d)coordinate(d);
         for(int k=0;k<Population;++k)act(int(seconds/Step)%2?k:Population-1-k,dark);
     }
 };

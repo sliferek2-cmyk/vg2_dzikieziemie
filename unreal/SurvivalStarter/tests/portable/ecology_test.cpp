@@ -48,17 +48,24 @@ void contactTest(){
 }
 /** Replay the exact accelerated dusk/night/dawn recording, then stress repeated day cycles. */
 void replay(){
-    World w;w.seed();bool chased=false,defended=false,fled=false,home=false,patrol=false;
+    World w;w.seed();bool chased=false,defended=false,fled=false,home=false,dawnHunt=false;
     for(int i=0;i<400;++i){
         w.tick(i<20?18.f:i<340?22.f:7.f);
         auto& a=w.animals[1];
         chased|=w.animals[0].prey>=3 && w.animals[0].prey==a.prey;
         defended|=w.animals[4].state==Mode::Defend;
-        fled|=a.state==Mode::Flee;
-        home|=fled && a.state==Mode::Rest && distance(a.pos,w.bed(1))<30;
-        patrol|=i>340 && w.animals[3].state==Mode::Patrol;
+        // Staggering now lets the first sickle escape while its wing finishes the wounded hound.
+        auto& lead=w.animals[0];
+        fled|=lead.state==Mode::Flee;
+        home|=fled && lead.state==Mode::Rest && distance(lead.pos,w.bed(0))<30;
+        dawnHunt|=i>340 && w.animals[3].state==Mode::Hunt;
+        if(i==339){
+            // Compare the same dawn with a fed pack. Hunger now makes the actual survivors hunt.
+            World fed=w;fed.dens[1].hunger=0;fed.tick(7.f);
+            assert(fed.animals[3].state==Mode::Patrol);
+        }
     }
-    assert(chased && defended && fled && home && patrol && w.animals[0].state==Mode::Dead);
+    assert(chased && defended && fled && home && dawnHunt && w.animals[0].live() && w.animals[4].state==Mode::Dead);
     for(int i=0;i<6000;++i){
         w.tick(float(i/20%24));
         for(int j=0;j<Population;++j){
@@ -99,5 +106,46 @@ void contested(){
     }
     assert(windups.size()==10 && hunts.size()==10);
 }
+/** Check opposite approach vectors, retained sides and failover without consuming a combo. */
+void roles(){
+    World w;w.seed();
+    auto& d=w.dens[1];d.target=0;
+    w.animals[0].pos={1000,0};
+    w.animals[3].pos={0,0};w.animals[4].pos={0,-120};w.animals[5].pos={0,120};
+    w.coordinate(1);
+    assert(d.front==3 && d.leftWing==4 && w.ready(3));
+    assert(w.approach(3).x==1000 && w.approach(4).y<0 && w.approach(5).y>0);
+    std::swap(w.animals[4].pos,w.animals[5].pos);
+    w.coordinate(1);assert(d.leftWing==4);
+    assert(w.claim(3));w.coordinate(1);
+    assert(!w.ready(3) && d.front==4 && w.animals[5].role!=Role::Free);
+    w.animals[4].brain.Health=2;w.coordinate(1);assert(d.front==5);
+    w.die(5,{});w.coordinate(1);assert(d.front<0 && d.opener<0);
+    d.target=-1;w.coordinate(1);assert(d.formationTarget==-1);
+}
+/** Only one attacker can open each interval. Changing prey must not bypass recovery. */
+void timing(){
+    World w;w.seed();
+    auto& d=w.dens[1];d.target=0;
+    for(int i=3;i<6;i++)w.animals[i].pos=w.animals[0].pos+Point{100,float(i-4)*50};
+    w.coordinate(1);assert(d.opener==3);
+    w.act(3,true);assert(w.animals[3].brain.Telegraph);
+    for(int i=0;i<4;i++){w.coordinate(1);assert(d.opener<0);}
+    w.coordinate(1);assert(d.opener>=4);
+    d.target=1;w.act(3,true);assert(!w.animals[3].brain.Telegraph && w.animals[3].brain.Delay>0);
+    w.animals[3].brain.Delay=1.5f;d.target=0;w.act(3,true);
+    assert(w.animals[3].brain.Delay>1.3f);
+}
+/** Replay the recorded crab hunt. The original leader flees and a wing takes over. */
+void succession(){
+    World w;w.seed();
+    for(int i=0;i<120;i++)w.tick(22);
+    assert(w.dens[57].front==171 && w.animals[171].brain.Health==13);
+    assert(w.animals[172].role==Role::Left);
+    w.tick(22);
+    assert(w.animals[171].state==Mode::Flee && w.dens[57].front==172);
+    assert(w.animals[172].role==Role::Front && w.animals[173].role==Role::Left);
+    w.tick(22);assert(w.animals[173].brain.Telegraph);
+}
 /** Run deterministic portable tests without an Unreal installation. */
-int main(){geography();contested();pack();contactTest();replay();}
+int main(){roles();timing();succession();geography();contested();pack();contactTest();replay();}

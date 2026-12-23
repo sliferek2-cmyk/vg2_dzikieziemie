@@ -40,3 +40,12 @@ Współrzędne w metrach względem początku Doliny. W każdym rejonie z trzema 
 Wszystkie wpisy wybierają łapę na początku zamachu. Każdy gatunek ma własne prawdopodobieństwo rozpoczęcia ataku lewą stroną (35–63%). Po dwóch takich samych otwarciach trzecie musi być przeciwne. Drugi cios serii uderza z przeciwnej strony. Sektor trafienia odchyla się o 8° ku atakującej łapie. Wysoki i niski zamach zmieniają tor ręki u dwunożnych potworów. Wysokość nie zmienia reguł blokowania.
 
 Testy przenośne obejmują 900 dodatkowych kroków symulacji wszystkich nowych stad. Test locomotion_test.cpp sprawdza wybór łapy, zmianę strony, geometrię zamachu i ruch 64 wpisów.
+
+## Współpraca w walce między stadami
+
+Prowadzący zbliża się do celu od przodu. Pozostali zajmują lewe i prawe skrzydło względem początkowego kierunku pościgu. Strony są stałe do zmiany ofiary albo prowadzącego. Boczne odsunięcie wynosi maksymalnie 3,5 m i maleje w pobliżu ofiary. Przy wyborze celu aktualna ofiara otrzymuje przewagę 1,6 m w ocenie odległości, co ogranicza przeskakiwanie między mijającymi się rywalami.
+
+- W grupie wieloosobowej jeden osobnik rozpoczyna nową serię na krok decyzji. Następna seria stada może ruszyć najwcześniej po pięciu krokach, czyli 0,5 s. Zmiana łapy wewnątrz dwuciosu zachowuje dotychczasowe tempo. Zamachy różnych osobników mogą na siebie zachodzić.
+- Przy wyborze następnego atakującego pierwszeństwo ma gotowy do uderzenia sąsiad poprzedniego napastnika. Zmiana celu przerywa zamach, a trwająca przerwa po wykonanym ciosie nadal obowiązuje.
+- Prowadzenie przejmuje dostępny członek stada, jeżeli prowadzący zginie, odpoczywa, walczy z graczem lub ma mniej niż 19% HP. W starciu gracza nadal obowiązuje jeden aktywny przeciwnik.
+- Widoczny na filmie pościg można odtworzyć po World::seed() przy godzinie 22. W kroku 120 osobnik 171 ma 13 HP. W kroku 121 osobnik 172 przejmuje prowadzenie, a w kroku 122 osobnik 173 rozpoczyna zamach. Numery osobników oznaczają indeksy symulacji liczone od zera.
