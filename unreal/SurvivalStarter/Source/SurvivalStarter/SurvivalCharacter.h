@@ -29,8 +29,26 @@ class SURVIVALSTARTER_API ASurvivalCharacter : public ACharacter
 {
     GENERATED_BODY()
     bool RidingDemo=false, WalkDemo=false;
+    bool WaitingMount=false, WolfActive=false;
+    FVector MountPoint=FVector::ZeroVector;
+    double MountYaw=0, SavedFootZoom=340.;
+    /** Place a single waiting mount in walkable space. */
+    bool CallMount();
+    /** Handle mounting and dismounting separately from summoning. */
+    bool MountAction();
+    /** Update active animal geometry and its world or rider transform. */
+    bool UpdateMount(float Dt);
+    /** Animate a wolf around the shared saddle socket. */
+    void AnimateWolf(float Dt,double Speed);
     double DemoPhase=0, DemoSnow=0, DemoWet=0;
-    UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> DemoParts;
+    UPROPERTY(Transient) TObjectPtr<class UProceduralMeshComponent> HeroMesh;
+    SurvivalAvatar::Profile HeroStyle;
+    TArray<TArray<FVector>> HeroBind;
+    TArray<double> HeroArm;
+    /** Animate the fitted mesh from the active appearance. */
+    void ShowHero(bool Mounted,FVector Seat);
+    /** Test creator and world mesh continuity across mode changes. */
+    void HeroCheck();
     UPROPERTY(Transient) TObjectPtr<class UProceduralMeshComponent> RiderMesh;
     double RiderCycle=0;
     int32 RideTestFrame=0;

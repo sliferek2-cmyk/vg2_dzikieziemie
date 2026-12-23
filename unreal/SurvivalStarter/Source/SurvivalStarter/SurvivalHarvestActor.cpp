@@ -1,4 +1,5 @@
 #include "SurvivalHarvestActor.h"
+#include "SurvivalFelling.h"
 #include "Net/UnrealNetwork.h"
 #include "SurvivalWorldModel.h"
 #include "SurvivalArt.h"
@@ -103,7 +104,31 @@ void ASurvivalHarvestActor::SetMeshActive(UStaticMeshComponent& Mesh,bool Active
     Mesh.SetCollisionEnabled(Active?ECollisionEnabled::QueryOnly:ECollisionEnabled::NoCollision);
 }
 
-/** Draws an interpolated tilt and reduced debris without simulating rigid bodies. */
+/** Trace terrain at both ends and along the trunk. A second pass accounts for foreshortening. */
+void ASurvivalHarvestActor::SampleLog(double Length)
+{
+    using namespace DzFelling;
+    double Floor[Intervals+1]={};
+    const auto Origin=GetActorLocation(),Forward=GetActorForwardVector();
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(TrunkSupport),false,this);
+    double Span=Length;
+    for(int Pass=0;Pass<2;++Pass){
+        for(int I=0;I<=Intervals;++I){
+            const auto XY=Origin+Forward*(48.+Span*I/Intervals);
+            FHitResult Hit;
+            if(GetWorld()->LineTraceSingleByObjectType(Hit,XY+FVector(0,0,350),XY-FVector(0,0,450),
+                FCollisionObjectQueryParams(ECC_WorldStatic),Query)) Floor[I]=Hit.ImpactPoint.Z-Origin.Z;
+        }
+        const auto C=Fit(Floor,Span);
+        ContactSlope=C.Slope;ContactBase=C.Base;
+        Span=Length/FMath::Sqrt(1.+C.Slope*C.Slope);
+    }
+    ContactLength=Length;
+    if(FParse::Param(FCommandLine::Get(),TEXT("TreeQA")))
+        UE_LOG(LogTemp,Display,TEXT("TrunkSupport length=%.0f slope=%.4f base=%.2f yaw=%.1f"),Length,ContactSlope,ContactBase,GetActorRotation().Yaw);
+}
+
+/** Match the authoritative harvest timer without accumulating a separate simulation clock. */
 void ASurvivalHarvestActor::RefreshVisual()
 {
     const Phase P=Model.GetPhase();
@@ -118,11 +143,13 @@ void ASurvivalHarvestActor::RefreshVisual()
     Stump->SetVisibility(Tree && P!=Phase::Standing);
     if(Tree) {
         const double Alpha=P==Phase::Standing?0. : P==Phase::Falling?1.-Model.GetTimer()/SettleSeconds:1.;
-        const double Angle=FMath::Clamp(Alpha,0.,1.)*1.5707963267948966;
-        const FVector Axis(FMath::Sin(Angle),0.,FMath::Cos(Angle));
         const double Length=P==Phase::Debris?90.:240.;
-        // Lift the hinge to the cut, then rest the cylinder on its radius.
-        const FVector Hinge(38.*Alpha,0.,P==Phase::Standing?0.:32.-10.*Alpha);
+        if(P==Phase::Standing) ContactLength=0;
+        else if(P!=Phase::Depleted && ContactLength!=Length) SampleLog(Length);
+        const auto Pose=DzFelling::Sample({ContactSlope,ContactBase},Alpha);
+        const double Angle=Pose.Angle;
+        const FVector Axis(FMath::Sin(Angle),0.,FMath::Cos(Angle));
+        const FVector Hinge(Pose.Start,0.,P==Phase::Standing?0.:Pose.Height);
         Trunk->SetRelativeScale3D(FVector(.44,.44,Length/100.));
         Trunk->SetRelativeLocation(Axis*(Length*.5)+Hinge);
         Trunk->SetRelativeRotation(FQuat(FVector::YAxisVector,Angle));
@@ -182,11 +209,16 @@ void ASurvivalHarvestActor::Tick(float DeltaSeconds)
 }
 
 /** Performs a legal tool action, with no direct inventory credit. */
-FString ASurvivalHarvestActor::Strike(Tool Equipped,bool& bConnected)
+FString ASurvivalHarvestActor::Strike(Tool Equipped,bool& bConnected,const FVector* Cutter)
 {
     bConnected=false;
     if(!HasAuthority()) return TEXT("Resource action requires authority");
     const Result R=Model.Strike(Equipped);
+    if(!bRock && Cutter && R==Result::Transition && Model.GetPhase()==Phase::Falling && GetNetMode()==NM_Standalone){
+        const auto Direction=(GetActorLocation()-*Cutter).GetSafeNormal2D();
+        if(!Direction.IsNearlyZero()) SetActorRotation(Direction.Rotation());
+        ContactLength=0;
+    }
     bConnected=R==Result::Hit || R==Result::Transition;
     RefreshVisual();
     if(R==Result::WrongTool) return bRock?TEXT("Select pickaxe (6)"):TEXT("Select axe (5)");
