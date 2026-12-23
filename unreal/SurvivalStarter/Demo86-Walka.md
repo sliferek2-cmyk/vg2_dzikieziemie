@@ -78,4 +78,10 @@ Po wyzerowaniu HP wilkołak, rogaty demon i widmo zapamiętują poziomy kierunek
 W trakcie upadku barki obracają się wokół osi kręgosłupa, aby uniknąć podparcia całego ciała na wyprostowanej ręce.
 
 ### Ragdoll po trafieniu (zastępuje wcześniejszy upadek na płaszczyznę)
-Wszystkie cztery modele przechodzą z aktywnej pozy do symulacji PBD 90 Hz na 5 s. Zderzenia stawów wykorzystują sferyczne zapytania do świata na kanale Visibility. Geometria bez takiej kolizji nie zatrzyma ciała. Ograniczenia długości i rozwarcia stawów oraz uproszczone samokolizje nie obejmują każdego palca ani poroża. Ciało nie blokuje gracza ani nie przekazuje impulsu innym obiektom. W trybie -DuelQA -DuelRagTest przy śmiertelnym ciosie powstaje rampa, pięć stopni lub bariera. W zwykłej rozgrywce używany jest wyłącznie istniejący świat.
+Wszystkie cztery modele przechodzą z aktywnej pozy do symulacji PBD 90 Hz na 5 s. Zderzenia stawów wykorzystują sferyczne zapytania do świata na kanale Visibility. Geometria bez takiej kolizji nie zatrzyma ciała. Ograniczenia długości i rozwarcia stawów oraz uproszczone samokolizje nie obejmują każdego palca ani poroża. Ciało nie blokuje gracza. Przy kontakcie z obiektem symulowanym przez silnik przekazuje impuls w miejscu trafienia. W trybie -DuelQA -DuelRagTest przy śmiertelnym ciosie powstaje rampa, pięć stopni lub bariera. W zwykłej rozgrywce używany jest wyłącznie istniejący świat.
+
+
+### Kontakt z przedmiotami
+Solver używa prędkości powierzchni w punkcie kontaktu i przybliża masę przeszkody przez masę komponentu. Masa rozkłada się na węzły szkieletu proporcjonalnie do ich wag. Robocze masy w kg to tarantula 38, wilkołak 105, demon 235 i widmo 60. Tarcie jest ograniczone impulsem normalnym. Ruchome platformy sterowane skryptem przekazują prędkość liniową bez otrzymywania impulsu.
+
+Test tests/portable/impact_test.cpp porównuje skrzynie o masie 8 i 120 kg na jednej osi z jednakowym tłumieniem. Nie modeluje obrotu skrzyni. W grze moment obrotowy wynika z miejsca przyłożenia impulsu w Chaos. Osobnej weryfikacji w Win64 wymaga zachowanie z wieloma jednoczesnymi kontaktami.

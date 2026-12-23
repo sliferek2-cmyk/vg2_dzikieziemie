@@ -32,6 +32,20 @@ inline V swing(V a,V b,V p){
     return p+cross(q,p*w+cross(q,p))*(2.f/(dot(q,q)+w*w));
 }
 struct Particle {V rest,p,old;float radius,inv;};
+/** Velocity in cm/s and equal opposite impulse in kg cm/s for the obstacle. */
+struct Exchange {V velocity,impulse;};
+/** Solve a closing contact with inelastic normal response and bounded friction.
+ * The inverse mass of a prescribed moving platform is zero.
+ */
+inline Exchange collide(V velocity,V surface,V normal,float invJoint,float invSurface){
+    V relative=velocity-surface;
+    float speed=dot(relative,normal);
+    if(speed>=0 || invJoint<=0 || invSurface<0)return {velocity,{}};
+    V tangent=relative-normal*speed;
+    float friction=std::min(.21f,-.58f*speed/std::max(.0001f,length(tangent)));
+    V impulse=(normal*speed+tangent*friction)*(1.f/(invJoint+invSurface));
+    return {velocity-impulse*invJoint,impulse};
+}
 struct Link {int a,b;float low,high;};
 struct Segment {int a,b,first,last;};
 struct Body {
@@ -41,6 +55,8 @@ struct Body {
     int sideA=0,sideB=0;
     bool spider=false;
     float elapsed=0;
+    /** Convert the relative solver weights into inverse kilograms. */
+    float inverseScale=1;
     /** Capture a joint from the last visible pose. */
     int add(V p,float r,float inv=1){
         nodes.push_back({p,p,p,r,inv});return int(nodes.size())-1;
@@ -106,6 +122,10 @@ struct Body {
     void start(Species s,const M* pose,int count,V dir,float damage){
         *this=Body{};spider=s==Species::Spider;
         if(spider) arachnid(pose); else upright(s,pose,count);
+        float sum=0;
+        for(const auto& q:nodes)sum+=1.f/q.inv;
+        const float mass=spider?38.f:(s==Species::Warden?235.f:(s==Species::Hound?105.f:60.f));
+        inverseScale=sum/mass;
         const float speed=(s==Species::Warden?155.f:210.f)+std::min(damage,60.f)*2;
         for(auto& q:nodes){
             float arm=std::clamp(q.p.Z/(spider?46.f:145.f),0.f,1.35f);
@@ -129,8 +149,18 @@ struct Body {
             project({h,h+3,0,limit});
         }
     }
-    /** Advance gravity, internal constraints, self separation and swept world contacts. */
+    /** Adapter for fixed terrain queries. Retain the original tangential damping. */
     template<class Sweep> void step(Sweep sweep){
+        advance([&](Particle& q,float){
+            V n{},p=q.p;
+            if(sweep(q.old,p,q.radius,n)){
+                V v=p-q.old;
+                q.p=p;q.old=p-(v-n*dot(v,n))*.79f;
+            }
+        });
+    }
+    /** Advance gravity and internal constraints with a per-joint contact resolver. */
+    template<class Resolve> void advance(Resolve resolve){
         elapsed+=Dt;
         for(auto& q:nodes){
             V p=q.p;q.p=p+(p-q.old)*.994f+V{0,0,-980*Dt*Dt};q.old=p;
@@ -143,13 +173,7 @@ struct Body {
                 if(length(nodes[i].p-nodes[j].p)<r && length(nodes[i].rest-nodes[j].rest)>r)
                     project({i,j,r,10000});
             }
-            if(pass==3 || pass==7)for(auto& q:nodes){
-                V n{},p=q.p;
-                if(sweep(q.old,p,q.radius,n)){
-                    V v=p-q.old;
-                    q.p=p;q.old=p-(v-n*dot(v,n))*.79f;
-                }
-            }
+            if(pass==3 || pass==7)for(auto& q:nodes)resolve(q,q.inv*inverseScale);
         }
     }
     /** Carry the original bone frame with a segment, using shoulder width to recover torso twist. */

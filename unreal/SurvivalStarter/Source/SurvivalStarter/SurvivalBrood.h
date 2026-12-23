@@ -36,7 +36,7 @@ private:
     /** Capture the current stance so death works during walking and attack. */
     DzBestiary::Matrix LastLivePose[128]{};
     /** Sweep a joint sphere against the live level in world coordinates. */
-    bool SweepJoint(DzRag::V From,DzRag::V& To,float Radius,DzRag::V& Normal);
+    void SweepJoint(DzRag::Particle& Joint,float InverseMass);
     /** Test-only terrain for deterministic packaged combat replays. */
     void Fixture(const FVector& Origin,const FVector& Direction);
     DzRag::Body Doll;

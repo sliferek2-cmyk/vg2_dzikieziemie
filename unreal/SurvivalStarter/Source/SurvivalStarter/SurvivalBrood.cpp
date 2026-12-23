@@ -160,8 +160,10 @@ void ASurvivalBrood::Fixture(const FVector& Origin,const FVector& Direction)
 }
 
 /** Sweep in both lateral and vertical directions, using the contact normal for friction. */
-bool ASurvivalBrood::SweepJoint(DzRag::V From,DzRag::V& To,float Radius,DzRag::V& Normal)
+void ASurvivalBrood::SweepJoint(DzRag::Particle& Joint,float InverseMass)
 {
+    using namespace DzRag;
+    const V From=Joint.old,To=Joint.p;
     const FTransform& Frame=BodySurface->GetComponentTransform();
     const FVector A=Frame.TransformPosition(FVector(From.X,From.Y,From.Z));
     const FVector B=Frame.TransformPosition(FVector(To.X,To.Y,To.Z));
@@ -170,17 +172,36 @@ bool ASurvivalBrood::SweepJoint(DzRag::V From,DzRag::V& To,float Radius,DzRag::V
     Query.AddIgnoredComponent(GetCapsuleComponent());
     Query.AddIgnoredComponent(BodySurface);
     if(!GetWorld()->SweepSingleByChannel(Contact,A,B,FQuat::Identity,ECC_Visibility,
-        FCollisionShape::MakeSphere(Radius),Query)) return false;
+        FCollisionShape::MakeSphere(Joint.radius),Query)) return;
     const FVector N=Contact.Normal.GetSafeNormal();
     const FVector Safe=Contact.bStartPenetrating?A+N*(Contact.PenetrationDepth+.08):
         Contact.Location+N*.08+FVector::VectorPlaneProject(B-Contact.Location,N);
     const FVector P=Frame.InverseTransformPosition(Safe);
     const FVector LocalN=Frame.InverseTransformVectorNoScale(N);
-    To={float(P.X),float(P.Y),float(P.Z)};
-    Normal={float(LocalN.X),float(LocalN.Y),float(LocalN.Z)};
+    const V Normal{float(LocalN.X),float(LocalN.Y),float(LocalN.Z)};
+    Joint.p={float(P.X),float(P.Y),float(P.Z)};
+    auto* Other=Contact.GetComponent();
+    const bool Dynamic=Other && Other->IsSimulatingPhysics(Contact.BoneName);
+    const FVector Speed=Dynamic?Other->GetPhysicsLinearVelocityAtPoint(Contact.ImpactPoint,Contact.BoneName):
+        (Other?Other->GetComponentVelocity():FVector::ZeroVector);
+    if(!Dynamic && Speed.IsNearlyZero()){
+        const V Delta=Joint.p-From;
+        Joint.old=Joint.p-(Delta-Normal*dot(Delta,Normal))*.79f;
+    }else{
+        const FVector LocalSpeed=Frame.InverseTransformVectorNoScale(Speed);
+        const V SurfaceSpeed{float(LocalSpeed.X),float(LocalSpeed.Y),float(LocalSpeed.Z)};
+        const float InvOther=Dynamic?1.f/FMath::Max(.01f,Other->GetMass()):0.f;
+        const auto Result=collide((To-From)*(1.f/Dt),SurfaceSpeed,Normal,InverseMass,InvOther);
+        Joint.old=Joint.p-Result.velocity*Dt;
+        // Transfer momentum only for an approaching contact, never for depenetration alone.
+        if(Dynamic && length(Result.impulse)>.001f){
+            const auto I=Result.impulse;
+            Other->AddImpulseAtLocation(Frame.TransformVectorNoScale(FVector(I.X,I.Y,I.Z)),
+                Contact.ImpactPoint,Contact.BoneName);
+        }
+    }
     ++WorldContacts;
     if(Contact.GetComponent() && Contact.GetComponent()->ComponentHasTag(TEXT("RagFixture"))) ++FixtureContacts;
-    return true;
 }
 
 /** Fixed substeps remain active until despawn, including when a support moves. */
@@ -191,7 +212,7 @@ void ASurvivalBrood::Tick(float DeltaSeconds)
     DeathTime+=DeltaSeconds;
     Remainder+=FMath::Min(.1f,DeltaSeconds);
     while(Remainder>=DzRag::Dt){
-        Doll.step([this](DzRag::V A,DzRag::V& B,float R,DzRag::V& N){return SweepJoint(A,B,R,N);});
+        Doll.advance([this](DzRag::Particle& Joint,float InverseMass){SweepJoint(Joint,InverseMass);});
         Remainder-=DzRag::Dt;
     }
     RenderPose(0,0);
