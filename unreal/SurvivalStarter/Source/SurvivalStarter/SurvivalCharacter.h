@@ -475,6 +475,15 @@ private:
     TWeakObjectPtr<class ASurvivalBrood> DuelTarget;
     DzCombat::Action Attack;
     DzSword::Sweep SwordSweep;
+    DzSword::Chain SwordChain;
+    DzSword::Bash ShieldBash;
+    TWeakObjectPtr<class ASurvivalBrood> PushedEnemy;
+    FVector PushDirection=FVector::ZeroVector;
+    float ShieldExtension=0;
+    /** Interrupt the selected attacker and start swept displacement. */
+    void PushWithShield(ASurvivalBrood* Enemy);
+    /** Resolve shield contact and move the victim up to blocking geometry. */
+    void TickShieldBash(float Dt);
     DzEvade::Motion Evasion;
     FVector EvadeDirection=FVector::ZeroVector;
     /** Reserve stamina and lock camera-relative movement. */
@@ -485,7 +494,7 @@ private:
     void PoseEvasion(const FTransform& Base);
     FVector SwordForward=FVector::ForwardVector;
     /** Resolve at most one contact per stable pack slot over the visible cut. */
-    void SweepSword();
+    void SweepSword(bool ShieldContact=false);
     bool Guarding=false;
     float GuardTime=0,ShieldLift=0,MissileLife=0,MissileDamage=0;
     FVector MissileVelocity=FVector::ZeroVector;

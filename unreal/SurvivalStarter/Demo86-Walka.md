@@ -154,3 +154,23 @@ Powtórz przy ścianie (kontakt zatrzymuje ruch i ochronę), na krawędzi
 i przy małej wytrzymałości. Sprawdź obniżenie kamery w pierwszej osobie
 oraz obrót sylwetki w trybie F10. Test przenośny w tests/portable/evasion_test.cpp
 odtwarza momenty ataków z symulacji i sprawdza ruch przy 1–240 FPS.
+
+## Seria mieczem i odepchnięcie
+
+Z tarczą w lewej ręce przytrzymaj PPM i kliknij LPM. Po 0,16 s tarcza
+przerywa atak najbliższego widocznego przeciwnika w stożku ±30° do 1,65 m.
+Odepchnięcie do 1,35 m trwa 0,32 s i zatrzymuje się na przeszkodzie.
+Tarcza nie odbiera HP. Koszt to 20 wytrzymałości nawet przy pudle.
+W czasie ruchu tarczy (0,46 s) nie blokujesz. Ponowne użycie po 1,6 s.
+
+Puść PPM i klikaj LPM po powrocie miecza, co około 0,65–0,9 s.
+Seria składa się z cięcia w lewo, powrotnego w prawo oraz ukośnego
+z góry za 26, 26 i 39 bazowych obrażeń na cel. Każde kosztuje 14.
+Kliknięcie podczas zamachu jest pomijane. Odstęp co najmniej sekundy
+między rozpoczętymi cięciami, unik, zmiana broni lub użycie tarczy
+do odepchnięcia resetują serię.
+
+Próba 1 na 3 w tests/portable/combo_test.cpp obejmuje sekwencję 2 + 2 + 3
+trafień przy kontrolowanym powrocie środkowego ogara. Po kompilacji UE
+sprawdź też przerwanie ataku, przeszkodę za potworem, zużycie przy pudle
+i powrót tarczy do pozycji wyjściowej po zmianie wyposażenia.
