@@ -104,7 +104,7 @@ inline void arm(DzTen::Maker& m,V root,V& hand,float side,V cloth,Pose& pose,boo
     m.bulb(part+1,elbow,{9,9,9},dark);m.bulb(part+1,hand,{8,7,9},hide);
 }
 /** Distinct skin tones for the three patrol roles. */
-constexpr V complexions[]={{35,65,28},{56,66,21},{21,52,40}};
+constexpr V complexions[]={{64,72,48},{56,66,21},{21,52,40}};
 /** Four inset atlas tiles. Compute once from bind coordinates, never from a fallen pose. */
 inline std::array<float,2> orcUV(const DzBestiary::Vertex& vertex){
     const auto* c=vertex.Color;
@@ -142,6 +142,28 @@ inline void wornPlate(DzTen::Maker& m,V chest){
     for(int i=0;i<3;i++)
         m.form(Torso,chest+V{19,float(9+3*i),6},chest+V{23,float(-2+4*i),-10},.26f,.71f,V{165,167,174});
 }
+/** Unequal teeth anchored in a curved gum line, with a chipped incisor. */
+inline void snarl(DzTen::Maker& m,V h,int rank){
+    m.bulb(Helmet,h+V{21,0,-8},{2.9f,9,2.4f},{15,10,9});
+    for(int i=-3;i<=3;i++){
+        const float side=1.84f*i,depth=24-.06f*side*side;
+        const float chip=i==rank-1?.78f:0.f;
+        m.form(Helmet,h+V{depth-.5f,side,-6.1f},h+V{depth,side+.12f*i,-8.55f+chip},
+               .86f,.95f,{202,173,116},.19f);
+        if(i!=2)m.form(Helmet,h+V{depth-.7f,side,-10},h+V{depth+.2f,side-.46f,-8.12f+.17f*i},
+                        .74f,.85f,{182,155,102},.28f);
+    }
+}
+/** Layer the brow ridge, set one eyelid lower and fold the cheek into the lip. */
+inline void creases(DzTen::Maker& m,V h,V skin,float side,int rank){
+    const float slump=side>0?float(rank+1)*.52f:0.f;
+    m.form(Helmet,h+V{19,side,4.7f},h+V{12,13*side,7-slump},4.3f,3.8f,skin);
+    m.form(Helmet,h+V{19,2*side,3.6f-slump},h+V{15,11*side,5-slump},1.4f,1.3f,skin*.86f);
+    m.form(Helmet,h+V{18,3*side,.6f},h+V{16,10*side,-.2f},.84f,.76f,skin*.59f);
+    m.form(Helmet,h+V{21,4*side,-3},h+V{18,11*side,-10+slump},2.1f,1.86f,skin);
+    m.form(Helmet,h+V{21,5*side,-4},h+V{19,10*side,-9},.46f,.49f,skin*.4f);
+    m.form(Helmet,h+V{16,side,12},h+V{19,2*side,5},1.4f,1.6f,skin*.88f);
+}
 /** Sculpt the brow, broad nose, tusks, long ears and asymmetric clan markings. */
 inline void orcHead(DzTen::Maker& m,V h,int rank,V paint){
     const auto start=m.mesh.Vertices.size();
@@ -151,8 +173,9 @@ inline void orcHead(DzTen::Maker& m,V h,int rank,V paint){
     m.bulb(Helmet,h+V{7,0,-10},{14,14,10},shadow);
     m.bulb(Helmet,h+V{13,0,-11},{10,13,8},flesh);
     m.bulb(Helmet,h+V{16,0,-6},{7,11,3.8f},shadow);
-    m.bulb(Helmet,h+V{22,0,-8},{1.6f,10,1.3f},ink);
+    snarl(m,h,rank);
     for(float s:{-1.f,1.f}){
+        creases(m,h,flesh,s,rank);
         m.form(Helmet,h+V{17,3*s,1},h+V{15,10*s,.1f},1.12f,1.1f,shadow);
         m.form(Helmet,h+V{15,11*s,-2},h+V{19,7*s,-7},1.8f,1.6f,flesh);
         m.form(Helmet,h+V{21,4*s,-5},h+V{20,9*s,-9},.46f,.51f,shadow);
@@ -161,15 +184,15 @@ inline void orcHead(DzTen::Maker& m,V h,int rank,V paint){
         m.spike(Helmet,h+V{2,13*s,1},h+V{-8,25*s,9},3.4f,shadow);
         m.bulb(Helmet,h+V{11,10*s,-3},{6,5,5},flesh*1.1f);
         m.bulb(Helmet,h+V{14,6*s,2},{3.7f,5,3.2f},ink);
-        m.bulb(Helmet,h+V{17,6*s,2},{1.35f,2.3f,1.25f},{255,172,26},true);
+        m.bulb(Helmet,h+V{17,6*s,2},{1.35f,2.3f,1.25f},{170,134,68},true);
         m.bulb(Helmet,h+V{18.25f,5.7f*s,2},{.57f,.62f,1.3f},ink);
         m.form(Helmet,h+V{18,s,3.1f},h+V{10,14*s,8},3.7f,3.4f,flesh*.91f);
-        m.spike(Helmet,h+V{21,8*s,-12},h+V{23,10*s,float(rank*2-3)},1.95f,ivory);
+        m.spike(Helmet,h+V{21,8*s,-12},h+V{23,10*s,float(rank*2-5)},1.65f,ivory);
         m.form(Helmet,h+V{16,10*s,-2},h+V{12,14*s,-10},1.6f,1.3f,paint);
         m.bulb(Helmet,h+V{18,3*s,-3},{3.5f,3,2.7f},shadow);
         m.bulb(Helmet,h+V{21,3*s,-4},{.85f,1.3f,.88f},ink);
     }
-    m.form(Helmet,h+V{14,0,7},h+V{21,0,-4},3.5f,4.2f,flesh);
+    m.form(Helmet,h+V{14,0,7},h+V{22,1,-2},3.9f,4.6f,flesh);
     scars(m,h,rank);
     if(rank==0){
         for(int i=-2;i<=2;++i)m.spike(Helmet,h+V{float(i*5),0,13},h+V{float(i*6-7),0,float(30-i*i*2)},4.8f,ink);

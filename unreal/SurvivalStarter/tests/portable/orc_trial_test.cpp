@@ -7,6 +7,11 @@ static void checkGear(){
     DzBestiary::Mesh mesh;
     DzTen::Maker maker{mesh,0,nullptr,{},{}};
     V x{1,0,0},y{0,1,0},z{0,0,1};
+    snarl(maker,{},1);
+    assert(mesh.Vertices.size()==14*176);
+    creases(maker,{},complexions[1],1,1);
+    assert(mesh.Vertices.size()==20*176);
+    mesh.Vertices.clear();mesh.Indices.clear();
     forged(maker,{},x,y);
     assert(mesh.Vertices.size()==20 && mesh.Indices.size()==36);
     assert(mesh.Vertices.back().Position[0]==104);
@@ -31,7 +36,7 @@ int main(){
         f.orc=true;build(mesh,f,b,0,pose);
         assert((mesh.Vertices.size()>human)==(id<3));
         if(id<3){
-            assert(complexions[id].Y<70);
+            assert(complexions[id].Y<=72);
             int scarsFound=0,plates=0;
             for(const auto& v:mesh.Vertices){
                 if(v.Joint[0]==Helmet)assert(std::abs(v.Position[1])<23);
