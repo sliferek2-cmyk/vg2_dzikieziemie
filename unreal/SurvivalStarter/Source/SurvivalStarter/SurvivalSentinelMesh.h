@@ -8,7 +8,7 @@
 namespace DzSentinel {
 using namespace DzRag;
 constexpr V steel{126,148,167},dark{35,38,47},brass{215,161,78},hide{72,46,38};
-constexpr V liveries[]={{30,115,128},{132,64,155},{190,94,31}};
+constexpr V liveries[]={{30,115,128},{132,64,155},{190,94,31},{183,31,42}};
 /** Build a shield from overlapping discs, a metal boss and four rivets. */
 inline void shield(DzTen::Maker& m,V hand,V cloth,float lift,Pose& pose){
     V n=unit({.65f+.35f*lift,-.76f*(1-lift),0}),u={-n.Y,n.X,0},z={0,0,1};
@@ -47,13 +47,18 @@ inline void arm(DzTen::Maker& m,V root,V& hand,float side,V cloth,Pose& pose){
 inline void build(DzBestiary::Mesh& mesh,const Fighter& f,const DzNight::Enemy& b,float speed,Pose& pose){
     mesh.Vertices.clear();mesh.Indices.clear();
     DzTen::Maker m{mesh,0,nullptr,{},{}};
-    V cloth=liveries[std::clamp(f.rank,0,2)];
+    V cloth=liveries[std::clamp(f.rank,0,3)];
     float gait=std::min(1.f,speed/150.f),stride=std::sin(f.step)*gait;
     float tell=b.Telegraph?std::clamp(1-b.Delay/b.profile().Warning,0.f,1.f):0.f;
     float hit=b.Telegraph?std::clamp((tell-.62f)/.38f,0.f,1.f):
         (!b.Stunned && b.Delay>0?std::clamp((b.Delay-b.profile().Recovery+.26f)/.26f,0.f,1.f):0);
+    const float bash=f.assault.extension,execution=f.assault.execution;
+    const float chop=DzTarantula::Ease((execution-.62f)/.38f);
+    const float wind=DzTarantula::Ease(execution/.56f);
+    if(f.assault.shield || execution>0)tell=hit=0;
     float block=f.intent==Reply::Shield?f.lift():0,parry=f.intent==Reply::Blade?f.lift():0;
-    V hip{0,0,85-4*std::abs(stride)},chest=hip+V{4+11*hit-42*f.recoil,0,45};
+    block=std::max(block,bash);
+    V hip{9*chop,0,85-4*std::abs(stride)-15*chop},chest=hip+V{4+11*hit-42*f.recoil+17*bash+21*chop,0,45-9*chop};
     pose[Pelvis]=hip;pose[Chest]=chest;
     for(float s:{-1.f,1.f}){
         V foot{s*(14+stride*24),s*18,8+14*gait*std::max(0.f,s*std::cos(f.step))},socket=hip+V{0,s*12,0};
@@ -75,7 +80,7 @@ inline void build(DzBestiary::Mesh& mesh,const Fighter& f,const DzNight::Enemy& 
     m.bulb(Helmet,head+V{10,0,-8},{10,13,9},steel);
     m.bulb(Helmet,head+V{19,0,-1},{2,2,12},brass);
     m.spike(Helmet,head+V{0,0,17},head+V{-20,0,32},7,cloth);
-    V left=chest+V{23+28*block,-43+32*block,-31+26*block};
+    V left=chest+V{23+28*block+9*bash,-43+32*block,-31+26*block};
     arm(m,chest+V{0,-26,5},left,-1,cloth,pose);shield(m,left,cloth,block,pose);
     float lead=b.leadLeft()?-1.f:1.f;
     V hand=chest+V{26+34*hit,39-35*hit,-26+40*tell+21*hit};
@@ -85,6 +90,10 @@ inline void build(DzBestiary::Mesh& mesh,const Fighter& f,const DzNight::Enemy& 
     float height=f.side==Cut::Up?1.f:f.side==Cut::Down?-1.f:0;
     hand=hand*(1-parry)+(chest+V{44,flank*40+12,32*height})*parry;
     dir=dir*(1-parry)+V{.18f,-std::abs(height)-.15f*flank,1-std::abs(height)}*parry;
+    if(execution>0){
+        hand=hand*(1-wind)+(chest+V{28+24*chop,12,52-69*chop})*wind;
+        dir=dir*(1-wind)+V{.12f+.88f*chop,0,1.3f-2.25f*chop}*wind;
+    }
     arm(m,chest+V{0,26,5},hand,1,cloth,pose);sword(m,hand,unit(dir),pose);
 }
 }

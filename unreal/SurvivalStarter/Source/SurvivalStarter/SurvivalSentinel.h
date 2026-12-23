@@ -1,6 +1,7 @@
 #pragma once
 #include "SurvivalNight.h"
 #include "SurvivalBladeGuard.h"
+#include "SurvivalPlayerFall.h"
 
 /** Independent human defenders sharing the player's sector and timing rules. */
 namespace DzSentinel {
@@ -18,6 +19,7 @@ struct Fighter {
     Reply intent=Reply::Open,result=Reply::Open;
     Cut side=Cut::Auto;
     DzBlade::Guard blade;
+    DzPlayerFall::Assault assault;
     /** Reserve a human combat profile without changing wild populations. */
     void equip(int slot,DzNight::Enemy& brain){
         *this=Fighter{};rank=slot;

@@ -44,6 +44,7 @@ const TCHAR* ASurvivalBrood::Title(int32 EntryId)
 /** Announce the locked attack before damage is evaluated. */
 const TCHAR* ASurvivalBrood::Warning() const
 {
+    if(Sentinel.assault.shield)return TEXT("TARCZA • POWALENIE");
     if(Sentinel.rank>=0)return Brain.high?TEXT("MIECZ • WYSOKO"):TEXT("MIECZ • NISKO");
     static const TCHAR* Warnings[]={TEXT("JAD!"),TEXT("UKĄSZENIE!"),TEXT("PANCERZ!"),TEXT("SZAŁ!"),TEXT("DRENAŻ!"),
         TEXT("ODRZUT!"),TEXT("ODROST!"),TEXT("DWUCIOS!"),TEXT("OSŁONA!"),TEXT("POWRÓT!")};
@@ -60,7 +61,7 @@ const TCHAR* ASurvivalBrood::Warning() const
 /** Give each member an identifiable tabard and name. */
 const TCHAR* ASurvivalBrood::EncounterName()const
 {
-    static const TCHAR* Names[]={TEXT("Strażnik • Lazur"),TEXT("Strażnik • Ametyst"),TEXT("Strażnik • Bursztyn")};
+    static const TCHAR* Names[]={TEXT("Strażnik • Lazur"),TEXT("Strażnik • Ametyst"),TEXT("Strażnik • Bursztyn"),TEXT("Gracz")};
     return Sentinel.rank>=0?Names[Sentinel.rank]:Title(Brain.Id);
 }
 
@@ -68,7 +69,7 @@ const TCHAR* ASurvivalBrood::EncounterName()const
 bool ASurvivalBrood::ConfigureSentinel(int32 Rank)
 {
     auto* Surface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/SurvivalArt/TreeWind/M_Brood.M_Brood"));
-    if(!Surface || Rank<0 || Rank>=3)return false;
+    if(!Surface || Rank<0 || Rank>=4)return false;
     Sentinel.equip(Rank,Brain);
     GetCapsuleComponent()->SetCapsuleSize(40.f,92.f);
     BodySurface->SetRelativeLocation(FVector(0,0,-92));
@@ -228,6 +229,13 @@ void ASurvivalBrood::PoseLegs(float Dt,float WildlifeSpeed)
 FVector ASurvivalBrood::StrikePoint()const
 {
     if(Sentinel.rank<0 || !Prone.exposed() || Doll.nodes.empty())return GetActorLocation();
+    return PhysicalHip();
+}
+
+/** Use the actual pelvis rather than the stationary player capsule for an execution. */
+FVector ASurvivalBrood::PhysicalHip()const
+{
+    if(Doll.nodes.empty())return GetActorLocation();
     const auto P=Doll.nodes[DzSentinel::Pelvis].p;
     return BodySurface->GetComponentTransform().TransformPosition(FVector(P.X,P.Y,P.Z));
 }
@@ -316,6 +324,7 @@ void ASurvivalBrood::SweepJoint(DzRag::Particle& Joint,float InverseMass)
     const FVector B=Frame.TransformPosition(FVector(To.X,To.Y,To.Z));
     FHitResult Contact;
     FCollisionQueryParams Query(SCENE_QUERY_STAT(RagdollJoint),false);
+    if(GetOwner())Query.AddIgnoredActor(GetOwner());
     Query.AddIgnoredComponent(GetCapsuleComponent());
     Query.AddIgnoredComponent(BodySurface.Get());
     if(!GetWorld()->SweepSingleByChannel(Contact,A,B,FQuat::Identity,ECC_Visibility,

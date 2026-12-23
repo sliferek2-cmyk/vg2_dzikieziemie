@@ -12,6 +12,7 @@
 #include "SurvivalCombatModel.h"
 #include "SurvivalBladeGuard.h"
 #include "SurvivalEvasion.h"
+#include "SurvivalPlayerFall.h"
 #include "SurvivalPackDuel.h"
 #include "SurvivalCharacter.generated.h"
 
@@ -494,6 +495,18 @@ private:
     void PushWithShield(ASurvivalBrood* Enemy);
     /** Resolve shield contact and move the victim up to blocking geometry. */
     void TickShieldBash(float Dt);
+    DzPlayerFall::State PlayerFall;
+    TWeakObjectPtr<ASurvivalBrood> FallenPlayer,Executioner;
+    TWeakObjectPtr<class ACameraActor> FallCamera;
+    float DefeatView=0;
+    /** Transfer the view and a human body to the physics solver. */
+    bool FallFromShield(ASurvivalBrood* Enemy);
+    /** Resolve the recovery input and the approaching sword. */
+    void TickPlayerFall(float Dt);
+    /** Check the attacker's actual reach, bearing and line of sight. */
+    DzSword::Target ExecutionTarget(ASurvivalBrood* Enemy)const;
+    /** Restore movement, camera and the normal first-person presentation. */
+    void EndPlayerFall();
     DzEvade::Motion Evasion;
     FVector EvadeDirection=FVector::ZeroVector;
     /** Reserve stamina and lock camera-relative movement. */

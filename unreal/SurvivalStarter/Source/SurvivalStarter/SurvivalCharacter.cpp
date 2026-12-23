@@ -234,6 +234,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     UpdateHeldVisual();
     if(!Probe) TickWildlife(DeltaSeconds);
     TickDuel(DeltaSeconds);
+    if(PlayerFall.active || DefeatView>0)return;
     if(bClimbing) {
         for(auto& Part:DemoParts) Part->SetVisibility(false);
         RidingDemo=false;SetForestView(false);if(RiderMesh) RiderMesh->SetVisibility(false);UpdateCameraZoom(DeltaSeconds);
@@ -1303,6 +1304,7 @@ UTextureRenderTarget2D* ASurvivalCharacter::GetPreviewTexture() const
 void ASurvivalCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     if(bStylePaused) UGameplayStatics::SetGamePaused(this,false);
+    EndPlayerFall();
     SetForestView(false);
     ClearWildlife();
     ClosePreview(); Super::EndPlay(EndPlayReason);

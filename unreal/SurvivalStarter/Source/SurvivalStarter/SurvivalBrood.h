@@ -42,6 +42,8 @@ public:
     bool KnockDown(bool Heavy,float Distance,const FVector& Impulse);
     /** Use the displaced pelvis for close-range finishing attacks. */
     FVector StrikePoint()const;
+    /** Current physical pelvis, also during the first and last phases of the fall. */
+    FVector PhysicalHip()const;
     DzFinish::Down Prone;
     DzGuard::Read GuardRead;
     DzNight::Enemy Brain;

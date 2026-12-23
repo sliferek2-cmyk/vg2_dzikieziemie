@@ -3,6 +3,8 @@
 #include "SurvivalInventoryComponent.h"
 #include "SurvivalSceneryActor.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/CameraActor.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "InputCoreTypes.h"
@@ -185,6 +187,7 @@ FString ASurvivalCharacter::SectorWarning(const ASurvivalBrood* Enemy) const
 /** Consume the click during duels so gathering cannot also fire. */
 bool ASurvivalCharacter::TryCombat()
 {
+    if(PlayerFall.active || DefeatView>0)return true;
     if(!DuelTarget.IsValid()) return false;
     const auto W=CombatWeapon();
     if(W==SurvivalInventory::Item::None) return false;
@@ -307,6 +310,9 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
 {
     const int32 Venom=Enemy->Brain.pulse(Dt);
     const bool Human=Enemy->Sentinel.rank>=0;
+    auto& Assault=Enemy->Sentinel.assault;
+    const bool Warning=Enemy->Brain.Telegraph;
+    if(Human)Assault.tick(Dt,Warning,Enemy->Brain.Delay);
     if(Venom>0){
         const float OldHealth=Vitals->GetVitals().Health;
         Vitals->ApplySurvivalDamage(Venom);
@@ -354,6 +360,7 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
     }
     const bool Travelling=!Human && Enemy->TryCreatureMove(Gap,Clear);
     const auto Move=Enemy->Brain.decide(Dt,Gap.Size(),Dot,Clear && (!Travelling || Enemy->Brain.Telegraph));
+    if(Human && !Warning && Enemy->Brain.Telegraph)Assault.choose(float(Gap.Size()),Enemy->Sentinel.energy);
     Enemy->PoseLegs(Dt);
     if(Travelling && Move!=DzCombat::Intent::Bite)return;
     const auto Form=Enemy->Brain.Form;
@@ -374,6 +381,7 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
         Inventory->SetNotice(Evasion.roll?TEXT("Przewrót • uniknięto ciosu"):TEXT("Unik • bez obrażeń"));
         return;
     }
+    if(Human && Assault.shield && Gap.Size()>150.)return;
     const int32 Loss=BladeGuard.held?
         BladeGuard.defend(IncomingSector(Enemy),Profile,Vitals->Vitals.Stamina):
         Enemy->Brain.defend(Facing,Guarding,GuardTime,Vitals->Vitals.Stamina);
@@ -386,6 +394,7 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
     const double Now=GetWorld()->GetTimeSeconds();
     DuelFeedback.Defense(Loss,Now,Profile.Damage);
     const float Before=Vitals->GetVitals().Health;
+    if(Human && Assault.connects(float(Gap.Size()),Clear,Loss==Profile.Damage) && FallFromShield(Enemy))return;
     if(Loss>0) Vitals->ApplySurvivalDamage(Loss);
     else {Enemy->Brain.Delay=2.2f;Vitals->OnVitalsUpdated.Broadcast();}
     DuelFeedback.Damage(DzCombat::Feedback::Kind::Taken,Before,Vitals->GetVitals().Health,Now);
@@ -402,6 +411,7 @@ void ASurvivalCharacter::TickPack(float Dt)
         const int32 I=WildGroup.ids[S];if(I<0)continue;
         auto* Actor=WildActors[I].Get();if(!Actor)continue;
         TickMonster(Dt,Actor,WildGroup.count==1 || Turn==S,WildGroup.wing(S));
+        if(PlayerFall.active)break;
         if(Turn==S){
             Committed=Actor->Brain.Telegraph || Actor->GuardRead.phase!=DzGuard::Phase::Ready;
             Chasing=Actor->Brain.Delay<=0 && !Actor->Brain.Stunned;
@@ -540,9 +550,115 @@ void ASurvivalCharacter::TickEvasion(float Dt)
     if(Hit.bBlockingHit)Evasion.remaining=0;
 }
 
+/** Spawn the scarlet player body and select a clear side view for the fall. */
+bool ASurvivalCharacter::FallFromShield(ASurvivalBrood* Enemy)
+{
+    auto* PC=Cast<APlayerController>(Controller);
+    if(!PC || PlayerFall.active || !GetCharacterMovement()->IsMovingOnGround())return false;
+    const FVector Origin=GetActorLocation();
+    const FVector Forward=(Enemy->GetActorLocation()-Origin).GetSafeNormal2D();
+    FActorSpawnParameters Params;
+    Params.Owner=this;
+    Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    const FVector Site=Origin+FVector(0,0,92.-GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+    auto* Body=GetWorld()->SpawnActor<ASurvivalBrood>(ASurvivalBrood::StaticClass(),Site,Forward.Rotation(),Params);
+    if(!Body)return false;
+    Body->SetActorEnableCollision(false);
+    Body->GetCharacterMovement()->DisableMovement();
+    if(!Body->ConfigureSentinel(3) || !Body->KnockDown(true,0.f,-Forward)){
+        Body->Destroy();return false;
+    }
+    const FVector Side=FVector::CrossProduct(FVector::UpVector,Forward);
+    FVector Eye=Origin+Side*290.+FVector(0,0,300);
+    FHitResult Hit;
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(PlayerFallCamera),false,this);
+    for(int32 I:WildGroup.ids)if(I>=0 && WildActors[I].IsValid())Query.AddIgnoredActor(WildActors[I].Get());
+    if(GetWorld()->LineTraceSingleByChannel(Hit,Origin,Eye,ECC_Camera,Query))Eye=Hit.Location+Hit.Normal*12.;
+    auto* Camera=GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(),Eye,(Origin-Eye).Rotation(),Params);
+    if(!Camera){Body->Destroy();return false;}
+    FallCamera=Camera;FallenPlayer=Body;Executioner=Enemy;PlayerFall.begin();
+    Attack={};SwordSweep.open=false;SwordChain={};Guarding=false;BladeGuard={};GuardTime=0;
+    HeldNode.Reset();StopJumping();ConsumeMovementInputVector();
+    GetCharacterMovement()->DisableMovement();Vitals->SetWantsSprint(false);
+    SetActorHiddenInGame(true);PC->SetViewTarget(Camera);
+    Inventory->SetNotice(TEXT("Powalenie • przygotuj X"));
+    return true;
+}
+
+/** Obstacles and distance to the moving pelvis can invalidate a committed thrust. */
+DzSword::Target ASurvivalCharacter::ExecutionTarget(ASurvivalBrood* Enemy)const
+{
+    if(!Enemy || !FallenPlayer.IsValid())return {};
+    const FVector Point=FallenPlayer->PhysicalHip();
+    const FVector Delta=Enemy->GetActorRotation().UnrotateVector(Point-Enemy->GetActorLocation());
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(ExecutionSight),false,Enemy);
+    Query.AddIgnoredActor(this);
+    const bool Clear=!GetWorld()->LineTraceTestByChannel(Enemy->GetActorLocation(),Point,ECC_Visibility,Query);
+    return {float(Delta.X),float(Delta.Y),float(Delta.Z),Clear};
+}
+
+/** Only the guard who landed the shield attack may attempt the finish. */
+void ASurvivalCharacter::TickPlayerFall(float Dt)
+{
+    auto* PC=Cast<APlayerController>(Controller);
+    auto* Enemy=Executioner.Get();
+    if(DefeatView>0){
+        if(Enemy){
+            auto& Swing=Enemy->Sentinel.assault.execution;
+            Swing=FMath::Max(0.f,Swing-2.7f*Dt);
+            Enemy->PoseLegs(Dt);
+        }
+        DefeatView=FMath::Max(0.f,DefeatView-Dt);
+        if(DefeatView<=0)EndPlayerFall();
+        return;
+    }
+    if(!PC || !Vitals || !FallenPlayer.IsValid() || Vitals->GetVitals().Health<=0){
+        EndPlayerFall();return;
+    }
+    const bool Ready=Enemy && Enemy->Brain.Health>0 && !Enemy->Brain.Stunned && Enemy->Prone.remaining<=0;
+    const auto Target=ExecutionTarget(Enemy);
+    const auto Result=PlayerFall.tick(Dt,PC->WasInputKeyJustPressed(EKeys::X),
+        Vitals->Vitals.Stamina,Ready,Target);
+    for(int32 I:WildGroup.ids)if(I>=0){
+        auto* Guard=WildActors[I].Get();if(!Guard)continue;
+        const bool Closing=Guard==Enemy && Ready && Target.visible && Target.forward>145 && PlayerFall.age<1.f;
+        if(!Closing)Guard->GetCharacterMovement()->StopMovementImmediately();
+        auto& Assault=Guard->Sentinel.assault;
+        Assault.tick(Dt,false,0);
+        Assault.execution=Guard==Enemy && Ready?PlayerFall.stroke():0;
+        if(Closing)
+            Guard->AddMovementInput(Guard->GetActorForwardVector(),.42f,true);
+        Guard->PoseLegs(Dt);
+    }
+    using Event=DzPlayerFall::Event;
+    if(Result==Event::Rise){
+        FallenPlayer->Prone.remaining=.48f;Vitals->OnVitalsUpdated.Broadcast();
+        Inventory->SetNotice(TEXT("Powrót do walki"));
+    }else if(Result==Event::Lethal){
+        Enemy->Sentinel.assault.execution=1;Enemy->PoseLegs(.04f);
+        FallenPlayer->Defeat(Enemy->GetActorForwardVector()-FVector(0,0,.8),100);
+        DefeatView=1.1f;
+        Vitals->ApplySurvivalDamage(Vitals->GetVitals().Health);
+    }else if(Result==Event::Standing)EndPlayerFall();
+}
+
+/** Release transient actors on recovery, defeat or map exit. */
+void ASurvivalCharacter::EndPlayerFall()
+{
+    if(!PlayerFall.active && !FallCamera.IsValid() && !FallenPlayer.IsValid())return;
+    if(auto* Enemy=Executioner.Get())Enemy->Sentinel.assault.execution=0;
+    if(auto* PC=Cast<APlayerController>(Controller))PC->SetViewTarget(this);
+    if(FallCamera.IsValid())FallCamera->Destroy();
+    if(FallenPlayer.IsValid())FallenPlayer->Destroy();
+    FallenPlayer.Reset();FallCamera.Reset();Executioner.Reset();PlayerFall={};DefeatView=0;
+    SetActorHiddenInGame(false);ConsumeMovementInputVector();
+    GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+}
+
 /** Drive a single encounter, with no global actor search or per-frame spawning. */
 void ASurvivalCharacter::TickDuel(float Dt)
 {
+    if(PlayerFall.active || DefeatView>0){TickPlayerFall(Dt);return;}
     if(!DuelTarget.IsValid()){Evasion={};SwordChain={};ShieldBash={};BladeGuard={};PushedEnemy.Reset();}
     // Finish a lethal slash instead of snapping to idle as soon as the target dies.
     if(!DuelTarget.IsValid() && Attack.Mode==DzCombat::Phase::Recover &&
@@ -631,6 +747,11 @@ FString ASurvivalCharacter::DuelLabel() const
         if(!Training) return FString();
         if(Vitals->GetVitals().Health<=0) return TEXT("Porażka   |   L — wróć na arenę");
         return FString::Printf(TEXT("Y   %02d/%d     L — %s    Shift+L • Strażnicy"),SelectedMonster+1,DzNight::Count,ASurvivalBrood::Title(SelectedMonster));
+    }
+    if(DefeatView>0)return TEXT("DOBICIE • PORAŻKA");
+    if(PlayerFall.active){
+        if(PlayerFall.canRise())return Vitals->GetVitals().Stamina>=20?TEXT("X • WSTAŃ • 20"):TEXT("BRAK WYTRZYMAŁOŚCI");
+        return PlayerFall.escaped?TEXT("WSTAWANIE"):TEXT("POWALENIE");
     }
     if(ShieldBash.active)return TEXT("UDERZENIE TARCZĄ");
     if(Evasion.remaining>0)return Evasion.roll?TEXT("PRZEWRÓT"):TEXT("UNIK");

@@ -264,3 +264,11 @@ Test tests/portable/sentinel_rag_test.cpp obejmuje ciągłość pozy, upadki
 w obu kierunkach, podłogę, stopień, stabilność ekwipunku, wstawanie
 i dobicie. Do weryfikacji po kompilacji UE pozostają kolizje sceny,
 schody, ruchome przeszkody, wydajność i pozycja celownika po upadku.
+
+### Powalenie gracza przez strażnika
+
+W próbie 1 na 3 (Shift+L z bronią poza walką) podejdź na mniej niż 150 cm. Uderzenie tarczą wymaga 20 punktów wytrzymałości strażnika i odnawia się po 6 s. Blok, parada lub unik mogą zapobiec powaleniu. Po trafieniu kamera pokazuje tymczasowy model gracza w czerwonej zbroi z 24 punktami fizycznymi. Kapsuła pozostaje w miejscu upadku.
+
+Naciśnij X po co najmniej 0,60 s i przed upływem 1,38 s od powalenia. Wstanie kosztuje 20 punktów wytrzymałości. Bez reakcji tylko sprawny sprawca powalenia może dobić gracza po 1,52 s. Miecz musi dosięgnąć widocznej miednicy w zasięgu 180 cm i kącie ±18°. Po chybieniu gracz wstaje po 2,4 s. Pozostali strażnicy czekają na rozstrzygnięcie.
+
+Test w UE powinien objąć zasłonięcie miednicy przeszkodą, powrót kamery i sterowania po X oraz śmierć bez X. Test przenośny player_fall_test.cpp sprawdza reguły i symulację przy 30, 60 i 120 Hz.
