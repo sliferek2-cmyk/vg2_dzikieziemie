@@ -88,7 +88,7 @@ bool ASurvivalCharacter::TryCombat()
     if(W==SurvivalInventory::Item::None) return false;
     HeldNode.Reset();
     if(MissileLife>0){Inventory->SetNotice(TEXT("Pocisk w locie"));return true;}
-    if(Guarding || StrokeState.Pending || Attack.Mode!=DzCombat::Phase::Idle) return true;
+    if(Evasion.remaining>0 || Guarding || StrokeState.Pending || Attack.Mode!=DzCombat::Phase::Idle) return true;
     if(DzCombat::Stats(W).Reach==0 && AmmoSlot(W)==INDEX_NONE){
         Inventory->SetNotice(W==SurvivalInventory::Item::HuntingBow?TEXT("Potrzebujesz gałęzi"):TEXT("Potrzebujesz kamienia"));
         return true;
@@ -232,6 +232,10 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
     }
     if(!Travelling)Enemy->GetCharacterMovement()->StopMovementImmediately();
     if(Move!=DzCombat::Intent::Bite) return;
+    if(Evasion.avoids()){
+        Inventory->SetNotice(Evasion.roll?TEXT("Przewrót • uniknięto ciosu"):TEXT("Unik • bez obrażeń"));
+        return;
+    }
     const int32 Loss=Enemy->Brain.defend(Facing,Guarding,GuardTime,Vitals->Vitals.Stamina);
     Enemy->Brain.recordDefense(Loss);
     Enemy->GuardRead.observe(Loss,Profile);
@@ -304,9 +308,40 @@ void ASurvivalCharacter::SweepSword()
     if(!SwordSweep.open && !SwordSweep.mask)Inventory->SetNotice(TEXT("Pudło"));
 }
 
+/** Sample movement once so camera turns cannot steer an ongoing roll. */
+void ASurvivalCharacter::StartEvasion(bool Roll)
+{
+    if(Evasion.cooldown>0 || Attack.Mode!=DzCombat::Phase::Idle || StrokeState.Pending ||
+       bStartingStyle || bInventoryOpen || bBuildMode || bClimbing || RidingDemo ||
+       !GetCharacterMovement()->IsMovingOnGround())return;
+    if(!Evasion.begin(Roll,Vitals->Vitals.Stamina)){
+        Inventory->SetNotice(TEXT("Brak wytrzymałości"));return;
+    }
+    FVector Axis(GetInputAxisValue(TEXT("MoveForward")),GetInputAxisValue(TEXT("MoveRight")),0);
+    if(Axis.SizeSquared()<.01)Axis=FVector(-1,0,0);
+    EvadeDirection=FRotator(0,GetControlRotation().Yaw,0).RotateVector(Axis.GetSafeNormal2D());
+    Guarding=false;GuardTime=0;HeldNode.Reset();
+    GetCharacterMovement()->StopMovementImmediately();
+    ConsumeMovementInputVector();
+    Vitals->OnVitalsUpdated.Broadcast();
+}
+
+/** Stop at blocking geometry without teleporting or turning off gravity. */
+void ASurvivalCharacter::TickEvasion(float Dt)
+{
+    if(Evasion.remaining>0 && (!GetCharacterMovement()->IsMovingOnGround() || RidingDemo || bClimbing))
+        Evasion.remaining=0;
+    const float Distance=Evasion.advance(Dt);
+    if(Distance<=0)return;
+    FHitResult Hit;
+    AddActorWorldOffset(EvadeDirection*Distance,true,&Hit);
+    if(Hit.bBlockingHit)Evasion.remaining=0;
+}
+
 /** Drive a single encounter, with no global actor search or per-frame spawning. */
 void ASurvivalCharacter::TickDuel(float Dt)
 {
+    if(!DuelTarget.IsValid())Evasion={};
     // Finish a lethal slash instead of snapping to idle as soon as the target dies.
     if(!DuelTarget.IsValid() && Attack.Mode==DzCombat::Phase::Recover &&
        Attack.Equipped==SurvivalInventory::Item::WoodenSword && CombatWeapon()==Attack.Equipped){
@@ -318,12 +353,15 @@ void ASurvivalCharacter::TickDuel(float Dt)
        GetDistanceTo(DuelTarget.Get())>4500.f){
         LeaveWild(false);
         if(DuelTarget.IsValid()) DuelTarget->Destroy();
-        DuelTarget.Reset();Guarding=false;Attack={};MissileLife=0;Missile->SetVisibility(false);return;
+        DuelTarget.Reset();Evasion={};Guarding=false;Attack={};MissileLife=0;Missile->SetVisibility(false);return;
     }
     auto* Player=Cast<APlayerController>(Controller);
     if(!Player) return;
     const auto W=CombatWeapon();
-    Guarding=bShieldShown && DzCombat::Stats(W).Reach>0 && Attack.Mode==DzCombat::Phase::Idle &&
+    if(Player->WasInputKeyJustPressed(EKeys::X))StartEvasion(true);
+    else if(Player->WasInputKeyJustPressed(EKeys::LeftAlt))StartEvasion(false);
+    TickEvasion(Dt);
+    Guarding=Evasion.remaining<=0 && bShieldShown && DzCombat::Stats(W).Reach>0 && Attack.Mode==DzCombat::Phase::Idle &&
         Player->IsInputKeyDown(EKeys::RightMouseButton);
     GuardTime=Guarding?GuardTime+Dt:0;
     if(MissileLife>0) TickMissile(Dt);
@@ -382,6 +420,7 @@ FString ASurvivalCharacter::DuelLabel() const
         if(Vitals->GetVitals().Health<=0) return TEXT("Porażka   |   L — wróć na arenę");
         return FString::Printf(TEXT("Y   %02d/%d     L — %s"),SelectedMonster+1,DzNight::Count,ASurvivalBrood::Title(SelectedMonster));
     }
+    if(Evasion.remaining>0)return Evasion.roll?TEXT("PRZEWRÓT"):TEXT("UNIK");
     const auto& Brain=DuelTarget->Brain;
     FString State=Guarding?TEXT("TARCZA"):TEXT("LPM — atak");
     if(Attack.Mode==DzCombat::Phase::Draw) State=FString::Printf(TEXT("Naciąg %d%%"),FMath::RoundToInt(100*Attack.Power));

@@ -11,6 +11,7 @@
 #include "SurvivalLadderModel.h"
 #include "SurvivalCombatModel.h"
 #include "SurvivalSwordSweep.h"
+#include "SurvivalEvasion.h"
 #include "SurvivalPackDuel.h"
 #include "SurvivalCharacter.generated.h"
 
@@ -474,6 +475,14 @@ private:
     TWeakObjectPtr<class ASurvivalBrood> DuelTarget;
     DzCombat::Action Attack;
     DzSword::Sweep SwordSweep;
+    DzEvade::Motion Evasion;
+    FVector EvadeDirection=FVector::ZeroVector;
+    /** Reserve stamina and lock camera-relative movement. */
+    void StartEvasion(bool Roll);
+    /** Sweep the capsule along the current move. */
+    void TickEvasion(float Dt);
+    /** Rotate the tucked body about the axis perpendicular to travel. */
+    void PoseEvasion(const FTransform& Base);
     FVector SwordForward=FVector::ForwardVector;
     /** Resolve at most one contact per stable pack slot over the visible cut. */
     void SweepSword();

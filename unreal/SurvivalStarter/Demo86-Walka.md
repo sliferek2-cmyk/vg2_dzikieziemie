@@ -138,3 +138,19 @@ Pozostałe cele tego samego cięcia otrzymują standardowe obrażenia.
 Zwykły blok nie daje premii. Zasłonięty cel nie zużywa okazji do kontry.
 Test przenośny w tests/portable/riposte_test.cpp obejmuje też wygaśnięcie
 okna i brak wytrzymałości. W UE sprawdź zmianę komunikatu po paradzie.
+
+## Unik i przewrót w zwarciu
+
+Podczas starcia wybierz kierunek klawiszami WASD. Bez kierunku gracz
+cofa się. Lewy Alt uruchamia unik (95 cm, 0,34 s, koszt 14), X przewrót
+(190 cm, 0,64 s, koszt 25). W trybie budowania X zachowuje rozbiórkę.
+Po ruchu obowiązuje 0,22 s przerwy przed kolejnym unikiem lub przewrotem.
+Nie można anulować zamachu unikiem. Ochrona przed bezpośrednim atakiem
+potwora trwa od 0,04 do 0,20 s lub przy przewrocie od 0,10 do 0,40 s.
+Trucizna działa dalej. Unik nie jest paradą i nie daje premii do kontry.
+
+Po kompilacji sprawdź oba kierunki i ruch wstecz w walce z trzema ogarami.
+Powtórz przy ścianie (kontakt zatrzymuje ruch i ochronę), na krawędzi
+i przy małej wytrzymałości. Sprawdź obniżenie kamery w pierwszej osobie
+oraz obrót sylwetki w trybie F10. Test przenośny w tests/portable/evasion_test.cpp
+odtwarza momenty ataków z symulacji i sprawdza ruch przy 1–240 FPS.

@@ -262,7 +262,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
 void ASurvivalCharacter::MoveForward(float Value)
 {
     if(bClimbing){LadderAxis=Value;return;}
-    if (bInventoryOpen || BuildPointer() || !Controller || FMath::IsNearlyZero(Value)) return;
+    if (Evasion.remaining>0 || bInventoryOpen || BuildPointer() || !Controller || FMath::IsNearlyZero(Value)) return;
     const FRotator Yaw(0.f, Controller->GetControlRotation().Yaw, 0.f);
     AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), Value);
 }
@@ -271,7 +271,7 @@ void ASurvivalCharacter::MoveForward(float Value)
 void ASurvivalCharacter::MoveRight(float Value)
 {
     if(bClimbing)return;
-    if (bInventoryOpen || BuildPointer() || !Controller || FMath::IsNearlyZero(Value)) return;
+    if (Evasion.remaining>0 || bInventoryOpen || BuildPointer() || !Controller || FMath::IsNearlyZero(Value)) return;
     const FRotator Yaw(0.f, Controller->GetControlRotation().Yaw, 0.f);
     AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y), Value);
 }
@@ -302,6 +302,7 @@ void ASurvivalCharacter::UpdateCameraZoom(float DeltaSeconds)
     if(EyeView()){
         CameraBoom->TargetArmLength=0.f;
         CameraBoom->TargetOffset=GetPawnViewLocation()-GetActorLocation();
+        if(Evasion.remaining>0)CameraBoom->TargetOffset.Z-=(Evasion.roll?58.:14.)*FMath::Sin(PI*Evasion.phase());
         FollowCamera->SetFieldOfView(FMath::FInterpTo(FollowCamera->FieldOfView,TargetEyeFov,DeltaSeconds,SurvivalCameraZoom::Response));
         return;
     }
@@ -1236,7 +1237,7 @@ void ASurvivalCharacter::RepairTarget()
 /** Only player-paid pieces are eligible; reject full inventory before destroying. */
 void ASurvivalCharacter::DemolishBuild()
 {
-    if(BuildPointer()) return;
+    if(!bBuildMode || BuildPointer()) return;
     if(ForwardIntent(DzWorld::Intent::Demolish)) return;
     if(!bBuildMode || bInventoryOpen || !HasAuthority() || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     auto* Built=AimedPiece();
@@ -1727,7 +1728,9 @@ void ASurvivalCharacter::DemoTick(float Dt)
     };
     const TCHAR* Hide=TEXT("Hide"),*Dark=TEXT("Leather"),*Coat=TEXT("Cloth"),*Black=TEXT("Flint");
     double Bob=FMath::Sin(12.56637*DemoPhase)*FMath::Min(1.,Speed/180.);
-    double H=Ride?145+3*Bob:(bIsCrouched?56:86)+Bob;
+    const double Bend=Evasion.remaining>0?FMath::Sin(PI*Evasion.phase()):0.;
+    const double Tuck=Evasion.roll?FMath::Min(1.,Bend*1.6):0.;
+    double H=(Ride?145+3*Bob:(bIsCrouched?56:86)+Bob)-18*Bend-9*Tuck;
     Ball({0,0,H+29},{38,47,65},Coat);
     Ball({0,0,H+10},{41,49,10},Dark);
     Ball({0,0,H+59},{19,19,21},Hide); Ball({2,0,H+72},{26,24,30},Hide);
@@ -1738,9 +1741,11 @@ void ASurvivalCharacter::DemoTick(float Dt)
         auto Step=SurvivalLegIK::Sample(DemoPhase,Side>0,26.,16.);
         double F=FMath::Min(1.,Speed/140.);
         FVector Foot(Ride?7:Step.Offset*F,Ride?Side*37.:Y,Ride?H-57:6+Step.Lift*F);
+        Foot+=FVector(24*Tuck,Side*12*Bend,38*Tuck);
         Limb({0,Y,H},Foot,43,1,16,Dark);
         Ball(Foot+FVector(6,0,0),{28,15,13},Black);
         FVector Hand(Ride?44:-Step.Offset*F,Y*2.2,H+(Ride?20:-3));
+        Hand=FMath::Lerp(Hand,FVector(32,Y*1.6,H+29),Tuck);
         FVector Elbow(-6-Hand.X*.18,Y*2.45,H+21);
         Bone({0,Y*2,H+49},Elbow,14,Coat);Bone(Elbow,Hand,12,Dark);
         Ball(Hand,{12,11,14},Hide);
@@ -1760,6 +1765,24 @@ void ASurvivalCharacter::DemoTick(float Dt)
         SurvivalArt::Apply(*DemoParts[0],DemoWet>.5?Dark:Coat);
     }
     while(Index<DemoParts.Num()) DemoParts[Index++]->SetVisibility(false);
+    if(Evasion.remaining>0)PoseEvasion(Base);
+}
+
+/** Keep the lowest visible part on the floor throughout the rotation. */
+void ASurvivalCharacter::PoseEvasion(const FTransform& Base)
+{
+    const double Phase=Evasion.phase();
+    const double Angle=Evasion.roll?2.*PI*FMath::Clamp((Phase-.12)/.76,0.,1.):.28*FMath::Sin(PI*Phase);
+    const FQuat Tilt(FVector::CrossProduct(FVector::UpVector,EvadeDirection),Angle);
+    const FVector Pivot=Base.GetLocation()+FVector(0,0,80);
+    double Floor=1.e9;
+    for(auto& Part:DemoParts)if(Part->IsVisible()){
+        const FVector Pos=Pivot+Tilt.RotateVector(Part->GetComponentLocation()-Pivot);
+        Part->SetWorldLocationAndRotation(Pos,Tilt*Part->GetComponentQuat());
+        Floor=FMath::Min(Floor,Pos.Z-Part->Bounds.BoxExtent.Z);
+    }
+    for(auto& Part:DemoParts)if(Part->IsVisible())
+        Part->AddWorldOffset(FVector(0,0,Base.GetLocation().Z-Floor));
 }
 
 
