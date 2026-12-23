@@ -110,6 +110,29 @@ inline void backwardRoll(Body& body,float t,float distance){
         q.old=q.p-speed*std::min(1.f,12.f/std::max(.001f,length(speed)));
     }
 }
+/** Roll around the spine from supine, then unfold onto the feet.
+ * The player uses a stationary origin. Moving guard capsules already carry travel. */
+inline void shoulderRoll(Body& body,float t,float distance,int side){
+    const auto ease=[](float v){return DzTarantula::Ease(std::clamp(v,0.f,1.f));};
+    const float spin=-side*6.283185f*ease(t/.77f);
+    const float rise=ease((t-.68f)/.32f),pitch=1.570796f*(1-rise);
+    const float tuck=ease(t/.18f)*(1-rise);
+    const float c=std::cos(pitch),s=std::sin(pitch),u=std::cos(spin),v=std::sin(spin);
+    const V centre{-26*(1-rise),side*distance,23+62*rise+11*tuck};
+    for(int i=0;i<JointCount;i++){
+        auto& q=body.nodes[i];
+        V p=q.rest-body.nodes[Pelvis].rest;
+        if(i==Skull)p=p*(1-tuck)+V{20,0,72}*tuck;
+        if(i==LKnee || i==RKnee)p=p*(1-tuck)+V{33,p.Y,-25}*tuck;
+        if(i==LAnkle || i==RAnkle || i==LToe || i==RToe)
+            p=p*(1-tuck)+V{i==LToe || i==RToe?15.f:0.f,p.Y,-53}*tuck;
+        const float h=s*p.X+c*p.Z;
+        V goal=centre+V{c*p.X-s*p.Z,u*p.Y-v*h,v*p.Y+u*h};
+        goal.Z=std::max(q.radius,goal.Z);
+        const V speed=(q.p-q.old)*.45f+(goal-q.p)*(.34f*ease(t/.12f));
+        q.old=q.p-speed*std::min(1.f,12.f/std::max(.001f,length(speed)));
+    }
+}
 /** Skin the captured stance using the solved segment frames, including during recovery. */
 inline Frames frames(const Body& body){
     Frames out{};

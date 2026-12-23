@@ -269,7 +269,7 @@ schody, ruchome przeszkody, wydajność i pozycja celownika po upadku.
 
 W próbie 1 na 3 (Shift+L z bronią poza walką) podejdź na mniej niż 150 cm. Uderzenie tarczą wymaga 20 punktów wytrzymałości strażnika i odnawia się po 6 s. Blok, parada lub unik mogą zapobiec powaleniu. Po trafieniu kamera pokazuje tymczasowy model gracza w czerwonej zbroi z 24 punktami fizycznymi.
 
-Naciśnij X po co najmniej 0,60 s i przed upływem 1,08 s od powalenia. Przewrót w tył kosztuje 20 punktów wytrzymałości i trwa 1,16 s. Gracz wycofuje się o 144 cm wzdłuż osi ataku. Ruch wymaga wolnego miejsca i podparcia. Przewrót nie daje niewrażliwości. Bez reakcji tylko sprawny sprawca powalenia może dobić gracza po 1,52 s. Miecz musi dosięgnąć widocznej miednicy w zasięgu 180 cm i kącie ±18°. Po chybieniu gracz wstaje po 2,4 s. Pozostali strażnicy czekają na rozstrzygnięcie.
+Naciśnij X po co najmniej 0,60 s i przed upływem 1,08 s od powalenia. Przewrót w tył kosztuje 20 punktów wytrzymałości i trwa 1,16 s. Gdy ma wolną drogę za plecami, gracz wycofuje się o 144 cm wzdłuż osi ataku. Ruch wymaga wolnego miejsca i podparcia. Przewrót nie daje niewrażliwości. Bez reakcji tylko sprawny sprawca powalenia może dobić gracza po 1,52 s. Miecz musi dosięgnąć widocznej miednicy w zasięgu 180 cm i kącie ±18°. Po chybieniu gracz wstaje po 2,4 s. Pozostali strażnicy czekają na rozstrzygnięcie.
 
 Po przewrocie kamera wraca w kierunku napastnika. Podejdź klawiszem W i naciśnij LPM. Traf mieczem w ciągu 1,2 s, aby uzyskać premię 50% przeciw sprawcy powalenia. Uderzenie nadal wymaga zasięgu i widoczności. Strażnik może ponownie podjąć obronę po 0,55 s.
 
@@ -277,8 +277,14 @@ Test w UE powinien objąć ścianę i skraj urwiska za graczem. Sprawdź równie
 
 ### Kontra strażnika po powaleniu
 
-W walce 1 na 3 użyj W + PPM + LPM z tarczą w odległości do 150 cm. Strażnicy podejmują jedną próbę przewrotu po 0,72 / 0,80 / 0,88 s zależnie od roli. Przewrót kosztuje 20 wytrzymałości i ma 6 s odnowienia. Bez miejsca na 144 cm odwrotu lub bez podparcia strażnik pozostaje na ziemi. W trakcie ruchu cięcie w dół nadal sprawdza położenie miednicy.
+W walce 1 na 3 użyj W + PPM + LPM z tarczą w odległości do 150 cm. Strażnicy podejmują jedną próbę przewrotu po 0,72 / 0,80 / 0,88 s zależnie od roli. Przewrót kosztuje 20 wytrzymałości i ma 6 s odnowienia. Jeśli żadna z trzech dróg nie zapewnia 144 cm wolnego miejsca i podparcia, strażnik pozostaje na ziemi. W trakcie ruchu cięcie w dół nadal sprawdza położenie miednicy.
 
 Po pełnym przewrocie strażnik ma 1,6 s na rozpoczęcie kontry mieczem. Gdy zwolni się kolejka ataku, ma pierwszeństwo. Podczas sygnału KONTRA można odejść z zasięgu, zrobić unik lub podnieść tarczę w ostatnich 0,23 s. Udana parada ogłusza napastnika. Kolejna próba powalenia podczas odnowienia pozwala sprawdzić zwykłe wstawanie.
 
 Test guard_roll_test.cpp obejmuje kontakt tarczą, ruch szkieletu, chybione dobicie i kontrę przy 30, 60 i 120 Hz. W UE sprawdź dodatkowo ścianę za plecami, krawędź schodów, ruchomą przeszkodę oraz równoległy zamach innego strażnika.
+
+### Przewrót przy ścianie
+
+Po powaleniu kierunki liczymy z perspektywy leżącej postaci zwróconej w stronę napastnika. Gdy za plecami jest przeszkoda, przytrzymaj A lub D i naciśnij X w normalnym oknie reakcji. A preferuje lewy bok, D prawy. Samo X próbuje najpierw lewej strony. Strażnicy na skrzydłach preferują lewą stronę, środkowy prawą. Jeśli wybrany bok jest zajęty, postać sprawdza przeciwny. Brak drogi nie zużywa wytrzymałości. Kierunek zostaje ustalony przy rozpoczęciu przewrotu. Nowa przeszkoda może zatrzymać ruch.
+
+Przewrót boczny obraca tułów wokół osi kręgosłupa i kończy się powrotem na nogi. Obowiązują te same zasady trafienia i kontry. Test side_roll_test.cpp obejmuje kombinacje dostępnych dróg, obie strony i oba typy postaci przy 30, 60 i 120 Hz. W UE sprawdź też narożnik, wąską wnękę, skraj urwiska i zajęcie drogi przez innego strażnika.

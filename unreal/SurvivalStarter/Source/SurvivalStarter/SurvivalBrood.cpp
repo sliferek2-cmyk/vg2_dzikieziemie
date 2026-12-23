@@ -249,7 +249,7 @@ bool ASurvivalBrood::KnockDown(bool Heavy,float Distance,const FVector& Impulse)
     FollowThrough=0;WasWarning=false;Remainder=0;
     if(Sentinel.rank>=0){
         Sentinel.cancel();Sentinel.recovery.reset();Sentinel.assault.shield=false;
-        RollPhase=-1;RollTravel=0;
+        RollPhase=-1;RollTravel=0;RollRoute=DzPlayerFall::Route::Back;
         const FVector Local=GetActorTransform().InverseTransformVectorNoScale(Impulse).GetSafeNormal2D();
         DzSentinel::launch(Doll,SentinelPose,{float(Local.X),float(Local.Y),0},125.f);
         return true;
@@ -383,14 +383,32 @@ bool ASurvivalBrood::RollCorridor(const ACharacter& Actor,const FVector& Back,co
     return true;
 }
 
+/** Map local shoulder choice to world movement. */
+FVector ASurvivalBrood::RollAxis() const
+{
+    if(RollRoute==DzPlayerFall::Route::Blocked)return FVector::ZeroVector;
+    if(RollRoute==DzPlayerFall::Route::Back)return -GetActorForwardVector();
+    return GetActorRightVector()*double(int(RollRoute));
+}
+
+/** Probe once per attempt and retain the result until landing. */
+bool ASurvivalBrood::SelectRoll(const ACharacter& Mover,bool PreferRight)
+{
+    RollRoute=DzPlayerFall::chooseRoute(PreferRight,[&](DzPlayerFall::Route Candidate){
+        RollRoute=Candidate;
+        return RollCorridor(Mover,RollAxis(),this);
+    });
+    return RollRoute!=DzPlayerFall::Route::Blocked;
+}
+
 /** Carry the capsule with the roll while keeping the doll in world space. */
 void ASurvivalBrood::TickGuardRoll(float Dt)
 {
     auto& Roll=Sentinel.recovery;
-    const FVector Back=-GetActorForwardVector();
     if(Roll.due(Sentinel.rank,Prone.remaining))
-        Roll.start(GetCharacterMovement()->IsMovingOnGround() && RollCorridor(*this,Back,nullptr),Sentinel.energy);
+        Roll.start(GetCharacterMovement()->IsMovingOnGround() && SelectRoll(*this,Sentinel.rank%2==1),Sentinel.energy);
     if(!Roll.motion.active)return;
+    const FVector Back=RollAxis();
     const FVector Before=GetActorLocation();
     AddActorWorldOffset(Back*Roll.step(Dt),true);
     const FVector Delta=GetActorLocation()-Before;
@@ -414,7 +432,11 @@ void ASurvivalBrood::Tick(float DeltaSeconds)
     if(!Dying && Sentinel.rank>=0 && Sentinel.rank<3)TickGuardRoll(DeltaSeconds);
     Remainder+=FMath::Min(.1f,DeltaSeconds);
     while(Remainder>=DzRag::Dt){
-        if(!Dying && RollPhase>=0)DzSentinel::backwardRoll(Doll,RollPhase,Sentinel.rank==3?RollTravel:0.f);
+        if(!Dying && RollPhase>=0){
+            const float Travel=Sentinel.rank==3?RollTravel:0.f;
+            if(RollRoute==DzPlayerFall::Route::Back)DzSentinel::backwardRoll(Doll,RollPhase,Travel);
+            else DzSentinel::shoulderRoll(Doll,RollPhase,Travel,int(RollRoute));
+        }
         else if(Sentinel.rank>=0 && !Dying)DzSentinel::recover(Doll,Prone.remaining);
         Doll.advance([this](DzRag::Particle& Joint,float InverseMass){SweepJoint(Joint,InverseMass);});
         Remainder-=DzRag::Dt;

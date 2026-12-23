@@ -47,6 +47,11 @@ public:
     DzFinish::Down Prone;
     /** Negative while the ordinary fall solver owns the pose. */
     float RollPhase=-1,RollTravel=0;
+    DzPlayerFall::Route RollRoute=DzPlayerFall::Route::Back;
+    /** Lock a clear corridor in the original facing frame. */
+    bool SelectRoll(const ACharacter& Mover,bool PreferRight);
+    /** Resolve the locked route for swept movement. */
+    FVector RollAxis() const;
     /** Check support and blocking geometry for both combatants. */
     static bool RollCorridor(const ACharacter& Actor,const FVector& Back,const AActor* Ignore);
     DzGuard::Read GuardRead;

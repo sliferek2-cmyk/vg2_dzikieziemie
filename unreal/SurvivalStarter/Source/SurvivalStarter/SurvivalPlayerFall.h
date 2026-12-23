@@ -24,6 +24,16 @@ struct Assault {
     }
 };
 constexpr float RollDuration=1.16f,RollDistance=144.f;
+/** Local directions use the fallen fighter's facing, independent of the camera. */
+enum class Route : int { Left=-1, Back=0, Right=1, Blocked=2 };
+/** A clear retreat wins. Otherwise try both shoulders, testing each corridor once. */
+template<class Probe> Route chooseRoute(bool preferRight,Probe clear){
+    if(clear(Route::Back))return Route::Back;
+    const Route first=preferRight?Route::Right:Route::Left;
+    const Route other=preferRight?Route::Left:Route::Right;
+    if(clear(first))return first;
+    return clear(other)?other:Route::Blocked;
+}
 struct State {
     float rollTime=0;
     /** Ease the capsule backwards along the original attack axis. */

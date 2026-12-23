@@ -497,7 +497,7 @@ private:
     void TickShieldBash(float Dt);
     DzPlayerFall::State PlayerFall;
     /** Reject a roll into geometry or across a drop. */
-    bool CanRollBack() const;
+    bool SelectFallRoll(bool PreferRight);
     TWeakObjectPtr<ASurvivalBrood> FallenPlayer,Executioner;
     TWeakObjectPtr<class ACameraActor> FallCamera;
     float DefeatView=0;
