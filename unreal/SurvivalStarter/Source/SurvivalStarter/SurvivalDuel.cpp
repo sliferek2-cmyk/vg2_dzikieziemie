@@ -29,8 +29,11 @@ void ASurvivalCharacter::NextMonster()
 {
     if(!Valley.IsValid() || DuelTarget.IsValid() || !Inventory || bInventoryOpen || MenuVisible ||
        bStartingStyle || bBuildMode || bClimbing || Atlas || bJournalOpen || bTownPanel) return;
-    SelectedMonster=DzCombat::Next(SelectedMonster);
-    Inventory->SetNotice(FString::Printf(TEXT("L — %s"),ASurvivalBrood::Title(SelectedMonster)));
+    const auto* PC=Cast<APlayerController>(Controller);
+    const bool Back=PC && (PC->IsInputKeyDown(EKeys::LeftShift)||PC->IsInputKeyDown(EKeys::RightShift));
+    const bool Skip=PC && (PC->IsInputKeyDown(EKeys::LeftControl)||PC->IsInputKeyDown(EKeys::RightControl));
+    SelectedMonster=DzNight::cycle(SelectedMonster,(Back?-1:1)*(Skip?5:1));
+    Inventory->SetNotice(FString::Printf(TEXT("%02d/%d   L — %s"),SelectedMonster+1,DzNight::Count,ASurvivalBrood::Title(SelectedMonster)));
 }
 
 /** Find ground in front of the camera. Never replace an active enemy. */
@@ -105,14 +108,17 @@ bool ASurvivalCharacter::MonsterVisible() const
 }
 
 /** Grant the reward once and clean up the local encounter. */
-void ASurvivalCharacter::HitMonster(float Damage,const FVector& Impulse)
+void ASurvivalCharacter::HitMonster(float Damage,const FVector& Impulse,bool Projectile)
 {
     if(!DuelTarget.IsValid()) return;
-    if(Missile->IsVisible()) ShotConfirmed=true;
+    if(Projectile) ShotConfirmed=true;
     auto& Brain=DuelTarget->Brain;
     const float Before=Brain.Health;
-    const bool Killed=Brain.Hurt(Damage);
-    DuelFeedback.Damage(DzCombat::Feedback::Kind::Dealt,Before,Brain.Health,GetWorld()->GetTimeSeconds());
+    const bool Revived=Brain.Returned,ArmourGone=Brain.Broken;
+    const bool Killed=Brain.wound(Damage,Projectile);
+    if(!Revived && Brain.Returned)Inventory->SetNotice(TEXT("Powrót zza grobu!"));
+    if(!ArmourGone && Brain.Broken)Inventory->SetNotice(TEXT("Pancerz rozbity"));
+    DuelFeedback.Damage(DzCombat::Feedback::Kind::Dealt,Before,!Revived && Brain.Returned?0.f:Brain.Health,GetWorld()->GetTimeSeconds());
     if(!Killed) return;
     if(DuelFrame>0){
         KillFrame=DuelFrame;
@@ -151,7 +157,7 @@ void ASurvivalCharacter::TickMissile(float Dt)
         FHitResult Hit;
         if(GetWorld()->SweepSingleByChannel(Hit,A,B,FQuat::Identity,ECC_Visibility,FCollisionShape::MakeSphere(2.f),Query)){
             MissileLife=0;
-            if(Hit.GetActor()==DuelTarget.Get()) HitMonster(MissileDamage,MissileVelocity);
+            if(Hit.GetActor()==DuelTarget.Get()) HitMonster(MissileDamage,MissileVelocity,true);
             else Inventory->SetNotice(TEXT("Pocisk trafił w przeszkodę"));
         }else Missile->SetWorldLocationAndRotation(B,MissileVelocity.Rotation());
     }
@@ -162,30 +168,39 @@ void ASurvivalCharacter::TickMissile(float Dt)
 void ASurvivalCharacter::TickMonster(float Dt)
 {
     auto* Enemy=DuelTarget.Get();
+    const int32 Venom=Enemy->Brain.pulse(Dt);
+    if(Venom>0){
+        const float OldHealth=Vitals->GetVitals().Health;
+        Vitals->ApplySurvivalDamage(Venom);
+        DuelFeedback.Damage(DzCombat::Feedback::Kind::Taken,OldHealth,Vitals->GetVitals().Health,GetWorld()->GetTimeSeconds());
+        if(Vitals->GetVitals().Health<=0)return;
+    }
     const FVector Gap=GetActorLocation()-Enemy->GetActorLocation();
     const FVector Dir=Gap.GetSafeNormal2D();
     if(!Enemy->Brain.Telegraph) Enemy->SetActorRotation(Dir.Rotation());
     const float Dot=FVector::DotProduct(Dir,Enemy->GetActorForwardVector());
-    const auto Move=Enemy->Brain.Think(Dt,Gap.Size(),Dot,MonsterVisible());
+    const auto Move=Enemy->Brain.decide(Dt,Gap.Size(),Dot,MonsterVisible());
     Enemy->PoseLegs(Dt);
     const auto Form=Enemy->Brain.Form;
-    const auto Profile=DzCombat::Traits(Form);
-    // The hound accelerates on approach. The wraith weaves across the line of fire.
-    Enemy->GetCharacterMovement()->MaxWalkSpeed=Profile.Speed*(Form==DzCombat::Species::Hound && Gap.Size()<480.?1.45f:1.f);
+    const auto Profile=Enemy->Brain.profile();
+    Enemy->GetCharacterMovement()->MaxWalkSpeed=Enemy->Brain.speed(float(Gap.Size()));
     if(Move==DzCombat::Intent::Chase){
-        FVector Approach=Dir;
-        if(Form==DzCombat::Species::Wraith && Gap.Size()>320.)
-            Approach+=FVector(-Dir.Y,Dir.X,0)*(.62*FMath::Sin(Enemy->Pulse*3.));
+        const FVector Approach=Dir+FVector(-Dir.Y,Dir.X,0)*Enemy->Brain.flank(float(Gap.Size()));
         Enemy->AddMovementInput(Approach.GetSafeNormal2D(),1.f,true);
+        return;
+    }
+    if(Move==DzCombat::Intent::Rest && Enemy->Brain.retreat()){
+        Enemy->AddMovementInput(-Dir,.86f,true);
         return;
     }
     Enemy->GetCharacterMovement()->StopMovementImmediately();
     if(Move!=DzCombat::Intent::Bite) return;
     const float Facing=FVector::DotProduct(-Dir,GetControlRotation().Vector().GetSafeNormal2D());
-    const int32 Loss=DzCombat::Defend(Facing,Guarding,GuardTime,Vitals->Vitals.Stamina,Form);
+    const int32 Loss=Enemy->Brain.defend(Facing,Guarding,GuardTime,Vitals->Vitals.Stamina);
     if(Loss<Profile.Damage) BlockConfirmed=true;
-    Vitals->Vitals.Stamina=DzCombat::Drain(Form,Loss,Vitals->Vitals.Stamina);
-    if(Form==DzCombat::Species::Wraith && Loss==Profile.Damage) Inventory->SetNotice(TEXT("Widmo wysysa wytrzymałość"));
+    const float Shove=Enemy->Brain.contact(Loss,Vitals->Vitals.Stamina);
+    if(Shove>0)LaunchCharacter(Dir*Shove+FVector(0,0,125),true,true);
+    if(Enemy->Brain.Id<4 && Form==DzCombat::Species::Wraith && Loss==Profile.Damage) Inventory->SetNotice(TEXT("Widmo wysysa wytrzymałość"));
     const double Now=GetWorld()->GetTimeSeconds();
     DuelFeedback.Defense(Loss,Now,Profile.Damage);
     const float Before=Vitals->GetVitals().Health;
@@ -271,12 +286,13 @@ FString ASurvivalCharacter::DuelLabel() const
     if(!DuelTarget.IsValid()){
         if(!Training) return FString();
         if(Vitals->GetVitals().Health<=0) return TEXT("Porażka   |   L — wróć na arenę");
-        return FString::Printf(TEXT("Y — wybór     L — %s"),ASurvivalBrood::Title(SelectedMonster));
+        return FString::Printf(TEXT("Y   %02d/%d     L — %s"),SelectedMonster+1,DzNight::Count,ASurvivalBrood::Title(SelectedMonster));
     }
     const auto& Brain=DuelTarget->Brain;
     FString State=Guarding?TEXT("TARCZA"):TEXT("LPM — atak");
     if(Attack.Mode==DzCombat::Phase::Draw) State=FString::Printf(TEXT("Naciąg %d%%"),FMath::RoundToInt(100*Attack.Power));
     if(Brain.Telegraph) State=DuelTarget->Warning();
+    else if(Brain.Poison>0)State=TEXT("ZATRUCIE");
     return State;
 }
 

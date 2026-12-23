@@ -4,6 +4,7 @@
 #include "SurvivalCombatModel.h"
 #include "SurvivalBestiary.h"
 #include "SurvivalRagdoll.h"
+#include "SurvivalNight.h"
 #include "SurvivalBrood.generated.h"
 
 /** A single collision capsule drives a licensed animated opponent. */
@@ -15,7 +16,7 @@ public:
     /** Construct only a capsule and a skinned render surface. */
     ASurvivalBrood();
     /** Load and verify the selected bind mesh before beginning the encounter. */
-    bool Configure(DzCombat::Species Form);
+    bool Configure(int32 EntryId);
     /** Match animation phase to combat time, including interrupted attacks. */
     void PoseLegs(float Dt);
     /** Finish a defeated creature without blocking the next fight. */
@@ -23,10 +24,10 @@ public:
     /** Drive death animation after the hero drops its target reference. */
     virtual void Tick(float DeltaSeconds) override;
     /** Localized labels shared by selection and the live HUD. */
-    static const TCHAR* Title(DzCombat::Species Form);
+    static const TCHAR* Title(int32 EntryId);
     /** Readable warning for the current attack. */
     const TCHAR* Warning() const;
-    DzCombat::Monster Brain;
+    DzNight::Enemy Brain;
     double Pulse=0;
 private:
     /** Reuse one vertex buffer and fixed topology for all clips. */

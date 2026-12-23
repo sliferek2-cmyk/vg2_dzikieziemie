@@ -403,7 +403,7 @@ private:
     void StartDuel();
     /** Cycle the encounter before spawning, never during a fight. */
     void NextMonster();
-    DzCombat::Species SelectedMonster=DzCombat::Species::Spider;
+    int32 SelectedMonster=0;
     /** Supply the disposable arena and position the player on the valley road. */
     void PrepareArena();
     /** Replay real keyboard and mouse events only under the explicit QA flags. */
@@ -426,7 +426,7 @@ private:
     /** Face, pursue, warn and resolve one bite. */
     void TickMonster(float Dt);
     /** Own the single lethal transition and reward. */
-    void HitMonster(float Damage,const FVector& Impulse);
+    void HitMonster(float Damage,const FVector& Impulse,bool Projectile=false);
     /** Animate the weapon and shield in camera space. */
     void PoseCombat(float Dt);
     /** Launch a missile after the inventory confirms the cost. */

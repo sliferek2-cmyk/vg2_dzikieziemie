@@ -87,3 +87,6 @@ Solver używa prędkości powierzchni w punkcie kontaktu i przybliża masę prze
 Test tests/portable/impact_test.cpp porównuje skrzynie o masie 8 i 120 kg na jednej osi z jednakowym tłumieniem. Nie modeluje obrotu skrzyni. W grze moment obrotowy wynika z miejsca przyłożenia impulsu w Chaos. Osobnej weryfikacji w Win64 wymaga zachowanie z wieloma jednoczesnymi kontaktami.
 
 W teście pakietu Win64 parametry -DuelQA -DuelRagTest -DuelBoxKg=8 lub -DuelBoxKg=120 uruchamiają skrzynię symulowaną przez Chaos. Warunek to przynajmniej jeden impuls od stawu oraz ruch poziomy powyżej 1 cm po 2,3 s.
+
+### Nocne bestiarium
+Pełna rozpiska w [Bestiariusz-50.md](Bestiariusz-50.md). Wybór Y, cofnięcie Shift + Y, przesunięcie o grupę Ctrl + Y, przywołanie L. Po czterech pierwotnych wpisach występuje 50 nowych. Tylko jeden przeciwnik jest wczytywany przy starciu. Wersja solo bez automatycznych stad i odradzania w terenie. Zatrucie wygasa z końcem starcia. Rozmiar dotyczy siatki, kapsuły i promienia kontaktu stawów. Wyrostki nie mają osobnych hitboksów.

@@ -1,4 +1,5 @@
 #include "SurvivalBrood.h"
+#include "SurvivalNightMesh.h"
 #include "Engine/World.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -22,8 +23,15 @@ ASurvivalBrood::ASurvivalBrood()
 }
 
 /** Match the selected encounter to the shipped model. */
-const TCHAR* ASurvivalBrood::Title(DzCombat::Species Form)
+const TCHAR* ASurvivalBrood::Title(int32 EntryId)
 {
+    static const TCHAR* Names[]={
+#define DZ_NIGHT(N,R,S) TEXT(N),
+#include "SurvivalNightList.inl"
+#undef DZ_NIGHT
+    };
+    if(EntryId>=4 && EntryId<DzNight::Count)return Names[EntryId-4];
+    const auto Form=DzNight::rig(EntryId);
     switch(Form){
     case DzCombat::Species::Hound:return TEXT("Wilkołak");
     case DzCombat::Species::Warden:return TEXT("Rogaty demon");
@@ -35,6 +43,9 @@ const TCHAR* ASurvivalBrood::Title(DzCombat::Species Form)
 /** Announce the locked attack before damage is evaluated. */
 const TCHAR* ASurvivalBrood::Warning() const
 {
+    static const TCHAR* Warnings[]={TEXT("JAD!"),TEXT("UKĄSZENIE!"),TEXT("PANCERZ!"),TEXT("SZAŁ!"),TEXT("DRENAŻ!"),
+        TEXT("ODRZUT!"),TEXT("ODROST!"),TEXT("DWUCIOS!"),TEXT("OSŁONA!"),TEXT("POWRÓT!")};
+    if(Brain.Id>=4)return Brain.Combo?TEXT("DRUGI CIOS!"):Warnings[int(Brain.Ability)];
     switch(Brain.Form){
     case DzCombat::Species::Hound:return TEXT("PAZURY!");
     case DzCombat::Species::Warden:return TEXT("ZMIAŻDŻENIE!");
@@ -44,8 +55,9 @@ const TCHAR* ASurvivalBrood::Warning() const
 }
 
 /** Load only the selected skin. Missing content aborts instead of showing an invisible target. */
-bool ASurvivalBrood::Configure(DzCombat::Species Form)
+bool ASurvivalBrood::Configure(int32 EntryId)
 {
+    const auto Form=DzNight::rig(EntryId);
     static const TCHAR* Assets[]={TEXT("tarantula"),TEXT("werewolf"),TEXT("horned-demon"),TEXT("antler-wraith")};
     const int32 Index=int32(Form);
     if(Index<0 || Index>=int32(DzCombat::Species::Count)) return false;
@@ -58,12 +70,15 @@ bool ASurvivalBrood::Configure(DzCombat::Species Form)
     }
     constexpr int32 RigSizes[]={35,49,49,43};
     if(int32(Model.Bones)!=RigSizes[Index]) return false;
-    Brain.Reset(Form);
-    GetCharacterMovement()->MaxWalkSpeed=DzCombat::Traits(Form).Speed;
+    if(!DzNight::sculpt(Model,EntryId))return false;
+    Brain.select(EntryId);
+    GetCharacterMovement()->MaxWalkSpeed=Brain.profile().Speed;
     constexpr float Halves[]={48,89,116,102};
     constexpr float Radii[]={48,43,54,39};
     const float Half=Halves[Index];
-    AddActorWorldOffset(FVector(0,0,Half-61.f));
+    const float Factor=DzNight::sizeOf(EntryId);
+    AddActorWorldOffset(FVector(0,0,Half*Factor-61.f));
+    SetActorScale3D(FVector(Factor));
     GetCapsuleComponent()->SetCapsuleSize(Radii[Index],Half);
     BodySurface->SetRelativeLocation(FVector(0,0,-Half));
     BodySurface->SetMaterial(0,Surface);
@@ -105,7 +120,7 @@ void ASurvivalBrood::RenderPose(int32 Clip,float Phase,bool Initial)
 void ASurvivalBrood::PoseLegs(float Dt)
 {
     Pulse+=Dt;
-    const auto P=DzCombat::Traits(Brain.Form);
+    const auto P=Brain.profile();
     const float Impact=Brain.Form==DzCombat::Species::Spider?.79f:.57f;
     const float Speed=float(GetVelocity().Size2D());
     Motion+=Dt*Speed/P.Speed;
@@ -182,7 +197,7 @@ void ASurvivalBrood::SweepJoint(DzRag::Particle& Joint,float InverseMass)
     Query.AddIgnoredComponent(GetCapsuleComponent());
     Query.AddIgnoredComponent(BodySurface);
     if(!GetWorld()->SweepSingleByChannel(Contact,A,B,FQuat::Identity,ECC_Visibility,
-        FCollisionShape::MakeSphere(Joint.radius),Query)) return;
+        FCollisionShape::MakeSphere(Joint.radius*DzNight::sizeOf(Brain.Id)),Query)) return;
     const FVector N=Contact.Normal.GetSafeNormal();
     const FVector Safe=Contact.bStartPenetrating?A+N*(Contact.PenetrationDepth+.08):
         Contact.Location+N*.08+FVector::VectorPlaneProject(B-Contact.Location,N);
