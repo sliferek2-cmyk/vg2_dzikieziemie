@@ -31,6 +31,8 @@ struct Pattern {
         const float r=1+e.flare*std::cos(8*a);
         return fit({e.x*r*std::cos(a),offset+e.y*r*std::sin(a),e.z-e.drop*std::abs(std::cos(a))});
     }
+    /** Reuse rest-space UVs after fitting. Three wraps on the body, two on caps. */
+    float tileU(int j)const{return float(j)*(offset==0?3.f:2.f)/segments;}
     /** Sew a pair of edges, preserving hard bevels and smooth longitudinal normals. */
     void band(Edge low,Edge high,V tint){
         for(int i=0;i<segments;i++){
@@ -39,8 +41,9 @@ struct Pattern {
                 const V a=point(low,j),b=point(high,j);
                 const V t=unit(point(low,j+1)-point(low,j-1));
                 const V n=unit(cross(t,b-a));
-                for(V p:{a,b}){
-                    mesh.samples.push_back({p,n,float(j)/segments,p.Z*.04f,t,1});
+                for(int end=0;end<2;++end){
+                    const float z=end?high.z:low.z;
+                    mesh.samples.push_back({end?b:a,n,tileU(j),z/48.f,t,1});
                     dye.push_back(tint);
                 }
             }
@@ -86,6 +89,11 @@ struct Pattern {
         band({kind==0?66.f:59.f,3,3},{kind==0?67.f:60.f,.1f,.1f},{193,150,77});
     }
 };
+/** Keep edge trim brighter without multiplying the dark albedo by the original full tint. */
+inline V modulation(V dye){
+    const float l=dye.X>190?255.f:dye.X<72?106.f:202.f;
+    return {l,l,l};
+}
 /** Generate one detachable piece only on equipment changes. */
 inline Pattern make(Item gear,int piece,const SurvivalAvatar::Profile* profile=nullptr){
     const int kind=SurvivalInventory::Alloy(gear);

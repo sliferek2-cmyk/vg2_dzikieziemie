@@ -1,5 +1,5 @@
 #include "SurvivalBrood.h"
-#include "SurvivalArmourCuts.h"
+#include "SurvivalArmourFinish.h"
 #include "SurvivalCharacter.h"
 #include "Components/AudioComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -214,8 +214,10 @@ void ASurvivalBrood::RenderPlate(int32 Piece,const DzSentinel::Frames* Physical)
 
     const bool Rebuild=DrawnGear!=Armour.worn;
     auto& Part=Garments.parts[Piece];
+    auto* Finish=Rebuild?ResolveDZFinish(Armour.worn):nullptr;
     std::vector<DzRag::V> Palette;
     if(Rebuild){
+        BodySurface->SetMaterial(Section,Finish?Finish:BodySurface->GetMaterial(0));
         auto Cut=DzCuts::make(Armour.worn,Piece);
         Part=std::move(Cut.mesh);
         Palette=std::move(Cut.dye);
@@ -233,7 +235,7 @@ void ASurvivalBrood::RenderPlate(int32 Piece,const DzSentinel::Frames* Physical)
         T.Emplace(FVector(A.t.X,A.t.Y,A.t.Z),A.sign<0);
         if(Rebuild){
             UV.Emplace(A.u,A.v);
-            const auto RGB=Palette[Tint.Num()];
+            const auto RGB=Finish?DzCuts::modulation(Palette[Tint.Num()]):Palette[Tint.Num()];
             Tint.Emplace(uint8(RGB.X),uint8(RGB.Y),uint8(RGB.Z),255);
         }
     }

@@ -197,6 +197,40 @@ def create_iron_orc():
     unreal.log("IronOrc: tangent normal, colour and masks saved")
 
 
+def create_armour(folder):
+    """Generate the three armour sets and verify connections in the editor."""
+    import ArmourWear
+    for kind,label in enumerate(ArmourWear.NAMES):
+        name="M_DZPatina"+label
+        if not unreal.EditorAssetLibrary.does_asset_exist(f"{MATERIALS}/{name}"):
+            build_armour(name,[import_texture(path) for path in ArmourWear.generate(folder,kind)])
+        unreal.log("Fitted PBR ready "+name)
+
+
+def build_armour(name,maps):
+    """Wire tangent normals and linear RMA channels independently of vertex colour."""
+    mat=unreal.AssetToolsHelpers.get_asset_tools().create_asset(name,MATERIALS,unreal.Material,unreal.MaterialFactoryNew())
+    mat.set_editor_property("two_sided",True)
+    edit=unreal.MaterialEditingLibrary
+    tint=edit.create_material_expression(mat,unreal.MaterialExpressionVertexColor,-670,-210)
+    multiply=edit.create_material_expression(mat,unreal.MaterialExpressionMultiply,-290,-80)
+    samples=[]
+    for i,texture in enumerate(maps):
+        node=edit.create_material_expression(mat,unreal.MaterialExpressionTextureSample,-670,300*i)
+        node.set_editor_property("texture",texture)
+        node.set_editor_property("sampler_type",(unreal.MaterialSamplerType.SAMPLERTYPE_COLOR,unreal.MaterialSamplerType.SAMPLERTYPE_MASKS,unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)[i])
+        samples.append(node)
+    checked_connect(tint,"",multiply,"A")
+    checked_connect(samples[0],"",multiply,"B")
+    props=unreal.MaterialProperty
+    for node,pin,prop in [(multiply,"",props.MP_BASE_COLOR),(samples[1],"R",props.MP_ROUGHNESS),(samples[1],"G",props.MP_METALLIC),(samples[2],"",props.MP_NORMAL),(samples[1],"B",props.MP_AMBIENT_OCCLUSION)]:
+        if not edit.connect_material_property(node,pin,prop):
+            raise RuntimeError("Armour shader property connection failed")
+    edit.recompile_material(mat)
+    if not unreal.EditorAssetLibrary.save_loaded_asset(mat,False):
+        raise RuntimeError("Armour material save failed")
+
+
 def main():
     """Generate sources, import every map, build every material and publish a success marker."""
     saved=Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir())).resolve()
@@ -217,6 +251,7 @@ def main():
     if "-DZOrcs" in unreal.SystemLibrary.get_command_line():
         create_orc_trial(saved/"OrcTrial")
         create_iron_orc()
+        create_armour(saved/"ArmourWear")
     expected=[f"{MATERIALS}/M_{name}" for name in (*SURFACES,*FORGE)]+[f"{TEXTURES}/{f.stem}" for f in files+icons+extra]
     if not all(unreal.EditorAssetLibrary.does_asset_exist(asset) for asset in expected):
         raise RuntimeError("SurvivalArt import incomplete")
