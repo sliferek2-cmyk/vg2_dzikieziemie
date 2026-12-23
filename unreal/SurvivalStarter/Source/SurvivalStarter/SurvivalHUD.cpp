@@ -770,7 +770,11 @@ void ASurvivalHUD::DrawDuel(const ASurvivalCharacter& Hero)
         DrawText(HP,Paper,Left+10,Top+5,nullptr,1.08f);
         float W=0,H=0;
         GetTextSize(State,W,H,nullptr,1.f);
-        DrawText(State,Brain.Telegraph?FLinearColor(1.f,.29f,.08f):Gold,Left+Width-W-10,Top+6);
+        if(Hero.WildGroup.count>1){
+            DrawRect(Dark,Left,Top+42,Width,26);
+            const bool Alert=State.StartsWith(TEXT("ATAK"));
+            DrawText(State,Alert?FLinearColor(1.f,.29f,.08f):Gold,Left+10,Top+46);
+        }else DrawText(State,Brain.Telegraph?FLinearColor(1.f,.29f,.08f):Gold,Left+Width-W-10,Top+6);
         DrawRect(FLinearColor(.14f,.035f,.023f),Left+10,Top+27,Width-20,8);
         DrawRect(FLinearColor(.82f,.054f,.032f),Left+10,Top+27,(Width-20)*Fraction,8);
         DrawRect(FLinearColor(1.f,.32f,.11f),Left+10,Top+27,(Width-20)*Fraction,2);

@@ -99,12 +99,13 @@ bool ASurvivalCharacter::TryCombat()
 }
 
 /** A solid obstacle between the two combatants blocks both directions. */
-bool ASurvivalCharacter::MonsterVisible() const
+bool ASurvivalCharacter::MonsterVisible(ASurvivalBrood* Other) const
 {
-    if(!DuelTarget.IsValid()) return false;
+    auto* Subject=Other?Other:DuelTarget.Get();
+    if(!Subject)return false;
     FCollisionQueryParams Query(SCENE_QUERY_STAT(DuelSight),false,this);
-    Query.AddIgnoredActor(DuelTarget.Get());
-    return !GetWorld()->LineTraceTestByChannel(GetActorLocation(),DuelTarget->GetActorLocation(),ECC_Visibility,Query);
+    Query.AddIgnoredActor(Subject);
+    return !GetWorld()->LineTraceTestByChannel(GetActorLocation(),Subject->GetActorLocation(),ECC_Visibility,Query);
 }
 
 /** Grant the reward once and clean up the local encounter. */
@@ -127,8 +128,13 @@ void ASurvivalCharacter::HitMonster(float Damage,const FVector& Impulse,bool Pro
         UE_LOG(LogTemp,Display,TEXT("DuelQA lethal frame=%d"),KillFrame);
     }
     LeaveWild(true);
-    DuelTarget->Defeat(Impulse,Damage);DuelTarget.Reset();
+    DuelTarget->Defeat(Impulse,Damage);DuelTarget.Reset();RefreshPack();
     const int32 Gold=Inventory->AddItem(ESurvivalItem::Gold,1);
+    if(WildGroup.count){
+        Inventory->SetNotice(FString::Printf(TEXT("Pozostali przeciwnicy: %d   |   %s"),WildGroup.count,
+            Gold?TEXT("+1 złoto"):TEXT("Plecak pełny")));
+        return;
+    }
     Inventory->SetNotice(Gold?TEXT("Zwycięstwo   +1 złoto"):TEXT("Zwycięstwo   Plecak pełny"));
 }
 
@@ -159,7 +165,7 @@ void ASurvivalCharacter::TickMissile(float Dt)
         FHitResult Hit;
         if(GetWorld()->SweepSingleByChannel(Hit,A,B,FQuat::Identity,ECC_Visibility,FCollisionShape::MakeSphere(2.f),Query)){
             MissileLife=0;
-            if(Hit.GetActor()==DuelTarget.Get()) HitMonster(MissileDamage,MissileVelocity,true);
+            if(Hit.GetActor()==DuelTarget.Get() || FocusWild(Hit.GetActor())) HitMonster(MissileDamage,MissileVelocity,true);
             else Inventory->SetNotice(TEXT("Pocisk trafił w przeszkodę"));
         }else Missile->SetWorldLocationAndRotation(B,MissileVelocity.Rotation());
     }
@@ -167,9 +173,8 @@ void ASurvivalCharacter::TickMissile(float Dt)
 }
 
 /** Lock facing during the tell so stepping aside can evade the bite. */
-void ASurvivalCharacter::TickMonster(float Dt)
+void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed,float Wing)
 {
-    auto* Enemy=DuelTarget.Get();
     const int32 Venom=Enemy->Brain.pulse(Dt);
     if(Venom>0){
         const float OldHealth=Vitals->GetVitals().Health;
@@ -182,7 +187,22 @@ void ASurvivalCharacter::TickMonster(float Dt)
     if(!Enemy->Brain.Telegraph) Enemy->SetActorRotation(Dir.Rotation());
     const float Dot=Enemy->Brain.strikeFacing(float(FVector::DotProduct(Dir,Enemy->GetActorForwardVector())),
         float(FVector::DotProduct(Dir,Enemy->GetActorRightVector())));
-    const bool Clear=MonsterVisible();
+    const bool Clear=MonsterVisible(Enemy);
+    if(!Allowed && !Enemy->Brain.Telegraph){
+        auto* Movement=Enemy->GetCharacterMovement();
+        Enemy->Brain.decide(Dt,float(Gap.Size()),Dot,false);
+        if(Movement->IsMovingOnGround()){
+            const float Radius=Enemy->Brain.profile().Start+70.f;
+            const float Forward=FMath::Clamp((float(Gap.Size2D())-Radius)/115.f,-1.f,1.f);
+            const float Side=Gap.Size2D()<650.?Wing*.56f:Wing*.19f;
+            const FVector Offset=Dir*Forward+FVector(-Dir.Y,Dir.X,0)*Side;
+            Movement->MaxWalkSpeed=Enemy->Brain.speed(float(Gap.Size()))*.82f;
+            if(Offset.SizeSquared()>.025)Enemy->AddMovementInput(Offset.GetSafeNormal2D(),1.f,true);
+            else Movement->StopMovementImmediately();
+        }
+        Enemy->PoseLegs(Dt);
+        return;
+    }
     const float Facing=FVector::DotProduct(-Dir,GetControlRotation().Vector().GetSafeNormal2D());
     if(Enemy->ReadGuard(Dt,float(Gap.Size()),Clear,Guarding,Facing)){
         Enemy->PoseLegs(Dt);
@@ -219,6 +239,24 @@ void ASurvivalCharacter::TickMonster(float Dt)
     else {Enemy->Brain.Delay=2.2f;Vitals->OnVitalsUpdated.Broadcast();}
     DuelFeedback.Damage(DzCombat::Feedback::Kind::Taken,Before,Vitals->GetVitals().Health,Now);
     if(Loss==0) Inventory->SetNotice(TEXT("Parada! Kontratak"));
+}
+
+/** Update all members while preserving one full warning and recovery sequence at a time. */
+void ASurvivalCharacter::TickPack(float Dt)
+{
+    if(!WildGroup.count){TickMonster(Dt,DuelTarget.Get());return;}
+    const int32 Turn=WildGroup.choose(PackView(),Dt);
+    bool Committed=false,Chasing=false;
+    for(int32 S=0;S<DzEco::Slots && Vitals->GetVitals().Health>0;S++){
+        const int32 I=WildGroup.ids[S];if(I<0)continue;
+        auto* Actor=WildActors[I].Get();if(!Actor)continue;
+        TickMonster(Dt,Actor,WildGroup.count==1 || Turn==S,WildGroup.wing(S));
+        if(Turn==S){
+            Committed=Actor->Brain.Telegraph || Actor->GuardRead.phase!=DzGuard::Phase::Ready;
+            Chasing=Actor->Brain.Delay<=0 && !Actor->Brain.Stunned;
+        }
+    }
+    WildGroup.finish(Committed,Chasing);
 }
 
 /** Drive a single encounter, with no global actor search or per-frame spawning. */
@@ -260,7 +298,7 @@ void ASurvivalCharacter::TickDuel(float Dt)
         }
         else Inventory->SetNotice(TEXT("Pudło"));
     }
-    if(DuelTarget.IsValid()) TickMonster(Dt);
+    if(DuelTarget.IsValid()) TickPack(Dt);
 }
 
 /** Offset the existing hand pose and lift the off-hand shield smoothly. */
@@ -303,6 +341,18 @@ FString ASurvivalCharacter::DuelLabel() const
     const auto& Brain=DuelTarget->Brain;
     FString State=Guarding?TEXT("TARCZA"):TEXT("LPM — atak");
     if(Attack.Mode==DzCombat::Phase::Draw) State=FString::Printf(TEXT("Naciąg %d%%"),FMath::RoundToInt(100*Attack.Power));
+    if(WildGroup.count>1){
+        for(int32 I:WildGroup.ids)if(I>=0){
+            auto* Attacker=WildActors[I].Get();
+            if(!Attacker || !Attacker->Brain.Telegraph)continue;
+            const FVector Local=FRotator(0,GetControlRotation().Yaw,0).UnrotateVector(
+                (Attacker->GetActorLocation()-GetActorLocation()).GetSafeNormal2D());
+            const int32 Side=DzPack::bearing(float(Local.X),float(Local.Y));
+            const TCHAR* Direction=Side==2?TEXT("TYŁ"):Side==1?TEXT("PRAWA"):Side==-1?TEXT("LEWA"):TEXT("PRZÓD");
+            return FString::Printf(TEXT("ATAK • %s   |   %s"),Direction,Attacker->Warning());
+        }
+        return FString::Printf(TEXT("Stado × %d   |   %s"),WildGroup.count,*State);
+    }
     if(Brain.Telegraph) State=DuelTarget->Warning();
     else if(DuelTarget->GuardRead.phase==DzGuard::Phase::Circle)State=TEXT("OBEJŚCIE GARDY");
     else if(Brain.Poison>0)State=TEXT("ZATRUCIE");

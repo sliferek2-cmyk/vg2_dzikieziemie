@@ -10,7 +10,7 @@
 #include "SurvivalVitalsComponent.h"
 #include "SurvivalLadderModel.h"
 #include "SurvivalCombatModel.h"
-#include "SurvivalEcology.h"
+#include "SurvivalPackDuel.h"
 #include "SurvivalCharacter.generated.h"
 
 class USceneComponent;
@@ -405,6 +405,17 @@ private:
     TArray<TWeakObjectPtr<class ASurvivalBrood>> WildActors;
     TWeakObjectPtr<class ASurvivalClimateDirector> WildClock;
     UPROPERTY(Transient) TObjectPtr<class UInstancedStaticMeshComponent> DenStones;
+    DzPack::Group WildGroup;
+    /** Focus the correct body for projectiles and the HP bar. */
+    bool FocusWild(AActor* Target);
+    /** Snapshot range, visibility, aim and pending attacks for the controller. */
+    DzPack::View PackView() const;
+    /** Release a single wildlife slot without clearing surviving attackers. */
+    void ReleaseMember(int32 Index,bool Killed);
+    /** Prune vanished enemies, then choose a surviving target under the reticle. */
+    void RefreshPack();
+    /** Advance every participant once per frame with one shared attack opportunity. */
+    void TickPack(float Dt);
     int32 WildDuel=INDEX_NONE;
     float WildAccumulator=0;
     /** Fixed time population updates, with nearby visuals interpolated each frame. */
@@ -415,7 +426,7 @@ private:
     FVector WildSite(DzEco::Point Point) const;
     /** Materialize a nearby animal with its current health and existing animation. */
     ASurvivalBrood* CreateWildActor(int32 Index);
-    /** Transfer an eligible animal to the player's single-target combat state. */
+    /** Reserve a nearby den for the player encounter. */
     void EngageWild(int32 Index);
     /** Return a disengaged animal or register a player kill and its cooldown. */
     void LeaveWild(bool Killed);
@@ -446,7 +457,7 @@ private:
     /** Sweep a ballistic projectile against cover and the monster. */
     void TickMissile(float Dt);
     /** Face, pursue, warn and resolve one bite. */
-    void TickMonster(float Dt);
+    void TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed=true,float Wing=0);
     /** Own the single lethal transition and reward. */
     void HitMonster(float Damage,const FVector& Impulse,bool Projectile=false);
     /** Animate the weapon and shield in camera space. */
@@ -454,7 +465,7 @@ private:
     /** Launch a missile after the inventory confirms the cost. */
     void FireMissile(int32 Slot);
     /** Test line of sight from the hero to the monster. */
-    bool MonsterVisible() const;
+    bool MonsterVisible(ASurvivalBrood* Other=nullptr) const;
     /** Provide the HUD with health, warning and action text. */
     FString DuelLabel() const;
     /** Floating combat results survive the enemy's destruction. */

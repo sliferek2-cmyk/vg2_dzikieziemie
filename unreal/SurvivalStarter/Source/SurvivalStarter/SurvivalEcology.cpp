@@ -58,38 +58,93 @@ ASurvivalBrood* ASurvivalCharacter::CreateWildActor(int32 Index)
     return Actor;
 }
 
-/** One active player opponent, without awarding loot for AI-on-AI kills. */
+/** Claim the initiating animal first, then up to two visible den mates within 18 metres. */
 void ASurvivalCharacter::EngageWild(int32 Index)
 {
-    auto* Actor=WildActors[Index].Get();
-    if(!Actor || DuelTarget.IsValid())return;
-    FCollisionQueryParams Query(SCENE_QUERY_STAT(WildSight),false,this);
-    Query.AddIgnoredActor(Actor);
-    if(GetWorld()->LineTraceTestByChannel(GetActorLocation(),Actor->GetActorLocation(),ECC_Visibility,Query))return;
-    if(!Wildlife->claim(Index))return;
-    WildDuel=Index;
-    DuelTarget=Actor;
-    Actor->Brain=Wildlife->animals[Index].brain;
-    Actor->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-    Actor->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-    DuelFeedback={};
-    Attack={};Guarding=false;GuardTime=0;
+    if(!Wildlife || DuelTarget.IsValid() || WildGroup.count)return;
+    const int32 Base=Index/DzEco::Slots*DzEco::Slots;
+    for(int32 N=0;N<DzEco::Slots;N++){
+        const int32 I=Base+(Index+N)%DzEco::Slots;
+        if(N && !WildGroup.count)return;
+        auto& Animal=Wildlife->animals[I];
+        if(!Wildlife->ready(I) || Animal.prey>=0)continue;
+        if(N && FVector::Dist2D(GetActorLocation(),WildSite(Animal.pos))>1800.)continue;
+        auto* Actor=WildActors[I].Get();
+        if(!Actor && N)Actor=CreateWildActor(I);
+        if(!Actor || !MonsterVisible(Actor) || !WildGroup.join(*Wildlife,I))continue;
+        Actor->Brain=Animal.brain;
+        Actor->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+        Actor->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+        if(!N){WildDuel=I;DuelTarget=Actor;}
+    }
+    if(!WildGroup.count)return;
+    DuelFeedback={};Attack={};Guarding=false;GuardTime=0;
 }
 
-/** On escape the abstract slot resumes its walk home; the duel actor is disposed by TickDuel. */
+/** Save a single combatant back into the abstract simulation. A defeated body belongs to ragdoll. */
+void ASurvivalCharacter::ReleaseMember(int32 Index,bool Killed)
+{
+    if(!Wildlife || WildGroup.find(Index)<0)return;
+    auto& Animal=Wildlife->animals[Index];
+    if(auto* Actor=WildActors[Index].Get()){
+        Animal.brain=Actor->Brain;
+        if(Valley.IsValid()){
+            const FVector Local=Actor->GetActorLocation()-Valley->ValleyOrigin;
+            Animal.pos={float(Local.X),float(Local.Y)};
+        }
+        if(!Killed)Actor->Destroy();
+    }
+    WildGroup.leave(*Wildlife,Index,Killed);
+    WildActors[Index].Reset();
+    if(WildDuel==Index)WildDuel=INDEX_NONE;
+}
+
+/** On escape release the whole party. Killing releases only the focused slot. */
 void ASurvivalCharacter::LeaveWild(bool Killed)
 {
-    if(!Wildlife || WildDuel==INDEX_NONE)return;
-    auto& Animal=Wildlife->animals[WildDuel];
-    if(DuelTarget.IsValid()){
-        Animal.brain=DuelTarget->Brain;
-        const FVector Local=DuelTarget->GetActorLocation()-Valley->ValleyOrigin;
-        Animal.pos={float(Local.X),float(Local.Y)};
+    if(!Wildlife || !WildGroup.count)return;
+    if(Killed){ReleaseMember(WildDuel,true);return;}
+    for(int32 I:WildGroup.ids)if(I>=0)ReleaseMember(I,false);
+    DuelTarget.Reset();
+}
+
+/** Transfer aim to a struck member even when an arrow crosses the original line of sight. */
+bool ASurvivalCharacter::FocusWild(AActor* Target)
+{
+    if(!Target)return false;
+    for(int32 I:WildGroup.ids)if(I>=0 && WildActors[I].Get()==Target){
+        WildDuel=I;DuelTarget=WildActors[I];return true;
     }
-    if(Killed)Wildlife->die(WildDuel,{});
-    else Wildlife->release(WildDuel);
-    WildActors[WildDuel].Reset();
-    WildDuel=INDEX_NONE;
+    return false;
+}
+
+/** Only the reserved actors are considered, never a world scan. */
+DzPack::View ASurvivalCharacter::PackView() const
+{
+    DzPack::View Result{};
+    for(int32 S=0;S<DzEco::Slots;S++){
+        int32 I=WildGroup.ids[S];if(I<0)continue;
+        auto* Actor=WildActors[I].Get();if(!Actor)continue;
+        const FVector Delta=Actor->GetActorLocation()-GetActorLocation();
+        const auto& B=Actor->Brain;
+        Result[S]={float(Delta.Size()),float(FVector::DotProduct(Delta.GetSafeNormal(),GetControlRotation().Vector())),
+            MonsterVisible(Actor),B.Delay<=0 && !B.Stunned && B.Health>0,
+            B.Telegraph || Actor->GuardRead.phase!=DzGuard::Phase::Ready};
+    }
+    return Result;
+}
+
+/** A missing or distant member cannot end a fight against the others. */
+void ASurvivalCharacter::RefreshPack()
+{
+    if(!WildGroup.count)return;
+    for(int32 I:WildGroup.ids)if(I>=0){
+        auto* Actor=WildActors[I].Get();
+        if(!Actor || GetDistanceTo(Actor)>4500.f)ReleaseMember(I,false);
+    }
+    WildDuel=WildGroup.focus(PackView(),WildDuel);
+    if(WildDuel!=INDEX_NONE)DuelTarget=WildActors[WildDuel];
+    else DuelTarget.Reset();
 }
 
 /** Integrate the world clock, population, visible deaths and incoming player challenges. */
@@ -103,7 +158,7 @@ void ASurvivalCharacter::TickWildlife(float Dt)
         WildActors.SetNum(DzEco::Population);
         CreateDens();
     }
-    if(WildDuel!=INDEX_NONE && !DuelTarget.IsValid())LeaveWild(false);
+    RefreshPack();
     WildAccumulator+=FMath::Min(.4f,Dt);
     if(WildAccumulator>=DzEco::Step && !WildClock.IsValid()){
         for(TActorIterator<ASurvivalClimateDirector> It(GetWorld());It;++It){WildClock=*It;break;}
@@ -119,7 +174,7 @@ void ASurvivalCharacter::TickWildlife(float Dt)
     float Closest=1600;
     bool Spawned=false;
     for(int32 I=0;I<DzEco::Population;++I){
-        if(I==WildDuel)continue;
+        if(WildGroup.find(I)>=0)continue;
         const auto& Animal=Wildlife->animals[I];
         auto* Actor=WildActors[I].Get();
         const float Gap=DzEco::distance(Animal.pos,Hero);
@@ -156,6 +211,7 @@ void ASurvivalCharacter::TickWildlife(float Dt)
 void ASurvivalCharacter::ClearWildlife()
 {
     for(auto& Ref:WildActors)if(Ref.IsValid())Ref->Destroy();
-    WildActors.Reset();Wildlife.Reset();WildDuel=INDEX_NONE;
+    if(WildGroup.count)DuelTarget.Reset();
+    WildGroup={};WildActors.Reset();Wildlife.Reset();WildDuel=INDEX_NONE;
     if(DenStones){DenStones->DestroyComponent();DenStones=nullptr;}
 }

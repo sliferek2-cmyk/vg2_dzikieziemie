@@ -89,9 +89,9 @@ Test tests/portable/impact_test.cpp porównuje skrzynie o masie 8 i 120 kg na je
 W teście pakietu Win64 parametry -DuelQA -DuelRagTest -DuelBoxKg=8 lub -DuelBoxKg=120 uruchamiają skrzynię symulowaną przez Chaos. Warunek to przynajmniej jeden impuls od stawu oraz ruch poziomy powyżej 1 cm po 2,3 s.
 
 ### Nocne bestiarium
-Opisy wpisów 05–54 w [Bestiariusz-50.md](Bestiariusz-50.md). Wybór Y, cofnięcie Shift + Y, przesunięcie o grupę Ctrl + Y, przywołanie L. Po czterech pierwotnych wpisach występuje 60 nowych. Tylko jeden przeciwnik jest wczytywany przy starciu. Ręczne starcia solo są niezależne od populacji Doliny. Zatrucie wygasa z końcem starcia. Rozmiar dotyczy siatki, kapsuły i promienia kontaktu stawów. Wyrostki nie mają osobnych hitboksów.
+Opisy wpisów 05–54 w [Bestiariusz-50.md](Bestiariusz-50.md). Wybór Y, cofnięcie Shift + Y, przesunięcie o grupę Ctrl + Y, przywołanie L. Po czterech pierwotnych wpisach występuje 60 nowych. Przywołanie klawiszem L tworzy jednego przeciwnika. Ręczne starcia solo są niezależne od populacji Doliny. Zatrucie wygasa z końcem starcia. Rozmiar dotyczy siatki, kapsuły i promienia kontaktu stawów. Wyrostki nie mają osobnych hitboksów.
 
-W Dolinie poza areną działa [ekosystem 60 stad](Ekosystem.md). Zasada jednego celu dotyczy walki bohatera. Pozostali przeciwnicy polują i walczą niezależnie od gracza.
+W Dolinie poza areną działa [ekosystem 60 stad](Ekosystem.md). Stado może zaatakować gracza w grupie do trzech osobników. Pasek HP śledzi jedną wybraną postać. Pozostali przeciwnicy polują i walczą niezależnie od gracza.
 
 ### Sierpnica (41)
 
