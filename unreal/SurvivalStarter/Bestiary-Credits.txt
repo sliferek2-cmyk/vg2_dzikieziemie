@@ -23,3 +23,5 @@ Night roster 05–54. Adaptations of the four credited meshes by Vinish.Dev.
 Dzikie Ziemie adds body proportions, colour patterns, horns, plates, fungi,
 crystal clusters, wings, claws and halos. The exported GLB previews use a
 single idle pose, scale in metres and vertex colour. CC BY 4.0.
+
+Sierpnica (41) adapts the Tarantula by vinish.dev with modified chitin guards, original two-strike IK, parry response and simulated death.

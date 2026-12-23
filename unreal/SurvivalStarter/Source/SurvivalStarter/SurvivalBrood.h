@@ -5,6 +5,7 @@
 #include "SurvivalBestiary.h"
 #include "SurvivalRagdoll.h"
 #include "SurvivalNight.h"
+#include "SurvivalSickle.h"
 #include "SurvivalBrood.generated.h"
 
 /** A single collision capsule drives a licensed animated opponent. */
@@ -40,6 +41,8 @@ private:
     void SweepJoint(DzRag::Particle& Joint,float InverseMass);
     /** Test-only terrain for deterministic packaged combat replays. */
     void Fixture(const FVector& Origin,const FVector& Direction);
+    /** Procedural sequence exclusively for the paired sickle appendages. */
+    DzSickle::Drive SickleDrive;
     DzRag::Body Doll;
     float Remainder=0;
     int32 WorldContacts=0,FixtureContacts=0;

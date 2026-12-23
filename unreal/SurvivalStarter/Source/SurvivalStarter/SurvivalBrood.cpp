@@ -45,6 +45,7 @@ const TCHAR* ASurvivalBrood::Warning() const
 {
     static const TCHAR* Warnings[]={TEXT("JAD!"),TEXT("UKĄSZENIE!"),TEXT("PANCERZ!"),TEXT("SZAŁ!"),TEXT("DRENAŻ!"),
         TEXT("ODRZUT!"),TEXT("ODROST!"),TEXT("DWUCIOS!"),TEXT("OSŁONA!"),TEXT("POWRÓT!")};
+    if(Brain.Id==DzSickle::Id)return Brain.Combo?TEXT("LEWY PAZUR!"):TEXT("PRAWY PAZUR!");
     if(Brain.Id>=4)return Brain.Combo?TEXT("DRUGI CIOS!"):Warnings[int(Brain.Ability)];
     switch(Brain.Form){
     case DzCombat::Species::Hound:return TEXT("PAZURY!");
@@ -101,6 +102,7 @@ void ASurvivalBrood::RenderPose(int32 Clip,float Phase,bool Initial)
     if(Dying) Doll.skin(LastLivePose,Palette);
     else {
         Model.Sample(Clip,Phase,Palette);
+        if(Brain.Id==DzSickle::Id)DzSickle::pose(Palette,SickleDrive);
         FMemory::Memcpy(LastLivePose,Palette,Model.Bones*sizeof(Palette[0]));
     }
     for(int32 I=0;I<Positions.Num();++I){
@@ -120,6 +122,7 @@ void ASurvivalBrood::RenderPose(int32 Clip,float Phase,bool Initial)
 void ASurvivalBrood::PoseLegs(float Dt,float WildlifeSpeed)
 {
     Pulse+=Dt;
+    SickleDrive.advance(Brain,Dt);
     const auto P=Brain.profile();
     const float Impact=Brain.Form==DzCombat::Species::Spider?.79f:.57f;
     const float Speed=WildlifeSpeed>=0?WildlifeSpeed:float(GetVelocity().Size2D());
@@ -130,6 +133,12 @@ void ASurvivalBrood::PoseLegs(float Dt,float WildlifeSpeed)
     FollowThrough=FMath::Max(0.f,FollowThrough-Dt);
     if(Elapsed<1.f/30.f) return;
     Elapsed=0;
+    if(Brain.Id==DzSickle::Id){
+        // Avoid replaying the generic two-arm bite between individual strikes.
+        if(SickleDrive.weight>0 || Speed<=5)RenderPose(0,FMath::Fmod(float(Pulse)/Model.Clips[0].Duration,1.f));
+        else RenderPose(1,FMath::Fmod(Motion/Model.Clips[1].Duration,1.f));
+        return;
+    }
     if(Brain.Telegraph) RenderPose(2,Impact*(1.f-Brain.Delay/P.Warning));
     else if(FollowThrough>0) RenderPose(2,1.f-(1.f-Impact)*FollowThrough/.34f);
     else if(Speed>5) RenderPose(1,FMath::Fmod(Motion/Model.Clips[1].Duration,1.f));

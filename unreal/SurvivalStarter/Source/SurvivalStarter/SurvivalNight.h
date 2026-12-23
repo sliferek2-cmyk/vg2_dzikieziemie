@@ -37,6 +37,8 @@ struct Enemy: DzCombat::Monster {
         p.Speed/=std::sqrt(k);
         p.Reach*=.6f+.4f*k;p.Start*=.6f+.4f*k;
         if(Ability==Gift::Fury && Health<p.HP*.5f){p.Speed*=1.33f;p.Recovery*=.54f;}
+        // The small sickle spider reaches about 110 cm from its centre, plus player radius.
+        if(Id==40){p.Start=150.f;p.Reach=152.f;}
         if(Combo)p.Warning=.38f;
         return p;
     }

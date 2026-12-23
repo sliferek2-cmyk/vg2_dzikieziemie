@@ -92,3 +92,9 @@ W teście pakietu Win64 parametry -DuelQA -DuelRagTest -DuelBoxKg=8 lub -DuelBox
 Pełna rozpiska w [Bestiariusz-50.md](Bestiariusz-50.md). Wybór Y, cofnięcie Shift + Y, przesunięcie o grupę Ctrl + Y, przywołanie L. Po czterech pierwotnych wpisach występuje 50 nowych. Tylko jeden przeciwnik jest wczytywany przy starciu. Ręczne starcia solo są niezależne od populacji Doliny. Zatrucie wygasa z końcem starcia. Rozmiar dotyczy siatki, kapsuły i promienia kontaktu stawów. Wyrostki nie mają osobnych hitboksów.
 
 W Dolinie poza areną działa [ekosystem 50 stad](Ekosystem.md). Zasada jednego celu dotyczy walki bohatera. Pozostali przeciwnicy polują i walczą niezależnie od gracza.
+
+### Sierpnica (41)
+
+Wybierz Sierpnicę w bestiariuszu i przywołaj ją klawiszem L. Stań przed nią w zasięgu pazurów. Po zamachu prawym pazurem następuje cięcie lewym po 0,38 s. Sześć pozostałych nóg podpiera tułów. Sparowanie pierwszego cięcia przerywa serię. Sprawdź również śmierć w trakcie zamachu. Fizyka powinna przejąć bieżącą pozę.
+
+Proceduralny ruch wykorzystuje istniejący szkielet Tarantuli. Test geometrii i przebiegu starcia znajduje się w tests/portable/sickle_test.cpp.

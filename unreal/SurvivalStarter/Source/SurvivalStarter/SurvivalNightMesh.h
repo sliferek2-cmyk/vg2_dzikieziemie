@@ -162,7 +162,15 @@ struct Sculpt {
             }
             // Profile-specific growths remain attached to the animated wrist.
             if(style==0)horn(hand,wrist,wrist+V{0,s*10,12},wrist+V{-13,s*13,31},4);
-            if(style==1){
+            if(id==40){
+                // Tapered chitin scales follow the curved blade roots.
+                for(int j=0;j<4;++j){
+                    V p=wrist+V{float(j*4-5),s*(j*2.f+2),float(j*2)};
+                    const float radius=6.f+3.f*std::sin((j+1)*.68f);
+                    shaft(hand,p,p+V{5,s*3,2},radius,radius-.6f,V{86,43,26}*(.65f+.16f*j));
+                    shaft(hand,p+V{4,s*2,1},p+V{5,s*3,2},radius,radius*.98f,V{162,94,53});
+                }
+            }else if(style==1){
                 for(int j=0;j<4;++j){
                     V p=wrist+V{0,0,j*4.f-5};
                     shaft(hand,p,p+V{0,0,4},10+j,9+j,tint*(.33f+j*.12f));
