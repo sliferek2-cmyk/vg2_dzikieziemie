@@ -117,12 +117,12 @@ void ASurvivalBrood::RenderPose(int32 Clip,float Phase,bool Initial)
 }
 
 /** Sync maximum reach to the hit frame. The tarantula has a separate threat display. */
-void ASurvivalBrood::PoseLegs(float Dt)
+void ASurvivalBrood::PoseLegs(float Dt,float WildlifeSpeed)
 {
     Pulse+=Dt;
     const auto P=Brain.profile();
     const float Impact=Brain.Form==DzCombat::Species::Spider?.79f:.57f;
-    const float Speed=float(GetVelocity().Size2D());
+    const float Speed=WildlifeSpeed>=0?WildlifeSpeed:float(GetVelocity().Size2D());
     Motion+=Dt*Speed/P.Speed;
     if(WasWarning && !Brain.Telegraph) FollowThrough=Brain.Delay>.8f?.34f:0.f;
     WasWarning=Brain.Telegraph;

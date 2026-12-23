@@ -18,7 +18,7 @@ public:
     /** Load and verify the selected bind mesh before beginning the encounter. */
     bool Configure(int32 EntryId);
     /** Match animation phase to combat time, including interrupted attacks. */
-    void PoseLegs(float Dt);
+    void PoseLegs(float Dt,float WildlifeSpeed=-1.f);
     /** Finish a defeated creature without blocking the next fight. */
     void Defeat(const FVector& Impulse,float Damage);
     /** Drive death animation after the hero drops its target reference. */

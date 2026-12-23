@@ -232,6 +232,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     }
     if(bStartingStyle) return;
     UpdateHeldVisual();
+    if(!Probe) TickWildlife(DeltaSeconds);
     TickDuel(DeltaSeconds);
     if(bClimbing) {
         for(auto& Part:DemoParts) Part->SetVisibility(false);
@@ -1302,6 +1303,7 @@ void ASurvivalCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     if(bStylePaused) UGameplayStatics::SetGamePaused(this,false);
     SetForestView(false);
+    ClearWildlife();
     ClosePreview(); Super::EndPlay(EndPlayReason);
 }
 

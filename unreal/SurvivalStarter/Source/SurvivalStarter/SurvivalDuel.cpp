@@ -125,6 +125,7 @@ void ASurvivalCharacter::HitMonster(float Damage,const FVector& Impulse,bool Pro
         FallFocus=DuelTarget->GetActorLocation()+Impulse.GetSafeNormal2D()*84.-FVector(0,0,45);
         UE_LOG(LogTemp,Display,TEXT("DuelQA lethal frame=%d"),KillFrame);
     }
+    LeaveWild(true);
     DuelTarget->Defeat(Impulse,Damage);DuelTarget.Reset();
     const int32 Gold=Inventory->AddItem(ESurvivalItem::Gold,1);
     Inventory->SetNotice(Gold?TEXT("Zwycięstwo   +1 złoto"):TEXT("Zwycięstwo   Plecak pełny"));
@@ -222,6 +223,7 @@ void ASurvivalCharacter::TickDuel(float Dt)
     if(!DuelTarget.IsValid() && !Guarding && MissileLife<=0 && Attack.Mode==DzCombat::Phase::Idle) return;
     if(!DuelTarget.IsValid() || !Vitals || Vitals->GetVitals().Health<=0 ||
        GetDistanceTo(DuelTarget.Get())>4500.f){
+        LeaveWild(false);
         if(DuelTarget.IsValid()) DuelTarget->Destroy();
         DuelTarget.Reset();Guarding=false;Attack={};MissileLife=0;Missile->SetVisibility(false);return;
     }

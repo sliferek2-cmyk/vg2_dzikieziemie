@@ -10,6 +10,7 @@
 #include "SurvivalVitalsComponent.h"
 #include "SurvivalLadderModel.h"
 #include "SurvivalCombatModel.h"
+#include "SurvivalEcology.h"
 #include "SurvivalCharacter.generated.h"
 
 class USceneComponent;
@@ -399,6 +400,27 @@ private:
     SurvivalHarvest::Tool ActiveHarvestTool() const;
     /** Whether the equipped weapon slot is selected. */
     int32 ActiveWeaponSlot=-1;
+    /** Standalone Dolina ecology. The arena uses isolated tests and no ambient packs. */
+    TSharedPtr<DzEco::World> Wildlife;
+    TArray<TWeakObjectPtr<class ASurvivalBrood>> WildActors;
+    TWeakObjectPtr<class ASurvivalClimateDirector> WildClock;
+    UPROPERTY(Transient) TObjectPtr<class UInstancedStaticMeshComponent> DenStones;
+    int32 WildDuel=INDEX_NONE;
+    float WildAccumulator=0;
+    /** Fixed time population updates, with nearby visuals interpolated each frame. */
+    void TickWildlife(float Dt);
+    /** Instantiate the visible nest markers once per valley. */
+    void CreateDens();
+    /** Project population coordinates to the actual valley triangulation. */
+    FVector WildSite(DzEco::Point Point) const;
+    /** Materialize a nearby animal with its current health and existing animation. */
+    ASurvivalBrood* CreateWildActor(int32 Index);
+    /** Transfer an eligible animal to the player's single-target combat state. */
+    void EngageWild(int32 Index);
+    /** Return a disengaged animal or register a player kill and its cooldown. */
+    void LeaveWild(bool Killed);
+    /** Dispose of streaming actors on map exit. */
+    void ClearWildlife();
     /** Open a single solo encounter on valid ground. */
     void StartDuel();
     /** Cycle the encounter before spawning, never during a fight. */
