@@ -5,7 +5,7 @@
 #include "SurvivalBestiary.h"
 #include "SurvivalRagdoll.h"
 #include "SurvivalNight.h"
-#include "SurvivalStride.h"
+#include "SurvivalLocomotion.h"
 #include "SurvivalBrood.generated.h"
 
 /** A single collision capsule drives a licensed animated opponent. */
@@ -29,9 +29,9 @@ public:
     /** Readable warning for the current attack. */
     const TCHAR* Warning() const;
     /** Respond to a surviving hit in local space. */
-    void ReactSickle(const FVector& Impulse);
+    void ReactToImpact(const FVector& Impulse);
     /** Try a leap, avoidance step or low obstacle traversal before regular chase. */
-    bool MoveSickle(const FVector& Gap,bool Clear);
+    bool TryCreatureMove(const FVector& Gap,bool Clear);
     DzNight::Enemy Brain;
     double Pulse=0;
 private:
@@ -64,6 +64,6 @@ private:
     TArray<FVector> Positions,Normals;
     TArray<FVector2D> Channels;
     TArray<FColor> Colors;
-    float Motion=0,FollowThrough=0,Elapsed=0,DeathTime=0;
+    float FollowThrough=0,Elapsed=0,DeathTime=0;
     bool WasWarning=false,Dying=false;
 };

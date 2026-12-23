@@ -121,7 +121,12 @@ struct Enemy: DzCombat::Monster {
     bool Stunned=false;
     /** Lock heading on the tell; validate range, arc and cover again for each hit. */
     Intent decide(float dt,float range,float facing,bool clear){
-        if(Id<4)return Think(dt,range,facing,clear);
+        if(Id<4){
+            // Think owns the timer on the four original rigs. Release their movement lock too.
+            const auto intent=Think(dt,range,facing,clear);
+            if(Delay<=0 || Telegraph)Stunned=false;
+            return intent;
+        }
         const auto p=profile();
         Delay=std::max(0.f,Delay-dt);
         if(Health<=0)return Intent::Rest;

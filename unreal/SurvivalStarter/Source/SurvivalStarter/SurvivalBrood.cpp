@@ -102,10 +102,8 @@ void ASurvivalBrood::RenderPose(int32 Clip,float Phase,bool Initial)
     if(Dying) Doll.skin(LastLivePose,Palette);
     else {
         Model.Sample(Clip,Phase,Palette);
-        if(Brain.Id==DzSickle::Id){
-            DzSickle::pose(Palette,SickleDrive);
-            DzSickle::stride(Palette,Gait,SickleDrive,[this](DzRag::V P){return FloorAt(P);});
-        }
+        DzLocomotion::animate(Palette,Brain.Id,Gait,SickleDrive,Clip==2,
+            [this](DzRag::V P){return FloorAt(P);});
         FMemory::Memcpy(LastLivePose,Palette,Model.Bones*sizeof(Palette[0]));
     }
     for(int32 I=0;I<Positions.Num();++I){
@@ -129,14 +127,13 @@ void ASurvivalBrood::PoseLegs(float Dt,float WildlifeSpeed)
     const auto P=Brain.profile();
     const float Impact=Brain.Form==DzCombat::Species::Spider?.79f:.57f;
     const float Speed=WildlifeSpeed>=0?WildlifeSpeed:float(GetVelocity().Size2D());
-    if(Brain.Id==DzSickle::Id){
+    {
         const float Factor=DzNight::sizeOf(Brain.Id);
         const FVector Local=GetActorRotation().UnrotateVector(GetVelocity());
-        Gait.tick(Dt,Speed/Factor,float(Local.Y)/Factor,float(Local.Z),GetCharacterMovement()->IsFalling());
+        DzLocomotion::advance(Gait,Brain.Form,Dt,Speed/Factor,float(Local.Y)/Factor,float(Local.Z),GetCharacterMovement()->IsFalling());
         DodgeTime=FMath::Max(0.f,DodgeTime-Dt);
         LeapCooldown=FMath::Max(0.f,LeapCooldown-Dt);
     }
-    Motion+=Dt*Speed/P.Speed;
     if(WasWarning && !Brain.Telegraph) FollowThrough=Brain.Delay>.8f?.34f:0.f;
     WasWarning=Brain.Telegraph;
     Elapsed+=Dt;
@@ -150,7 +147,6 @@ void ASurvivalBrood::PoseLegs(float Dt,float WildlifeSpeed)
     }
     if(Brain.Telegraph) RenderPose(2,Impact*(1.f-Brain.Delay/P.Warning));
     else if(FollowThrough>0) RenderPose(2,1.f-(1.f-Impact)*FollowThrough/.34f);
-    else if(Speed>5) RenderPose(1,FMath::Fmod(Motion/Model.Clips[1].Duration,1.f));
     else RenderPose(0,FMath::Fmod(float(Pulse)/Model.Clips[0].Duration,1.f));
 }
 
@@ -279,7 +275,7 @@ float ASurvivalBrood::FloorAt(DzRag::V Point) const
     const FVector Centre=Frame.TransformPosition(FVector(Point.X,Point.Y,0));
     const FVector Height(0,0,85);
     FHitResult Hit;
-    FCollisionQueryParams Query(SCENE_QUERY_STAT(SickleFoot),false,this);
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(CreatureFoot),false,this);
     if(GetWorld()->LineTraceSingleByChannel(Hit,Centre+Height,Centre-Height,ECC_WorldStatic,Query)
        && Hit.ImpactNormal.Z>.45 && !Cast<APawn>(Hit.GetActor()))
         return float(Frame.InverseTransformPosition(Hit.ImpactPoint).Z);
@@ -287,9 +283,8 @@ float ASurvivalBrood::FloorAt(DzRag::V Point) const
 }
 
 /** Recoil toward the impact vector, alternating the escape side on frontal hits. */
-void ASurvivalBrood::ReactSickle(const FVector& Impulse)
+void ASurvivalBrood::ReactToImpact(const FVector& Impulse)
 {
-    if(Brain.Id!=DzSickle::Id)return;
     const FVector Local=GetActorRotation().UnrotateVector(Impulse.GetSafeNormal2D());
     Gait.hit({float(Local.X),float(Local.Y),0});
     if(!Brain.Telegraph && !Brain.Stunned && GetCharacterMovement()->IsMovingOnGround()){
@@ -299,23 +294,23 @@ void ASurvivalBrood::ReactSickle(const FVector& Impulse)
 }
 
 /** Launch the real capsule so blocking geometry, gravity and landing remain authoritative. */
-bool ASurvivalBrood::MoveSickle(const FVector& Gap,bool Clear)
+bool ASurvivalBrood::TryCreatureMove(const FVector& Gap,bool Clear)
 {
-    if(Brain.Id!=DzSickle::Id)return false;
+    const auto Pattern=DzLocomotion::pattern(Brain.Form);
     auto* Movement=GetCharacterMovement();
     if(Movement->IsFalling())return true;
     if(!Movement->IsMovingOnGround() || Brain.Telegraph || Brain.Stunned)return false;
     if(DodgeTime>0){
-        Movement->MaxWalkSpeed=355;
+        Movement->MaxWalkSpeed=Pattern.dodge;
         AddMovementInput(GetActorRightVector(),DodgeSide,true);
         return true;
     }
     if(LeapCooldown>0 || Brain.Delay>0)return false;
     const float Distance=float(Gap.Size2D());
-    const bool Attack=FMath::Abs(Gap.Z)<45 && DzSickle::pounce(Brain,Distance,Clear);
+    const bool Attack=FMath::Abs(Gap.Z)<45 && DzLocomotion::launch(Brain,Distance,Clear);
     const bool Hop=!Attack && Clear && Gap.Z>45 && Gap.Z<105 && Distance>160 && Distance<360;
     if(!Attack && !Hop)return false;
-    const float Flight=Attack?.60f:.92f;
+    const float Flight=Attack?Pattern.flight:.95f;
     const float Horizontal=(Distance-130.f)/Flight;
     LaunchCharacter(Gap.GetSafeNormal2D()*Horizontal+FVector(0,0,-.5f*Movement->GetGravityZ()*Flight),true,true);
     LeapCooldown=3.4f;
