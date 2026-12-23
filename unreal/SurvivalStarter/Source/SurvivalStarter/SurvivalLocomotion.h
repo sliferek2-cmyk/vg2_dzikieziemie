@@ -16,10 +16,13 @@ inline Pattern pattern(Species form){
 }
 /** Initiate only the first warning. The existing brain checks cover, arc and distance on contact. */
 inline bool launch(DzNight::Enemy& b,float gap,bool clear){
-    if(b.Id==Id)return pounce(b,gap,clear);
+    if(b.Id==Id){
+        if(!pounce(b,gap,clear))return false;
+        b.chooseLead();return true;
+    }
     if(!clear || b.Health<=0 || b.Telegraph || b.Combo || b.Delay>0 || b.Stunned)return false;
     if(gap<b.profile().Start+70 || gap>390)return false;
-    b.Telegraph=true;b.Delay=b.profile().Warning;return true;
+    b.chooseLead();b.Telegraph=true;b.Delay=b.profile().Warning;return true;
 }
 /** Advance stride by travelled distance, preserving the original velocity for banking. */
 inline void advance(Stride& s,Species form,float dt,float speed,float lateral,float vertical,bool falling){
@@ -85,5 +88,57 @@ template<class Probe> void animate(M* a,int id,const Stride& s,Drive drive,bool 
     if(id==Id)pose(a,drive);
     else drive.weight=attack?1.f:0.f;
     stride(a,s,drive,floor);
+}
+/** Mirror a skin transform around the sagittal plane, including its translation. */
+inline M reflect(M m){
+    for(int k:{1,4,6,7,9})m.M[k]=-m.M[k];
+    return m;
+}
+/** Reuse the paired sickle trajectory in either order without exchanging mesh attachments. */
+inline void swapClaws(M* a){
+    for(int j=8;j<=10;j++){
+        M original=a[j];a[j]=reflect(a[j+15]);a[j+15]=reflect(original);
+    }
+}
+/** Aim an upper arm and forearm along a high or low arc with the other arm guarding. */
+inline void armStrike(M* a,const V* bind,int j,float side,bool active,bool high,float t,float w){
+    const V root=Apply(a[j],bind[j]),elbow=Apply(a[j+1],bind[j+1]),hand=Apply(a[j+2],bind[j+2]);
+    const float upper=length(elbow-root),lower=length(hand-elbow);
+    const V wind{4,side*39,high?42.f:-26.f};
+    const V reach{upper+lower,side*(-28.f),high?-12.f:-35.f};
+    const V offset=active?wind+(reach-wind)*t:V{15,side*12,-46};
+    V goal=hand+(root+offset-hand)*w;
+    V bent=solve(root,goal,(elbow-root)*(1-w)+V{-15,side*27,-20}*w,upper,lower);
+    M top=aim(elbow-root,bent-root,root,root);
+    M bottom=aim(hand-elbow,goal-bent,elbow, bent);
+    a[j]=DzFall::Compose(top,a[j]);
+    for(int k=j+1;k<j+13;k++)a[k]=DzFall::Compose(bottom,a[k]);
+}
+/** Overlay a committed strike after locomotion, before the death pose is captured. */
+inline void strike(M* a,const DzNight::Enemy& b,float phase,const Drive& drive){
+    if(b.Id==Id){
+        if(b.left && drive.weight>0)swapClaws(a);
+        return;
+    }
+    if(phase<=0 || phase>=1)return;
+    const bool spider=b.Form==Species::Spider;
+    const float hit=spider?.79f:.57f;
+    float t=ramp(phase,hit*.42f,hit);
+    float w=ramp(phase,0,hit*.36f)*(1-ramp(phase,hit,1));
+    if(spider){
+        for(int j:{8,23}){
+            const auto leg=DzTarantula::Left[0];
+            V pivot=leg.Hip;if(j==23)pivot.Y*=-1;
+            pivot=Apply(a[j],pivot);
+            float angle=(b.leadLeft()==(j==8)?(.33f-.53f*t):-.31f)*w;
+            M turn=DzTarantula::Hinge(pivot,pivot,1,0,angle);
+            for(int i=j;i<j+3;i++)a[i]=DzFall::Compose(turn,a[i]);
+        }
+        return;
+    }
+    int start=b.Form==Species::Hound?14:12;
+    const V* bind=Bind[int(b.Form)-1];
+    armStrike(a,bind,start,-1,b.leadLeft(),b.high,t,w);
+    armStrike(a,bind,start+18,1,!b.leadLeft(),b.high,t,w);
 }
 }

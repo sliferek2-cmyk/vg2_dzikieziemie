@@ -4,7 +4,7 @@
 
 /** Deterministic two-dimensional population in valley centimetres, independent of rendering. */
 namespace DzEco {
-constexpr int Regions=25,Dens=Regions*2,Slots=3,Population=Dens*Slots;
+constexpr int Regions=25,Pairs=Regions*2,Dens=DzNight::Count-4,Slots=3,Population=Dens*Slots;
 constexpr float Step=.1f,Border=2200,Leash=4950;
 struct Point {float x=0,y=0;};
 /** Add a local displacement. */
@@ -20,7 +20,10 @@ inline Point direction(Point a,Point b){return (b-a)*(1.f/std::max(.001f,distanc
 /** Normalized world hour for a night spanning midnight. */
 inline bool night(float hour){return hour>=19 || hour<6;}
 enum class Mode {Rest,Patrol,Hunt,Defend,Flee,Return,Dead,Duel};
+/** Existing den pairs keep their positions. Extra dens join regions 1 through 10. */
+constexpr int region(int d){return d<Pairs?d/2:d-Pairs+1;}
 struct Den {
+    float border=Border;
     Point home;
     int species=0,count=0,leader=-1,target=-1;
     float hunger=0,alarm=0;
@@ -48,14 +51,14 @@ struct World {
     /** Restore one population slot with no residual status effects. */
     void spawn(int i){
         auto& a=animals[i];a=Animal{};
-        a.brain.select(dens[i/Slots].species);a.pos=bed(i);
+        a.brain.select(dens[i/Slots].species);a.brain.rhythm+=unsigned(i+1)*7919u+unsigned(seconds);a.pos=bed(i);
         a.heading={(i/Slots)%2?-1.f:1.f,0};
     }
-    /** Fifty distinct species occupy paired territories, away from the starter crossroads. */
+    /** Sixty species occupy paired or three-way territories, away from the starter crossroads. */
     void seed(){
         *this=World{};
         for(int d=0;d<Dens;++d){
-            int zone=(d/2+12)%Regions;
+            int zone=(region(d)+12)%Regions;
             Point centre{float((zone%5-2)*18000+4500),float((zone/5-2)*18000+5100)};
             auto& den=dens[d];
             den.home=centre+Point{d%2?1840.f:-1840.f,0};
@@ -64,6 +67,16 @@ struct World {
             den.count=d%2?3:2;
             den.nocturnal=d%2==0;
             den.hunger=d<2?.67f+.025f*d:.16f+.031f*((d*13)%24);
+            if(d>=Pairs){
+                constexpr int sizes[]={2,3,1,2,2,1,2,3,3,1};
+                constexpr float radii[]={21,19,27,24,20,26,25,18,22,28};
+                constexpr bool nightShift[]={true,true,false,false,true,false,false,true,true,true};
+                const int k=d-Pairs;
+                den.species=54+k;
+                den.home=centre+Point{0,k%2?-3100.f:3100.f};
+                den.count=sizes[k];den.nocturnal=nightShift[k];
+                den.border=100*radii[k];den.hunger=.68f+.024f*k;
+            }
             for(int j=0;j<Slots;++j){
                 int i=d*Slots+j;
                 if(j<den.count)spawn(i);
@@ -103,18 +116,25 @@ struct World {
         }
         if(den.leader<0)return;
         const auto& leader=animals[den.leader];
-        const auto& rival=dens[d^1];
         float best=1e6f;
-        for(int j=0;j<rival.count;++j){
-            const int index=(d^1)*Slots+j;
-            const auto& other=animals[index];
-            if(!other.live()||other.brain.Id==den.species)continue;
-            const float home=distance(other.pos,den.home);
-            if(home>Leash-250)continue;
-            bool trespass=home<Border && (active||home<1450);
-            if(!trespass && den.alarm<=0 && !(active && den.hunger>=.65f))continue;
-            float score=distance(leader.pos,other.pos)+other.brain.Health*2;
-            if(score<best){best=score;den.target=index;}
+        const int area=region(d);
+        for(int r:{area*2,area*2+1,Pairs+area-1}){
+            if(r==d || r>=Dens || region(r)!=area)continue;
+            for(int j=0;j<dens[r].count;++j){
+                const int index=r*Slots+j;
+                const auto& other=animals[index];
+                if(!other.live()||other.brain.Id==den.species)continue;
+                const float home=distance(other.pos,den.home);
+                if(home>Leash-250)continue;
+                bool trespass=home<den.border && (active||home<1450);
+                if(!trespass && den.alarm<=0 && !(active && den.hunger>=.65f))continue;
+                float score=distance(leader.pos,other.pos)+other.brain.Health*2;
+                if(r>=Pairs || d>=Pairs || (area>0 && area<=Dens-Pairs)){
+                    if(trespass)score-=6000;
+                    if(other.prey>=0 && other.prey/Slots==d)score-=300;
+                }
+                if(score<best){best=score;den.target=index;}
+            }
         }
     }
     /** Local steering separates pack mates and keeps them inside the pursuit limit. */
@@ -165,17 +185,19 @@ struct World {
         if(a.prey!=j){mind.Telegraph=false;mind.Combo=false;mind.Delay=0;a.prey=j;}
         if(j>=0){
             auto& victim=animals[j];Point toward=direction(a.pos,victim.pos);
-            a.state=distance(victim.pos,den.home)<Border?Mode::Defend:Mode::Hunt;
+            a.state=distance(victim.pos,den.home)<den.border?Mode::Defend:Mode::Hunt;
             float range=distance(a.pos,victim.pos);
             if(!mind.Telegraph)a.heading=toward;
-            auto intent=mind.decide(Step,range,a.heading.x*toward.x+a.heading.y*toward.y,true);
+            float aim=mind.strikeFacing(a.heading.x*toward.x+a.heading.y*toward.y,
+                a.heading.x*toward.y-a.heading.y*toward.x);
+            auto intent=mind.decide(Step,range,aim,true);
             if(intent==DzCombat::Intent::Chase){
                 float flank=(i%3==1?1.f:i%3==2?-1.f:0.f)*std::min(215.f,range*.24f);
                 move(i,victim.pos+Point{-toward.y,toward.x}*flank,mind.speed(range));
             }else if(intent==DzCombat::Intent::Bite)hit(i,j);
             return;
         }
-        if(a.rest>0||dark!=den.nocturnal||den.leader<0||home>Border+300){
+        if(a.rest>0||dark!=den.nocturnal||den.leader<0||home>den.border+300){
             a.state=home<28?Mode::Rest:mind.Health<mind.profile().HP*.2f?Mode::Flee:Mode::Return;
             if(home>=28)move(i,bed(i),mind.profile().Speed*.85f);
             else mind.Health=std::min(float(mind.profile().HP),mind.Health+Step*6);

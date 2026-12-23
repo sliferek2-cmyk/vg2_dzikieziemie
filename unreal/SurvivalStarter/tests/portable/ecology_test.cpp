@@ -19,7 +19,7 @@ void geography(){
             assert(a.brain.Id==den.species);++total;
         }
     }
-    assert(roster.size()==50&&total==125);
+    assert(roster.size()==60&&total==145);
 }
 /** Test leadership, detection, ally exclusion, refusal of a second claim and delayed respawn. */
 void pack(){
@@ -65,11 +65,39 @@ void replay(){
             const auto& a=w.animals[j];if(!a.live())continue;
             assert(a.brain.Health>0 && a.brain.Health<=a.brain.profile().HP);
             assert(DzValley::Inside(a.pos.x,a.pos.y));
-            assert(a.prey<0 || (j/Slots^1)==a.prey/Slots);
+            assert(a.prey<0 || (region(j/Slots)==region(a.prey/Slots) && j/Slots!=a.prey/Slots));
         }
     }
     assert(w.births>0 && w.kills>=w.births);
-    printf("6400 ticks, 50 dens, 125 creatures, %d attacks, %d deaths, %d respawns\n",w.attacks,w.kills,w.births);
+    printf("6400 ticks, 60 dens, 145 creatures, %d attacks, %d deaths, %d respawns\n",w.attacks,w.kills,w.births);
+}
+/** All added packs can acquire either neighbour and eventually attack in their own active period. */
+void contested(){
+    World w;w.seed();
+    for(int d=Pairs;d<Dens;d++){
+        auto& den=w.dens[d];
+        assert(den.species==54+d-Pairs && region(d)==d-Pairs+1);
+        assert(den.border>=1800 && den.border<=2800);
+        const int base=2*region(d);
+        for(int r:{base,base+1}){
+            World copy=w;
+            auto& target=copy.animals[r*Slots];target.pos=den.home;
+            copy.plan(d,!den.nocturnal);assert(copy.dens[d].target==r*Slots);
+            copy.animals[d*Slots].pos=copy.dens[r].home;
+            copy.plan(r,true);assert(copy.dens[r].target==d*Slots);
+        }
+    }
+    std::set<int> hunts,windups;
+    for(int t=0;t<900;t++){
+        w.tick(t<420?22.f:9.f);
+        for(int i=Pairs*Slots;i<Population;i++){
+            const auto& a=w.animals[i];
+            if(!a.live())continue;
+            if(a.state==Mode::Hunt)hunts.insert(a.brain.Id);
+            if(a.brain.Telegraph && a.prey>=0)windups.insert(a.brain.Id);
+        }
+    }
+    assert(windups.size()==10 && hunts.size()==10);
 }
 /** Run deterministic portable tests without an Unreal installation. */
-int main(){geography();pack();contactTest();replay();}
+int main(){geography();contested();pack();contactTest();replay();}

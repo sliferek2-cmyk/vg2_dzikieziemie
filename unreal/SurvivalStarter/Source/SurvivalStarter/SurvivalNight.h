@@ -27,6 +27,23 @@ struct Enemy: DzCombat::Monster {
     bool Broken=false,Returned=false,Combo=false;
     Gift Ability=Gift::Plain;
     int Style=-1;
+    unsigned rhythm=1;
+    int streak=0;
+    bool left=false,high=false,follow=false;
+    /** A double attack returns with the opposite limb, including its recovery pose. */
+    bool leadLeft()const{return left!=follow;}
+    /** Bias the strike centre by about eight degrees toward the attacking claw. */
+    float strikeFacing(float forward,float lateral)const{
+        return forward*.990268f+(leadLeft()?-1.f:1.f)*lateral*.139173f;
+    }
+    /** Lock a species-biased lead and height through contact. Never repeat a side three times. */
+    void chooseLead(){
+        rhythm=1664525u*rhythm+1013904223u;
+        const unsigned bias=35u+unsigned(Id%5)*7u;
+        const bool next=streak>=2?!left:(rhythm>>16)%100u<bias;
+        streak=next==left?streak+1:1;
+        follow=false;left=next;high=(rhythm&8192u)!=0;
+    }
     /** Balance by size while retaining a readable warning on every strike. */
     Profile profile()const{
         auto p=DzCombat::Traits(Form);
@@ -45,7 +62,7 @@ struct Enemy: DzCombat::Monster {
     /** Initialize all one-shot and periodic effects on a new encounter. */
     void select(int id){
         *this=Enemy{};Id=id>=0 && id<Count?id:0;
-        Reset(rig(Id));
+        Reset(rig(Id));rhythm=unsigned(Id+1)*2654435761u;
         if(Id>=4){Ability=Gift(Id>=54?Id-54:(Id-4)/5);Style=(Id-4)%5;}
         Health=float(profile().HP);
     }
@@ -123,7 +140,9 @@ struct Enemy: DzCombat::Monster {
     Intent decide(float dt,float range,float facing,bool clear){
         if(Id<4){
             // Think owns the timer on the four original rigs. Release their movement lock too.
+            const bool before=Telegraph;
             const auto intent=Think(dt,range,facing,clear);
+            if(!before && Telegraph)chooseLead();
             if(Delay<=0 || Telegraph)Stunned=false;
             return intent;
         }
@@ -135,11 +154,12 @@ struct Enemy: DzCombat::Monster {
         if(Telegraph){
             const bool hit=clear && range<=p.Reach && facing>p.Arc;
             Combo=hit && Ability==Gift::Double && !Combo;
+            if(Combo)follow=true;
             Telegraph=Combo;Delay=Combo?.38f:p.Recovery;
             return hit?Intent::Bite:Intent::Rest;
         }
         if(!clear || range>p.Start)return Intent::Chase;
-        Telegraph=true;Delay=p.Warning;return Intent::Warn;
+        chooseLead();Telegraph=true;Delay=p.Warning;return Intent::Warn;
     }
 };
 }

@@ -180,7 +180,8 @@ void ASurvivalCharacter::TickMonster(float Dt)
     const FVector Gap=GetActorLocation()-Enemy->GetActorLocation();
     const FVector Dir=Gap.GetSafeNormal2D();
     if(!Enemy->Brain.Telegraph) Enemy->SetActorRotation(Dir.Rotation());
-    const float Dot=FVector::DotProduct(Dir,Enemy->GetActorForwardVector());
+    const float Dot=Enemy->Brain.strikeFacing(float(FVector::DotProduct(Dir,Enemy->GetActorForwardVector())),
+        float(FVector::DotProduct(Dir,Enemy->GetActorRightVector())));
     const bool Clear=MonsterVisible();
     const bool Travelling=Enemy->TryCreatureMove(Gap,Clear);
     const auto Move=Enemy->Brain.decide(Dt,Gap.Size(),Dot,Clear && (!Travelling || Enemy->Brain.Telegraph));

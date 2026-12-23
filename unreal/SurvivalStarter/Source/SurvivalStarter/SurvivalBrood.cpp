@@ -45,7 +45,7 @@ const TCHAR* ASurvivalBrood::Warning() const
 {
     static const TCHAR* Warnings[]={TEXT("JAD!"),TEXT("UKĄSZENIE!"),TEXT("PANCERZ!"),TEXT("SZAŁ!"),TEXT("DRENAŻ!"),
         TEXT("ODRZUT!"),TEXT("ODROST!"),TEXT("DWUCIOS!"),TEXT("OSŁONA!"),TEXT("POWRÓT!")};
-    if(Brain.Id==DzSickle::Id)return Brain.Combo?TEXT("LEWY PAZUR!"):TEXT("PRAWY PAZUR!");
+    if(Brain.Id==DzSickle::Id)return Brain.leadLeft()?TEXT("LEWY PAZUR!"):TEXT("PRAWY PAZUR!");
     if(Brain.Id>=4)return Brain.Combo?TEXT("DRUGI CIOS!"):Warnings[int(Brain.Ability)];
     switch(Brain.Form){
     case DzCombat::Species::Hound:return TEXT("PAZURY!");
@@ -104,6 +104,7 @@ void ASurvivalBrood::RenderPose(int32 Clip,float Phase,bool Initial)
         Model.Sample(Clip,Phase,Palette);
         DzLocomotion::animate(Palette,Brain.Id,Gait,SickleDrive,Clip==2,
             [this](DzRag::V P){return FloorAt(P);});
+        DzLocomotion::strike(Palette,Brain,Clip==2?Phase:0,SickleDrive);
         FMemory::Memcpy(LastLivePose,Palette,Model.Bones*sizeof(Palette[0]));
     }
     for(int32 I=0;I<Positions.Num();++I){

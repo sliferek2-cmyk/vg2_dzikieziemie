@@ -4,9 +4,9 @@ W samodzielnej grze z -Dolina1000 populacja rusza po zakończeniu kreatora. Aren
 
 ## Reguły symulacji
 
-- 25 rejonów po dwa rywalizujące stada. Każdy z 50 wariantów bestiariusza ma jedno legowisko. Pojemność wynosi 125 osobników.
+- 15 rejonów po dwa stada i 10 rejonów po trzy. Wpisy 05–64 mają po jednym legowisku. Na starcie żyje 145 osobników w 60 stadach.
 - Model pracuje w stałych krokach po 100 ms. Zegar klimatu zmienia aktywność o 19 i 6. Przy braku kontrolera klimatu przyjęto południe.
-- Zasięg obrony wynosi 22 m, dla śpiącego stada 14,5 m. Pościg ograniczono do 49,5 m od środka legowiska. Głód pobudza polowanie, a udane zabicie ofiary go zmniejsza.
+- Zasięg obrony wynosi 22 m dla pierwotnych stad i 18–28 m dla nowych. Śpiące stado broni promienia 14,5 m. Pościg ograniczono do 49,5 m od środka legowiska. Głód pobudza polowanie, a udane zabicie ofiary go zmniejsza.
 - Pierwszy dostępny osobnik wybiera cel dla stada. Pozostałe zachodzą go z boków. Ostrzeżenie blokuje kierunek ciosu. Obrażenia korzystają z właściwości bestiariusza. Ranny poniżej 19% HP wycofuje się i w legowisku odzyskuje 6 HP/s. Powrót zabitego osobnika następuje po 100–126 s.
 - Pojawianie pełnego modelu poniżej 47 m, usuwanie powyżej 52 m. Tylko jeden wróg przechodzi do bezpośredniej walki z graczem. Zgon w walce między gatunkami nie przyznaje graczowi złota.
 - Symulacja między stadami wykorzystuje współrzędne poziome i prosty rozstaw. Nie ma wyszukiwania drogi wokół budowli ani pełnych kolizji z przeszkodami. Widoczne modele korzystają z wysokości Doliny. Populacja nie jest zapisywana przy wyjściu.
@@ -14,6 +14,29 @@ W samodzielnej grze z -Dolina1000 populacja rusza po zakończeniu kreatora. Aren
 
 ## Test przenośny
 
-Z katalogu SurvivalStarter wykonaj `g++ -std=c++17 -O2 -ISource/SurvivalStarter tests/portable/ecology_test.cpp -o eco && ./eco`. Test odtwarza 400 kroków filmu i bada kolejnych 6000 kroków.
+Z katalogu SurvivalStarter wykonaj `g++ -std=c++17 -O2 -ISource/SurvivalStarter tests/portable/ecology_test.cpp -o eco && ./eco`. Test odtwarza 400 kroków scenariusza startowego i bada kolejnych 6000 kroków.
 
 [Osobny katalog nowych szkieletów GLB](Art/CreatureRigs.md) dokumentuje źródła i oryginalne klipy. Nie zastępuje jeszcze animowanych modeli DZB. Pliki można sprawdzić lokalnie poleceniem `python Art/CheckCreatureRigs.py folder_z_glb` z zainstalowanym NumPy.
+
+## Nowe legowiska
+
+Współrzędne w metrach względem początku Doliny. W każdym rejonie z trzema stadami priorytet ma obrona terytorium, potem pościg za bliskim lub osłabionym rywalem.
+
+| Nr | Gatunek | X | Y | Liczba | Obrona | Aktywność | Sąsiedzi |
+|---|---|---:|---:|---:|---:|---|---|
+| 55 | Muchomór żałobny | 225 | 82 | 2 | 21 m | noc | Szklany pielgrzym i Książę ćm |
+| 56 | Wampir głębin | 405 | 20 | 3 | 19 m | noc | Strażniczka popiołu i Puszczyk z mokradeł |
+| 57 | Żywa twierdza | -315 | 262 | 1 | 27 m | dzień | Siewca zarazy i Gniew pustkowi |
+| 58 | Dzikopysk | -135 | 200 | 2 | 24 m | dzień | Skórnik i Czerwony opat |
+| 59 | Dzwonnik pustki | 45 | 262 | 2 | 20 m | noc | Tryk grobowy i Święty bez twarzy |
+| 60 | Młotogłów | 225 | 200 | 1 | 26 m | dzień | Baszta kości i Dąb męczenników |
+| 61 | Wierzbowy ojciec | 405 | 262 | 2 | 25 m | dzień | Trędowaty olbrzym i Zimnica |
+| 62 | Krab katowski | -315 | 380 | 3 | 18 m | noc | Upadły kantor i Nocny rozpruwacz |
+| 63 | Ćma katedralna | -135 | 442 | 3 | 22 m | noc | Taran bagien i Ikona kości |
+| 64 | Relikwiarz śmierci | 45 | 380 | 1 | 28 m | noc | Rozjuszony cierń i Żniwiarz |
+
+## Strona ataku
+
+Wszystkie wpisy wybierają łapę na początku zamachu. Każdy gatunek ma własne prawdopodobieństwo rozpoczęcia ataku lewą stroną (35–63%). Po dwóch takich samych otwarciach trzecie musi być przeciwne. Drugi cios serii uderza z przeciwnej strony. Sektor trafienia odchyla się o 8° ku atakującej łapie. Wysoki i niski zamach zmieniają tor ręki u dwunożnych potworów. Wysokość nie zmienia reguł blokowania.
+
+Testy przenośne obejmują 900 dodatkowych kroków symulacji wszystkich nowych stad. Test locomotion_test.cpp sprawdza wybór łapy, zmianę strony, geometrię zamachu i ruch 64 wpisów.

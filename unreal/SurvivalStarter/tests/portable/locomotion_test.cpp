@@ -40,6 +40,37 @@ void encounter(int id,int mode){
     }
     assert(false);
 }
+/** Check side commitment, attack geometry and the mirrored sickle paths on every rig. */
+void sides(int id,const DzBestiary::Mesh& mesh){
+    DzNight::Enemy b;b.select(id);
+    int lefts=0,highs=0;
+    for(int k=0;k<36;k++){
+        b.chooseLead();assert(b.streak<=2);
+        lefts+=b.left;highs+=b.high;
+        assert(b.strikeFacing(.7f,b.left?-.7f:.7f)>.7f);
+        assert(b.strikeFacing(.7f,b.left?.7f:-.7f)<.7f);
+    }
+    assert(lefts && lefts<36 && highs && highs<36);
+    b.select(id);assert(launch(b,300,true));
+    auto seed=b.rhythm;
+    b.decide(.01f,130,1,true);assert(b.rhythm==seed);
+    bool side=b.leadLeft();assert(b.decide(2,130,1,true)==DzCombat::Intent::Bite);
+    if(b.Combo)assert(side!=b.leadLeft());
+    M a[128]{},c[128]{};
+    mesh.Sample(2,.57f,a);mesh.Sample(2,.57f,c);
+    Drive d;d.weight=1;d.time=First;
+    if(id==Id){pose(a,d);pose(c,d);}
+    b.follow=false;b.left=false;strike(a,b,.57f,d);b.left=true;strike(c,b,.57f,d);
+    assert(std::memcmp(a,c,sizeof(a))!=0);
+    if(id==Id){swapClaws(c);assert(std::memcmp(a,c,sizeof(a))==0);}
+    if(b.Form!=Species::Spider){
+        int j=b.Form==Species::Hound?14:12;
+        auto bind=Bind[int(b.Form)-1];
+        assert(Apply(c[j+2],bind[j+2]).X>Apply(a[j+2],bind[j+2]).X);
+        assert(Apply(a[j+20],bind[j+20]).X>Apply(c[j+20],bind[j+20]).X);
+        for(int k:{j,j+18})assert(length(Apply(a[k],bind[k+1])-Apply(a[k+1],bind[k+1]))<.1f);
+    }
+}
 /** The knee and hock must remain coincident across the parent/child transforms. */
 void continuity(const M* bones,Species form){
     const V* bind=Bind[int(form)-1];
@@ -83,7 +114,7 @@ int main(){
         DzBestiary::Mesh mesh;assert(mesh.Load(bytes.data(),bytes.size()));
         for(int id=0;id<DzNight::Count;id++)if(int(DzNight::rig(id))==rig){
             for(int mode=0;mode<5;mode++)encounter(id,mode);
-            replay(id,mesh);++total;
+            sides(id,mesh);replay(id,mesh);++total;
         }
     }
     assert(total==64);
