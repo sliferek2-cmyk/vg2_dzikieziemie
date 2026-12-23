@@ -14,6 +14,7 @@
 #include "SurvivalEvasion.h"
 #include "SurvivalPlayerFall.h"
 #include "SurvivalPackDuel.h"
+#include "SurvivalOrcVoice.h"
 #include "SurvivalCharacter.generated.h"
 
 class USceneComponent;
@@ -70,6 +71,8 @@ class SURVIVALSTARTER_API ASurvivalCharacter : public ACharacter
 public:
     /** Creates camera, spring arm, and vital component. */
     ASurvivalCharacter();
+    /** Record the direct voice feed at its onset on the fixed-rate capture timeline. */
+    void RecordOrcVoice(int32 Rank,DzVoice::Call Cue,const std::vector<int16_t>& PCM);
 
     /** Configures key bindings. */
     virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
@@ -506,6 +509,8 @@ private:
     void BattleInput(ASurvivalBrood* Subject,int32 Nearby);
     /** Capture consecutive viewport frames until the encounter resolves. */
     void BattleRecord();
+    DzVoice::Recorder BattleAudio;
+    double VoiceOrigin=0;
     int32 BattleTicks=0,BattleFrames=0,BattleTail=0,BattleWarnings=0,BattleSwings=0;
     bool BattleLive=false,BattleWarned=false,BattleShot=false,BattleDone=false;
     TArray<FKey> BattleKeys,PreviousBattleKeys;

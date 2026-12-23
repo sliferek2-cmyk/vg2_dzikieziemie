@@ -1,4 +1,8 @@
 #include "SurvivalBrood.h"
+#include "SurvivalCharacter.h"
+#include "Components/AudioComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "Sound/SoundWaveProcedural.h"
 #include "SurvivalOrcFaces.h"
 #include "SurvivalNightMesh.h"
 #include "SurvivalSentinelMesh.h"
@@ -99,6 +103,38 @@ bool ASurvivalBrood::ConfigureSentinel(int32 Rank)
     return true;
 }
 
+/** Play one mono source per actor. Replacement stops the interrupted roar immediately. */
+void ASurvivalBrood::SpeakOrc()
+{
+    const auto Cue=Performance.cue;
+    if(Cue==DzVoice::Call::Silent || GetNetMode()==NM_DedicatedServer)return;
+    const auto PCM=DzVoice::speak(Cue,Sentinel.rank,++VoiceSequence+uint32(Sentinel.rank)*103u,
+        Cue==DzVoice::Call::Pain?Performance.strength:1.f);
+    if(PCM.empty())return;
+    if(!OrcSpeaker){
+        OrcSpeaker=NewObject<UAudioComponent>(this);
+        OrcSpeaker->bAutoActivate=false;
+        OrcSpeaker->SetupAttachment(BodySurface);
+        OrcSpeaker->RegisterComponent();
+    }
+    OrcSpeaker->Stop();
+    OrcSpeaker->SetRelativeLocation(FVector(0,0,158));
+    USoundWaveProcedural* Wave=NewObject<USoundWaveProcedural>(this);
+    Wave->SetSampleRate(DzVoice::Rate);
+    Wave->NumChannels=1;
+    Wave->Duration=float(PCM.size())/DzVoice::Rate;
+    Wave->QueueAudio(reinterpret_cast<const uint8*>(PCM.data()),int32(PCM.size()*sizeof(int16)));
+    OrcSpeaker->SetSound(Wave);
+    OrcSpeaker->SetVolumeMultiplier(.82f);
+    OrcSpeaker->Play();
+    VoiceStop=GetWorld()->GetTimeSeconds()+Wave->Duration;
+    if(FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle"))){
+        auto* PC=GetWorld()->GetFirstPlayerController();
+        if(auto* Hero=PC?Cast<ASurvivalCharacter>(PC->GetPawn()):nullptr)
+            Hero->RecordOrcVoice(Sentinel.rank,Cue,PCM);
+    }
+}
+
 /** Section one shares the same physical pose as the gloves, sword and shield in section zero. */
 void ASurvivalBrood::RenderIron(bool Initial,const DzSentinel::Frames* Physical)
 {
@@ -114,8 +150,9 @@ void ASurvivalBrood::RenderIron(bool Initial,const DzSentinel::Frames* Physical)
     const double Now=GetWorld()->GetTimeSeconds();
     const float StepSeconds=FaceTime<0?0.f:float(FMath::Max(0.,Now-FaceTime));
     FaceTime=Now;
-    Performance.step(StepSeconds,Brain.Health,Brain.Telegraph || Sentinel.assault.execution>0,
+    Performance.step(StepSeconds,Dying?0.f:Brain.Health,Brain.Telegraph || Sentinel.assault.execution>0,
                      Physical!=nullptr,Sentinel.rank);
+    SpeakOrc();
     const auto& Acting=Performance.face;
     if(FParse::Param(FCommandLine::Get(),TEXT("DZFaceReview")) && StepSeconds>0 &&
        (Acting.pain>0 || Acting.roar>0 || Acting.anger>0)){
@@ -511,6 +548,9 @@ void ASurvivalBrood::TickGuardRoll(float Dt)
 void ASurvivalBrood::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if(OrcSpeaker && VoiceStop>=0 && GetWorld()->GetTimeSeconds()>=VoiceStop){
+        OrcSpeaker->Stop();VoiceStop=-1;
+    }
     if(MovieStep)DeltaSeconds=.02f;
     if(!Dying && Prone.remaining<=0)return;
     if(Dying)DeathTime+=DeltaSeconds;

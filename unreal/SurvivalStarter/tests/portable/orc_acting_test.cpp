@@ -19,6 +19,8 @@ static void channels(){
     assert(a.face.jaw==0 && a.face.pain==0);
     a.step(.04f,0,true,true,0);
     a.step(1,0,true,true,0);
+    assert(a.face.jaw>.15f && a.face.jaw<.4f); // Final breath is still audible at one second.
+    a.step(.32f,0,false,true,0);
     assert(a.face.roar==0 && a.face.squint==1 && a.face.jaw<.15f);
 }
 /** Test the mandible pivot, stable upper teeth and eye compression. */

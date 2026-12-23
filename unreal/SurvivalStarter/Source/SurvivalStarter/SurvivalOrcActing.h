@@ -1,5 +1,6 @@
 #pragma once
 #include "SurvivalOrcFaces.h"
+#include "SurvivalOrcVoice.h"
 
 /** Combat-driven facial rig. All coordinates are centimetres in the sculpt's bind space. */
 namespace DzIron {
@@ -15,23 +16,32 @@ struct Acting {
     float health=-1,hurtAge=5,cryAge=5,strength=0,anger=0,rest=0;
     bool attacking=false;
     Expression face;
+    DzVoice::Call cue=DzVoice::Call::Silent;
+    float deathAge=5;
     /** Advance in game seconds. Repeated samples at the same time cause no double trigger. */
     void step(float dt,float hp,bool attack,bool down,int rank){
+        using DzVoice::Call;
+        cue=Call::Silent;
         const float loss=health<0?0:std::max(0.f,health-hp);
         health=hp;
-        hurtAge+=dt;cryAge+=dt;
-        if(loss>0){hurtAge=0;strength=std::min(1.f,.46f+loss*.022f);}
+        hurtAge+=dt;cryAge+=dt;deathAge+=dt;
         const bool active=attack && !down && hp>0;
-        if(active && !attacking && cryAge>.65f)cryAge=0;
+        if(loss>0){
+            hurtAge=0;cryAge=5;strength=std::min(1.f,.46f+loss*.022f);
+            cue=hp<=0?Call::Death:Call::Pain;
+            if(hp<=0)deathAge=0;
+        }else if(active && !attacking && cryAge>.65f){
+            cryAge=0;hurtAge=5;cue=Call::Roar;
+        }
         attacking=active;
         anger=std::clamp(anger+(active?7.f:-4.2f)*dt,0.f,1.f);
         rest=std::clamp(rest+(hp<=0?1.7f:-3.f)*dt,0.f,1.f);
-        face.pain=strength*easeFace((hurtAge+.03f)/.095f)*easeFace((.61f-hurtAge)/.46f);
+        face.pain=strength*DzVoice::envelope(Call::Pain,hurtAge,rank);
         face.anger=easeFace(anger)*(1-face.pain);
-        const float end=.67f+.06f*rank;
-        face.roar=easeFace(cryAge/.16f)*easeFace((end-cryAge)/.29f)*
-            (.89f+.11f*std::sin(cryAge*24+rank))*(1-face.pain)*(1-rest);
-        face.jaw=std::min(1.f,face.roar+.14f*face.anger+.62f*face.pain+.12f*rest);
+        face.roar=DzVoice::envelope(Call::Roar,cryAge,rank)*(1-face.pain)*(1-rest);
+        const float cry=DzVoice::envelope(Call::Death,deathAge,rank);
+        face.jaw=std::min(1.f,face.roar+.14f*face.anger+
+            std::max(.62f*face.pain,.83f*cry)+.12f*rest);
         face.squint=std::min(1.f,face.pain+face.anger*.29f+rest);
     }
 };

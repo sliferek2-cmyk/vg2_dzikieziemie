@@ -63,6 +63,11 @@ public:
     DzSentinel::Fighter Sentinel;
     DzIron::Bust IronModel;
     DzIron::Acting Performance;
+    UPROPERTY(Transient) TObjectPtr<class UAudioComponent> OrcSpeaker;
+    uint32 VoiceSequence=0;
+    double VoiceStop=-1;
+    /** Submit each new phrase to UE and, during the demo, to the frame-locked recorder. */
+    void SpeakOrc();
     std::vector<DzIron::Morph> FaceShapes;
     double FaceTime=-1;
     /** Upload the licensed body with live tangent frames. */

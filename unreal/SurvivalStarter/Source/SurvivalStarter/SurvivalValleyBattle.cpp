@@ -9,6 +9,7 @@
 #include "HAL/FileManager.h"
 #include "HAL/PlatformMisc.h"
 #include "Misc/Paths.h"
+#include "Misc/FileHelper.h"
 #include "UnrealClient.h"
 
 /** Prefer telegraphed threats and exposed targets without changing the combat focus. */
@@ -113,6 +114,15 @@ bool ASurvivalCharacter::CombatPressed(FKey Key)const
     return PC && PC->WasInputKeyJustPressed(Key);
 }
 
+/** Use simulation time, independent of GPU screenshot and disk latency. */
+void ASurvivalCharacter::RecordOrcVoice(int32 Rank,DzVoice::Call Cue,const std::vector<int16_t>& PCM)
+{
+    if(!BattleLive || BattleDone)return;
+    const int32 At=FMath::RoundToInt((GetWorld()->GetTimeSeconds()-VoiceOrigin)*25.);
+    BattleAudio.submit(At,Rank,PCM);
+    UE_LOG(LogTemp,Display,TEXT("OrcVoice onset=%d rank=%d cue=%d samples=%d"),At,Rank,int(Cue),int32(PCM.size()));
+}
+
 /** One continuous sequence, including the first approach and the outcome. */
 void ASurvivalCharacter::BattleRecord()
 {
@@ -129,6 +139,13 @@ void ASurvivalCharacter::BattleRecord()
     }
     if(BattleTail>42 || BattleFrames>=1800){
         BattleDone=true;
+        if(FParse::Param(FCommandLine::Get(),TEXT("DZOrcs"))){
+            const auto Mixed=BattleAudio.mix(BattleFrames);
+            TArray<uint8> Raw;
+            Raw.Append(reinterpret_cast<const uint8*>(Mixed.data()),int32(Mixed.size()*sizeof(int16)));
+            if(!FFileHelper::SaveArrayToFile(Raw,*(Folder/TEXT("OrcVoices.pcm"))))
+                UE_LOG(LogTemp,Error,TEXT("Cannot write OrcVoices.pcm"));
+        }
         UE_LOG(LogTemp,Display,TEXT("ValleyLive END frames=%d guards=%d hp=%.0f"),BattleFrames,WildGroup.count,Vitals->GetVitals().Health);
         FPlatformMisc::RequestExit(false);
     }
@@ -157,6 +174,7 @@ void ASurvivalCharacter::ValleyBattle(float Dt)
         if(WildGroup.count!=3 || !DuelTarget.IsValid() || DuelTarget->Sentinel.rank<0){
             Controller->SetControlRotation(FRotator(0,GetControlRotation().Yaw+29.,0));return;
         }
+        VoiceOrigin=GetWorld()->GetTimeSeconds();
         BattleLive=true;
         UE_LOG(LogTemp,Display,TEXT("ValleyLive START guards=3 position=%s"),*GetActorLocation().ToString());
     }
