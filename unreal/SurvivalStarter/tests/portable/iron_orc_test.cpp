@@ -1,3 +1,4 @@
+#include "SurvivalOrcFaces.h"
 #include "SurvivalSentinelMesh.h"
 #include "SurvivalIronOrc.h"
 #include <cassert>
@@ -32,9 +33,11 @@ int main(){
             p.Z=r;n={0,0,1};return true;
         });
         auto physical=frames(body);
-        for(auto v:bust.samples){
+        auto individual=bust;
+        sculpt(individual,id);
+        for(auto v:individual.samples){
             auto live=place(v,pose,nullptr),fallen=place(v,pose,&physical);
-            assert(live.p.Z>78 && live.p.Z<180 && std::isfinite(length(fallen.p)));
+            assert(live.p.Z>78 && live.p.Z<181 && std::isfinite(length(fallen.p)));
             assert(std::abs(dot(fallen.n,fallen.t))<.001f);
             assert(length(fallen.t)>.999f && length(fallen.n)>.999f);
         }

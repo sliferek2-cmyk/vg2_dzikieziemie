@@ -33,6 +33,9 @@ void ASurvivalHUD::DrawVital(const FString& Label, float Value, float Y, const F
 void ASurvivalHUD::DrawHUD()
 {
     Super::DrawHUD();
+    // Keep eyes and cheek scars visible in the opt-in automated face review.
+    if(FParse::Param(FCommandLine::Get(),TEXT("DZFaceReview")) &&
+       FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle")))return;
     if(!FParse::Param(FCommandLine::Get(),TEXT("ShowTestHUD")) && (FParse::Param(FCommandLine::Get(),TEXT("HouseQA")) || FParse::Param(FCommandLine::Get(),TEXT("TreeQA")))) return;
     bGridVisible=false;StyleH=0;
     if(!Canvas) return;

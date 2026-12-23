@@ -1,4 +1,5 @@
 #include "SurvivalBrood.h"
+#include "SurvivalOrcFaces.h"
 #include "SurvivalNightMesh.h"
 #include "SurvivalSentinelMesh.h"
 #include "Engine/World.h"
@@ -105,7 +106,8 @@ void ASurvivalBrood::RenderIron(bool Initial,const DzSentinel::Frames* Physical)
     TArray<FProcMeshTangent> T;
     TArray<FVector2D> UV;
     TArray<FColor> Tint;
-    const FColor Tones[]={FColor(206,221,195),FColor(253,194,163),FColor(160,198,200)};
+    std::vector<DzRag::V> Pigment;
+    if(Initial)Pigment=DzIron::sculpt(IronModel,Sentinel.rank);
     const int32 Count=int32(IronModel.samples.size());
     P.Reserve(Count);N.Reserve(Count);T.Reserve(Count);
     if(Initial){UV.Reserve(Count);Tint.Reserve(Count);}
@@ -116,14 +118,15 @@ void ASurvivalBrood::RenderIron(bool Initial,const DzSentinel::Frames* Physical)
         T.Emplace(FVector(A.t.X,A.t.Y,A.t.Z),A.sign<0);
         if(Initial){
             UV.Emplace(A.u,A.v);
-            Tint.Add(Tones[Sentinel.rank]);
+            const auto Shade=Pigment[Tint.Num()];
+            Tint.Emplace(uint8(Shade.X),uint8(Shade.Y),uint8(Shade.Z),uint8(255));
         }
     }
     if(Initial){
         TArray<int32> Faces;
         Faces.Append(IronModel.faces.data(),int32(IronModel.faces.size()));
         BodySurface->CreateMeshSection(1,P,Faces,N,UV,Tint,T,false);
-        UE_LOG(LogTemp,Display,TEXT("IronOrc active rank=%d vertices=%d"),Sentinel.rank,Count);
+        UE_LOG(LogTemp,Display,TEXT("SculptOrc active rank=%d vertices=%d"),Sentinel.rank,Count);
     }else BodySurface->UpdateMeshSection(1,P,N,UV,Tint,T);
 }
 

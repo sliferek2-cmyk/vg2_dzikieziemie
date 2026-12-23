@@ -304,3 +304,6 @@ W próbie z poprawionymi proporcjami orków osie chwytu rękawic, ostrzy i tarcz
 ### Orkowie z Doliny – wariant IronOrc
 Po imporcie z -DZOrcs uruchom grę z -DZOrcs -Dolina1000. Wariant wykorzystuje głowę, barki i korpus Orc Warrior (Mint, CC0, patrz Bestiary-Credits.txt) oraz proceduralne kończyny i wyposażenie. Trzech wojowników ma tę samą siatkę z różnym zabarwieniem. Brak pliku Content/IronOrc.dzb lub materiału M_IronOrcV2 przywraca poprzedni korpus. W logu każdego poprawnie załadowanego orka pojawia się IronOrc active.
 Źródła są gotowe do importu. Opcjonalne odtworzenie z oryginalnego GLB wymaga NumPy, Pillow i SciPy. Z katalogu projektu uruchom python Art/BakeIronOrc.py mint.glb i python tests/portable/iron_bake_test.py mint.glb w tym samym środowisku. Test C++ iron_orc_test.cpp również wymaga katalogu projektu jako katalogu roboczego.
+
+### Trzy rzeźby twarzy
+W trybie -DZOrcs po załadowaniu IronOrc każdy wojownik ma własny kształt czaszki i rozmieszczenie blizn. Lazur ma wydłużoną czaszkę i rozciętą brew, Ametyst wysuniętą szczękę i skośną bruzdę, Bursztyn zapadniętą skroń i podwójną szramę. Podział trójkątów i modelowanie odbywają się raz przed utworzeniem sekcji. Parametr -DZFaceReview ukrywa HUD wyłącznie razem z -DZValleyBattle. Test tests/portable/orc_faces_test.cpp należy uruchamiać z katalogu projektu zawierającego Content/IronOrc.dzb.
