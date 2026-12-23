@@ -5,7 +5,7 @@
 #include "SurvivalBestiary.h"
 #include "SurvivalRagdoll.h"
 #include "SurvivalNight.h"
-#include "SurvivalSickle.h"
+#include "SurvivalStride.h"
 #include "SurvivalBrood.generated.h"
 
 /** A single collision capsule drives a licensed animated opponent. */
@@ -28,6 +28,10 @@ public:
     static const TCHAR* Title(int32 EntryId);
     /** Readable warning for the current attack. */
     const TCHAR* Warning() const;
+    /** Respond to a surviving hit in local space. */
+    void ReactSickle(const FVector& Impulse);
+    /** Try a leap, avoidance step or low obstacle traversal before regular chase. */
+    bool MoveSickle(const FVector& Gap,bool Clear);
     DzNight::Enemy Brain;
     double Pulse=0;
 private:
@@ -43,6 +47,10 @@ private:
     void Fixture(const FVector& Origin,const FVector& Direction);
     /** Procedural sequence exclusively for the paired sickle appendages. */
     DzSickle::Drive SickleDrive;
+    DzSickle::Stride Gait;
+    float DodgeTime=0,DodgeSide=1,LeapCooldown=0;
+    /** Return surface height in the unscaled skin frame. */
+    float FloorAt(DzRag::V Point) const;
     DzRag::Body Doll;
     float Remainder=0;
     int32 WorldContacts=0,FixtureContacts=0;

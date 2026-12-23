@@ -116,6 +116,7 @@ void ASurvivalCharacter::HitMonster(float Damage,const FVector& Impulse,bool Pro
     const float Before=Brain.Health;
     const bool Revived=Brain.Returned,ArmourGone=Brain.Broken;
     const bool Killed=Brain.wound(Damage,Projectile);
+    if(!Killed && Brain.Health<Before)DuelTarget->ReactSickle(Impulse);
     if(!Revived && Brain.Returned)Inventory->SetNotice(TEXT("Powrót zza grobu!"));
     if(!ArmourGone && Brain.Broken)Inventory->SetNotice(TEXT("Pancerz rozbity"));
     DuelFeedback.Damage(DzCombat::Feedback::Kind::Dealt,Before,!Revived && Brain.Returned?0.f:Brain.Health,GetWorld()->GetTimeSeconds());
@@ -180,8 +181,11 @@ void ASurvivalCharacter::TickMonster(float Dt)
     const FVector Dir=Gap.GetSafeNormal2D();
     if(!Enemy->Brain.Telegraph) Enemy->SetActorRotation(Dir.Rotation());
     const float Dot=FVector::DotProduct(Dir,Enemy->GetActorForwardVector());
-    const auto Move=Enemy->Brain.decide(Dt,Gap.Size(),Dot,MonsterVisible());
+    const bool Clear=MonsterVisible();
+    const bool Travelling=Enemy->MoveSickle(Gap,Clear);
+    const auto Move=Enemy->Brain.decide(Dt,Gap.Size(),Dot,Clear && (!Travelling || Enemy->Brain.Telegraph));
     Enemy->PoseLegs(Dt);
+    if(Travelling && Move!=DzCombat::Intent::Bite)return;
     const auto Form=Enemy->Brain.Form;
     const auto Profile=Enemy->Brain.profile();
     Enemy->GetCharacterMovement()->MaxWalkSpeed=Enemy->Brain.speed(float(Gap.Size()));
@@ -194,7 +198,7 @@ void ASurvivalCharacter::TickMonster(float Dt)
         Enemy->AddMovementInput(-Dir,.86f,true);
         return;
     }
-    Enemy->GetCharacterMovement()->StopMovementImmediately();
+    if(!Travelling)Enemy->GetCharacterMovement()->StopMovementImmediately();
     if(Move!=DzCombat::Intent::Bite) return;
     const float Facing=FVector::DotProduct(-Dir,GetControlRotation().Vector().GetSafeNormal2D());
     const int32 Loss=Enemy->Brain.defend(Facing,Guarding,GuardTime,Vitals->Vitals.Stamina);
