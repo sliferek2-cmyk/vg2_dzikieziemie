@@ -96,6 +96,7 @@ void ASurvivalCharacter::GroundMovie()
     if(K==108){
         const auto D=Foe->GetActorRotation().UnrotateVector(Body->PhysicalHip()-Foe->GetActorLocation());
         const bool Contact=Body->Prone.finish(DzFinish::Cut::Down,{float(D.X),float(D.Y),float(D.Z),true});
+        UE_LOG(LogTemp,Display,TEXT("GroundMovie role=%d trapped=%d contact=%d lift=%.2f target=(%.1f,%.1f,%.1f)"),Victim,int(Trapped),int(Contact),Guard.lift,D.X,D.Y,D.Z);
         if(Guard.block(Contact,Trapped,1,Energy))
             UE_LOG(LogTemp,Display,TEXT("GroundMovie BLOCK %d"),Victim);
     }

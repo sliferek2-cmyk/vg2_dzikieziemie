@@ -70,6 +70,8 @@ const TCHAR* ASurvivalBrood::EncounterName()const
 bool ASurvivalBrood::ConfigureSentinel(int32 Rank)
 {
     auto* Surface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/SurvivalArt/TreeWind/M_Brood.M_Brood"));
+    // The basic UE art import supplies a two-sided vertex-colour material even without the tree pack.
+    if(!Surface)Surface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/SurvivalArt/Materials/M_AvatarV1.M_AvatarV1"));
     if(!Surface || Rank<0 || Rank>=4)return false;
     Sentinel.equip(Rank,Brain);
     GetCapsuleComponent()->SetCapsuleSize(40.f,92.f);
