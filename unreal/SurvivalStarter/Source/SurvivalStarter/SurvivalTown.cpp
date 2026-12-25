@@ -1,4 +1,6 @@
 #include "SurvivalCharacter.h"
+#include "SurvivalFieldUI.h"
+#include "GameFramework/PlayerController.h"
 #include "SurvivalInventoryComponent.h"
 #include "SurvivalVitalsComponent.h"
 #include "SurvivalClimateDirector.h"
@@ -6,17 +8,25 @@
 #include "Engine/World.h"
 
 /** Keep the overlay separate from backpack and appearance controls. */
-void ASurvivalCharacter::ToggleTown(){if(!bInventoryOpen) bTownPanel=!bTownPanel;}
+void ASurvivalCharacter::ToggleTown(){
+    if(bInventoryOpen || MenuVisible || bBuildMode || HeroSheetOpen)return;
+    const auto* PC=Cast<APlayerController>(Controller);
+    if(PC && PC->IsInputKeyDown(EKeys::LeftShift)){
+        bTownPanel=true;
+        TownAction=int(DzWorld::Action::Sell);
+    }else bTownPanel=!bTownPanel;
+    if(bTownPanel){Atlas=false;bJournalOpen=false;}
+}
 /** Cycle the list without accepting an untrusted action index. */
 void ASurvivalCharacter::NextTown(){
-    if(bTownPanel && !bInventoryOpen) TownAction=(TownAction+1)%static_cast<int>(DzWorld::Action::Count);
+    if(bTownPanel && !MenuVisible && !HeroSheetOpen && !bInventoryOpen) TownAction=(TownAction+1)%static_cast<int>(DzWorld::Action::Count);
 }
 /** Select the next material or crop. */
 void ASurvivalCharacter::NextGoods(){
-    if(bTownPanel && !bInventoryOpen) TownGoods=TownGoods%(TownAction==static_cast<int>(DzWorld::Action::Sow)?3:34)+1;
+    if(bTownPanel && !MenuVisible && !HeroSheetOpen && !bInventoryOpen && DzFieldUI::UsesGoods(TownAction)) TownGoods=TownGoods%(TownAction==static_cast<int>(DzWorld::Action::Sow)?3:34)+1;
 }
 /** Send the intent only, without client prices or resulting quantities. */
-void ASurvivalCharacter::UseTown(){if(bTownPanel && !bInventoryOpen) ServerTown(TownAction,TownAction==static_cast<int>(DzWorld::Action::Sow)?(TownGoods-1)%3+1:TownGoods);}
+void ASurvivalCharacter::UseTown(){if(bTownPanel && !MenuVisible && !HeroSheetOpen && !bInventoryOpen) ServerTown(TownAction,TownAction==static_cast<int>(DzWorld::Action::Sow)?(TownGoods-1)%3+1:TownGoods);}
 /** Rate limit and use server stock. Transfers use the server backpack. */
 void ASurvivalCharacter::ServerTown_Implementation(int32 CommandId,int32 GoodsId)
 {
@@ -30,7 +40,10 @@ void ASurvivalCharacter::ServerTown_Implementation(int32 CommandId,int32 GoodsId
         const auto Before=Inventory->Story.GetStage();
         const bool Ok=It->Settlement.ApplyForStory(static_cast<DzWorld::Action>(CommandId),GoodsId,Inventory->Model,It->Stations(),Inventory->Story);
         if(Ok && Before!=Inventory->Story.GetStage()) Inventory->ReportProgress(true);
-        else Inventory->SetNotice(Ok?TEXT("Settlement updated"):TEXT("Check station, costs and capacity"));
+        else if(!Ok) Inventory->SetNotice(TEXT("Odmowa wymiany. Sprawdź zapasy i wymagane budynki."));
+        else if(CommandId==int(DzWorld::Action::Sell)) Inventory->SetNotice(TEXT("Sprzedano deskę   •   +2 monety"));
+        else if(CommandId==int(DzWorld::Action::Buy)) Inventory->SetNotice(TEXT("Kupiono rację   •   −3 monety"));
+        else Inventory->SetNotice(TEXT("Zaktualizowano osadę."));
         return;
     }
 }
@@ -46,18 +59,17 @@ FString ASurvivalCharacter::TownText() const
 {
     if(!bTownPanel || bInventoryOpen || !Inventory) return FString();
     static_assert(static_cast<int>(DzWorld::Action::Count)==13,"Check settlement action labels");
-    static const TCHAR* Actions[]={TEXT("Deposit 1"),TEXT("Withdraw 1"),TEXT("Well: draw water"),
-        TEXT("Workshop: 1 wood -> 2 boards"),TEXT("Hearth: egg + wood -> 2 food"),
-        TEXT("Sow: 1 food"),TEXT("Water: 1 water"),TEXT("Harvest"),TEXT("Pen: hen for 2 food"),
-        TEXT("Bed: recruit for 4 food"),TEXT("Task: 0 idle / 1 well / 2 field"),
-        TEXT("Market: board -> 2 coins"),TEXT("Market: 3 coins -> food")};
-    static const TCHAR* Seeds[]={TEXT("Wheat"),TEXT("Date"),TEXT("Taro")};
-    FString Summary;
-    for(TActorIterator<ASurvivalClimateDirector> It(GetWorld());It;++It){Summary=It->TownStatus;break;}
-    const FString Goods=TownAction==static_cast<int>(DzWorld::Action::Sow)?
-        FString(Seeds[(TownGoods-1)%3]):USurvivalInventoryComponent::ItemName(static_cast<ESurvivalItem>(TownGoods));
-    return FString::Printf(TEXT("SETTLEMENT   F2 Close    F3 Action    F4 Goods    F7 Execute    F5 Save solo\n")
-        TEXT("Shared stock | F3 action, F4 goods, F7 execute\n%s\n> %s    %s\n%s\n%s"),
-        *Summary,Actions[TownAction],*Goods,*Inventory->GetNotice(),
-        UTF8_TO_TCHAR(SurvivalStory::Objective(Inventory->GetStory().GetStage())));
+    static const TCHAR* Actions[]={TEXT("Odłóż sztukę"),TEXT("Pobierz sztukę"),TEXT("Zaczerpnij wody ze studni"),
+        TEXT("Warsztat   •   1 drewno na 2 deski"),TEXT("Palenisko   •   jajko i drewno na 2 racje"),
+        TEXT("Zasiej za 1 rację"),TEXT("Podlej za 1 wodę"),TEXT("Zbierz plon"),TEXT("Kup kurę za 2 racje"),
+        TEXT("Przyjmij osadnika za 4 racje"),TEXT("Praca   •   0 odpoczynek / 1 studnia / 2 pole"),
+        TEXT("Sprzedaj deskę"),TEXT("Kup rację żywności")};
+    const TCHAR* Seeds[]={TEXT("Pszenica"),TEXT("Daktyle"),TEXT("Taro")};
+    FString Name=Actions[TownAction];
+    if(DzFieldUI::UsesGoods(TownAction)){
+        Name+=TEXT("   •   ");
+        Name+=TownAction==int(DzWorld::Action::Sow)?FString(Seeds[(TownGoods-1)%3]):
+            USurvivalInventoryComponent::ItemName(static_cast<ESurvivalItem>(TownGoods));
+    }
+    return Name;
 }

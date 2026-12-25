@@ -1,8 +1,12 @@
 DZIKIE ZIEMIE   /   DEMO 8.6   /   DOLINA 1 km × 1 km   /   Win64 DX11
+ARENA: 4-Arena.bat, Enter, Y wybiera przeciwnika, L przywołuje go. 7 miecz, 8 łuk. LPM atak, przytrzymaj i puść by strzelić. PPM blok z tarczą. Po porażce L wraca na arenę. F5, F6 i Home wyłączone.
 Wypakuj całą paczkę. Do nowego świata wejdź przez 3-Dolina-1km.bat.
 Sosny reagują na pogodę automatycznie. Aby porównać obraz bez ugięcia, dopisz -NoTreeIK do parametrów gry w kopii skrótu 3-Dolina-1km.bat.
 Po kreatorze wciśnij Enter. Na drodze 8 m przed tobą leżą pierwsze zapasy.
 M   Mapa. Północ jest na górze. Każdy sektor ma 100 × 100 m.
+    Wskaż sektor myszą albo strzałkami. LPM lub Enter ustawia cel.
+    Ponowne wybranie tego samego pola lub Del usuwa cel. Esc, M lub PPM zamyka mapę.
+    Cel i trop zasobu są widoczne równocześnie po powrocie do świata.
 N   Wyszukaj najbliższe zapasy, drzewo, kamień, żelazo lub miedź. Kolejne naciśnięcie wyłącza wskazówkę.
 U   Zbierz dostępne luźne stosy w promieniu 2,5 m. Pełny plecak zostawia nadwyżkę.
 5   Topór do sosny na polanie. Przytrzymaj LPM, potem porąb pień i zbierz E.

@@ -52,8 +52,8 @@ def inputs(mat):
                 Seconds=L.create_material_expression(mat, u.MaterialExpressionTime, -1030, 2700))
 
 
-def generate(name):
-    """Refuse to replace an authored WPO graph and fail on incomplete generation."""
+def material_copy(name, source):
+    """Refresh only tagged generated assets, never the source material."""
     path = ROOT+'TreeWind/M_'+name
     if E.does_asset_exist(path):
         previous = E.load_asset(path)
@@ -61,7 +61,33 @@ def generate(name):
             raise RuntimeError('Unexpected material in generated folder '+path)
         if not E.delete_asset(path):
             raise RuntimeError('Cannot refresh generated material '+path)
-    mat = E.duplicate_asset(ROOT+'Materials/M_'+name, path)
+    mat = E.duplicate_asset(ROOT+'Materials/M_'+source, path)
+    if not mat:
+        raise RuntimeError('Cannot duplicate '+source)
+    return mat, path
+
+
+def brood_material():
+    """Decode baked sRGB-like vertex dye. UV.x selects luminous eyes."""
+    mat, path = material_copy('Brood','Stone')
+    L.delete_all_material_expressions(mat)
+    mat.set_editor_property('two_sided',True)
+    uv = L.create_material_expression(mat,u.MaterialExpressionTextureCoordinate,-1500,-120)
+    color = L.create_material_expression(mat,u.MaterialExpressionVertexColor,-910,40)
+    base = LIB['expr'](mat,'return Dye.rgb * Dye.rgb;',{'Dye':color},3,-460,0)
+    glow = LIB['expr'](mat,'return Dye.rgb * UV.x * 2.8;',{'Dye':color,'UV':uv},3,-460,380)
+    for node, prop in [(base,u.MaterialProperty.MP_BASE_COLOR),(glow,u.MaterialProperty.MP_EMISSIVE_COLOR)]:
+        if not L.connect_material_property(node,'',prop):
+            raise RuntimeError('Missing creature material property')
+    E.set_metadata_tag(mat,'DZGenerator','TreeWind')
+    L.recompile_material(mat)
+    if not E.save_loaded_asset(mat,False):
+        raise RuntimeError('Cannot save '+path)
+
+
+def generate(name):
+    """Refuse to replace an authored WPO graph and fail on incomplete generation."""
+    mat, path = material_copy(name,name)
     prop = u.MaterialProperty.MP_WORLD_POSITION_OFFSET
     if not mat or L.get_material_property_input_node(mat, prop):
         raise RuntimeError('Missing source or existing displacement '+name)
@@ -85,4 +111,5 @@ def generate(name):
 if __name__ == '__main__':
     for surface in ('Bark','Needles','RideBark','RideNeedles','Grass'):
         generate(surface)
+    brood_material()
     u.log('DZ_TREE_WIND_COMPLETE')

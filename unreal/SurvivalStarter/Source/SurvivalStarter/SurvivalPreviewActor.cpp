@@ -1,7 +1,10 @@
 #include "SurvivalPreviewActor.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "SurvivalArt.h"
 #include "ProceduralMeshComponent.h"
 #include "SurvivalAvatarView.h"
+#include "SurvivalArmourFinish.h"
 #include "SurvivalCharacter.h"
 #include "SurvivalInventoryComponent.h"
 #include "Components/SceneComponent.h"
@@ -173,6 +176,35 @@ void ASurvivalPreviewActor::SetWeaponPreview(const USurvivalInventoryComponent& 
     }
 }
 
+/** Refresh all player sections from the live chest slot, removing stale parts after breakage. */
+static void FitPlayerKit(UProceduralMeshComponent& Surface,const SurvivalAvatar::Profile& Style,SurvivalInventory::Item Gear)
+{
+    auto* Finish=ResolveDZFinish(Gear);
+    for(int32 Piece=0;Piece<3;++Piece){
+        const int32 Section=Piece+1;
+        Surface.ClearMeshSection(Section);
+        if(!DzKit::Sections::visible(Gear,Piece))continue;
+        const auto Cut=DzCuts::make(Gear,Piece,&Style);
+        TArray<FVector> P,N;
+        TArray<FColor> Colors;
+        TArray<FVector2D> UV;
+        TArray<FProcMeshTangent> Tangents;
+        TArray<int32> Faces;
+        for(const auto& Sample:Cut.mesh.samples){
+            const auto RGB=Finish?DzCuts::modulation(Cut.dye[P.Num()]):Cut.dye[P.Num()];
+            UV.Emplace(Sample.u,Sample.v);
+            Tangents.Emplace(FVector(Sample.t.X,Sample.t.Y,Sample.t.Z),Sample.sign<0);
+            Colors.Emplace(uint8(RGB.X),uint8(RGB.Y),uint8(RGB.Z),255);
+            P.Emplace(Sample.p.X,Sample.p.Y,Sample.p.Z);
+            N.Emplace(Sample.n.X,Sample.n.Y,Sample.n.Z);
+        }
+        Faces.Append(Cut.mesh.faces.data(),int32(Cut.mesh.faces.size()));
+        Surface.CreateMeshSection(Section,P,Faces,N,UV,Colors,Tangents,false);
+        Surface.SetMaterial(Section,Finish?Finish:Surface.GetMaterial(0));
+        UE_LOG(LogTemp,Display,TEXT("Fitted player kit item=%d part=%d vertices=%d"),int(Gear),Piece,P.Num());
+    }
+}
+
 /** Uses the actual pawn skeletal mesh if available, otherwise shows the 3D mannequin. */
 void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,const USurvivalInventoryComponent& Inventory)
 {
@@ -193,6 +225,7 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
     for(auto& C:Body) C->SetVisibility(bProxy && !Custom);
     SetClothes(Inventory,(bProxy || Custom) && Character.AvatarRow()<0);
     if(Custom) {
+        FitPlayerKit(*Avatar,Style,static_cast<SurvivalInventory::Item>(Inventory.GetWorn(int32(SurvivalEquipment::Slot::Chest))));
         for(int32 I=1;I<8;++I) Clothing[I]->SetVisibility(false);
         const double H=Style.Cm();
         Clothing[0]->SetRelativeLocation(FVector(3,0,H*.984));
@@ -207,6 +240,10 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
     Capture->FOVAngle=Close?27.f:35.f;
     Capture->ShowFlags.SetAtmosphere(false);
     Capture->ShowFlags.SetFog(false);
+    if(FParse::Param(FCommandLine::Get(),TEXT("DZKitReview"))){
+        Capture->SetRelativeLocation(FVector(166,0,Style.Cm()*.668));
+        ModelRoot->SetRelativeRotation(FRotator(0,24,0));
+    }
     if(Target) Capture->CaptureScene();
 }
 

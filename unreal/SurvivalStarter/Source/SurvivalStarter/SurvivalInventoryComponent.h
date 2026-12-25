@@ -6,6 +6,7 @@
 #include "SurvivalBuildModel.h"
 #include "SurvivalEquipmentModel.h"
 #include "SurvivalStoryModel.h"
+#include "SurvivalHero.h"
 #include "SurvivalEquipmentVisualModel.h"
 #include "SurvivalInventoryComponent.generated.h"
 
@@ -13,7 +14,7 @@ class USurvivalVitalsComponent;
 
 /** Item definitions exposed to level designers. */
 UENUM(BlueprintType)
-enum class ESurvivalItem : uint8 { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8, Rope=9, Torch=10, StoneKnife=11, Cap=12, Tunic=13, Trousers=14, Boots=15, Gloves=16, Cloak=17, WoodenClub=18, WoodenShield=19, StoneAxe=20, StonePickaxe=21, WoodenSword=22, StoneSpear=23, HuntingBow=24, BattleAxe=25, WoodenStaff=26, StoneMace=27, Sling=28, StoneHammer=29, WoodenHoe=30, WoodenShovel=31, WovenHood=32, FiberVest=33, BarkSandals=34, Clay=35, Gold=36 };
+enum class ESurvivalItem : uint8 { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8, Rope=9, Torch=10, StoneKnife=11, Cap=12, Tunic=13, Trousers=14, Boots=15, Gloves=16, Cloak=17, WoodenClub=18, WoodenShield=19, StoneAxe=20, StonePickaxe=21, WoodenSword=22, StoneSpear=23, HuntingBow=24, BattleAxe=25, WoodenStaff=26, StoneMace=27, Sling=28, StoneHammer=29, WoodenHoe=30, WoodenShovel=31, WovenHood=32, FiberVest=33, BarkSandals=34, Clay=35, Gold=36, OrcIron1=37, OrcIron2=38, OrcIron3=39, OrcHide1=40, OrcHide2=41, OrcHide3=42, OrcBronze1=43, OrcBronze2=44, OrcBronze3=45 };
 
 /** Owns the inventory and exposes safe operations to character, HUD and pickups. */
 UCLASS(ClassGroup=(Survival), meta=(BlueprintSpawnableComponent))
@@ -62,6 +63,8 @@ public:
     bool LearnRecipe(int32 Index);
     /** Equips the selected equipment stack, swapping an existing item safely. */
     bool Equip(int32 Slot);
+    /** Apply a landed melee hit to the torso slot. */
+    int32 AbsorbOrcHit(int32 Loss){return Outfit.Absorb(Loss);}
     /** Equips a selected item into a compatible explicit equipment slot. */
     bool EquipTo(int32 Slot,int32 Target);
     /** Unequips a garment into the backpack. */
@@ -84,6 +87,13 @@ public:
     void TalkToMentor();
     /** Resolves the selected item against authoritative worn slots. */
     ESurvivalItem GetActiveVisualItem(int32 Slot,SurvivalHarvest::Tool Tool) const {return static_cast<ESurvivalItem>(SurvivalEquipmentVisual::ActiveItem(Outfit,Slot,Tool));}
+    /** Exposes immutable stats to vitals and HUD. */
+    const DzHero::Progress& HeroStats() const {return Training;}
+    /** Awards practice only in an authoritative solo world. */
+    void PracticeHero(int Discipline,int Units=1);
+    /** Ephemeral feedback, excluded from persistent saves. */
+    FString TrainingMessage;
+    double TrainingUntil=0.;
     /** Current quest/knowledge state for HUD and integration tests. */
     const SurvivalStory::Model& GetStory() const {return Story;}
     /** Current carried count of a material. */
@@ -113,6 +123,7 @@ private:
     /** Adds a completion notice only when a real objective changed. */
     void ReportProgress(bool Changed);
     SurvivalStory::Model Story;
+    DzHero::Progress Training;
     /** Earliest world time at which another serving may be used. */
     double ServingReady=0.;
     SurvivalInventory::Model Model;
@@ -120,3 +131,4 @@ private:
     FString Notice;
     double NoticeUntil=0.;
 };
+

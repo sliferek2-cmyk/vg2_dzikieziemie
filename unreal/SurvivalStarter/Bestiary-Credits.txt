@@ -1,0 +1,34 @@
+Dzikie Ziemie — modele przeciwników / creature credits
+
+"Tarantula", "Werewolf", "Horned Demon", "Antler Wraith"
+by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+https://vinish.dev/free-3d-models/spiders-and-scorpions
+https://vinish.dev/free-3d-models/monsters
+
+Source assets:
+https://vinish-models.pages.dev/spiders-and-scorpions/tarantula.glb
+https://vinish-models.pages.dev/monsters/werewolf.glb
+https://vinish-models.pages.dev/monsters/horned-demon.glb
+https://vinish-models.pages.dev/monsters/antler-wraith.glb
+
+Adaptation for Dzikie Ziemie: changed scale and axes, sampled skinning
+matrices and base colours, emissive eyes, selected and retimed clips, procedural death motion for Tarantula.
+The credited works remain available under CC BY 4.0.
+Directional procedural retargeting of death clips for Werewolf, Horned Demon and Antler Wraith.
+The runtime ragdoll uses derived joint landmarks and procedural contact simulation for all four models.
+
+Night roster 05–54. Adaptations of the four credited meshes by Vinish.Dev.
+Dzikie Ziemie adds body proportions, colour patterns, horns, plates, fungi,
+crystal clusters, wings, claws and halos. The exported GLB previews use a
+single idle pose, scale in metres and vertex colour. CC BY 4.0.
+
+Sierpnica (41) adapts the Tarantula by vinish.dev with modified chitin guards, original two-strike IK, parry response and simulated death.
+
+Orc Warrior — Mint, CC0 1.0 Universal
+https://mint.gg/free-3d-models/orc-warrior
+https://mint.gg/free-3d-models/download/orc-warrior.glb
+https://creativecommons.org/publicdomain/zero/1.0/
+Adaptation: upper body cut, centimetre coordinates, sentinel rig, pigmentation,
+pore relief, tangent-space normal conversion and packed material masks.

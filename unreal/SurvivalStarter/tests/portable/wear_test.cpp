@@ -1,4 +1,4 @@
-#include "../../Source/SurvivalStarter/SurvivalWorldModel.h"
+#include "chapter_fixture.h"
 #include <cassert>
 #include <iostream>
 using namespace SurvivalBuild;
@@ -45,15 +45,16 @@ static void CheckSaves(){
     DzWorld::Record r;
     r.Type=Code(Piece::Floor,6);r.Wear=80;
     a.Objects[0].push_back(r);
-    DzWorld::Stream out;
-    assert(a.Save(out) && out.Words[0]==5);
+    auto out=VersionFive(a);
     for(int version:{1,2,3,4,5}){
         auto in=out;in.Reading=true;in.Words[0]=version;
         if(version<5) in.Words.erase(in.Words.end()-3);
         assert(in.Words[in.Words.size()-(version==5?4:3)]==80);
         if(version<4){in.Words.erase(in.Words.end()-3);in.Words.erase(in.Words.begin()+1);}
         DzWorld::Snapshot b;
+        b.Hero.Experience=90;
         assert(b.Save(in) && b.Objects[0].size()==1 && b.Objects[0][0].Type==r.Type);
+        assert(b.Hero.Experience==0);
         assert(b.BuilderKit==(version<4));
         assert(b.Objects[0][0].Wear==(version>=4?80:0));
     }
