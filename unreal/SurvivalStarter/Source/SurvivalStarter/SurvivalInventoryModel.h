@@ -7,7 +7,21 @@ namespace DzWorld { struct Codec; }
 namespace SurvivalInventory
 {
     /** Stable item identifiers; None is reserved for empty slots. */
-    enum class Item : int { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8, Rope=9, Torch=10, StoneKnife=11, Cap=12, Tunic=13, Trousers=14, Boots=15, Gloves=16, Cloak=17, WoodenClub=18, WoodenShield=19, StoneAxe=20, StonePickaxe=21, WoodenSword=22, StoneSpear=23, HuntingBow=24, BattleAxe=25, WoodenStaff=26, StoneMace=27, Sling=28, StoneHammer=29, WoodenHoe=30, WoodenShovel=31, WovenHood=32, FiberVest=33, BarkSandals=34, Clay=35, Gold=36 };
+    enum class Item : int { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8, Rope=9, Torch=10, StoneKnife=11, Cap=12, Tunic=13, Trousers=14, Boots=15, Gloves=16, Cloak=17, WoodenClub=18, WoodenShield=19, StoneAxe=20, StonePickaxe=21, WoodenSword=22, StoneSpear=23, HuntingBow=24, BattleAxe=25, WoodenStaff=26, StoneMace=27, Sling=28, StoneHammer=29, WoodenHoe=30, WoodenShovel=31, WovenHood=32, FiberVest=33, BarkSandals=34, Clay=35, Gold=36, OrcIron1=37, OrcIron2=38, OrcIron3=39, OrcHide1=40, OrcHide2=41, OrcHide3=42, OrcBronze1=43, OrcBronze2=44, OrcBronze3=45 };
+    /** Three contiguous condition levels per type. Both inventory and save files retain wear. */
+    inline bool OrcGear(Item item){return int(item)>=37 && int(item)<=45;}
+    /** Zero means no functional armour. */
+    inline int Plates(Item item){return OrcGear(item)?1+(int(item)-37)%3:0;}
+    /** Return the material index or -1 for other clothing. */
+    inline int Alloy(Item item){return OrcGear(item)?(int(item)-37)/3:-1;}
+    /** Absorb a portion of one landed hit. Executions bypass armour. */
+    inline float Dent(Item& item,float hit,int stress=1){
+        if(!OrcGear(item) || hit<=0 || stress<=0)return hit;
+        constexpr float guard[]={.25f,.12f,.18f};
+        const float reduced=std::max(1.f,std::ceil(hit*(1-guard[Alloy(item)])));
+        item=Plates(item)<=stress?Item::None:Item(int(item)-stress);
+        return std::min(hit,reduced);
+    }
     /** Weapon family is metadata; either equipped weapon slot accepts every weapon family. */
     enum class WeaponKind { None, Melee, Ranged };
     /** Classifies combat items independently from the slots they can occupy. */
@@ -43,6 +57,10 @@ namespace SurvivalInventory
     /** Returns the unit mass, or zero for an invalid item. */
     inline int UnitGrams(Item Type)
     {
+        if(OrcGear(Type)){
+            constexpr int grams[]={3400,1400,2600};
+            return grams[Alloy(Type)];
+        }
         switch(Type) {
             case Item::Food: return 250;
             case Item::Water: return 500;

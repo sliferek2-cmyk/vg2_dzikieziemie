@@ -1,4 +1,6 @@
 #include "SurvivalHUD.h"
+#include "SurvivalFieldUI.h"
+#include "SurvivalTreeView.h"
 #include "SurvivalHarvestActor.h"
 #include "SurvivalResourceActor.h"
 #include "SurvivalCharacter.h"
@@ -22,7 +24,7 @@ void ASurvivalHUD::DrawValley(const ASurvivalCharacter& Hero)
     const float S=FMath::Min(Canvas->SizeY/800.f,Canvas->SizeX/1050.f);
     const float X=Canvas->SizeX*.5f-400*S,Y=Canvas->SizeY*.5f-280*S;
     const auto Box=[&](float A,float B,float W,float H,FLinearColor C){DrawRect(C,X+A*S,Y+B*S,W*S,H*S);};
-    const auto Label=[&](const FString& T,float A,float B,float Size,FLinearColor C){DrawText(T,C,X+A*S,Y+B*S,nullptr,Size*S);};
+    const auto Label=[&](const FString& T,float A,float B,float Size,FLinearColor C){LedgerText(T,C,X+A*S,Y+B*S,nullptr,Size*S);};
     const TCHAR* Targets[]={TEXT("Szukaj zasobów"),TEXT("Zapasy"),TEXT("Drzewo"),TEXT("Kamień"),TEXT("Żelazo"),TEXT("Miedź")};
     FVector Focus=FVector::ZeroVector;
     double Best=-1.;
@@ -46,38 +48,63 @@ void ASurvivalHUD::DrawValley(const ASurvivalCharacter& Hero)
             FMath::Abs(Angle)>155.?TEXT("za tobą"):Angle>0?TEXT("w prawo"):TEXT("w lewo");
         Guide+=FString::Printf(TEXT("   %.0f m   %s"),FMath::Sqrt(Best)/100.,Side);
     } else if(Hero.Survey) Guide+=TEXT("   brak");
+    const int Pin=Hero.MapChoice.Pin;
     if(!Hero.Atlas){
-        DrawRect(Ink,Canvas->SizeX*.5f-183,18,366,48);
-        DrawText(FString::Printf(TEXT("Sektor %s    M  Mapa    U  Zbieraj    N  %+.0f m    E  %+.0f m"),*Sector,Here.X/100.,Here.Y/100.),Paper,Canvas->SizeX*.5f-172,24);
-        DrawText(Guide,Gold,Canvas->SizeX*.5f-172,44);
+        const float Left=Canvas->SizeX*.5f-172;
+        const bool Both=Pin>=0 && Hero.Survey!=0;
+        LedgerBox(Ink,Left-21,18,386,Both?68:48);
+        LedgerText(FString::Printf(TEXT("Sektor %s    M  Mapa    U  Zbieraj    N  %+.0f m    E  %+.0f m"),*Sector,Here.X/100.,Here.Y/100.),Paper,Left,24);
+        if(Pin>=0){
+            const auto Target=FVector(Hub(9-Pin/10),Hub(Pin%10),0)-Here;
+            const auto Turn=FRotator::NormalizeAxis(Target.Rotation().Yaw-View.Yaw);
+            const TCHAR* Side=Target.Size2D()<250?TEXT("na miejscu"):FMath::Abs(Turn)<14?TEXT("prosto"):
+                FMath::Abs(Turn)>155?TEXT("za tobą"):Turn>0?TEXT("w prawo"):TEXT("w lewo");
+            LedgerText(FString::Printf(TEXT("Cel %c%d    %.0f m    %s"),'A'+Pin%10,Pin/10+1,Target.Size2D()/100.,Side),Gold,Left,44);
+        }
+        if(Pin<0 || Both)LedgerText(Guide,Both?DzTree::Patina:Gold,Left,Both?64:44);
         return;
     }
-    Box(-24,-32,864,626,Ink);
+    DrawRect(FLinearColor(.001f,.005f,.008f,.72f),0,0,Canvas->SizeX,Canvas->SizeY);
+    LedgerBox(Ink,X-35*S,Y-38*S,876*S,636*S);
+    float MX=-1,MY=-1;
+    Hero.PointerXY(MX,MY);
+    const int Hover=Hero.MapChoice.Preview(DzFieldUI::Mouse{MX,MY,float(Canvas->SizeX),float(Canvas->SizeY)}.Map());
+    Box(538,-9,1,540,DzTree::Wire);
+    Stamp(20,X+785*S,Y+25*S,75*S,Gold);
+    Stamp(23,X+260*S,Y-30*S,26*S,Gold);
     Box(-24,-32,864,3,Gold);
     constexpr float W=520.f,D=W/10;
-    const FLinearColor Color[]={FLinearColor(.36f,.81f,.36f),FLinearColor(.8f,.77f,.64f),FLinearColor(.62f,.78f,.98f),FLinearColor(1.f,.43f,.21f)};
+    const FLinearColor Color[]={DzTree::Patina,FLinearColor(.8f,.77f,.64f),FLinearColor(.62f,.78f,.98f),FLinearColor(1.f,.43f,.21f)};
     const TCHAR* Names[]={TEXT("Sosny"),TEXT("Kamień i glina"),TEXT("Żelazo"),TEXT("Miedź i złoto")};
     const auto Symbol=[&](int Type,float A,float B){
         const auto C=Color[Type];
-        if(Type==0){Box(A-1,B-4,2,11,C);Box(A-4,B-2,8,2,C);Box(A-6,B+2,12,2,C);}
-        else if(Type==1) Box(A-4,B-4,8,8,C);
-        else if(Type==2){Box(A-5,B-1,10,3,C);Box(A-1,B-5,3,11,C);}
-        else {Box(A-4,B-4,3,9,C);Box(A+2,B-4,3,9,C);}
+        constexpr int Marks[]={0,3,4,8};
+        if(LoadSkillAtlas())Stamp(Marks[Type],X+A*S,Y+B*S,38*S,C);
+        else Box(A-3,B-3,6,6,C);
     };
     for(int A=0;A<10;++A){
-        Label(FString::Chr('A'+A),22+A*D,-19,1,Paper);
-        Label(FString::FromInt(A+1),-20,20+A*D,.94f,Paper);
+        Label(FString::Chr('A'+A),22+A*D,-19,1,A==J?Gold:Paper);
+        Label(FString::FromInt(A+1),-20,20+A*D,.94f,A==9-I?Gold:Paper);
         for(int B=0;B<10;++B){
             const int F=9-B;
             const float H=FMath::Clamp(float(Height(Hub(F),Hub(A))/1500.),0.f,1.f);
-            const FLinearColor C(.04f+H*.17f,.128f+H*.07f,.077f+H*.044f);
-            Box(A*D,B*D,D-1,D-1,(F==I && A==J)?FLinearColor(.31f,.23f,.09f):C);
+            const FLinearColor C(.009f+H*.072f,.033f+H*.085f,.033f+H*.072f);
+            Box(A*D,B*D,D-1,D-1,(F==I && A==J)?FLinearColor(.21f,.134f,.048f):C);
+            const bool Over=Hover==10*B+A;
+            if(Over)Stamp(28,X+(A*D+26)*S,Y+(B*D+26)*S,90*S,DzTree::Patina);
+            if(Pin==10*B+A || Over)Stamp(29,X+(A*D+26)*S,Y+(B*D+26)*S,51*S,Over?DzTree::Patina:Gold);
             Symbol(Kind(F,A),A*D+26,B*D+26);
+            if(Pin==10*B+A)Stamp(23,X+(A*D+43)*S,Y+(B*D+9)*S,17*S,Gold);
         }
     }
-    Box(259,0,2,W,Paper);Box(0,259,W,2,Paper);
+    Box(259,0,1,W,DzTree::Wire);Box(0,259,W,1,DzTree::Wire);
+    const float Col=J*D,Row=(9-I)*D;
+    for(float Edge:{0.f,D-2}){
+        Box(Col+Edge,Row,2,D,Gold);
+        Box(Col,Row+Edge,D,2,Gold);
+    }
     const auto Dot=[&](FVector P,float Size,FLinearColor C){
-        Box(260+P.Y*W/100000.-Size/2,260-P.X*W/100000.-Size/2,Size,Size,C);
+        Box(DzFieldUI::MapCoord(P.Y,Size/2)-Size/2,DzFieldUI::MapCoord(-P.X,Size/2)-Size/2,Size,Size,C);
     };
     for(TActorIterator<ASurvivalBuildActor> It(GetWorld());It;++It)
         if(It->IsPlayerBuilt()) Dot(It->GetActorLocation()-Land->ValleyOrigin,6,FLinearColor(.32f,.92f,.95f));
@@ -90,20 +117,41 @@ void ASurvivalHUD::DrawValley(const ASurvivalCharacter& Hero)
             Dot(Focus+FVector(FMath::Cos(A),FMath::Sin(A),0)*2350.,2,Gold);
         }
     }
+    Stamp(28,X+DzFieldUI::MapCoord(Here.Y,5)*S,Y+DzFieldUI::MapCoord(-Here.X,5)*S,62*S,Gold);
     Dot(Here,13,Ink); Dot(Here,9,Gold);
-    Label(TEXT("DZIKIE ZIEMIE"),550,4,1.55f,Paper);
-    Label(TEXT("DOLINA    /    1 × 1 km"),550,39,1,Gold);
+    Label(TEXT("Mapa doliny"),550,4,1.55f,Paper);
+    Label(TEXT("DZIKIE ZIEMIE    /    1 km²"),550,39,1,Gold);
     Box(550,72,250,1,Paper);
+    Stamp(27,X+754*S,Y+133*S,82*S,DzTree::Bone);
+    Symbol(Kind(I,J),754,133);
     Label(TEXT("TWÓJ SEKTOR"),550,91,.9f,Paper);
     Label(Sector,550,112,2.1f,Gold);
     Label(FString::Printf(TEXT("N  %+.0f m     E  %+.0f m"),Here.X/100.,Here.Y/100.),550,154,1,Paper);
     Label(TEXT("GŁÓWNE ZASOBY"),550,206,.96f,Gold);
-    for(int K=0;K<4;++K){Symbol(K,557,244+K*30);Label(Names[K],580,236+K*30,1,Paper);}
+    for(int K=0;K<4;++K){
+        if(Hover==100+K || Hero.Survey==K+2)Box(542,229+K*30,270,29,FLinearColor(.028f,.105f,.091f));
+        Symbol(K,557,244+K*30);
+        Label(Names[K],580,236+K*30,1,Hover==100+K?Gold:Paper);
+    }
     Box(552,370,9,9,FLinearColor(.32f,.92f,.95f));Label(TEXT("Twoje budowle"),580,366,1,Paper);
-    Label(TEXT("Pakunki w środku każdego pola."),550,422,.94f,Paper);
-    Label(TEXT("U   Zbierz w promieniu 2,5 m"),550,447,.94f,Paper);
-    Label(TEXT("5   Topór      6   Kilof"),550,472,.94f,Paper);
-    Label(Guide,550,500,.94f,Gold);
-    Label(TEXT("Północ u góry     /     1 pole = 100 m"),0,544,1,Paper);
-    Label(TEXT("M    Zamknij mapę"),550,544,1.05f,Gold);
+    if(Hover>=0 && Hover<100){
+        const int R=Hover/10,C=Hover%10;
+        const auto Delta=FVector(Hub(9-R),Hub(C),0)-Here;
+        Label(FString::Printf(TEXT("%c%d   •   %s"),'A'+C,R+1,Names[Kind(9-R,C)]),550,410,1.08f,Gold);
+        Label(FString::Printf(TEXT("Do środka sektora   %.0f m"),Delta.Size2D()/100.),550,436,1,Paper);
+        const TCHAR* Select=Hero.MapChoice.Focus>=0?TEXT("Enter"):TEXT("Enter / LPM");
+        Label(FString::Printf(TEXT("%s   %s"),Select,Hover==Pin?TEXT("Usuń cel"):TEXT("Wyznacz cel")),550,462,1,DzTree::Patina);
+    }else{
+        const TCHAR* Help[]={TEXT("Sosny   •   Ścinaj toporem"),TEXT("Skały   •   Wydobywaj kilofem"),
+            TEXT("Żelazo   •   Wydobywaj kilofem"),TEXT("Miedź   •   Wydobywaj kilofem")};
+        Label(Hover>=100 && Hover<=103?Help[Hover-100]:TEXT("LPM   Wskaż sektor lub zasób"),550,410,.94f,Paper);
+        Label(Hover>=100 && Hover<=103?TEXT("LPM   Śledź zasób lub wyłącz trop"):Hover==105?TEXT("Kliknij, aby zmienić trop"):TEXT("U   Zbierz w promieniu 2,5 m"),550,436,.94f,Paper);
+        Label(Pin<0?FString(TEXT("Wybierz sektor strzałkami")):FString::Printf(TEXT("Cel   %c%d    •    Del   Usuń cel"),'A'+Pin%10,Pin/10+1),550,462,.95f,Gold);
+    }
+    Box(544,493,281,30,Hover==105?DzTree::Wire:DzTree::Shadow);
+    Label(Guide,550,500,FMath::Min(.94f,31.f/FMath::Max(1,Guide.Len())),Gold);
+    Label(TEXT("Strzałki   Wybór     •     Enter   Ustaw / usuń cel     •     Del   Usuń cel"),0,539,.94f,Paper);
+    Label(TEXT("Północ u góry     /     1 pole = 100 m"),0,563,.93f,Gold);
+    if(Hover==104)Box(542,534,270,44,DzTree::Wire);
+    Label(TEXT("M / Esc / PPM    Zamknij mapę"),550,544,1.f,Gold);
 }

@@ -17,10 +17,15 @@ class StartupTest(unittest.TestCase):
         methods = "\n".join(re.search(r"void ASurvivalCharacter::"+name+r"\(\)\n\{.*?\n\}", SOURCE, re.S).group(0).replace("ASurvivalCharacter::","") for name in ("StartCreator","EnterWorld"))
         stub = """
 #include <cassert>
+#include <string_view>
 constexpr int NM_Standalone=0;
 #define TEXT(x) x
 struct FCommandLine { static const char* Get(){return "";} };
-struct FParse { static bool Param(const char*,const char*){return false;} };
+struct FParse {
+    static inline std::string_view flag;
+    /** Simulate a single launch option for each session. */
+    static bool Param(const char*,const char* key){return flag==key;}
+};
 using APlayerController=int;
 /** Model a nullable controller. */
 template<class T> bool Cast(bool value){return value;}
@@ -32,6 +37,14 @@ struct UGameplayStatics {
     static bool SetGamePaused(void*,bool on){paused=on;return true;}
 };
 struct Session {
+    struct ValleyRef {
+        bool valid=false;
+        /** The arena needs an active valley. */
+        bool IsValid() const{return valid;}
+    } Valley;
+    int arenas=0,closes=0;
+    /** Arena setup must follow the creator and only happen once. */
+    void PrepareArena(){assert(closes==1 && !bStylePaused);++arenas;}
     bool MenuVisible=false,bBuildMode=false,pointer=false;
     int MenuSelection=2,FocusRecipe=7,menu=-1,recipe=-1,clicks=0;
     void MenuAction(int i){menu=i;}
@@ -47,7 +60,7 @@ struct Session {
     /** Count writes only. */
     void StyleConfig(bool save){saves+=save;}
     /** Confirm closure happens after the editor releases input. */
-    void ToggleInventory(){assert(!bStartingStyle && StyleRow==-1 && saves==1);}
+    void ToggleInventory(){assert(!bStartingStyle && StyleRow==-1);++closes;}
 """ + methods + """
 };
 /** Simulate one session and repeated input. */
@@ -63,7 +76,20 @@ int main(){
     s.mode=0;s.StartCreator();s.StartCreator();
     assert(s.opens==1 && s.bStartingStyle && UGameplayStatics::paused);
     s.bPortrait=true;s.EnterWorld();s.EnterWorld();s.StartCreator();
-    assert(s.saves==1 && !s.bPortrait && !UGameplayStatics::paused && s.opens==1);
+    assert(s.saves==1 && !s.bPortrait && !UGameplayStatics::paused && s.opens==1 && s.closes==1);
+    for(auto flag:{"DuelArena","DZValleyBattle","DZCheck",""}){
+        FParse::flag=flag;
+        const bool automated=FParse::flag=="DZValleyBattle" || FParse::flag=="DZCheck";
+        for(bool valley:{false,true}){
+            Session run;
+            run.Controller=true;run.Valley.valid=valley;
+            run.StartCreator();
+            assert(UGameplayStatics::paused==!automated);
+            run.EnterWorld();run.EnterWorld();
+            assert(!UGameplayStatics::paused && run.saves==int(!automated) && run.closes==1);
+            assert(run.arenas==int(valley && FParse::flag=="DuelArena"));
+        }
+    }
     UGameplayStatics::paused=true;
     Session other;other.Controller=true;other.StartCreator();other.EnterWorld();
     assert(UGameplayStatics::paused);

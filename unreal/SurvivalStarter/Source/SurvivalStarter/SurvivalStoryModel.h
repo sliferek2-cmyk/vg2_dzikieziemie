@@ -57,33 +57,33 @@ namespace SurvivalStory
     inline const char* Title(Stage Step)
     {
         switch(Step) {
-            case Stage::MeetMentor:return "A stranger in the valley";
-            case Stage::Gather:return "Gifts of the forest";
-            case Stage::CraftRope:return "First lesson: rope";
-            case Stage::CraftCap:return "A cap of your own";
-            case Stage::EquipCap:return "Ready for the road";
-            case Stage::BuildFloor:return "A place to call home";
-            case Stage::Report:return "Return to the mentor";
-            case Stage::Complete:return "Chapter I complete";
-            case Stage::LearnHammer:return "The craft of stone";
-            case Stage::CraftHammer:return "A tool of your own";
-            case Stage::EquipHammer:return "Ready to work";
-            case Stage::BuildWorkshop:return "A place for craftsmen";
-            case Stage::ReportWorkshop:return "Return to the mentor";
-            case Stage::ChapterTwoComplete:return "Chapter II complete";
-            case Stage::PrepareStorage:return "A common storehouse";
-            case Stage::DepositWood:return "Share the timber";
-            case Stage::QueueBoards:return "The first work order";
-            case Stage::PrepareHousing:return "A home for a resident";
-            case Stage::RecruitResident:return "A new neighbour";
-            case Stage::AssignResident:return "Everyone has a role";
-            case Stage::PrepareMarket:return "A place to trade";
-            case Stage::SellBoards:return "Earn your first coins";
-            case Stage::BuyFood:return "Trade for provisions";
-            case Stage::ExpeditionOre:return "Beyond the clearing";
-            case Stage::ReportSettlement:return "Return to the mentor";
-            case Stage::ChapterThreeComplete:return "Chapter III complete";
-            default:return "Unknown objective";
+            case Stage::MeetMentor:return "Nieznajomy w dolinie";
+            case Stage::Gather:return "Dary lasu";
+            case Stage::CraftRope:return "Pierwsza lina";
+            case Stage::CraftCap:return "Własna czapka";
+            case Stage::EquipCap:return "W drogę";
+            case Stage::BuildFloor:return "Pierwsze schronienie";
+            case Stage::Report:return "Powrót do mentora";
+            case Stage::Complete:return "Koniec rozdziału I";
+            case Stage::LearnHammer:return "Tajemnice kamienia";
+            case Stage::CraftHammer:return "Własny młot";
+            case Stage::EquipHammer:return "Do pracy";
+            case Stage::BuildWorkshop:return "Miejsce dla rzemieślników";
+            case Stage::ReportWorkshop:return "Powrót do mentora";
+            case Stage::ChapterTwoComplete:return "Koniec rozdziału II";
+            case Stage::PrepareStorage:return "Wspólny magazyn";
+            case Stage::DepositWood:return "Podziel się drewnem";
+            case Stage::QueueBoards:return "Pierwsze zlecenie";
+            case Stage::PrepareHousing:return "Dom dla osadnika";
+            case Stage::RecruitResident:return "Nowy sąsiad";
+            case Stage::AssignResident:return "Każdy ma zadanie";
+            case Stage::PrepareMarket:return "Plac targowy";
+            case Stage::SellBoards:return "Pierwsze monety";
+            case Stage::BuyFood:return "Zapasy";
+            case Stage::ExpeditionOre:return "Za polaną";
+            case Stage::ReportSettlement:return "Powrót do mentora";
+            case Stage::ChapterThreeComplete:return "Koniec rozdziału III";
+            default:return "Nieznany cel";
         }
     }
 
@@ -91,32 +91,32 @@ namespace SurvivalStory
     inline const char* Objective(Stage Step)
     {
         switch(Step) {
-            case Stage::MeetMentor:return "Find the mentor and press E.";
-            case Stage::Gather:return "Collect and carry 6 wood and 6 bark.";
-            case Stage::CraftRope:return "I: craft one rope (2 bark).";
-            case Stage::CraftCap:return "Craft a cap (2 bark + rope).";
-            case Stage::EquipCap:return "Select the cap, press F to wear it.";
-            case Stage::BuildFloor:return "B: place a wood floor (3 wood).";
-            case Stage::Report:return "Return to the mentor and press E.";
-            case Stage::Complete:return "Talk to the mentor to begin Chapter II.";
-            case Stage::LearnHammer:return "I: page 3, right-click Stone hammer.";
-            case Stage::CraftHammer:return "Craft a hammer (2 stone, branch, rope).";
-            case Stage::EquipHammer:return "Equip your hammer in Utility (F).";
-            case Stage::BuildWorkshop:return "B/C: Workshop (8 wood, 4 stone).";
-            case Stage::ReportWorkshop:return "Return to the mentor and press E.";
-            case Stage::ChapterTwoComplete:return "Talk to the mentor to begin Chapter III.";
-            case Stage::PrepareStorage:return "B/C: Storage (7 wood, 2 stone).";
-            case Stage::DepositWood:return "F2: deposit one wood into storage.";
-            case Stage::QueueBoards:return "F2: choose Workshop, F7 to queue.";
-            case Stage::PrepareHousing:return "B/C: Bed (3 wood, 2 bark).";
-            case Stage::RecruitResident:return "F2: recruit (4 stored food); wait 30s.";
-            case Stage::AssignResident:return "Build well or field; F2: assign matching Task.";
-            case Stage::PrepareMarket:return "B/C: Market (5 wood, 2 stone).";
-            case Stage::SellBoards:return "F2: sell boards until you have 3 coins.";
-            case Stage::BuyFood:return "F2: buy food for 3 coins.";
-            case Stage::ExpeditionOre:return "Explore: carry 2 iron or 2 copper ore.";
-            case Stage::ReportSettlement:return "Return to the mentor and press E.";
-            case Stage::ChapterThreeComplete:return "Settlement lesson complete. Explore freely.";
+            case Stage::MeetMentor:return "Znajdź mentora i naciśnij E.";
+            case Stage::Gather:return "Zbierz 6 sztuk drewna i 6 kory.";
+            case Stage::CraftRope:return "I   Wytwórz linę z 2 kawałków kory.";
+            case Stage::CraftCap:return "Uszyj czapkę z 2 kawałków kory i liny.";
+            case Stage::EquipCap:return "Wybierz czapkę i załóż ją klawiszem F.";
+            case Stage::BuildFloor:return "B   Postaw podłogę z 3 sztuk drewna.";
+            case Stage::Report:return "Wróć do mentora i naciśnij E.";
+            case Stage::Complete:return "Rozpocznij rozdział II u mentora.";
+            case Stage::LearnHammer:return "I   Na stronie 3 kliknij młot PPM.";
+            case Stage::CraftHammer:return "Wytwórz młot z 2 kamieni, gałęzi i liny.";
+            case Stage::EquipHammer:return "F   Wyposaż młot jako narzędzie.";
+            case Stage::BuildWorkshop:return "B/C   Warsztat (8 drewna, 4 kamienie).";
+            case Stage::ReportWorkshop:return "Wróć do mentora i naciśnij E.";
+            case Stage::ChapterTwoComplete:return "Rozpocznij rozdział III u mentora.";
+            case Stage::PrepareStorage:return "B/C   Magazyn (7 drewna, 2 kamienie).";
+            case Stage::DepositWood:return "F2   Złóż w magazynie 1 sztukę drewna.";
+            case Stage::QueueBoards:return "F2   Wybierz warsztat. F7 zleca pracę.";
+            case Stage::PrepareHousing:return "B/C   Łóżko (3 drewna, 2 kory).";
+            case Stage::RecruitResident:return "F2   Werbuj za 4 racje. Poczekaj 30 s.";
+            case Stage::AssignResident:return "Zbuduj studnię lub pole i zleć pracę (F2).";
+            case Stage::PrepareMarket:return "B/C   Targ (5 drewna, 2 kamienie).";
+            case Stage::SellBoards:return "F2   Sprzedaj deski za 3 monety.";
+            case Stage::BuyFood:return "F2   Kup jedzenie za 3 monety.";
+            case Stage::ExpeditionOre:return "Zdobądź 2 rudy żelaza lub miedzi.";
+            case Stage::ReportSettlement:return "Wróć do mentora i naciśnij E.";
+            case Stage::ChapterThreeComplete:return "Osada gotowa. Wyrusz w świat.";
             default:return "";
         }
     }
@@ -159,12 +159,12 @@ namespace SurvivalStory
     inline const char* SkillName(Skill Type)
     {
         switch(Type) {
-            case Skill::Gathering:return "Gathering";
-            case Skill::FiberCraft:return "Fiber crafting";
-            case Skill::Tailoring:return "Tailoring";
-            case Skill::Construction:return "Construction";
-            case Skill::AdvancedCraft:return "Advanced crafting";
-            default:return "Unavailable";
+            case Skill::Gathering:return "Zbieractwo";
+            case Skill::FiberCraft:return "Plecionkarstwo";
+            case Skill::Tailoring:return "Krawiectwo";
+            case Skill::Construction:return "Budownictwo";
+            case Skill::AdvancedCraft:return "Zaawansowane rzemiosło";
+            default:return "Niedostępne";
         }
     }
 

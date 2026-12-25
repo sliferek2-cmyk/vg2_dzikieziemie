@@ -1,4 +1,5 @@
 #include "SurvivalClimateDirector.h"
+#include "SurvivalFieldUI.h"
 #include "SurvivalClimateModel.h"
 #include "SurvivalBuildActor.h"
 #include "SurvivalCharacter.h"
@@ -34,13 +35,21 @@ void ASurvivalClimateDirector::Tick(float DeltaSeconds)
     // Reuse the same authoritative station snapshot for all active player quests.
     for(TActorIterator<ASurvivalCharacter> It(GetWorld());It;++It) It->ObserveSettlement(Settlement,Sites);
     const auto& T=Settlement;
-    TownStatus=FString::Printf(TEXT("Storage %d   %d / 240 kg   Food %d   Water %d   Wood %d   Branches %d\n")
-        TEXT("Workshop queue %d   Boards %d   Cooking %d   Eggs %d   Hens %d\n")
-        TEXT("Crop %d   Growth %ds   Water %ds   Workers %d   Training %ds   Task %d   Coins %d"),
-        Sites[SurvivalBuild::Piece::Storage],T.Mass()/1000,T.Stock[1],T.Stock[2],T.Stock[3],T.Stock[6],
-        T.MillJobs,T.Boards,T.Meals,T.Eggs,T.Hens,T.Crop,T.Age,T.Water,T.Workers,T.Training,T.Role,T.Coins);
+    // Replicate offers with their balances in one snapshot, including the reasons for rejection.
+    const bool Storage=Sites[SurvivalBuild::Piece::Storage]>0,Market=Sites[SurvivalBuild::Piece::Market]>0;
+    const TCHAR* Block=!Storage?TEXT("Zbuduj magazyn"):!Market?TEXT("Zbuduj targ"):nullptr;
+    const TCHAR* Sell=Block?Block:DzFieldUI::Offer(T,Sites,DzWorld::Action::Sell)?TEXT("Dostępne"):
+        T.Boards?TEXT("Pełny skarbiec"):TEXT("Brak desek");
+    const TCHAR* Buy=Block?Block:DzFieldUI::Offer(T,Sites,DzWorld::Action::Buy)?TEXT("Dostępne"):
+        T.Coins<3?TEXT("Za mało monet"):TEXT("Pełny magazyn");
+    TownStatus=FString::Printf(TEXT("Monety  %d     •     Deski  %d     •     Racje  %d\n%s\n%s\n")
+        TEXT("Magazyny  %d     •     %.2f / 240 kg     •     Woda  %d     •     Drewno  %d     •     Gałęzie  %d\n")
+        TEXT("Kolejka warsztatu  %d     •     Gotowanie  %d     •     Jaja  %d     •     Kury  %d\n")
+        TEXT("Uprawa  %d     •     Wzrost  %d s     •     Woda  %d s     •     Osadnicy  %d     •     Szkolenie  %d s     •     Praca  %d"),
+        T.Coins,T.Boards,T.Stock[1],Sell,Buy,Sites[SurvivalBuild::Piece::Storage],T.Mass()/1000.,T.Stock[2],T.Stock[3],T.Stock[6],
+        T.MillJobs,T.Meals,T.Eggs,T.Hens,T.Crop,T.Age,T.Water,T.Workers,T.Training,T.Role);
     const auto Flame=T.Fire.Read();
-    TownStatus+=FString::Printf(TEXT("\nFire %.0f%%   Fuel %.0fs   Damp %.0f%%   Egg %.0f/20s"),
+    TownStatus+=FString::Printf(TEXT("\nOgień  %.0f%%     •     Paliwo  %.0f s     •     Wilgoć  %.0f%%     •     Jajko  %.0f/20 s"),
         Flame.Temperature,Flame.Seconds,Flame.Moisture,Flame.Cooked);
 }
 

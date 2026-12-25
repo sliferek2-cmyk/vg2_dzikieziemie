@@ -27,9 +27,26 @@ class WindTests(unittest.TestCase):
     def test_commandlet_renderer(self):
         """The UE 5.9 material compiler needs a renderer even for a headless cook."""
         build=(ROOT/'Build-Demo8.ps1').read_text(encoding='utf-8')
-        invocation,=[line.lower() for line in build.splitlines() if '-run=pythonscript' in line.lower()]
-        self.assertIn('-allowcommandletrendering',invocation)
-        self.assertNotIn('-nullrhi',invocation)
+        imports=[line.lower() for line in build.splitlines() if '-run=pythonscript' in line.lower()]
+        self.assertTrue(any('-script=$windscript' in line for line in imports))
+        self.assertTrue(any('-script=$source' in line and '-dzorcs' in line for line in imports))
+        for invocation in imports:
+            with self.subTest(invocation=invocation):
+                self.assertIn('-allowcommandletrendering',invocation)
+                self.assertIn('-renderoffscreen',invocation)
+                self.assertNotIn('-nullrhi',invocation)
+
+    def test_brood_material(self):
+        """Check the two creature channels and prevent saving a disconnected shader."""
+        self.mod['brood_material']()
+        self.editor.duplicate_asset.assert_called_with('/Game/SurvivalArt/Materials/M_Stone',
+                                                      '/Game/SurvivalArt/TreeWind/M_Brood')
+        self.assertEqual(self.lib.connect_material_property.call_count,2)
+        self.editor.save_loaded_asset.assert_called_once()
+        self.lib.connect_material_property.return_value=False
+        with self.assertRaises(RuntimeError):
+            self.mod['brood_material']()
+        self.editor.save_loaded_asset.assert_called_once()
 
     def test_graph(self):
         """Exercise all pin, world and relative helpers through complete material generation."""

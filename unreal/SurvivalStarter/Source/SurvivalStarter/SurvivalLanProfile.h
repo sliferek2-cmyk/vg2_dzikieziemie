@@ -1,0 +1,35 @@
+#pragma once
+#include "SurvivalWorldModel.h"
+
+/** Same bounded player payload on disk and on the owner-only connection. */
+namespace DzLan {
+constexpr int Format=3;
+constexpr int MaxWords=4096;
+/** Transfer only personal progress, never world objects or a second player's state. */
+inline bool Transfer(DzWorld::Stream& S,DzWorld::Snapshot& State){
+    int Version=Format;
+    S.Field(Version,1,Format);
+    DzWorld::Codec::Player(S,State.Pack,State.Gear,State.Story,State.Look);
+    State.Hero.Transfer(S,Version+6);
+    return S.Good && State.Story.GetMode()==SurvivalStory::Mode::Story &&
+        S.Words.size()<=MaxWords && (!S.Reading || S.Offset==S.Words.size());
+}
+/** Decode into a candidate to prevent partial updates on invalid input. */
+inline bool Decode(const std::vector<int>& Words,DzWorld::Snapshot& Out){
+    if(Words.empty() || Words.size()>MaxWords) return false;
+    DzWorld::Stream In;
+    In.Words=Words;
+    In.Reading=true;
+    DzWorld::Snapshot Candidate;
+    if(!Transfer(In,Candidate)) return false;
+    Out=Candidate;
+    return true;
+}
+/** Only the server spends points. Expected rank makes retries idempotent. */
+inline bool Spend(DzHero::Progress& P,const SurvivalStory::Model& Story,int Row,bool Attribute,int Expected){
+    if(!Attribute && Row>=4 && Row<8)return P.Explore(Row-4,Expected,Story);
+    if(Row<0 || Row>=DzHero::Count || !DzHero::Discovered(Attribute?int(DzHero::Wood):Row,Story)) return false;
+    if(Attribute) return Expected==P.Attributes[Row] && P.Invest(Row,Story);
+    return Expected==P.Talents[Row] && P.Train(Row);
+}
+}

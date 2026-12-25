@@ -83,7 +83,8 @@ static void RoundTrip(){
     for(size_t I=0;I<S.Words.size();++I){
         Snapshot Bad; auto Cut=S;Cut.Offset=0;Cut.Words.resize(I);assert(!Bad.Save(Cut));
     }
-    S.Offset=0;S.Words[0]=9;Snapshot Bad;assert(!Bad.Save(S));
+    assert(S.Words.front()==9);
+    S.Offset=0;++S.Words[0];Snapshot Bad;assert(!Bad.Save(S));
     std::cout<<"After restore: workers="<<U.Workers<<" food="<<U.Stock[1]<<" water="<<U.Stock[2]<<" coins="<<U.Coins<<"\n";
 }
 /** Rain delays ignition; saving mid-roast must preserve the paid egg. */

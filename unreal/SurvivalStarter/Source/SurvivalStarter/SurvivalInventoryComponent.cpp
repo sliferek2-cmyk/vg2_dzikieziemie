@@ -55,7 +55,7 @@ bool USurvivalInventoryComponent::RemoveItem(int32 Slot,int32 Count) { return Mo
 bool USurvivalInventoryComponent::MoveItem(int32 From,int32 To)
 {
     const bool Done=Model.Move(From,To);
-    SetNotice(Done?TEXT("Stack moved / merged"):TEXT("Cannot move stack"));
+    SetNotice(Done?TEXT("Przeniesiono przedmioty"):TEXT("Nie można przenieść stosu"));
     return Done;
 }
 
@@ -63,43 +63,52 @@ bool USurvivalInventoryComponent::MoveItem(int32 From,int32 To)
 FString USurvivalInventoryComponent::ItemName(ESurvivalItem Type)
 {
     switch(Type) {
-        case ESurvivalItem::Food: return TEXT("Berries");
-        case ESurvivalItem::Water: return TEXT("Water");
-        case ESurvivalItem::Wood: return TEXT("Wood");
-        case ESurvivalItem::Stone: return TEXT("Stone");
-        case ESurvivalItem::Bark: return TEXT("Bark");
-        case ESurvivalItem::Branch: return TEXT("Branch");
-        case ESurvivalItem::IronOre: return TEXT("Iron ore");
-        case ESurvivalItem::CopperOre: return TEXT("Copper ore");
-        case ESurvivalItem::Rope: return TEXT("Rope");
-        case ESurvivalItem::Torch: return TEXT("Torch");
-        case ESurvivalItem::StoneKnife: return TEXT("Stone knife");
-        case ESurvivalItem::Cap: return TEXT("Cap");
-        case ESurvivalItem::Tunic: return TEXT("Tunic");
-        case ESurvivalItem::Trousers: return TEXT("Trousers");
-        case ESurvivalItem::Boots: return TEXT("Boots");
-        case ESurvivalItem::Gloves: return TEXT("Gloves");
-        case ESurvivalItem::Cloak: return TEXT("Cloak");
-        case ESurvivalItem::WoodenClub: return TEXT("Wooden club");
-        case ESurvivalItem::WoodenShield: return TEXT("Wooden shield");
-        case ESurvivalItem::StoneAxe: return TEXT("Stone axe");
-        case ESurvivalItem::StonePickaxe: return TEXT("Stone pickaxe");
-        case ESurvivalItem::WoodenSword: return TEXT("Wooden sword");
-        case ESurvivalItem::StoneSpear: return TEXT("Stone spear");
-        case ESurvivalItem::HuntingBow: return TEXT("Hunting bow");
-        case ESurvivalItem::BattleAxe: return TEXT("Battle axe");
-        case ESurvivalItem::WoodenStaff: return TEXT("Wooden staff");
-        case ESurvivalItem::StoneMace: return TEXT("Stone mace");
-        case ESurvivalItem::Sling: return TEXT("Sling");
-        case ESurvivalItem::StoneHammer: return TEXT("Stone hammer");
-        case ESurvivalItem::WoodenHoe: return TEXT("Wooden hoe");
-        case ESurvivalItem::WoodenShovel: return TEXT("Wooden shovel");
-        case ESurvivalItem::WovenHood: return TEXT("Woven hood");
-        case ESurvivalItem::FiberVest: return TEXT("Fiber vest");
+        case ESurvivalItem::Food: return TEXT("Jagody");
+        case ESurvivalItem::Water: return TEXT("Woda");
+        case ESurvivalItem::Wood: return TEXT("Drewno");
+        case ESurvivalItem::Stone: return TEXT("Kamień");
+        case ESurvivalItem::Bark: return TEXT("Kora");
+        case ESurvivalItem::Branch: return TEXT("Gałąź");
+        case ESurvivalItem::IronOre: return TEXT("Ruda żelaza");
+        case ESurvivalItem::CopperOre: return TEXT("Ruda miedzi");
+        case ESurvivalItem::Rope: return TEXT("Lina");
+        case ESurvivalItem::Torch: return TEXT("Pochodnia");
+        case ESurvivalItem::StoneKnife: return TEXT("Kamienny nóż");
+        case ESurvivalItem::Cap: return TEXT("Czapka");
+        case ESurvivalItem::Tunic: return TEXT("Tunika");
+        case ESurvivalItem::Trousers: return TEXT("Spodnie");
+        case ESurvivalItem::Boots: return TEXT("Buty");
+        case ESurvivalItem::Gloves: return TEXT("Rękawice");
+        case ESurvivalItem::Cloak: return TEXT("Płaszcz");
+        case ESurvivalItem::WoodenClub: return TEXT("Pałka");
+        case ESurvivalItem::WoodenShield: return TEXT("Tarcza");
+        case ESurvivalItem::StoneAxe: return TEXT("Topór");
+        case ESurvivalItem::StonePickaxe: return TEXT("Kilof");
+        case ESurvivalItem::WoodenSword: return TEXT("Drewniany miecz");
+        case ESurvivalItem::StoneSpear: return TEXT("Włócznia");
+        case ESurvivalItem::HuntingBow: return TEXT("Łuk myśliwski");
+        case ESurvivalItem::BattleAxe: return TEXT("Topór bojowy");
+        case ESurvivalItem::WoodenStaff: return TEXT("Kostur");
+        case ESurvivalItem::StoneMace: return TEXT("Buława");
+        case ESurvivalItem::Sling: return TEXT("Proca");
+        case ESurvivalItem::StoneHammer: return TEXT("Młot");
+        case ESurvivalItem::WoodenHoe: return TEXT("Motyka");
+        case ESurvivalItem::WoodenShovel: return TEXT("Łopata");
+        case ESurvivalItem::WovenHood: return TEXT("Kaptur");
+        case ESurvivalItem::FiberVest: return TEXT("Kamizelka");
         case ESurvivalItem::Clay:return TEXT("Glina");
         case ESurvivalItem::Gold:return TEXT("Złoto");
-        case ESurvivalItem::BarkSandals: return TEXT("Bark sandals");
-        default: return TEXT("Empty");
+        case ESurvivalItem::OrcIron1:return TEXT("Żelazny kirys 1/3");
+        case ESurvivalItem::OrcIron2:return TEXT("Żelazny kirys 2/3");
+        case ESurvivalItem::OrcIron3:return TEXT("Żelazny kirys 3/3");
+        case ESurvivalItem::OrcHide1:return TEXT("Skórzany kaftan 1/3");
+        case ESurvivalItem::OrcHide2:return TEXT("Skórzany kaftan 2/3");
+        case ESurvivalItem::OrcHide3:return TEXT("Skórzany kaftan 3/3");
+        case ESurvivalItem::OrcBronze1:return TEXT("Pancerz z brązu 1/3");
+        case ESurvivalItem::OrcBronze2:return TEXT("Pancerz z brązu 2/3");
+        case ESurvivalItem::OrcBronze3:return TEXT("Pancerz z brązu 3/3");
+        case ESurvivalItem::BarkSandals: return TEXT("Sandały");
+        default: return TEXT("Puste");
     }
 }
 
@@ -114,8 +123,12 @@ bool USurvivalInventoryComponent::SplitItem(int32 Slot)
 /** Receives a complete loot bundle or keeps the node unchanged. */
 SurvivalHarvest::Result USurvivalInventoryComponent::CollectHarvest(SurvivalHarvest::Node& Node)
 {
+    const int Units=Node.GetLoot();
     const auto Result=Node.Collect(Model);
-    if(Result==SurvivalHarvest::Result::Collected) ReportProgress(Story.ObserveGathering(Model));
+    if(Result==SurvivalHarvest::Result::Collected) {
+        PracticeHero(Node.GetKind()==SurvivalHarvest::Kind::Tree?DzHero::Wood:DzHero::Ore,Units);
+        ReportProgress(Story.ObserveGathering(Model));
+    }
     return Result;
 }
 
@@ -145,6 +158,7 @@ bool USurvivalInventoryComponent::Craft(int32 Index,int32 Requested)
         SetNotice(HasIngredients(Index)?TEXT("No room for output - free a slot or reduce weight"):TEXT("Missing ingredients - check owned / required"));
         return false;
     }
+    PracticeHero(DzHero::Craft,Made);
     const bool Advanced=Story.Crafted(Index);
     SetNotice(FString::Printf(TEXT("Crafted %d x %s%s"),Made*Def.Count,*ItemName(static_cast<ESurvivalItem>(Def.Output)),
         Advanced?TEXT("  |  Quest updated [J]"):TEXT("")));
@@ -163,7 +177,7 @@ bool USurvivalInventoryComponent::Equip(int32 Slot)
 {
     const auto Stack=Model.Get(Slot);
     const bool Done=Outfit.Equip(Model,Slot);
-    SetNotice(Done?FString::Printf(TEXT("Equipped %s"),*ItemName(static_cast<ESurvivalItem>(Stack.Type))):TEXT("Cannot equip this item"));
+    SetNotice(Done?FString::Printf(TEXT("Założono %s"),*ItemName(static_cast<ESurvivalItem>(Stack.Type))):TEXT("Cannot equip this item"));
     if(Done) ReportProgress(Story.Equipped(Stack.Type));
     return Done;
 }
@@ -173,7 +187,7 @@ bool USurvivalInventoryComponent::EquipTo(int32 Slot,int32 Target)
 {
     const auto Stack=Model.Get(Slot);
     const bool Done=Outfit.EquipTo(Model,Slot,static_cast<SurvivalEquipment::Slot>(Target));
-    SetNotice(Done?FString::Printf(TEXT("Equipped %s"),*ItemName(static_cast<ESurvivalItem>(Stack.Type))):TEXT("Cannot equip in this slot"));
+    SetNotice(Done?FString::Printf(TEXT("Założono %s"),*ItemName(static_cast<ESurvivalItem>(Stack.Type))):TEXT("Przedmiot nie pasuje do tego miejsca"));
     if(Done) ReportProgress(Story.Equipped(Stack.Type));
     return Done;
 }
@@ -190,18 +204,18 @@ bool USurvivalInventoryComponent::Unequip(int32 Slot)
 FString USurvivalInventoryComponent::EquipmentSlotName(int32 Slot)
 {
     switch(static_cast<SurvivalEquipment::Slot>(Slot)) {
-        case SurvivalEquipment::Slot::Head:return TEXT("Head");
-        case SurvivalEquipment::Slot::Chest:return TEXT("Torso");
-        case SurvivalEquipment::Slot::Legs:return TEXT("Legs");
-        case SurvivalEquipment::Slot::Feet:return TEXT("Feet");
-        case SurvivalEquipment::Slot::Hands:return TEXT("Hands");
-        case SurvivalEquipment::Slot::Cloak:return TEXT("Cloak");
-        case SurvivalEquipment::Slot::Weapon:return TEXT("Weapon 1");
-        case SurvivalEquipment::Slot::BackupWeapon:return TEXT("Weapon 2");
-        case SurvivalEquipment::Slot::Shield:return TEXT("Shield");
-        case SurvivalEquipment::Slot::Axe:return TEXT("Axe");
-        case SurvivalEquipment::Slot::Pickaxe:return TEXT("Pickaxe");
-        case SurvivalEquipment::Slot::Utility:return TEXT("Utility");
+        case SurvivalEquipment::Slot::Head:return TEXT("Głowa");
+        case SurvivalEquipment::Slot::Chest:return TEXT("Tułów");
+        case SurvivalEquipment::Slot::Legs:return TEXT("Nogi");
+        case SurvivalEquipment::Slot::Feet:return TEXT("Stopy");
+        case SurvivalEquipment::Slot::Hands:return TEXT("Dłonie");
+        case SurvivalEquipment::Slot::Cloak:return TEXT("Płaszcz");
+        case SurvivalEquipment::Slot::Weapon:return TEXT("Broń I");
+        case SurvivalEquipment::Slot::BackupWeapon:return TEXT("Broń II");
+        case SurvivalEquipment::Slot::Shield:return TEXT("Tarcza");
+        case SurvivalEquipment::Slot::Axe:return TEXT("Topór");
+        case SurvivalEquipment::Slot::Pickaxe:return TEXT("Kilof");
+        case SurvivalEquipment::Slot::Utility:return TEXT("Narzędzie");
         default:return TEXT("-");
     }
 }
@@ -251,4 +265,19 @@ void USurvivalInventoryComponent::TalkToMentor()
 void USurvivalInventoryComponent::ReportProgress(bool Changed)
 {
     if(Changed) SetNotice(FString::Printf(TEXT("Quest updated: %s"),UTF8_TO_TCHAR(SurvivalStory::Title(Story.GetStage()))));
+}
+
+
+/** Training rooms and film captures cannot generate campaign rewards. */
+void USurvivalInventoryComponent::PracticeHero(int Discipline,int Units)
+{
+    if(!GetOwner() || !GetOwner()->HasAuthority() ||
+        FParse::Param(FCommandLine::Get(),TEXT("DuelArena")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("DZGroundMovie"))) return;
+    const int Before=Training.Level();
+    const int Gain=Training.Earn(Discipline,Units,Story);
+    if(!Gain || !GetWorld()) return;
+    TrainingMessage=Before!=Training.Level()?FString::Printf(TEXT("Awans na poziom %d   +1 punkt postaci   [Insert]"),Training.Level()):
+        Discipline==DzHero::Battle?FString::Printf(TEXT("+%d PD postaci   [Insert]"),Gain):FString::Printf(TEXT("+%d praktyki   [Insert]"),Gain);
+    TrainingUntil=GetWorld()->GetTimeSeconds()+3.;
 }

@@ -1,4 +1,6 @@
 #include "SurvivalCharacter.h"
+#include "SurvivalTreeChoice.h"
+#include "SurvivalFieldUI.h"
 #include "SurvivalValleyModel.h"
 #include "SurvivalPanel.h"
 #include "SurvivalStationModel.h"
@@ -75,6 +77,12 @@ ASurvivalCharacter::ASurvivalCharacter()
     HeldVisual=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeldEquipmentVisual"));
     HeldFallback=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeldEquipmentFallback"));
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+    Missile=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DuelMissile"));
+    Missile->SetupAttachment(GetRootComponent());
+    Missile->SetAbsolute(true,true,true);
+    Missile->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Missile->SetVisibility(false);
+    if(Cube.Succeeded()) Missile->SetStaticMesh(Cube.Object);
     if(Cube.Succeeded()) {HeldVisual->SetStaticMesh(Cube.Object);HeldFallback->SetStaticMesh(Cube.Object);}
     for(UStaticMeshComponent* Visual:{HeldVisual.Get(),HeldFallback.Get(),GripHand.Get(),GripSleeve.Get()}) {
         Visual->SetupAttachment(Visual==GripSleeve.Get()?static_cast<USceneComponent*>(FollowCamera.Get()):ToolRoot.Get());
@@ -94,6 +102,7 @@ ASurvivalCharacter::ASurvivalCharacter()
 void ASurvivalCharacter::BeginPlay()
 {
     Super::BeginPlay();
+    if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZGroundMovie")))return;
     StyleConfig(false);
     if(Inventory) {
         Inventory->AddItem(ESurvivalItem::Food,2);
@@ -121,7 +130,7 @@ void ASurvivalCharacter::StartCreator()
     if(StyleRow<0) return;
     bStyleStarted=true;
     bStartingStyle=true;
-    bStylePaused=!FParse::Param(FCommandLine::Get(),TEXT("DZCheck")) && !UGameplayStatics::IsGamePaused(this) && UGameplayStatics::SetGamePaused(this,true);
+    bStylePaused=!FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle")) && !FParse::Param(FCommandLine::Get(),TEXT("DZCheck")) && !UGameplayStatics::IsGamePaused(this) && UGameplayStatics::SetGamePaused(this,true);
 }
 
 /** Save before restoring movement and the game input mode. */
@@ -134,19 +143,26 @@ void ASurvivalCharacter::EnterWorld()
         return;
     }
     if(!bStartingStyle) return;
-    if(!FParse::Param(FCommandLine::Get(),TEXT("DZCheck"))) StyleConfig(true);
+    if(!FParse::Param(FCommandLine::Get(),TEXT("DZCheck")) && !FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle"))) StyleConfig(true);
     StyleRow=-1;
     bPortrait=false;
     bStartingStyle=false;
     ToggleInventory();
     if(bStylePaused) UGameplayStatics::SetGamePaused(this,false);
     bStylePaused=false;
+    if(Valley.IsValid() && FParse::Param(FCommandLine::Get(),TEXT("DuelArena"))) PrepareArena();
 }
 
 /** Registers movement, mouse, sprint, and interaction bindings. */
 void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
     Super::SetupPlayerInputComponent(PlayerInputComponent);
+    PlayerInputComponent->BindKey(EKeys::PageUp,IE_Pressed,this,&ASurvivalCharacter::InspectHeroNode);
+    PlayerInputComponent->BindKey(EKeys::PageDown,IE_Pressed,this,&ASurvivalCharacter::ToggleAttributes);
+    PlayerInputComponent->BindKey(EKeys::Insert,IE_Pressed,this,&ASurvivalCharacter::ToggleHeroSheet);
+    PlayerInputComponent->BindKey(EKeys::LeftBracket,IE_Pressed,this,&ASurvivalCharacter::PreviousDiscipline);
+    PlayerInputComponent->BindKey(EKeys::RightBracket,IE_Pressed,this,&ASurvivalCharacter::NextDiscipline);
+    PlayerInputComponent->BindKey(EKeys::End,IE_Pressed,this,&ASurvivalCharacter::TrainHero);
     PlayerInputComponent->BindKey(EKeys::Escape,IE_Pressed,this,&ASurvivalCharacter::EscapeMenu).bExecuteWhenPaused=true;
     PlayerInputComponent->BindKey(EKeys::F5,IE_Pressed,this,&ASurvivalCharacter::SaveOutsideLadder);
     PlayerInputComponent->BindKey(EKeys::F6,IE_Pressed,this,&ASurvivalCharacter::LoadOutsideMine).bExecuteWhenPaused=true;
@@ -178,6 +194,8 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
     PlayerInputComponent->BindAction(TEXT("InventoryRight"), IE_Pressed, this, &ASurvivalCharacter::SelectRight).bExecuteWhenPaused=true;
     PlayerInputComponent->BindAction(TEXT("InventoryUp"), IE_Pressed, this, &ASurvivalCharacter::SelectUp).bExecuteWhenPaused=true;
     PlayerInputComponent->BindAction(TEXT("InventoryDown"), IE_Pressed, this, &ASurvivalCharacter::SelectDown).bExecuteWhenPaused=true;
+    PlayerInputComponent->BindKey(EKeys::Y,IE_Pressed,this,&ASurvivalCharacter::NextMonster);
+    PlayerInputComponent->BindKey(EKeys::L,IE_Pressed,this,&ASurvivalCharacter::StartDuel);
     PlayerInputComponent->BindKey(EKeys::K,IE_Pressed,this,&ASurvivalCharacter::OpenArmory);
     PlayerInputComponent->BindKey(EKeys::Nine,IE_Pressed,this,&ASurvivalCharacter::EquipHammer);
     PlayerInputComponent->BindAction(TEXT("Slot1"), IE_Pressed, this, &ASurvivalCharacter::SelectOne);
@@ -198,6 +216,7 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
     PlayerInputComponent->BindAction(TEXT("NextBuild"), IE_Pressed, this, &ASurvivalCharacter::NextBuild);
     PlayerInputComponent->BindAction(TEXT("RotateBuild"), IE_Pressed, this, &ASurvivalCharacter::RotateBuild);
     PlayerInputComponent->BindAction(TEXT("DemolishBuild"), IE_Pressed, this, &ASurvivalCharacter::DemolishBuild);
+    PlayerInputComponent->BindKey(EKeys::LeftMouseButton,IE_Released,this,&ASurvivalCharacter::FieldRelease);
     PlayerInputComponent->BindAction(TEXT("InventoryClick"), IE_Pressed, this, &ASurvivalCharacter::InventoryClick).bExecuteWhenPaused=true;
     PlayerInputComponent->BindAction(TEXT("InventoryUnequipClick"), IE_Pressed, this, &ASurvivalCharacter::InventoryUnequipClick);
 }
@@ -206,11 +225,21 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 void ASurvivalCharacter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZGroundMovie"))){GroundMovie();return;}
+    if(GetNetMode()!=NM_Standalone) TickLanHero();
     SyncOwner(DeltaSeconds);
+    if(IsLocallyControlled())FieldInput();
+    if(HeroSheetOpen && IsLocallyControlled()){
+        if(!SheetVisible())ToggleHeroSheet();
+        else ReadTreePointer(false);
+    }
     if(!bStyleStarted) StartCreator();
+    if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle")))ValleyBattle(DeltaSeconds);
     static const bool Probe=FParse::Param(FCommandLine::Get(),TEXT("DZCheck"));
     if(Probe && GetNetMode()==NM_Standalone){
-        if(FParse::Param(FCommandLine::Get(),TEXT("ValleyQA"))) ValleyCheck();
+        if(FParse::Param(FCommandLine::Get(),TEXT("DZHeroQA"))) CheckHeroProgress();
+        else if(FParse::Param(FCommandLine::Get(),TEXT("DuelQA"))) DuelCheck();
+        else if(FParse::Param(FCommandLine::Get(),TEXT("ValleyQA"))) ValleyCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("CameraQA"))) CameraCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("GuideQA"))) GuideCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("MentorQA"))) MentorCheck();
@@ -222,6 +251,9 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     }
     if(bStartingStyle) return;
     UpdateHeldVisual();
+    if(!Probe) TickWildlife(DeltaSeconds);
+    TickDuel(DeltaSeconds);
+    if(PlayerFall.active || DefeatView>0)return;
     if(bClimbing) {
         for(auto& Part:DemoParts) Part->SetVisibility(false);
         RidingDemo=false;SetForestView(false);if(RiderMesh) RiderMesh->SetVisibility(false);UpdateCameraZoom(DeltaSeconds);
@@ -232,13 +264,20 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
         return;
     }
     AnimateTools(DeltaSeconds);
+    PoseCombat(DeltaSeconds);
     TrackWrist();
     ContinueGathering();
     AnimateChips();
     if(bBuildMode && !bInventoryOpen) DrawBuildPreview();
     const bool bActiveSprint=SurvivalMovement::CanSprint(bSprintHeld,bCrouchHeld,bIsCrouched,bInventoryOpen,Vitals && Vitals->CanSprint(),GetVelocity().SizeSquared2D()>25.f);
     if (Vitals) Vitals->SetWantsSprint(bActiveSprint);
-    GetCharacterMovement()->MaxWalkSpeed = bActiveSprint ? SurvivalMovement::SprintSpeed : SurvivalMovement::WalkSpeed;
+    const float Pace=Inventory?Inventory->HeroStats().Speed():1.f;
+    GetCharacterMovement()->MaxWalkSpeed = Pace*(bActiveSprint ? SurvivalMovement::SprintSpeed : SurvivalMovement::WalkSpeed);
+    if(HasAuthority() && Inventory && Vitals && Vitals->GetVitals().Health>0.f && !RidingDemo &&
+       (GetNetMode()==NM_Standalone || LanBound) && GetCharacterMovement()->IsMovingOnGround() &&
+       !GetCharacterMovement()->GetCurrentAcceleration().IsNearlyZero() && !FParse::Param(FCommandLine::Get(),TEXT("DuelArena"))){
+        Inventory->Training.Travel(TravelCm,float(GetVelocity().Size2D())*DeltaSeconds,Inventory->GetStory());
+    }
     const bool LocalDemo=GetNetMode()==NM_Standalone && IsLocallyControlled();
     if(LocalDemo) DemoTick(DeltaSeconds);
     UpdateCameraZoom(DeltaSeconds);
@@ -249,7 +288,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
 void ASurvivalCharacter::MoveForward(float Value)
 {
     if(bClimbing){LadderAxis=Value;return;}
-    if (bInventoryOpen || BuildPointer() || !Controller || FMath::IsNearlyZero(Value)) return;
+    if (Evasion.remaining>0 || bInventoryOpen || BuildPointer() || !Controller || FMath::IsNearlyZero(Value)) return;
     const FRotator Yaw(0.f, Controller->GetControlRotation().Yaw, 0.f);
     AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), Value);
 }
@@ -258,7 +297,7 @@ void ASurvivalCharacter::MoveForward(float Value)
 void ASurvivalCharacter::MoveRight(float Value)
 {
     if(bClimbing)return;
-    if (bInventoryOpen || BuildPointer() || !Controller || FMath::IsNearlyZero(Value)) return;
+    if (Evasion.remaining>0 || bInventoryOpen || BuildPointer() || !Controller || FMath::IsNearlyZero(Value)) return;
     const FRotator Yaw(0.f, Controller->GetControlRotation().Yaw, 0.f);
     AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y), Value);
 }
@@ -272,7 +311,7 @@ bool ASurvivalCharacter::EyeView() const
 /** Maps wheel movement to the active camera. */
 void ASurvivalCharacter::ZoomCamera(float Value)
 {
-    if(bInventoryOpen) return;
+    if(bInventoryOpen || SheetVisible()) return;
     if(bBuildMode && FMath::Abs(Value)>.01f){
         if(BuildPointer()) ShiftPlan(Value<0?1:-1);
         else if(!Removing) BuildQuarter=(BuildQuarter+(Value>0?1:3))%4;
@@ -289,6 +328,7 @@ void ASurvivalCharacter::UpdateCameraZoom(float DeltaSeconds)
     if(EyeView()){
         CameraBoom->TargetArmLength=0.f;
         CameraBoom->TargetOffset=GetPawnViewLocation()-GetActorLocation();
+        if(Evasion.remaining>0)CameraBoom->TargetOffset.Z-=(Evasion.roll?58.:14.)*FMath::Sin(PI*Evasion.phase());
         FollowCamera->SetFieldOfView(FMath::FInterpTo(FollowCamera->FieldOfView,TargetEyeFov,DeltaSeconds,SurvivalCameraZoom::Response));
         return;
     }
@@ -329,9 +369,10 @@ AActor* ASurvivalCharacter::FindInteractionTarget(FHitResult* OutHit) const
 /** Collects ordinary pickups or the intact materials from a harvest node. */
 void ASurvivalCharacter::Interact()
 {
-    if(BuildPointer()) return;
+    if(BuildPointer() || Atlas || bTownPanel) return;
     if(ForwardIntent(DzWorld::Intent::Interact)) return;
     if(bInventoryOpen || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
+    if(RetryGear())return;
     if(InteractLadder())return;
     if(auto* Light=SwingPiece(); Light && Light->GetPiece()==SurvivalBuild::Piece::Candelabra){
         Light->SetCandle(!Light->IsLit());
@@ -422,6 +463,7 @@ void ASurvivalCharacter::UpdateHeldVisual()
         Inventory->GetWorn(static_cast<int>(SurvivalEquipment::Slot::Shield))==ESurvivalItem::WoodenShield;
     if(ShowShield!=bShieldShown) {
         bShieldShown=ShowShield;
+        ShieldLift=0;
         OffhandShield->SetVisibility(ShowShield && SurvivalArt::ApplyEquipment(*OffhandShield,
             SurvivalInventory::Item::WoodenShield,FVector(72,-50,-32),FRotator(-9,24,0),1.,true));
     }
@@ -464,7 +506,7 @@ FString ASurvivalCharacter::GetToolName() const
 {
     const auto Current=Inventory?Inventory->GetActiveVisualItem(ActiveWeaponSlot,EquippedTool):ESurvivalItem::None;
     if(Current!=ESurvivalItem::None) return USurvivalInventoryComponent::ItemName(Current);
-    return TEXT("Hands");
+    return TEXT("Puste ręce");
 }
 /** Returns the targeted resource's current state for the HUD. */
 FString ASurvivalCharacter::GetHarvestPrompt() const
@@ -584,8 +626,10 @@ ASurvivalMentorActor* ASurvivalCharacter::FindNearbyMentor() const
 /** The journal overlays the right side while the game continues in real time. */
 void ASurvivalCharacter::ToggleJournal()
 {
+    if(HeroSheetOpen) ToggleHeroSheet();
     if(bBuildMode) ToggleBuild();
     if(bInventoryOpen) ToggleInventory();
+    Atlas=false;bTownPanel=false;
     bJournalOpen=!bJournalOpen;
 }
 
@@ -610,10 +654,12 @@ void ASurvivalCharacter::EnableSandbox()
 /** Switches input focus and mouse visibility for backpack navigation. */
 void ASurvivalCharacter::ToggleInventory()
 {
+    if(HeroSheetOpen) ToggleHeroSheet();
     if(bClimbing || bStartingStyle || MenuVisible) return;
     if(StyleRow>=0) {Appearance=PreviousStyle;StyleRow=-1;bPortrait=false;}
+    DragFrom=-1;
     bInventoryOpen=!bInventoryOpen;
-    if(bInventoryOpen) {HeldNode.Reset();FreeBuildCursor=false;Removing=false;bBuildMode=false;bJournalOpen=false;}
+    if(bInventoryOpen) {Atlas=false;bTownPanel=false;HeldNode.Reset();FreeBuildCursor=false;Removing=false;bBuildMode=false;bJournalOpen=false;}
     bSprintHeld=false;
     StopJumping();
     if(bInventoryOpen) {GetCharacterMovement()->StopMovementImmediately(); RefreshPreview();}
@@ -647,7 +693,7 @@ void ASurvivalCharacter::SelectFour() { SelectSlot(3); }
 /** Uses the selected consumable, including from the quick bar. */
 void ASurvivalCharacter::UseSelected()
 {
-    if(bBuildMode || MenuVisible) return;
+    if(bBuildMode || MenuVisible || Atlas || bTownPanel) return;
     if(ForwardIntent(DzWorld::Intent::Use,SelectedSlot,bInventoryOpen?1:0)) return;
     if(StyleRow>=0) return;
     if(!Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
@@ -707,14 +753,110 @@ void ASurvivalCharacter::MarkOrMove()
     }
 }
 
+/** The belt uses left Alt in world view. Panels own the pointer automatically. */
+void ASurvivalCharacter::FieldInput()
+{
+    auto* PC=Cast<APlayerController>(Controller);
+    if(!PC)return;
+    if(!Atlas)MapChoice.Focus=-1;
+    BeltPointer=!MenuVisible && !HeroSheetOpen && !bInventoryOpen && !bBuildMode && !bStartingStyle &&
+        !Atlas && !bTownPanel && PC->IsInputKeyDown(EKeys::LeftAlt);
+    const bool Capture=Atlas || bTownPanel || BeltPointer;
+    if(Capture!=FieldCaptured){
+        FieldCaptured=Capture;
+        HeldNode.Reset();
+        BuilderInput();
+    }
+    if(!bInventoryOpen || StyleRow>=0 || MenuVisible || HeroSheetOpen) DragFrom=-1;
+}
+
+/** Keep item selection and combat equipment consistent with the number keys. */
+void ASurvivalCharacter::BeltSelect(int32 Key)
+{
+    if(Key<=0 || Key>8)return;
+    if(Key<=4){EquipHands();SelectSlot(Key-1);return;}
+    if(bInventoryOpen)ToggleInventory();
+    if(Key==5)EquipAxe();
+    if(Key==6)EquipPickaxe();
+    if(Key==7)EquipWeapon();
+    if(Key==8)EquipBackupWeapon();
+}
+
+/** Route one press. Background presses must not attack through a visible overlay. */
+bool ASurvivalCharacter::FieldPress()
+{
+    DragFrom=-1;
+    FieldInput();
+    if(!FieldCaptured && (!bInventoryOpen || StyleRow>=0))return false;
+    auto* PC=Cast<APlayerController>(Controller);
+    float X=0,Y=0;
+    if(!PC || !Inventory || !Vitals || Vitals->GetVitals().Health<=0 || !PointerXY(X,Y))return true;
+    int32 W=0,H=0;
+    PC->GetViewportSize(W,H);
+    const DzFieldUI::Mouse M{X,Y,float(W),float(H)};
+    if(Atlas){
+        const int Pick=M.Map();
+        MapChoice.Focus=-1;
+        if(DzFieldUI::MapSelection::Cell(Pick))MapChoice.Toggle(Pick);
+        else if(Pick>=100 && Pick<=103)Survey=Survey==Pick-98?0:Pick-98;
+        else if(Pick==104){Atlas=false;FieldInput();}
+        else if(Pick==105)Survey=(Survey+1)%6;
+        return true;
+    }
+    if(bTownPanel){
+        switch(M.Market()){
+            case 0:TownAction=int(DzWorld::Action::Sell);break;
+            case 1:TownAction=int(DzWorld::Action::Buy);break;
+            case 2:UseTown();break;
+            case 3:NextTown();break;
+            case 4:NextGoods();break;
+            case 5:TownAction=int(DzWorld::Action::Sell);break;
+            case 6:ToggleTown();break;
+            default:break;
+        }
+        return true;
+    }
+    const int Key=M.Belt();
+    if(Key)BeltSelect(Key);
+    return Key!=0 || BeltPointer;
+}
+
+/** Commit one move or equip request, never subtracting a stack during drag. */
+void ASurvivalCharacter::FieldRelease()
+{
+    const int From=DragFrom;
+    DragFrom=-1;
+    if(From<0 || !bInventoryOpen || MenuVisible || StyleRow>=0 || !Inventory || !Vitals || Vitals->GetVitals().Health<=0)return;
+    auto* PC=Cast<APlayerController>(Controller);
+    float X=0,Y=0;
+    if(!PC || !PointerXY(X,Y))return;
+    int32 W=0,H=0;
+    PC->GetViewportSize(W,H);
+    const int Key=DzFieldUI::Mouse{X,Y,float(W),float(H)}.Belt();
+    const auto Item=Inventory->GetSlot(From);
+    if(!Key || int(Item.Type)!=DragType || Item.Count!=DragCount)return;
+    MarkedSlot=-1;
+    if(!DzFieldUI::Accept(Key,Item)){Inventory->SetNotice(TEXT("Ten przedmiot nie pasuje do skrótu."));return;}
+    if(Key<=4){
+        if(From==Key-1)return;
+        if(ForwardIntent(DzWorld::Intent::Move,From,Key-1) || Inventory->MoveItem(From,Key-1))SelectSlot(Key-1);
+        return;
+    }
+    const int Target=int(SurvivalEquipment::QuickGear(Key));
+    if(!ForwardIntent(DzWorld::Intent::Equip,From,Target) && Inventory->EquipTo(From,Target))RefreshPreview();
+}
+
 /** Selects a visible inventory cell by clicking on the Canvas HUD. */
 void ASurvivalCharacter::InventoryClick()
 {
+    if(HeroSheetOpen){if(SheetVisible())ReadTreePointer(true);return;}
     if(MenuVisible){MenuAction(PanelHit(true));return;}
+    if(FieldPress())return;
     if(bClimbing)return;
     if(!bInventoryOpen) {
         if(bBuildMode) BuildClick();
         else {
+            if(TryCombat()) return;
             HeldNode=Cast<ASurvivalHarvestActor>(FindInteractionTarget());
             SwingTool();
         }
@@ -724,7 +866,7 @@ void ASurvivalCharacter::InventoryClick()
     if(!PC) return;
     auto* HUD=Cast<ASurvivalHUD>(PC->GetHUD());
     float X=0.f,Y=0.f;
-    if(!HUD || !PC->GetMousePosition(X,Y)) return;
+    if(!HUD || !PointerXY(X,Y)) return;
     if(!Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     if(StyleRow>=0) {
         const int32 Row=HUD->StyleAt(X,Y);
@@ -759,11 +901,20 @@ void ASurvivalCharacter::InventoryClick()
         return;
     }
     if(HUD->IsPreviewAt(X,Y)) {RotatePreview();return;}
-    SelectSlot(HUD->InventorySlotAt(X,Y));
+    const int32 Picked=HUD->InventorySlotAt(X,Y);
+    SelectSlot(Picked);
+    if(Picked>=0){
+        const auto Item=Inventory->GetSlot(Picked);
+        if(Item.Count>0){DragFrom=Picked;DragType=int(Item.Type);DragCount=Item.Count;}
+    }
 }
 /** Right-click studies an eligible recipe or unequips an occupied equipment slot. */
 void ASurvivalCharacter::InventoryUnequipClick()
 {
+    if(HeroSheetOpen){ToggleHeroSheet();return;}
+    if(MenuVisible)return;
+    if(Atlas || bTownPanel){Atlas=false;bTownPanel=false;FieldInput();return;}
+    if(BeltPointer || DragFrom>=0){DragFrom=-1;return;}
     if(bBuildMode && GetNetMode()==NM_Standalone){if(BuildPointer()) OpenPlans(false); else Removing=!Removing;return;}
     if(StyleRow>=0) return;
     if(!bInventoryOpen || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
@@ -771,7 +922,7 @@ void ASurvivalCharacter::InventoryUnequipClick()
     if(!PC) return;
     auto* HUD=Cast<ASurvivalHUD>(PC->GetHUD());
     float X=0.f,Y=0.f;
-    if(!HUD || !PC->GetMousePosition(X,Y)) return;
+    if(!HUD || !PointerXY(X,Y)) return;
     const int32 Target=HUD->EquipmentSlotAt(X,Y);
     if(Target>=0 && (ForwardIntent(DzWorld::Intent::Remove,Target) || Inventory->Unequip(Target))) {RefreshPreview();return;}
     const int32 Recipe=HUD->RecipeAt(X,Y);
@@ -780,9 +931,9 @@ void ASurvivalCharacter::InventoryUnequipClick()
     if(Cell>=0) {MarkedSlot=-1;SelectSlot(Cell);UseSelected();}
 }
 /** Avoids turning the world camera while selecting items. */
-void ASurvivalCharacter::LookYaw(float Value) { if(!bInventoryOpen && !BuildPointer() && !MenuVisible) AddControllerYawInput(Value); }
+void ASurvivalCharacter::LookYaw(float Value) { if(!FieldCaptured && !SheetVisible() && !bInventoryOpen && !BuildPointer() && !MenuVisible) AddControllerYawInput(Value); }
 /** Avoids tilting the world camera while selecting items. */
-void ASurvivalCharacter::LookPitch(float Value) { if(!bInventoryOpen && !BuildPointer() && !MenuVisible) AddControllerPitchInput(Value); }
+void ASurvivalCharacter::LookPitch(float Value) { if(!FieldCaptured && !SheetVisible() && !bInventoryOpen && !BuildPointer() && !MenuVisible) AddControllerPitchInput(Value); }
 /** Avoids jumping while the backpack is open. */
 void ASurvivalCharacter::TryJump() { if(!bClimbing && !bInventoryOpen && !bCrouchHeld && !bIsCrouched) Jump(); }
 
@@ -796,7 +947,7 @@ void ASurvivalCharacter::BuilderInput()
 {
     auto* PC=Cast<APlayerController>(Controller);
     if(!PC) return;
-    const bool Cursor=MenuVisible || bInventoryOpen || BuildPointer();
+    const bool Cursor=FieldCaptured || SheetVisible() || MenuVisible || bInventoryOpen || BuildPointer();
     PC->bShowMouseCursor=Cursor;
     if(Cursor){
         FInputModeGameAndUI Mode;
@@ -809,6 +960,10 @@ void ASurvivalCharacter::BuilderInput()
 /** Pause only the local game and preserve the creator's own pause. */
 void ASurvivalCharacter::EscapeMenu()
 {
+    if(HeroSheetOpen){ToggleHeroSheet();return;}
+    if(!MenuVisible && (Atlas || bTownPanel)){
+        Atlas=false;bTownPanel=false;FieldInput();return;
+    }
     if(GetNetMode()!=NM_Standalone) return;
     if(BuildPointer() && !MenuVisible){OpenPlans(false);return;}
     MenuVisible=!MenuVisible;
@@ -868,6 +1023,7 @@ bool ASurvivalCharacter::BuildRay(FVector& Origin,FVector& Dir) const
 /** Toggle the local construction hammer and restore normal input on exit. */
 void ASurvivalCharacter::ToggleBuild()
 {
+    if(HeroSheetOpen) ToggleHeroSheet();
     if(bClimbing || bInventoryOpen || MenuVisible) return;
     Strip=1;
     bBuildMode=!bBuildMode;
@@ -1221,7 +1377,7 @@ void ASurvivalCharacter::RepairTarget()
 /** Only player-paid pieces are eligible; reject full inventory before destroying. */
 void ASurvivalCharacter::DemolishBuild()
 {
-    if(BuildPointer()) return;
+    if(!bBuildMode || BuildPointer()) return;
     if(ForwardIntent(DzWorld::Intent::Demolish)) return;
     if(!bBuildMode || bInventoryOpen || !HasAuthority() || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     auto* Built=AimedPiece();
@@ -1253,7 +1409,7 @@ void ASurvivalCharacter::StopCrouch()
 /** Opens only a local, collision-free preview, far away from normal scene geometry. */
 void ASurvivalCharacter::RefreshPreview()
 {
-    if(!bInventoryOpen || !IsLocallyControlled() || !GetWorld() || !Inventory) return;
+    if((!bInventoryOpen && !BattleLive) || !IsLocallyControlled() || !GetWorld() || !Inventory) return;
     if(!IsValid(Preview)) {
         FActorSpawnParameters Params; Params.Owner=this;
         Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -1286,8 +1442,11 @@ UTextureRenderTarget2D* ASurvivalCharacter::GetPreviewTexture() const
 /** Ensures no orphan preview actor after pawn destruction or map exit. */
 void ASurvivalCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    FlushLanHero();
     if(bStylePaused) UGameplayStatics::SetGamePaused(this,false);
+    EndPlayerFall();
     SetForestView(false);
+    ClearWildlife();
     ClosePreview(); Super::EndPlay(EndPlayReason);
 }
 
@@ -1435,7 +1594,7 @@ void ASurvivalCharacter::ContinueGathering()
     auto* Node=Cast<ASurvivalHarvestActor>(HeldNode.Get());
     if(!Node) return;
     const auto* PC=Cast<APlayerController>(Controller);
-    if(!PC || !PC->IsInputKeyDown(EKeys::LeftMouseButton) || bInventoryOpen || bBuildMode ||
+    if(FieldCaptured || SheetVisible() || !PC || !PC->IsInputKeyDown(EKeys::LeftMouseButton) || bInventoryOpen || bBuildMode ||
        !Vitals || Vitals->GetVitals().Health<=0.f || !Node->CanContinue(ActiveHarvestTool()) ||
        FindInteractionTarget()!=Node) {
         HeldNode.Reset();
@@ -1466,7 +1625,7 @@ void ASurvivalCharacter::ToggleStyle()
         if(!bInventoryOpen) ToggleInventory();
         PreviousStyle=Appearance;StyleRow=0;
     } else {
-        if(!FParse::Param(FCommandLine::Get(),TEXT("DZCheck"))) StyleConfig(true);StyleRow=-1;bPortrait=false;
+        if(!FParse::Param(FCommandLine::Get(),TEXT("DZCheck")) && !FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle"))) StyleConfig(true);StyleRow=-1;bPortrait=false;
         Inventory->SetNotice(TEXT("Character appearance saved"));
     }
     RefreshPreview();
@@ -1532,6 +1691,7 @@ void ASurvivalCharacter::TickLadder(float Seconds)
 /** Checkpoints do not persist a transient climb state. */
 void ASurvivalCharacter::SaveOutsideLadder()
 {
+    if(FParse::Param(FCommandLine::Get(),TEXT("DuelArena"))) return;
     if(DzMineExplore::IsTestWorld(GetWorld())){if(Inventory)Inventory->SetNotice(TEXT("Session test: save disabled"));return;}
     if(bClimbing){if(Inventory)Inventory->SetNotice(TEXT("Exit the ladder before saving"));return;}
     SaveWorld();
@@ -1540,6 +1700,7 @@ void ASurvivalCharacter::SaveOutsideLadder()
 /** Prevent loading persistent saves inside the disposable secret test map. */
 void ASurvivalCharacter::LoadOutsideMine()
 {
+    if(FParse::Param(FCommandLine::Get(),TEXT("DuelArena"))) return;
     if(MenuVisible) return;
     if(DzMineExplore::IsTestWorld(GetWorld())){if(Inventory)Inventory->SetNotice(TEXT("Session test: load disabled"));return;}
     LoadWorld();
@@ -1548,6 +1709,7 @@ void ASurvivalCharacter::LoadOutsideMine()
 /** Prevent importing legacy persistent saves in the session test map. */
 void ASurvivalCharacter::ImportOutsideMine()
 {
+    if(FParse::Param(FCommandLine::Get(),TEXT("DuelArena"))) return;
     if(MenuVisible) return;
     if(DzMineExplore::IsTestWorld(GetWorld())){if(Inventory)Inventory->SetNotice(TEXT("Session test: import disabled"));return;}
     ImportLegacy();
@@ -1596,12 +1758,37 @@ void ASurvivalCharacter::StopClimbVisual()
 #include "Engine/StaticMesh.h"
 #include "GameFramework/PlayerController.h"
 
+/** Use the same cell as the HUD. A stationary mouse must not steal arrow-key focus. */
+void ASurvivalCharacter::NavigateMap()
+{
+    const auto* PC=Cast<APlayerController>(Controller);
+    if(!PC || !Valley.IsValid() || !Vitals || Vitals->GetVitals().Health<=0.f)return;
+    float X=-1,Y=-1;
+    int Hover=-1;
+    if(PointerXY(X,Y)){
+        MapChoice.Pointer(X,Y);
+        int32 W=0,H=0;
+        PC->GetViewportSize(W,H);
+        Hover=DzFieldUI::Mouse{X,Y,float(W),float(H)}.Map();
+    }
+    const auto Press=[&](FKey K){return PC->WasInputKeyJustPressed(K);};
+    const int Dx=int(Press(EKeys::Right))-int(Press(EKeys::Left));
+    const int Dy=int(Press(EKeys::Down))-int(Press(EKeys::Up));
+    if(Dx || Dy){
+        const auto Here=GetActorLocation()-Valley->ValleyOrigin;
+        MapChoice.Step(Hover,DzFieldUI::MapSelection::Sector(Here.X,Here.Y),Dx,Dy);
+    }
+    if(Press(EKeys::Delete))MapChoice.Pin=-1;
+    else if(Press(EKeys::Enter) && !PC->IsInputKeyDown(EKeys::LeftAlt) && !PC->IsInputKeyDown(EKeys::RightAlt))
+        MapChoice.Toggle(MapChoice.Preview(Hover));
+}
+
 /** Local showcase controls and two-link procedural limbs, in centimetres. */
 void ASurvivalCharacter::DemoTick(float Dt)
 {
     auto* PC=Cast<APlayerController>(GetController());
     if(!PC) return;
-    const bool Free=!bInventoryOpen && !bJournalOpen;
+    const bool Free=!bInventoryOpen && !bJournalOpen && !bTownPanel && !HeroSheetOpen;
     const auto Key=[&](FKey K){return Free && PC->WasInputKeyJustPressed(K);};
     if(Key(EKeys::O)) for(TActorIterator<ASurvivalClimateDirector> It(GetWorld());It;++It){
         It->DemoWeather=(It->DemoWeather+1)%5;
@@ -1610,8 +1797,9 @@ void ASurvivalCharacter::DemoTick(float Dt)
     if(!IsValid(Inventory.Get())) return;
     if(bBuildMode || !Free || MenuVisible) Atlas=false;
     if(Valley.IsValid() && Free && !MenuVisible && !bBuildMode){
-        if(Key(EKeys::M)) Atlas=!Atlas;
+        if(Key(EKeys::M)){Atlas=!Atlas;FieldInput();}
         if(Key(EKeys::N)) Survey=(Survey+1)%6;
+        if(Atlas)NavigateMap();
         if(Key(EKeys::U)) GatherLocal();
     }
     if(bBuildMode && Free){
@@ -1708,7 +1896,9 @@ void ASurvivalCharacter::DemoTick(float Dt)
     };
     const TCHAR* Hide=TEXT("Hide"),*Dark=TEXT("Leather"),*Coat=TEXT("Cloth"),*Black=TEXT("Flint");
     double Bob=FMath::Sin(12.56637*DemoPhase)*FMath::Min(1.,Speed/180.);
-    double H=Ride?145+3*Bob:(bIsCrouched?56:86)+Bob;
+    const double Bend=Evasion.remaining>0?FMath::Sin(PI*Evasion.phase()):0.;
+    const double Tuck=Evasion.roll?FMath::Min(1.,Bend*1.6):0.;
+    double H=(Ride?145+3*Bob:(bIsCrouched?56:86)+Bob)-18*Bend-9*Tuck;
     Ball({0,0,H+29},{38,47,65},Coat);
     Ball({0,0,H+10},{41,49,10},Dark);
     Ball({0,0,H+59},{19,19,21},Hide); Ball({2,0,H+72},{26,24,30},Hide);
@@ -1719,9 +1909,11 @@ void ASurvivalCharacter::DemoTick(float Dt)
         auto Step=SurvivalLegIK::Sample(DemoPhase,Side>0,26.,16.);
         double F=FMath::Min(1.,Speed/140.);
         FVector Foot(Ride?7:Step.Offset*F,Ride?Side*37.:Y,Ride?H-57:6+Step.Lift*F);
+        Foot+=FVector(24*Tuck,Side*12*Bend,38*Tuck);
         Limb({0,Y,H},Foot,43,1,16,Dark);
         Ball(Foot+FVector(6,0,0),{28,15,13},Black);
         FVector Hand(Ride?44:-Step.Offset*F,Y*2.2,H+(Ride?20:-3));
+        Hand=FMath::Lerp(Hand,FVector(32,Y*1.6,H+29),Tuck);
         FVector Elbow(-6-Hand.X*.18,Y*2.45,H+21);
         Bone({0,Y*2,H+49},Elbow,14,Coat);Bone(Elbow,Hand,12,Dark);
         Ball(Hand,{12,11,14},Hide);
@@ -1741,6 +1933,24 @@ void ASurvivalCharacter::DemoTick(float Dt)
         SurvivalArt::Apply(*DemoParts[0],DemoWet>.5?Dark:Coat);
     }
     while(Index<DemoParts.Num()) DemoParts[Index++]->SetVisibility(false);
+    if(Evasion.remaining>0)PoseEvasion(Base);
+}
+
+/** Keep the lowest visible part on the floor throughout the rotation. */
+void ASurvivalCharacter::PoseEvasion(const FTransform& Base)
+{
+    const double Phase=Evasion.phase();
+    const double Angle=Evasion.roll?2.*PI*FMath::Clamp((Phase-.12)/.76,0.,1.):.28*FMath::Sin(PI*Phase);
+    const FQuat Tilt(FVector::CrossProduct(FVector::UpVector,EvadeDirection),Angle);
+    const FVector Pivot=Base.GetLocation()+FVector(0,0,80);
+    double Floor=1.e9;
+    for(auto& Part:DemoParts)if(Part->IsVisible()){
+        const FVector Pos=Pivot+Tilt.RotateVector(Part->GetComponentLocation()-Pivot);
+        Part->SetWorldLocationAndRotation(Pos,Tilt*Part->GetComponentQuat());
+        Floor=FMath::Min(Floor,Pos.Z-Part->Bounds.BoxExtent.Z);
+    }
+    for(auto& Part:DemoParts)if(Part->IsVisible())
+        Part->AddWorldOffset(FVector(0,0,Base.GetLocation().Z-Floor));
 }
 
 
@@ -2206,4 +2416,337 @@ void ASurvivalCharacter::ValleyCheck()
             Drops,Nodes,Built,Gap,Strip,GetCharacterMovement()->IsMovingOnGround());
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("valley%d-%d.png"),Load,T),false,false);
     }
+}
+
+/** Use two fresh trees, a real craft, talent purchase and separate save/load processes. */
+void ASurvivalCharacter::CheckHeroProgress()
+{
+    auto* PC=Cast<APlayerController>(GetController());
+    if(!PC || !Inventory || !bStyleStarted) return;
+    const bool Reload=FParse::Param(FCommandLine::Get(),TEXT("DZHeroLoad"));
+    const int32 Frame=++HeroTestTick;
+    if(Frame==1){
+        if(Reload) LoadWorld();
+        else EnterWorld();
+    }
+    if(Frame==12 && !Reload){
+        Inventory->TalkToMentor();
+        for(int TreeIndex=0;TreeIndex<2;++TreeIndex){
+            SurvivalHarvest::Node TreeNode;
+            for(int I=0;I<SurvivalHarvest::Hits;++I) TreeNode.Strike(SurvivalHarvest::Tool::Axe);
+            TreeNode.Advance(2.);
+            for(int I=0;I<SurvivalHarvest::Cuts;++I) TreeNode.Strike(SurvivalHarvest::Tool::Axe);
+            Inventory->CollectHarvest(TreeNode);
+        }
+        Inventory->Craft(0,3);
+        Inventory->PracticeHero(DzHero::Battle);
+    }
+    // Send real game input events to the same click action used by the player.
+    const auto Click=[&](float X,float Y){
+        SampleTreeMouse(X,Y);
+        PC->InputKey(FInputKeyEventArgs(nullptr,INPUTDEVICEID_NONE,EKeys::LeftMouseButton,IE_Pressed,1.f,false,0));
+        PC->InputKey(FInputKeyEventArgs(nullptr,INPUTDEVICEID_NONE,EKeys::LeftMouseButton,IE_Released,0.f,false,0));
+    };
+    if(Frame==17){ToggleHeroSheet();SampleTreeMouse(133,471);}
+    if(Frame==18 && !Reload) Click(133,471);
+    if(Frame==20 && !Reload){
+        TreeMouseQA=HeroSelection==0 && HeroPreview==2 && Inventory->HeroStats().Free()==2;
+        SampleTreeMouse(148,686);
+    }
+    if(Frame==22 && !Reload){
+        TreeMouseQA=TreeMouseQA && TreeHover==0 && HeroPreview==0 && Inventory->HeroStats().Free()==2;
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Mysz.png"),false,false);
+    }
+    if((Frame==23 || Frame==25) && !Reload)Click(148,686);
+    if(Frame==26){
+        SampleTreeMouse(148,686);
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Poziomy.png"),false,false);
+    }
+    if(Frame==27)Click(710,859);
+    if(Frame==29 && !Reload)Click(133,679);
+    if(Frame==31 && !Reload)SampleTreeMouse(363,679);
+    if(Frame==32 && !Reload)Click(1335,730);
+    if(Frame==34) {
+        TreeMouseQA=TreeMouseQA && AttributesOpen && !HeldNode.IsValid() && !CombatHeld(EKeys::LeftMouseButton);
+        UE_LOG(LogTemp,Display,TEXT("TreeMouseQA ok=%d reload=%d"),int(TreeMouseQA),int(Reload));
+    }
+    if(Frame==35)Click(710,859);
+    if(Frame==36 && !Reload) {
+        for(int I=0;I<5;++I) Inventory->PracticeHero(DzHero::Battle);
+        Inventory->Training.Invest(DzHero::Strength,Inventory->GetStory());
+        for(int I=0;I<3;++I) Inventory->PracticeHero(DzHero::Battle);
+        Click(133,679);
+    }
+    if(Frame==38 && !Reload)Click(363,679);
+    if(Frame==40 && !Reload)Click(737,679);
+    if(Frame==42 && !Reload)Click(967,679);
+    // Unreal dispatches queued button events after this tick. Save only confirmed purchases.
+    if(Frame==45 && !Reload && Inventory->HeroStats().Field[3]==1)SaveWorld();
+    if(Frame==44)SampleTreeMouse(751,583);
+    if(Frame==46 && !Reload)FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Survival.png"),false,false);
+    if(Frame==47){
+        AttributesOpen=1;
+        SampleTreeMouse(148,583);
+    }
+    if(Frame==48)FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Chwyt.png"),false,false);
+    if(Frame==49)AttributesOpen=2;
+    if(Frame==50){
+        const auto& P=Inventory->HeroStats();
+        const bool TraitsOk=AttributesOpen==2 && P.Attributes[DzHero::Strength]==2 && P.Mastery(4,0)==4 && P.Mastery(4,1)==3 &&
+            P.Attributes[DzHero::Dexterity]==1 && P.AttributePoints()==6 && P.Passive()==0 && P.Field[0]==1 && P.Field[1]==1 && P.Field[2]==1 && P.Field[3]==1;
+        UE_LOG(LogTemp,Display,TEXT("TraitsQA ok=%d reload=%d chapter=%d ranks=%d,%d,%d,%d free=%d passive=%d"),int(TraitsOk),int(Reload),AttributesOpen,P.Field[0],P.Field[1],P.Field[2],P.Field[3],P.Free(),P.Passive());
+        const bool Ok=TreeMouseQA && TraitsOk && SheetVisible() && P.Total()==90 && P.Level()==10 && P.Free()==6 && P.Bonus(DzHero::Wood)==6;
+        UE_LOG(LogTemp,Display,TEXT("DZHeroQA ok=%d reload=%d xp=%d level=%d wood=%d"),int(Ok),int(Reload),P.Total(),P.Level(),P.Bonus(DzHero::Wood));
+        ToggleHeroSheet();
+    }
+    // Capture live screens only in the isolated packaged regression run.
+    if(Frame>=51)FieldQA(Frame);
+    if(Frame==54)FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("HUD.png"),false,false);
+    if(Frame==57)ToggleInventory();
+    if(Frame==69){
+        auto* DisplayHUD=Cast<ASurvivalHUD>(PC->GetHUD());
+        const int32 Slot=DisplayHUD?DisplayHUD->InventorySlotAt(265,260):-1;
+        UE_LOG(LogTemp,Display,TEXT("LedgerQA pack=%d slot=%d"),int(bInventoryOpen),Slot);
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Plecak.png"),false,false);
+    }
+    if(Frame==72)ToggleInventory();
+    if(Frame==74)ToggleJournal();
+    if(Frame==77)FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Dziennik.png"),false,false);
+    if(Frame==80)ToggleJournal();
+    if(Frame==82)MenuVisible=true; // Inspect the menu without suspending the QA clock.
+    if(Frame==86)FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Menu.png"),false,false);
+    if(Frame==90){MenuVisible=false;Atlas=true;Survey=2;}
+    if(Frame==94 && Atlas && Valley.IsValid())FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Mapa.png"),false,false);
+    if(Frame==106){Atlas=false;Survey=0;ToggleStyle();}
+    if(Frame==110)FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Kreator.png"),false,false);
+    if(Frame==114){ToggleInventory();ToggleBuild();OpenPlans(true);}
+    if(Frame==119)FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Budowa.png"),false,false);
+    if(Frame==122){OpenPlans(false);ToggleBuild();}
+    if(Frame>=125)CheckMarketUI(Frame);
+}
+
+/** Queue pointer gestures exactly as in the packaged mouse regression for talents. */
+void ASurvivalCharacter::FieldQA(int32 Frame)
+{
+    auto* PC=Cast<APlayerController>(Controller);
+    if(!PC)return;
+    const auto Event=[&](FKey Key,bool Down){
+        PC->InputKey(FInputKeyEventArgs(nullptr,INPUTDEVICEID_NONE,Key,Down?IE_Pressed:IE_Released,Down?1.f:0.f,false,0));
+    };
+    const auto Click=[&](float X,float Y){
+        TestPointer=FVector2D(X,Y);
+        Event(EKeys::LeftMouseButton,true);
+        Event(EKeys::LeftMouseButton,false);
+    };
+    if(Frame==51){TestPointer=FVector2D(622,844);Event(EKeys::LeftAlt,true);}
+    if(Frame==53)Click(622,844);
+    if(Frame==55){
+        UE_LOG(LogTemp,Display,TEXT("FieldQA belt=%d slot=%d"),int(BeltPointer),SelectedSlot);
+        Event(EKeys::LeftAlt,false);
+    }
+    if(Frame==59 || Frame==63){TestPointer=FVector2D(265,Frame==59?430:260);Event(EKeys::LeftMouseButton,true);}
+    if(Frame==61){TestPointer=FVector2D(731,844);Event(EKeys::LeftMouseButton,false);}
+    if(Frame==62){
+        UE_LOG(LogTemp,Display,TEXT("FieldQA moved=%d"),int(Inventory->GetSlot(4).Count==0 && Inventory->GetSlot(3).Count==DragCount && int(Inventory->GetSlot(3).Type)==DragType && DragCount>0));
+    }
+
+    if(Frame==65){TestPointer=FVector2D(1087,844);Event(EKeys::LeftMouseButton,false);}
+    if(Frame==67){
+        UE_LOG(LogTemp,Display,TEXT("FieldQA rejected=%d"),int(Inventory->GetSlot(0).Count==DragCount && int(Inventory->GetSlot(0).Type)==DragType && DragFrom<0));
+        TestPointer=FVector2D(265,260);Event(EKeys::LeftMouseButton,true);
+    }
+    if(Frame==68)TestPointer=FVector2D(622,844);
+    if(Frame==70)Event(EKeys::LeftMouseButton,false);
+    if(Frame==71){
+        const bool Swapped=Inventory->GetSlot(0).Type==SurvivalInventory::Item::Wood &&
+            Inventory->GetSlot(2).Type==SurvivalInventory::Item::Food;
+        UE_LOG(LogTemp,Display,TEXT("FieldQA swapped=%d"),int(Swapped));
+    }
+    if(Frame==91)Click(610,345);
+    if(Frame==93)TestPointer=FVector2D(728,402);
+    if(Frame==94)UE_LOG(LogTemp,Display,TEXT("FieldQA pin=%d"),MapChoice.Pin);
+    if(Frame==95)Click(1030,465);
+    if(Frame==97)UE_LOG(LogTemp,Display,TEXT("FieldQA survey=%d"),Survey);
+    if(Frame==98 || Frame==100 || Frame==104){
+        if(Frame==104){Atlas=true;FieldInput();}
+        const FKey Key=Frame==98?EKeys::Right:Frame==100?EKeys::Enter:EKeys::Delete;
+        Event(Key,true);Event(Key,false);
+    }
+    if(Frame==102){
+        UE_LOG(LogTemp,Display,TEXT("MapQA focus=%d pin=%d survey=%d"),MapChoice.Focus,MapChoice.Pin,Survey);
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("MapaKlawiatura.png"),false,false);
+    }
+    if(Frame==103){
+        Atlas=false;FieldInput();
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("MapaTrop.png"),false,false);
+    }
+    if(Frame==106)UE_LOG(LogTemp,Display,TEXT("MapQA cleared=%d survey=%d"),int(MapChoice.Pin==-1),Survey);
+    if(Frame==126)Click(420,298);
+    if(Frame==128)Click(1240,670);
+    if(Frame==132)Click(1110,310);
+}
+
+/** Run only after the isolated QA checkpoint. Never write these fixtures to disk. */
+void ASurvivalCharacter::CheckMarketUI(int32 Frame)
+{
+    if(Frame==125){
+        FActorSpawnParameters Params;
+        Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        for(auto Kind:{SurvivalBuild::Piece::Storage,SurvivalBuild::Piece::Market}){
+            const auto Place=GetActorLocation()+FVector(1800,Kind==SurvivalBuild::Piece::Market?600:-600,0);
+            auto* Built=GetWorld()->SpawnActor<ASurvivalBuildActor>(ASurvivalBuildActor::StaticClass(),Place,FRotator::ZeroRotator,Params);
+            if(Built){Built->SetPiece(Kind,0);Built->MarkPaid();}
+        }
+        ToggleTown();
+        TownAction=0;
+    }
+    for(TActorIterator<ASurvivalClimateDirector> It(GetWorld());It;++It){
+        auto& Stock=It->Settlement;
+        if(Frame==125){
+            Stock.Boards=8;Stock.Coins=10;Stock.Stock[1]=6;
+
+            It->TownAccumulator=1.;
+        }
+        if(Frame==131){
+            UE_LOG(LogTemp,Display,TEXT("MarketQA sale boards=%d coins=%d food=%d"),Stock.Boards,Stock.Coins,Stock.Stock[1]);
+            It->TownAccumulator=1.;
+        }
+        if(Frame>134 && TownAction==int(DzWorld::Action::Buy) && GetWorld()->GetTimeSeconds()>=NextTownUse && Stock.Coins==12){
+            TestPointer=FVector2D(1240,670);
+            InventoryClick();
+            It->TownAccumulator=1.;
+        }
+        if(Frame>135 && !MarketCaptured && TownAction==int(DzWorld::Action::Buy) && Stock.Coins==9 && It->TownAccumulator<1.){
+            UE_LOG(LogTemp,Display,TEXT("MarketQA buy boards=%d coins=%d food=%d"),Stock.Boards,Stock.Coins,Stock.Stock[1]);
+            TestPointer=FVector2D(1110,310);
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Handel.png"),false,false);
+            MarketCaptured=true;
+            break;
+        }
+        break;
+    }
+    if(Frame==300){
+        UKismetSystemLibrary::QuitGame(this,Cast<APlayerController>(Controller),EQuitPreference::Quit,false);
+    }
+}
+
+/** Suppress the system pointer only while the chart draws its own cursor. */
+void ASurvivalCharacter::SetTreeCursor(bool Open)
+{
+    HeldNode.Reset();
+    if(auto* PC=Cast<APlayerController>(Controller)){
+        PC->CurrentMouseCursor=Open?EMouseCursor::None:EMouseCursor::Default;
+        BuilderInput();
+    }
+}
+
+/** Resolve the same letterboxing as DrawSkillAtlas, including after a resize. */
+void ASurvivalCharacter::ReadTreePointer(bool Click)
+{
+    auto* PC=Cast<APlayerController>(Controller);
+    float X=0,Y=0;
+    if(!PC || !PointerXY(X,Y)){TreePointer(-1,-1,false);return;}
+    int32 W=0,H=0;
+    PC->GetViewportSize(W,H);
+    const auto At=DzTree::ToBoard(X,Y,W,H);
+    TreePointer(At.X,At.Y,Click);
+}
+
+/** Position the packaged test's virtual pointer using the live viewport. */
+void ASurvivalCharacter::SampleTreeMouse(float X,float Y)
+{
+    if(auto* PC=Cast<APlayerController>(Controller)){
+        int32 W=0,H=0;
+        PC->GetViewportSize(W,H);
+        const float S=FMath::Min(W/1600.f,H/900.f);
+        TestPointer=FVector2D(W*.5f+(X-800)*S,H*.5f+(Y-450)*S);
+        ReadTreePointer(false);
+    }
+}
+
+/** Keep the overlay out of menus, construction and character creation. */
+bool ASurvivalCharacter::SheetVisible() const
+{
+    return HeroSheetOpen && Inventory && Vitals && Vitals->GetVitals().Health>0.f &&
+        (GetNetMode()==NM_Standalone || LanBound) && !MenuVisible && !bStartingStyle && !bBuildMode &&
+        !bInventoryOpen && !bJournalOpen;
+}
+
+/** A rejected open request must not unexpectedly surface later. */
+void ASurvivalCharacter::ToggleHeroSheet()
+{
+    HeroPreview=-1;
+    HeroSheetOpen=!HeroSheetOpen;
+    if(!SheetVisible()) HeroSheetOpen=false;
+    if(!HeroSheetOpen) AttributesOpen=false;
+    TreeX=TreeY=-1.f;
+    TreeHover=-1;
+    SetTreeCursor(HeroSheetOpen);
+}
+
+/** Preserve the selected row while paging. */
+void ASurvivalCharacter::ToggleAttributes()
+{
+    if(SheetVisible()){AttributesOpen=(AttributesOpen+1)%3;HeroPreview=-1;TreeHover=-1;}
+}
+
+/** PgUp previews the three symbols in order, even when the last is locked. */
+void ASurvivalCharacter::InspectHeroNode()
+{
+    if(!SheetVisible()) return;
+    const int Active=HeroPreview<0?DzTree::Next(Inventory->HeroStats(),HeroSelection,AttributesOpen):HeroPreview;
+    HeroPreview=(Active+1)%5;TreeHover=-1;
+}
+
+/** Wrap around at the beginning of the skill list. */
+void ASurvivalCharacter::PreviousDiscipline()
+{
+    if(SheetVisible()){HeroPreview=-1;TreeHover=-1;}
+    if(SheetVisible()) HeroSelection=(HeroSelection+DzHero::Count-1)%DzHero::Count;
+}
+
+/** Wrap around at the end of the skill list. */
+void ASurvivalCharacter::NextDiscipline()
+{
+    if(SheetVisible()){HeroPreview=-1;TreeHover=-1;}
+    if(SheetVisible()) HeroSelection=(HeroSelection+1)%DzHero::Count;
+}
+
+/** Only an active story character can spend a point. */
+void ASurvivalCharacter::TrainHero()
+{
+    if(!SheetVisible() || !DzTree::Current(Inventory->HeroStats(),HeroSelection,AttributesOpen,HeroPreview)) return;
+    if(TreeHover<0) HeroPreview=-1;
+    if(GetNetMode()!=NM_Standalone){
+        const auto& P=Inventory->HeroStats();
+        ServerTrainHero(HeroSelection+(AttributesOpen==2?4:0),AttributesOpen==1,DzTree::Grade(P,HeroSelection,AttributesOpen));
+        return;
+    }
+    if(!HasAuthority()) return;
+    if(AttributesOpen==2) Inventory->Training.Explore(HeroSelection,Inventory->Training.Field[HeroSelection],Inventory->GetStory());
+    else if(AttributesOpen) Inventory->Training.Invest(HeroSelection,Inventory->GetStory());
+    else if(DzHero::Discovered(HeroSelection,Inventory->GetStory()))
+        Inventory->Training.Train(HeroSelection);
+}
+
+
+/** Focus on hover, never spend on movement. Pin the clicked step even after a replicated update. */
+void ASurvivalCharacter::TreePointer(float X,float Y,bool Click)
+{
+    if(!SheetVisible() || (!Click && TreeX==X && TreeY==Y))return;
+    TreeX=X;TreeY=Y;
+    TreeHover=DzTree::Hit({X,Y});
+    const bool Node=TreeHover>=0 && TreeHover<DzTree::PageButton;
+    if(Node){
+        HeroSelection=TreeHover/5;
+        HeroPreview=TreeHover%5;
+    }
+    if(!Click)return;
+    if(TreeHover==DzTree::PageButton){ToggleAttributes();return;}
+    if(TreeHover==DzTree::CloseButton){ToggleHeroSheet();return;}
+    if(!Node && TreeHover!=DzTree::SpendButton)return;
+    const auto& P=Inventory->HeroStats();
+    if(!DzTree::CanClick(P,Inventory->GetStory(),HeroSelection,AttributesOpen,HeroPreview))return;
+    HeroPreview=DzTree::Next(P,HeroSelection,AttributesOpen);
+    TrainHero();
 }

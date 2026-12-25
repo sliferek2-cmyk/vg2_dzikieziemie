@@ -1,5 +1,7 @@
 #include "SurvivalVitalsComponent.h"
 #include "GameFramework/Actor.h"
+#include "SurvivalCharacter.h"
+#include "SurvivalInventoryComponent.h"
 
 USurvivalVitalsComponent::USurvivalVitalsComponent()
 {
@@ -16,16 +18,18 @@ float USurvivalVitalsComponent::Bounded(float Value)
 void USurvivalVitalsComponent::AdvanceVitals(float DeltaSeconds, bool bSprinting)
 {
     if (!FMath::IsFinite(DeltaSeconds) || DeltaSeconds <= 0.f || Vitals.Health <= 0.f) return;
-    const float FoodPeriod = FMath::IsFinite(HungerSecondsPerPoint) ? FMath::Max(HungerSecondsPerPoint,1.f) : 12.f;
-    const float WaterPeriod = FMath::IsFinite(ThirstSecondsPerPoint) ? FMath::Max(ThirstSecondsPerPoint,1.f) : 8.f;
+    const auto* Player=Cast<ASurvivalCharacter>(GetOwner());
+    const DzHero::Progress Training=Player && Player->Inventory?Player->Inventory->HeroStats():DzHero::Progress{};
+    const float FoodPeriod = (FMath::IsFinite(HungerSecondsPerPoint) ? FMath::Max(HungerSecondsPerPoint,1.f) : 12.f)*Training.Period(DzHero::Wood);
+    const float WaterPeriod = (FMath::IsFinite(ThirstSecondsPerPoint) ? FMath::Max(ThirstSecondsPerPoint,1.f) : 8.f)*Training.Period(DzHero::Ore);
     // Damage begins only after the first meter empties. A single event reports the final state.
     const float SafeTime = FMath::Min(Vitals.Hunger * FoodPeriod, Vitals.Thirst * WaterPeriod);
     const float HarmTime = FMath::Max(0.f,DeltaSeconds-SafeTime);
-    const float AliveTime = FMath::Min(DeltaSeconds,SafeTime+Vitals.Health*.5f);
+    const float AliveTime = FMath::Min(DeltaSeconds,SafeTime+Vitals.Health/Training.Starvation());
     Vitals.Hunger = Bounded(Vitals.Hunger - AliveTime / FoodPeriod);
     Vitals.Thirst = Bounded(Vitals.Thirst - AliveTime / WaterPeriod);
-    Vitals.Stamina = Bounded(Vitals.Stamina + AliveTime * (bSprinting ? -14.f : 9.f));
-    Vitals.Health = Bounded(Vitals.Health - HarmTime * 2.f);
+    Vitals.Stamina = Bounded(Vitals.Stamina + AliveTime * Training.Stamina(bSprinting));
+    Vitals.Health = Bounded(Vitals.Health - HarmTime * Training.Starvation());
     OnVitalsUpdated.Broadcast();
 }
 

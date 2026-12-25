@@ -25,13 +25,12 @@ Po zbudowaniu tej wersji uruchom `3-Dolina-1km.bat`. Ugięcie pni jest domyślni
 Użyj UE 5.9, Visual Studio z obsługą gier w C++ i Windows SDK. Wybierz krótki katalog bez spacji i pusty katalog docelowy. W PowerShell wykonaj
 
 ```powershell
-git clone --branch codex/ue59-dolina-kilometr --single-branch https://github.com/sliferek2-cmyk/vg2_dzikieziemie.git D:\RepoDZ8
 Set-Location D:\RepoDZ8\unreal\SurvivalStarter
 .\Build-Demo8.ps1 -EngineRoot 'D:\EPIC\UE_5.9' -Archive 'D:\BuildDZ8'
 & 'D:\BuildDZ8\Windows\3-Dolina-1km.bat'
 ```
 
-Dostosuj EngineRoot do katalogu zawierającego Engine. Z archiwum samego projektu zacznij w katalogu pliku SurvivalStarter.uproject i pomiń pierwsze dwie komendy. Skrypt buduje edytor i grę Development, pakuje obie mapy, kopiuje pliki DZRide.bin oraz Catalogue0–6.bgra i przygotowuje cztery skróty. Przenoś cały katalog Windows.
+W przykładzie D:\RepoDZ8 to robocza kopia źródeł z nałożonymi poprawkami. Dostosuj EngineRoot do katalogu zawierającego Engine. Z katalogu pliku SurvivalStarter.uproject pomiń pierwszą komendę. Skrypt buduje edytor i grę Development, pakuje obie mapy, kopiuje modele, dane wierzchowca i katalog ikon oraz tworzy atlas Księgi Ocalałego. Przenoś czystą paczkę Windows bez prywatnych zapisów.
 
 Opcja `-Tests` w x64 Developer PowerShell z dostępem do cl.exe uruchamia wszystkie testy C++ z tests/portable. Dodatkowy test startu wymaga Pythona 3 i kompilatora C++17.
 
@@ -39,11 +38,24 @@ Opcja `-Tests` w x64 Developer PowerShell z dostępem do cl.exe uruchamia wszyst
 python .\tests\portable\test_startup.py
 ```
 
+## Test mapy w paczce Win64
+
+Z katalogu projektu uruchom poniższe polecenie na osobnej, świeżo zbudowanej kopii Development, przed pierwszą grą. Katalog `Windows\SurvivalStarter\Saved` i sąsiedni względem `Windows` katalog `MapQA` muszą być nieobecne. Zachowaj wcześniejsze zapisy i wyniki, wybierając nowy katalog kompilacji.
+
+```powershell
+python .\tests\portable\map_win64.py 'D:\BuildDZ8\Windows'
+```
+
+Skrypt uruchamia nową grę i wczytanie testowego zapisu, sprawdza kolejność zdarzeń w logu oraz pliki PNG 1600 × 900. Obejrzyj zrzuty w `MapQA\new` i `MapQA\load`. Na `Mapa.png` celem jest E4, na `MapaKlawiatura.png` strzałka w prawo i Enter przenoszą cel na F4, a `MapaTrop.png` powinien pokazać osobne wskazówki do F4 i żelaza. Po Del w logu powinno wystąpić `MapQA cleared=1 survey=4`. Ocena czytelności obrazu wymaga obejrzenia zrzutów z gry.
+
 ## Demo 8.6 • dolina, zasoby i budowa osady
 
 Uruchom `3-Dolina-1km.bat` i zatwierdź postać. To osobny wariant SurvivalMap z parametrem `-Dolina1000`. Zapis F5 i wczytanie F6 mają osobny slot. Pierwsze zapasy leżą na drodze 8 m przed graczem.
 
 * M otwiera plan 10 × 10 sektorów. Jeden sektor ma bok 100 m. Złoty znacznik to gracz, błękitne punkty to budowle. Symbol w polu oznacza przeważający zasób, także po jego wyczerpaniu.
+* Strzałki przesuwają wybór o jedno pole, bez przeskoku przez krawędź. Pierwszy ruch zaczyna się od pola pod kursorem, a poza siatką od przypiętego celu lub własnego sektora. Ruch myszą przywraca wskazywanie kursorem.
+* Kliknij sektor lub wybierz go strzałkami i naciśnij Enter. Powtórzenie usuwa cel. Del usuwa go z dowolnego miejsca na mapie. M, Esc i PPM zamykają mapę. Cel dotyczy bieżącej sesji.
+* Kliknięcie zasobu w legendzie włącza lub wyłącza jego trop. Po zamknięciu mapy HUD podaje osobno kierunek i odległość do środka wybranego sektora oraz do najbliższego zasobu.
 * N przełącza szukanie pakunków, drzewa, kamienia, żelaza i miedzi, po czym wyłącza wskazówkę. Kierunek i odległość dotyczą najbliższego dostępnego celu w linii prostej. W plecaku N zachowuje dotychczasową funkcję.
 * U zbiera widoczne pakunki do 2,5 m. Po zapełnieniu plecaka reszta zostaje na ziemi. Na polanach używaj topora (5) albo kilofa (6), przytrzymaj LPM i zbierz urobek przez E. Dekoracje poza punktami wydobycia nie dostarczają surowców.
 * B uruchamia budowanie bez darmowego drewna w tej dolinie. F otwiera katalog. Dla podłóg i bruku Y wybiera 1–3 pola, R obraca, Q zmienia materiał. LPM zatwierdza cały rząd po kontroli podłoża, kolizji i kosztu. Na zboczu wybierz bardziej płaski fragment.

@@ -14,6 +14,8 @@
 namespace DzCheckpoint {
 /** Map-scoped dual slots prevent an interrupted write from losing the previous checkpoint. */
 static FString Slot(UWorld* World,int Index){
+    if(FParse::Param(FCommandLine::Get(),TEXT("DZHeroQA")) && FParse::Param(FCommandLine::Get(),TEXT("DZCheck")))
+        return FString::Printf(TEXT("DZ_HeroQA_%d"),Index);
     if(FParse::Param(FCommandLine::Get(),TEXT("Dolina1000"))) return FString::Printf(TEXT("DZ_Valley1000_%s_%d"),
         FParse::Param(FCommandLine::Get(),TEXT("DZCheck"))?TEXT("QA"):TEXT("Play"),Index);
     if(FParse::Param(FCommandLine::Get(),TEXT("Dom50"))) return FString::Printf(TEXT("DZ_House50_%s_%d"),
@@ -111,7 +113,7 @@ void ASurvivalCharacter::SaveWorld(){
     DzWorld::Snapshot State;
     State.BuilderKit=DemoGrant;
     State.Player=DzCheckpoint::Position(*this);
-    State.Pack=Inventory->Model;State.Gear=Inventory->Outfit;State.Story=Inventory->Story;State.Look=Appearance;
+    State.Pack=Inventory->Model;State.Gear=Inventory->Outfit;State.Story=Inventory->Story;State.Hero=Inventory->Training;State.Look=Appearance;
     const auto V=Vitals->GetVitals();
     int I=0;
     for(float Value:{V.Health,V.Hunger,V.Thirst,V.Stamina}) State.Bars[I++]=FMath::RoundToInt(Value*1000.f);
@@ -157,7 +159,7 @@ void ASurvivalCharacter::ApplyCheckpoint(const DzWorld::Snapshot& State){
     if(!Ready){for(auto* A:Created) A->Destroy();Inventory->SetNotice(TEXT("Restore failed"));return;}
     for(auto* A:Old) A->Destroy();
     DemoGrant=State.BuilderKit;
-    Inventory->Model=State.Pack;Inventory->Outfit=State.Gear;Inventory->Story=State.Story;Appearance=State.Look;
+    Inventory->Model=State.Pack;Inventory->Outfit=State.Gear;Inventory->Story=State.Story;Inventory->Training=State.Hero;Inventory->TrainingUntil=0.;Appearance=State.Look;
     auto& V=Vitals->Vitals;
     V.Health=State.Bars[0]*.001f;V.Hunger=State.Bars[1]*.001f;V.Thirst=State.Bars[2]*.001f;V.Stamina=State.Bars[3]*.001f;
     for(TActorIterator<ASurvivalClimateDirector> It(GetWorld());It;++It){
@@ -167,5 +169,5 @@ void ASurvivalCharacter::ApplyCheckpoint(const DzWorld::Snapshot& State){
     SetActorLocationAndRotation(T.GetLocation(),T.GetRotation(),false,nullptr,ETeleportType::TeleportPhysics);
     if(Controller) Controller->SetControlRotation(T.Rotator());
     EnterWorld();
-    Inventory->SetNotice(TEXT("World restored"));
+    Inventory->SetNotice(TEXT("Wczytano świat"));
 }

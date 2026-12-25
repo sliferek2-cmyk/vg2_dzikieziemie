@@ -16,8 +16,28 @@ class SURVIVALSTARTER_API ASurvivalHUD : public AHUD
 public:
     UPROPERTY(Transient) TObjectPtr<UTexture2D> IconSheet;
     int32 LoadedFinish=-1;
+    /** One cached BGRA texture for the tree, sockets, symbols and both alphabets. */
+    UPROPERTY(Transient) TObjectPtr<UTexture2D> SkillAtlas;
+    uint8 SkillWidths[256]{};
+    bool SkillAtlasAttempted=false;
+    /** Use the compact text view if an older game package has no atlas. */
+    bool DrawSkillAtlas(const ASurvivalCharacter& Player);
+    /** Cache the offline-generated atlas once per HUD lifetime. */
+    bool LoadSkillAtlas();
     /** Renders labeled survival bars and input hints. */
+    /** Draw a charcoal surface with engraved corners on large panels. */
+    void LedgerBox(FLinearColor Tint,float X,float Y,float W,float H);
+    /** Use the book atlas for labels with an engine fallback. */
+    void LedgerText(const FString& Value,FLinearColor Tint,float X,float Y,UFont* Font=nullptr,float Scale=1.f,bool Position=false);
+    /** Draw one stamp without changing layout or hit targets. */
+    void Stamp(int32 ID,float X,float Y,float Size,FLinearColor Tint);
+    /** Use the viewport pointer only for visual feedback. */
+    bool OverCell(float X,float Y,float W,float H);
     virtual void DrawHUD() override;
+    /** Render training, derived rates and the selected talent. */
+    void DrawAttributeTree(const ASurvivalCharacter& Player,float X,float Y,float S);
+    /** Draw the common ledger header and selected page. */
+    void DrawHeroSheet(const ASurvivalCharacter& Player);
 
     /** Resolves a mouse position into a backpack slot. */
     int32 InventorySlotAt(float X,float Y) const;
@@ -43,6 +63,8 @@ private:
     /** Draw a full-size model alongside the appearance controls. */
     void DrawStyle(const ASurvivalCharacter& Character);
     /** Draws the active quest tracker and optional expanded journal. */
+    /** Present shared stock, current action and both offers. */
+    void DrawMarket(const ASurvivalCharacter& Hero);
     void DrawValley(const ASurvivalCharacter& Hero);
     void DrawStory(const ASurvivalCharacter& Character);
     /** Draws the backpack overlay and permanent quick bar. */
@@ -62,6 +84,10 @@ private:
     FString Ingredients(const ASurvivalCharacter& Character,int32 Recipe) const;
     /** Draw a tracked recipe in the world HUD. */
     void DrawTracker(const ASurvivalCharacter& Character);
+    /** Draw target health and transient, separate hit and defense readouts. */
+    void DrawDuel(const ASurvivalCharacter& Hero);
+    /** Render one rising message with an outline and independent fade. */
+    void DrawDuelPoint(const FString& Label,FLinearColor Tint,float X,float Y,float Alpha);
     /** Draw crafting rows and their explicit action labels. */
     void DrawRecipes(const ASurvivalCharacter& Character,float Scale);
     float CraftX=0,CraftY=0,CraftW=0,CraftH=0;
