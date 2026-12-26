@@ -1,0 +1,80 @@
+﻿DZIKIE ZIEMIE    /    LISTY MIRY I BIOMY    /    WERSJA LOKALNA
+Unreal Engine 5.9   •   Win64   •   baza GitHub main a685f38816e1ee9cf5baba77d56cb0950d63959d
+
+Wypakuj cały ZIP. Uruchom START-Dzikie-Ziemie.bat. Rozpocznij grę solo w dużej Dolinie.
+Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Projekt przewiduje odczyt zapisów Mira i Biomy (v12), Ślady (v13) oraz Przysięgi (v14). Nowy zapis ma wersję 15. Przed zapisem wykonaj kopię, jeśli planujesz wrócić do starszej wersji. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
+
+PIERWSZE KROKI
+G otwiera dziennik. Od pierwszej strony PgUp prowadzi kolejno do Długów zmarłych, Przysiąg, Śladów, Łowów i warsztatu. PgDn wraca do następnej strony. T zmienia wybór, V zatwierdza. Zamknij panel klawiszem G, aby ruszyć dalej. Świat w tym czasie nie zatrzymuje się.
+Prolog zaczyna się w Grocie Korzeni. Wejdź między podpory, podejdź do pulpitu, zabierz zwój klawiszem E. Zbieraj przy mosiężnych proporcach, przerabiaj składniki na stole przy łuku i oddawaj gotowe wyroby. Przy czerwonej chorągwi E przyjmuje zlecenie. W plecaku sprawdzisz zasoby podstawowe, na stronie 18 wyroby i surowce Miry.
+
+STRONY
+1   Prolog i 58 misji fabularnych. Po 10 etapach Osady wybierz na stronie 10 Morze Soli lub Las Odwróconych Gwiazd.
+2   Listy mieszkańców.
+3–7   Zagadka i dostawa dla każdego z pięciu miejsc w krainie.
+8–9   Biegi i skrytki.
+10   Portal. Zmień cel przez T i potwierdź V przy łuku.
+11–16   Wyprawy przez krainy. W drugim etapie przynieś wskazany surowiec albo ukończ lokalne polowanie. Po przejściu przez portal wróć na stronę wyprawy.
+17   Rynsztunek, racje i wypłata złota. Polowanie na żywność nie liczy się do zleceń bojowych.
+18   Warsztat. Wykonuj pojedyncze wyroby lub całą potrzebną partię przy śledzonym zadaniu. Gdy w dzienniku pojawi się zamiennik, T pozwala wybrać go zamiast zwykłych kosztów, V przy stole zużywa jedną sztukę na brakującą partię.
+19   Łowy Miry. Wybierz biom klawiszem T i przyjmij zlecenie przez V. Możesz przyjąć kilka i wracać do nich.
+
+20   Ślady. Po trzy zadania w każdym z dziesięciu biomów. Wybierz biom klawiszem T i przyjmij zadanie przez V. Do kolejnych zadań w tym samym biomie wracasz na tej stronie.
+
+21   Przysięgi. Dziesięć niezależnych wątków po cztery zadania. T zmienia biom, strzałki w lewo i w prawo przełączają odpowiedzi, drogę pomocy i zakończenie. V potwierdza wybór.
+
+22   Długi zmarłych. G i PgUp z pierwszej strony. T zmienia biom. V podejmuje trop lub potwierdza działanie. Strzałki lewo i prawo przełączają siłę uderzenia albo decyzję przy drugim znaku. Przy kucaniu trzymaj klawisz do zatwierdzenia.
+
+DŁUGI ZMARŁYCH
+W każdym biomie czekają trzy zadania i dwa wzajemnie wykluczające się zakończenia. Rozpoczęcie historii jest bezpłatne. Każde z trzech zadań ma własną nagrodę. Po pierwszej próbie idź do następnego znaku i wybierz drogę. Wybór zostanie utrwalony po spełnieniu warunku i potwierdzeniu V. Jedna droga wiedzie do groty w bieżącej krainie, druga do ostatniego znaku w biomie. Przy znaku odwróć się plecami do środka biomu i zatwierdź V. Treść zakończenia możesz przeczytać ponownie w dzienniku.
+W kniei zalicza się tylko przejście bez zabicia miejscowej bestii między znakami. Na moczarach noc trwa od 19 do 6. W Popielisku przygotuj wodę na oba etapy. W Brzezinie i Sadzie słabe uderzenie odpowiada lekkiemu, mocne ciężkiemu.
+Złota Brzezina — Szept spod kory / Trzy sęki / Cudza twarz
+Wierzbowe Moczary — Dzwon spod mułu / Bilet dla żywego / Przeprawa wstecz
+Szronowy Bór — Ludzie pod lodem / Siódmy oddech / Zimna kołyska
+Cierniowe Uroczysko — Korona pod skórą / Więzień żywopłotu / Sąd bez świadka
+Kwietne Łąki — Wesele bez gości / Posag królowej / Powrót panny młodej
+Sosnowa Knieja — Sfora bez oczu / Obroża brata / Pan ogarów
+Miedziany Step — Dzwonnica z drutu / Miedziany język / Przewód do ziemi
+Rubinowy Sad — Zegary wisielców / Sad bez nazwisk / Ostatnia apelacja
+Błękitne Iglice — Szkło po zmarłych / Cień po drugiej stronie / Ślepe okno
+Popielisko — Płuca pieca / Dwie manierki / Czarny deszcz
+
+PRZYSIĘGI
+1. Otwórz G i PgUp, wybierz biom i idź do wskazanego miejsca. Przy pędach potwierdź V. W biegu masz 45 sekund na dotarcie do drugiego znaku i potwierdzenie. Po upływie czasu zacznij od początku. Podczas czuwania zatrzymaj się na sześć sekund. W próbie orientacji obróć się według podpowiedzi. Każdą próbę kończy V.
+2. Przy kolejnym znaku rozwiąż zagadkę. Błędna odpowiedź pozwala spróbować ponownie.
+3. Oddaj po dwie sztuki obu podstawowych surowców albo pokonaj dwie bestie spełniające próg poziomu w ich rodzimym biomie. Liczą się zwycięstwa od rozwiązania zagadki. Przy znaku wybierz metodę strzałkami i zatwierdź V. Wariant bojowy nie zużywa surowców.
+4. Wróć do stołu obok łuku. Sojusz zwiększa na stałe szansę na sprzęt w zwykłych zadaniach Miry o 2 punkty procentowe. Przy dziesięciu sojuszach rośnie ona z 75% do 95%. Zamiast tego możesz przyjąć jednorazową premię w wysokości 50 sztuk złota plus 5 za każdy poziom bohatera. Decyzja jest ostateczna.
+
+Bieg na czas — Złota Brzezina, Cierniowe Uroczysko, Miedziany Step, Popielisko.
+Czuwanie — Wierzbowe Moczary, Kwietne Łąki, Rubinowy Sad.
+Orientacja — Szronowy Bór, Sosnowa Knieja, Błękitne Iglice.
+
+ŚLADY
+Zbadaj dwa wskazane miejsca przy złotych pędach. Na miejscu wciśnij G i V, a następnie zdaj raport przy stole obok łuku. Nie musisz zbierać roślin, żeby zbadać trop. W drugim zadaniu zbierz surowiec podstawowy i rzadki składnik z pędów w tym biomie. W trzecim potrzebujesz łupu z jego patroli. W obu przypadkach wykonaj wyrób i oddaj go przy stole przez G i V na stronie 20. Można wykorzystać wcześniej zdobyte materiały. Każde z trzech zadań ma własną nagrodę. Liczba potrzebnych sztuk jest ustalana przy przyjęciu i nie rośnie przy awansie.
+Wczytanie starszego zapisu z wersji Mira i Biomy pozostawia nowe historie dostępne od początku. Ślady są wliczane do 200 zadań pobocznych.
+
+ŁOWY MIRY
+Na mapie M znajdź biom. Wskaż sektor i przytrzymaj lewy Shift, aby obejrzeć sakwę. Przy złotych pędach naciśnij U. Potrzeba po jednej sztuce dwóch podstawowych dóbr z danego biomu.
+Pokonuj miejscowe patrole. Przy ostatnim ciosie ty i przeciwnik musicie znajdować się w jego macierzystym biomie. Liczą się bestie spełniające próg poziomu pokazany w dzienniku. Możesz najpierw walczyć, potem zbierać. Wracaj z materiałami do stołu przy łuku, wybierz właściwe łowy i zatwierdź V.
+Liczba celów i minimalny poziom bestii ustalają się przy przyjęciu. Na mapie są też strefy dla przeciwników powyżej limitu 50 poziomów bohatera. Możesz do nich ruszyć na własne ryzyko.
+Insert pokazuje bohatera i jego umiejętności. PD z misji zasilają tę samą postać. Poziom po naliczeniu PD wpływa na złoto oraz siłę losowego sprzętu.
+
+To odrębna kompilacja głównej linii gry. Wykorzystuje jej postać, walkę, mapę i ekwipunek. Siedem krain Miry pozostaje obszarami jednej Doliny.
+
+PRZEWODNIK PO ŁOWACH
+Przedziały podają poziomy bestii w biomie. Imię z opowieści wskazuje okolicę. Liczy się każda miejscowa bestia od poziomu wskazanego w dzienniku.
+
+ 1–15   Kwietne Łąki          Gniazdo wśród kwiatów      Łąkowy len i miodunka polna
+15–20   Sosnowa Knieja        Dym w sosnach              Sosnowe łyko i szyszka smolna
+20–25   Złota Brzezina        Bursztynowa przysięga      Kora złotobrzozy i złoty sok
+25–30   Miedziany Step        Pod zieloną patyną         Stepowa ostnica i malachit stepu
+30–35   Wierzbowe Moczary     Płuca topielca             Bagienny tatarak i torf wierzbowy
+35–40   Rubinowy Sad          Drzewa wisielców           Rubinowe jabłko i kora karminowa
+40–45   Szronowy Bór          Krew na śniegu             Igły szronojodły i śnieżny mech
+45–50   Błękitne Iglice       Szklany szlak              Błękitny kwarc i lazurowy porost
+50–55   Cierniowe Uroczysko   Ostatnia cierniowa straż   Cierniopęd i fioletowy oset
+55–60   Popielisko            Głos spod popiołu          Popielny wrzos i czarny pumeks
+
+Przykład dla bohatera na poziomie 22 w Złotej Brzezinie. Przyjmij zlecenie i pokonaj jedną miejscową bestię na poziomie co najmniej 20. Zbierz korę i sok. Wróć do stołu i zakończ polowanie. Jeśli po przyjęciu wbijesz poziom 25, nadal wystarczy jeden przeciwnik. Gdy przyjmiesz to samo zlecenie dopiero na poziomie 25, wymóg wyniesie dwie bestie od poziomu 22.
+
+Każde polowanie daje losowy sprzęt i złoto. Lepszy przedmiot zastępuje używany, słabszy zostaje sprzedany. Rozliczenie sprawdzisz na stronie 17.

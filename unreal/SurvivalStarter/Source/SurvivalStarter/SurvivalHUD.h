@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
@@ -34,6 +34,7 @@ public:
     /** Use the viewport pointer only for visual feedback. */
     bool OverCell(float X,float Y,float W,float H);
     virtual void DrawHUD() override;
+    void DrawMira(const ASurvivalCharacter& C);
     /** Render training, derived rates and the selected talent. */
     void DrawAttributeTree(const ASurvivalCharacter& Player,float X,float Y,float S);
     /** Draw the common ledger header and selected page. */

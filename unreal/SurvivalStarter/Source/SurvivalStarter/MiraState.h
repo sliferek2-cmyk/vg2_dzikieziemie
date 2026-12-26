@@ -1,0 +1,70 @@
+#pragma once
+struct FMiraDebt {
+    // 0 rumour, 1 investigation, 2 decision, 3/4 cave or seal, 5/6 remembered ending.
+    int Step=0,Progress=0,Timer=0,Floor=0;
+    int Count()const{return Step>=5?3:Step>=3?2:Step==2?1:0;}
+    bool Beat(int K,int Strong){
+        const int Pattern=K==0?1:5; // weak weak strong or strong weak strong
+        if(Progress>2||Strong!=((Pattern>>(2-Progress))&1)){Progress=0;return false;}
+        if(++Progress==3){Progress=0;return true;}
+        return false;
+    }
+};
+struct FMiraState {
+    FMiraDebt Debt[10]{};
+    int DebtCount()const{int Sum=0;for(const auto& D:Debt)Sum+=D.Count();return Sum;}
+    void DebtKill(int K,int Level){
+        if(K==3&&Debt[3].Step==1&&Level>=Debt[3].Floor)Debt[3].Progress=1;
+        if(K==5&&Debt[5].Step==1)Debt[5].Progress=0;
+    }
+    // 0 ready, 1 trial, 2 riddle, 3 relief, 4 verdict, 5 alliance, 6 payout.
+    int Oath[10]{}, Seconds[10]{}, Defeated[10]{}, Threshold[10]{};
+    int Allies() const {int N=0;for(int V:Oath)N+=V==5;return N;}
+    int Completed() const {int N=0;for(int V:Oath)N+=V>=5?4:V>1?V-1:0;return N;}
+    void OathKill(int K,int Level){
+        if(K>=0&&K<10&&Oath[K]==3&&Level>=Threshold[K]&&Defeated[K]<2)++Defeated[K];
+    }
+    // 0 offer, 1-2 tracks, 3 report, 4 craft offer, 5 crafting, 6 trophy offer, 7 hunting, 8 done.
+    int Trace[10]{}, Demand[10]{};
+    int Contract[10]{}, Trophies[10]{}, Required[10]{}, MinEnemy[10]{};
+    int Prologue=0, World=0, XP=0, Gold=0, Watch=0, Post=0, Filter=0, Shield=0, Dust=0, Time=0, Hunt=0, Rain=0;
+    int Stage[7]{}, SideDone[7]{}, Local[35]{}, Race[7]{}, Cache[7]{}, Route[6]{}, Stock[8]{}, Power[4]{}, Item[4]{}, Grade[4]{};
+    int Made[8]{}, Harvested[56]{}, Regrow[56]{}, Accepted[35]{};
+    template<class Stream> void Save(Stream& S,int Version){
+        for(int I=0;I<10;++I){
+            auto& D=Debt[I];
+            if(Version>=15){
+                S.Field(D.Step,0,6);S.Field(D.Progress,0,I==2?5:I==5||I==7||I==0?2:1);
+                S.Field(D.Timer,0,35);S.Field(D.Floor,0,60);
+            }else D=FMiraDebt{};
+            if(Version>=14){
+                S.Field(Oath[I],0,6);S.Field(Seconds[I],0,60);S.Field(Defeated[I],0,2);S.Field(Threshold[I],0,60);
+            }else Oath[I]=Seconds[I]=Defeated[I]=Threshold[I]=0;
+            if(Version>=13){S.Field(Trace[I],0,8);S.Field(Demand[I],0,3);}
+            else {Trace[I]=0;Demand[I]=0;}
+        }
+        if(Version>=12)for(int I=0;I<10;I++){
+            S.Field(Contract[I],0,2);S.Field(Trophies[I],0,3);S.Field(Required[I],0,3);S.Field(MinEnemy[I],0,60);
+        }
+        if(Version>=11){
+            for(int& V:Made) S.Field(V,0,99);
+            for(int& V:Harvested) S.Field(V,0,8);
+            for(int& V:Regrow) S.Field(V,0,90);
+            for(int& V:Accepted) S.Field(V,0,1);
+        }
+        S.Field(Prologue,0,14); S.Field(World,0,6); S.Field(XP,0,20000); S.Field(Gold,0,10000000);
+        for(auto* V:{&Watch,&Post,&Filter}) S.Field(*V,0,1);
+        for(auto* V:{&Shield,&Dust,&Time,&Hunt,&Rain}) S.Field(*V,0,200000);
+        for(int I=0;I<7;++I){
+            S.Field(Stage[I],0,I==1||I==2?4:10);
+            S.Field(SideDone[I],0,I==6?0:I==3||I==4?3:1);
+            S.Field(Race[I],0,200000000); S.Field(Cache[I],0,1);
+        }
+        for(int& V:Local) S.Field(V,0,2);
+        for(int& V:Route) S.Field(V,0,3);
+        for(int& V:Stock) S.Field(V,0,999);
+        for(int I=0;I<4;++I){
+            S.Field(Power[I],0,1000); S.Field(Item[I],0,I?2:3); S.Field(Grade[I],0,3);
+        }
+    }
+};

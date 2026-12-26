@@ -1,5 +1,6 @@
 #pragma once
 #include "SurvivalLocalLoot.h"
+#include "MiraState.h"
 #include "SurvivalStoryModel.h"
 #include "HousePlan.h"
 #include "SurvivalHero.h"
@@ -275,6 +276,7 @@ struct Snapshot {
     SurvivalEquipment::Outfit Gear;
     SurvivalStory::Model Story;
     DzHero::Progress Hero;
+    FMiraState Mira; bool WithMira=false;
     DzLoot::Bag Goods;
     SurvivalAvatar::Profile Look;
     Pose Player;
@@ -287,7 +289,11 @@ struct Snapshot {
         // Versions 1 and 2 retain identical layouts; v3 extends valid stage IDs only.
         // v4 persists damage per building. All earlier records are pristine.
         int Version=Goods.empty()?9:10;
-        S.Field(Version,1,10);
+        if(WithMira)Version=15;
+        S.Field(Version,1,15);
+        if(Version==11)return false;
+        WithMira=Version>=12;
+        if(WithMira)Mira.Save(S,Version);
         if(Version>=4) S.Field(BuilderKit,0,1);
         else BuilderKit=true;
         Codec::Player(S,Pack,Gear,Story,Look,SurvivalStory::StageLimit(Version>=4?3:Version));
@@ -312,4 +318,3 @@ struct Snapshot {
     }
 };
 }
-

@@ -1,4 +1,4 @@
-#include "SurvivalHUD.h"
+﻿#include "SurvivalHUD.h"
 #include "SurvivalFieldUI.h"
 #include "SurvivalTreeView.h"
 #include "SurvivalBrood.h"
@@ -233,6 +233,7 @@ void ASurvivalHUD::DrawHUD()
 
     if(Character->bTownPanel && Character->Inventory){DrawMarket(*Character);return;}
     if(Character->Atlas && Character->Valley.IsValid() && !Character->IsBuildMode()){DrawValley(*Character);return;}
+    if(Character->MiraBuilt && Character->MiraOpen){DrawMira(*Character);return;}
     const FSurvivalVitals Data = Character->Vitals->GetVitals();
     if(!Character->BuildPointer()){
     LedgerBox(DzTree::Shadow,17,15,262,123);
@@ -450,6 +451,7 @@ void ASurvivalHUD::DrawHUD()
                 DrawValley(*Character);
                 if(Character->Atlas) return;
             }
+            if(Character->MiraBuilt)DrawMira(*Character);
             DrawStory(*Character);
             DrawTracker(*Character);
             DrawHuntLevels(*Character,false);

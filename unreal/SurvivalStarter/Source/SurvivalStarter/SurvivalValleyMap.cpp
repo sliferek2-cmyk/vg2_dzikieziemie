@@ -150,6 +150,13 @@ void ASurvivalHUD::DrawValley(const ASurvivalCharacter& Hero)
         Label(FString::FromInt(1+DzHabitat::Rank(K)),A-5,B-7,.85f,Gold);
     }
     Stamp(28,X+DzFieldUI::MapCoord(Here.Y,5)*S,Y+DzFieldUI::MapCoord(-Here.X,5)*S,62*S,Gold);
+    if(Hero.MiraBuilt){
+        const auto Aim=Hero.MiraDestination()-Land->ValleyOrigin;
+        for(int RingStep=0;RingStep<24;RingStep++){
+            double A=RingStep*UE_PI/12;
+            Dot(Aim+FVector(FMath::Cos(A),FMath::Sin(A),0)*1800.,3,FLinearColor(1.f,.33f,.22f));
+        }
+    }
     Dot(Here,13,Ink); Dot(Here,9,Gold);
     Label(TEXT("Mapa doliny"),550,4,1.55f,Paper);
     Label(TEXT("DZIKIE ZIEMIE    /    1 km²"),550,39,1,Gold);

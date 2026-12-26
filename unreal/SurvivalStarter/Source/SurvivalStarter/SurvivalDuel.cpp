@@ -1,4 +1,4 @@
-#include "SurvivalEcology.h"
+﻿#include "SurvivalEcology.h"
 #include "SurvivalCharacter.h"
 #include "SurvivalBrood.h"
 #include "SurvivalInventoryComponent.h"
@@ -349,6 +349,7 @@ void ASurvivalCharacter::HitMonster(float Damage,const FVector& Impulse,bool Pro
         Region=DzLoot::Territory(Wildlife->dens[WildDuel/DzEco::Slots].biome,Here.X,Here.Y,There.X,There.Y);
         RegionalFight=DzHabitat::At(There.X,There.Y)>=0 || DzHabitat::At(Here.X,Here.Y)>=0;
     }
+    if(Region>=0&&MiraBuilt)MiraHunt(Region,Brain.Level);
     LeaveWild(true);
     DuelTarget->Defeat(Impulse,Damage);
     if(RegionalFight){
