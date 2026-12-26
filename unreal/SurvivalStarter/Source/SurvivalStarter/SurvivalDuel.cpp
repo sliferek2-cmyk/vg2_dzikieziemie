@@ -1,3 +1,4 @@
+#include "SurvivalEcology.h"
 #include "SurvivalCharacter.h"
 #include "SurvivalBrood.h"
 #include "SurvivalInventoryComponent.h"
@@ -338,8 +339,27 @@ void ASurvivalCharacter::HitMonster(float Damage,const FVector& Impulse,bool Pro
         FallFocus=DuelTarget->GetActorLocation()+Impulse.GetSafeNormal2D()*84.-FVector(0,0,45);
         UE_LOG(LogTemp,Display,TEXT("DuelQA lethal frame=%d"),KillFrame);
     }
+    // Resolve the actual death position before releasing the focused patrol member.
+    const bool Wild=WildDuel>=0 && WildDuel<DzEco::Population && Wildlife && Valley.IsValid();
+    int Region=-1;
+    bool RegionalFight=false;
+    if(Wild){
+        const auto Here=GetActorLocation()-Valley->ValleyOrigin;
+        const auto There=DuelTarget->GetActorLocation()-Valley->ValleyOrigin;
+        Region=DzLoot::Territory(Wildlife->dens[WildDuel/DzEco::Slots].biome,Here.X,Here.Y,There.X,There.Y);
+        RegionalFight=DzHabitat::At(There.X,There.Y)>=0 || DzHabitat::At(Here.X,Here.Y)>=0;
+    }
     LeaveWild(true);
     DuelTarget->Defeat(Impulse,Damage);
+    if(RegionalFight){
+        DuelTarget.Reset();RefreshPack();
+        const int Prize=LocalGoods.hunt(Region,FMath::RandRange(0,99));
+        FString Note=Region<0?TEXT("Poza granicą biomu"):TEXT("Brak łupu");
+        if(Prize>=0)Note=FString(TEXT("+1 "))+UTF8_TO_TCHAR(DzLoot::Goods[Region][Prize]);
+        if(WildGroup.count)Note+=FString::Printf(TEXT("   •   Pozostali: %d"),WildGroup.count);
+        Inventory->SetNotice(Note);
+        return;
+    }
     ClaimGear(DuelTarget.Get());
     DuelTarget.Reset();RefreshPack();
     const int32 Gold=Inventory->AddItem(ESurvivalItem::Gold,1);

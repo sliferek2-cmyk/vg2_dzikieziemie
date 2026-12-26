@@ -225,6 +225,10 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 void ASurvivalCharacter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if(Valley.IsValid()){
+        GoodsClock+=DeltaSeconds;
+        while(GoodsClock>=1.f){LocalGoods.tick();GoodsClock-=1.f;}
+    }
     if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZGroundMovie"))){GroundMovie();return;}
     if(GetNetMode()!=NM_Standalone) TickLanHero();
     SyncOwner(DeltaSeconds);
@@ -2351,6 +2355,23 @@ void ASurvivalCharacter::GatherLocal()
     Nearby.Sort([&](const ASurvivalResourceActor& A,const ASurvivalResourceActor& B){
         return FVector::DistSquared(Origin,A.GetActorLocation())<FVector::DistSquared(Origin,B.GetActorLocation());
     });
+    FString Found;
+    if(Valley.IsValid() && GetNetMode()==NM_Standalone){
+        const auto Base=Valley->ValleyOrigin;
+        const auto Here=GetActorLocation()-Base;
+        const int K=DzHabitat::At(Here.X,Here.Y);
+        if(K>=0)for(int N=0;N<DzLoot::Nodes;++N){
+            const auto P=DzLoot::Spot(K,N);
+            const FVector Aim(P.x,P.y,DzValley::SurfaceZ(P.x,P.y)+55.);
+            if(LocalGoods.wait[K][N] || FVector::DistSquared(Here,Aim)>250.*250.)continue;
+            FCollisionQueryParams Ray(SCENE_QUERY_STAT(BiomeGather),false,this);
+            if(GetWorld()->LineTraceTestByChannel(Origin,Base+Aim,ECC_Visibility,Ray))continue;
+            const int Old=LocalGoods.stock[K][2];
+            if(!LocalGoods.gather(K,N,FMath::RandRange(0,99)))continue;
+            Found=FString(TEXT("+1 "))+UTF8_TO_TCHAR(DzLoot::Goods[K][N%2]);
+            if(LocalGoods.stock[K][2]>Old)Found+=FString(TEXT("   +1 "))+UTF8_TO_TCHAR(DzLoot::Goods[K][2]);
+        }
+    }
     int Taken=0;
     for(auto* Drop:Nearby){
         if(!IsValid(Drop)) continue;
@@ -2361,6 +2382,7 @@ void ASurvivalCharacter::GatherLocal()
         Drop->Collect(Inventory);
         Taken+=Before-Drop->Quantity;
     }
+    if(!Found.IsEmpty()){Inventory->SetNotice(Found);return;}
     Inventory->SetNotice(Taken?FString::Printf(TEXT("Zebrano %d szt. do plecaka."),Taken):FString(TEXT("Brak dostępnych przedmiotów lub miejsca w plecaku.")));
 }
 

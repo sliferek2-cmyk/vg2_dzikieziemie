@@ -1,4 +1,5 @@
 #include "SurvivalHUD.h"
+#include "InputCoreTypes.h"
 #include "SurvivalFieldUI.h"
 #include "SurvivalTreeView.h"
 #include "SurvivalHarvestActor.h"
@@ -55,6 +56,23 @@ void ASurvivalHUD::DrawValley(const ASurvivalCharacter& Hero)
     } else if(Hero.Survey) Guide+=TEXT("   brak");
     const int Pin=Hero.MapChoice.Pin;
     if(!Hero.Atlas){
+        const int Zone=DzHabitat::At(Here.X,Here.Y);
+        if(Zone>=0)for(int N=0;N<DzLoot::Nodes;++N){
+            const auto Site=DzLoot::Spot(Zone,N);
+            const FVector Aim(Site.x,Site.y,SurfaceZ(Site.x,Site.y)+55.);
+            const double Range=FVector::Dist(Aim,Here);
+            const int Wait=Hero.LocalGoods.wait[Zone][N];
+            if(Range>(Wait?350.:1800.))continue;
+            FVector2D Screen;
+            if(!GetOwningPlayerController()->ProjectWorldLocationToScreen(
+                Land->ValleyOrigin+Aim+FVector(0,0,62),Screen,true))continue;
+            const FString Action=Range<=250.?FString(TEXT("[U]")):FString::Printf(TEXT("%.0f m"),Range/100.);
+            const FString Hint=Wait?FString::Printf(TEXT("Odrost  %d s"),Wait):
+                FString::Printf(TEXT("%s   %s"),UTF8_TO_TCHAR(DzLoot::Goods[Zone][N%2]),
+                    *Action);
+            LedgerBox(Ink,Screen.X-82,Screen.Y,164,22);
+            LedgerText(Hint,Wait?Paper:Gold,Screen.X-76,Screen.Y+3,nullptr,.84f);
+        }
         const float Left=Canvas->SizeX*.5f-172;
         const bool Both=Pin>=0 && Hero.Survey!=0;
         LedgerBox(Ink,Left-21,18,386,Both?68:48);
@@ -143,6 +161,23 @@ void ASurvivalHUD::DrawValley(const ASurvivalCharacter& Hero)
     Label(FString::Printf(TEXT("N  %+.0f m     E  %+.0f m"),Here.X/100.,Here.Y/100.),550,154,1,Paper);
     const int PreviewBiome=Hover>=0 && Hover<100?DzHabitat::Nearest(Hub(9-Hover/10),Hub(Hover%10)):LocalBiome;
     Label(Territory(PreviewBiome),550,178,.93f,DzTree::Patina);
+    if(GetOwningPlayerController()->IsInputKeyDown(EKeys::LeftShift)){
+        for(int N=0;N<DzLoot::Nodes;++N){
+            const auto Node=DzLoot::Spot(PreviewBiome,N);
+            Dot(FVector(Node.x,Node.y,0),4,Hero.LocalGoods.wait[PreviewBiome][N]?DzTree::Wire:Gold);
+        }
+        Label(TEXT("SAKWA BIOMU"),550,208,1.15f,Gold);
+        for(int B=0;B<DzLoot::Columns;++B){
+            const int Row=267+B*33+(B>=3?35:0);
+            if(B==0 || B==3)Label(B==0?TEXT("ZBIÓR U    •    1 z 2 + bonus"):TEXT("POLOWANIE    •    1 losowanie"),550,Row-27,.87f,DzTree::Patina);
+            Label(UTF8_TO_TCHAR(DzLoot::Goods[PreviewBiome][B]),550,Row,.89f,Paper);
+            Label(FString::Printf(TEXT("%d%%"),DzLoot::Chance[B]),709,Row,.85f,Gold);
+            Label(FString::Printf(TEXT("×%d"),Hero.LocalGoods.stock[PreviewBiome][B]),757,Row,.83f,Paper);
+        }
+        Label(TEXT("20% polowań bez łupu"),550,510,.87f,Paper);
+        Label(TEXT("Zwolnij Shift, aby wrócić"),550,548,.96f,Gold);
+        return;
+    }
     Label(TEXT("GŁÓWNE ZASOBY"),550,206,.96f,Gold);
     for(int K=0;K<4;++K){
         if(Hover==100+K || Hero.Survey==K+2)Box(542,229+K*30,270,29,FLinearColor(.028f,.105f,.091f));
@@ -167,7 +202,7 @@ void ASurvivalHUD::DrawValley(const ASurvivalCharacter& Hero)
     Box(544,493,281,30,Hover==105?DzTree::Wire:DzTree::Shadow);
     Label(Guide,550,500,FMath::Min(.94f,31.f/FMath::Max(1,Guide.Len())),Gold);
     Label(TEXT("Strzałki   Wybór     •     Enter   Ustaw / usuń cel     •     Del   Usuń cel"),0,539,.94f,Paper);
-    Label(TEXT("Północ u góry     /     1 pole = 100 m"),0,563,.93f,Gold);
+    Label(TEXT("1 pole = 100 m     •     Przytrzymaj lewy Shift   /   Sakwa i szanse"),0,563,.93f,Gold);
     if(Hover==104)Box(542,534,270,44,DzTree::Wire);
     Label(TEXT("M / Esc / PPM    Zamknij mapę"),550,544,1.f,Gold);
 }

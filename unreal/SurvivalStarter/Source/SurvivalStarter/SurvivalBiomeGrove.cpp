@@ -1,5 +1,5 @@
 #include "SurvivalSceneryActor.h"
-#include "SurvivalBiomes.h"
+#include "SurvivalLocalLoot.h"
 #include "SurvivalValleyModel.h"
 #include "SurvivalArt.h"
 #include "ProceduralMeshComponent.h"
@@ -207,6 +207,17 @@ void ASurvivalSceneryActor::GrowBiomes(){
     for(int K=0;K<DzHabitat::Count;++K){
         DzGrove::Grove Patch(K);
         Patch.Grow();
+        // Permanent beds with a pair of golden shoots. HUD shows regrowth.
+        for(int N=0;N<DzLoot::Nodes;++N){
+            const auto Site=DzLoot::Spot(K,N);
+            const FVector Bed(Site.x,Site.y,DzValley::SurfaceZ(Site.x,Site.y));
+            Patch.Plants(Bed,56);
+            for(int Side:{-1,1}){
+                const auto Tip=Bed+FVector(Side*24,0,66);
+                Patch.Limb(Bed,Tip,5,3,FVector(113,102,36));
+                Patch.Tuft(Tip,12,22,FVector(255,191,52));
+            }
+        }
         auto* Mesh=NewObject<UProceduralMeshComponent>(this);
         Mesh->SetupAttachment(Root);
         Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);

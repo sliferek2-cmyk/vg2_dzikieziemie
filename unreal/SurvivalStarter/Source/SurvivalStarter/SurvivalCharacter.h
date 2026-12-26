@@ -1,4 +1,5 @@
 #pragma once
+#include "SurvivalLocalLoot.h"
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
@@ -57,6 +58,8 @@ class SURVIVALSTARTER_API ASurvivalCharacter : public ACharacter
     void ValleyCheck();
     TWeakObjectPtr<class ASurvivalSceneryActor> Valley;
     int32 Strip=1;
+    DzLoot::Bag LocalGoods;
+    float GoodsClock=0.f;
     bool Atlas=false;
     int Survey=0;
     DzFieldUI::MapSelection MapChoice;
