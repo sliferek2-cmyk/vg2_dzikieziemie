@@ -14,7 +14,7 @@ class USurvivalVitalsComponent;
 
 /** Item definitions exposed to level designers. */
 UENUM(BlueprintType)
-enum class ESurvivalItem : uint8 { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8, Rope=9, Torch=10, StoneKnife=11, Cap=12, Tunic=13, Trousers=14, Boots=15, Gloves=16, Cloak=17, WoodenClub=18, WoodenShield=19, StoneAxe=20, StonePickaxe=21, WoodenSword=22, StoneSpear=23, HuntingBow=24, BattleAxe=25, WoodenStaff=26, StoneMace=27, Sling=28, StoneHammer=29, WoodenHoe=30, WoodenShovel=31, WovenHood=32, FiberVest=33, BarkSandals=34, Clay=35, Gold=36, OrcIron1=37, OrcIron2=38, OrcIron3=39, OrcHide1=40, OrcHide2=41, OrcHide3=42, OrcBronze1=43, OrcBronze2=44, OrcBronze3=45 };
+enum class ESurvivalItem : uint8 { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8, Rope=9, Torch=10, StoneKnife=11, Cap=12, Tunic=13, Trousers=14, Boots=15, Gloves=16, Cloak=17, WoodenClub=18, WoodenShield=19, StoneAxe=20, StonePickaxe=21, WoodenSword=22, StoneSpear=23, HuntingBow=24, BattleAxe=25, WoodenStaff=26, StoneMace=27, Sling=28, StoneHammer=29, WoodenHoe=30, WoodenShovel=31, WovenHood=32, FiberVest=33, BarkSandals=34, Clay=35, Gold=36, OrcIron1=37, OrcIron2=38, OrcIron3=39, OrcHide1=40, OrcHide2=41, OrcHide3=42, OrcBronze1=43, OrcBronze2=44, OrcBronze3=45, LilyBlade=46, PineAxe=47, SunLance=48, SteppeHammer=49, FenSickle=50, RubyRapier=51, FrostAxe=52, AzureFork=53, ThornMace=54, AshBlade=55, PetalMail=56, PineMail=57, SunMail=58, SteppeMail=59, FenMail=60, RubyMail=61, FrostMail=62, AzureMail=63, ThornMail=64, AshMail=65 };
 
 /** Owns the inventory and exposes safe operations to character, HUD and pickups. */
 UCLASS(ClassGroup=(Survival), meta=(BlueprintSpawnableComponent))

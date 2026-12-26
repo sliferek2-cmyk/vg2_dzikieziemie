@@ -72,3 +72,22 @@ W poniższych przepisach A i B, bonus oraz materiały 50% i 25% pochodzą z tabe
 | Błękitne Iglice | Włócznia | Kirys 3/3 | Kaptur | Łuk |
 | Cierniowe Uroczysko | Buława | Brąz 3/3 | Tarcza | Kirys 3/3 |
 | Popielisko | Topór bojowy | Kirys 3/3 | Rękawice | Brąz 3/3 |
+
+## Zestawy biomów
+
+W warsztacie wybierz piąty lub szósty przepis. Broń zużywa 3 sztuki A, 2 B, 1 bonus, 2 materiały z puli 50% i 1 z puli 25%. Na zbroję potrzeba odpowiednio 2, 3, 2, 3 i 1 sztuki. Wszystkie składniki muszą pochodzić z wybranego biomu.
+
+Premia zwiększa obrażenia ciosu przed obroną potwora, kiedy aktywna broń i założona zbroja pochodzą z tego samego biomu. Mieszane zestawy zachowują bazowe statystyki. Zbroja redukuje obrażenia od trafień potworów bez zużywania płyt. Koszt ciosu spada o 0,5 pkt energii na każdy stopień, od 17 do 12,5.
+
+| Biom | Broń | Obrażenia | Zbroja | Redukcja | Premia kompletu |
+|---|---|---:|---|---:|---:|
+| Kwietne Łąki | Ostrze lilii | 24 | Kirys płatków | 8% | +5% |
+| Sosnowa Knieja | Topór kniei | 28 | Pancerz kory | 11% | +7% |
+| Złota Brzezina | Złota pika | 32 | Złota łuska | 14% | +9% |
+| Miedziany Step | Młot stepu | 36 | Miedziany kirys | 17% | +11% |
+| Wierzbowe Moczary | Sierp moczarów | 40 | Kaftan trzcin | 20% | +13% |
+| Rubinowy Sad | Rubinowy rapier | 44 | Rubinowa zbroja | 23% | +15% |
+| Szronowy Bór | Topór szronu | 48 | Kirys szronu | 26% | +17% |
+| Błękitne Iglice | Trójząb iglic | 52 | Pancerz iglic | 29% | +19% |
+| Cierniowe Uroczysko | Buława cierni | 56 | Zbroja cierni | 32% | +21% |
+| Popielisko | Głownia żaru | 60 | Płyta popiołu | 35% | +23% |

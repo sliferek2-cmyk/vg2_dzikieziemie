@@ -473,6 +473,7 @@ private:
     void UpdateHeldVisual();
     UPROPERTY() TObjectPtr<UStaticMeshComponent> HeldVisual;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> HeldFallback;
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> ForgeHeld;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> GripHand;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> GripSleeve;
     /** Aim the cuff away from the wrist toward a camera-local elbow. */

@@ -62,6 +62,8 @@ bool USurvivalInventoryComponent::MoveItem(int32 From,int32 To)
 /** Maps stable identifiers into readable labels. */
 FString USurvivalInventoryComponent::ItemName(ESurvivalItem Type)
 {
+    const auto Regional=static_cast<SurvivalInventory::Item>(Type);
+    if(SurvivalInventory::Grade(Regional)>=0)return UTF8_TO_TCHAR(SurvivalInventory::LocalName(Regional));
     switch(Type) {
         case ESurvivalItem::Food: return TEXT("Jagody");
         case ESurvivalItem::Water: return TEXT("Woda");

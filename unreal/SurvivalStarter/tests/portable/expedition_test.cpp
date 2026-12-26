@@ -3,7 +3,7 @@
 #include <cstring>
 int main(){
     using namespace DzExpedition;
-    for(int k=0;k<10;++k)for(int r=0;r<4;++r){
+    for(int k=0;k<10;++k)for(int r=0;r<Recipes;++r){
         DzLoot::Bag b;
         for(auto& row:b.stock)for(int& n:row)n=6;
         auto initial=b;

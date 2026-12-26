@@ -31,15 +31,15 @@ struct Stream {
 struct Codec {
     /** Retain slot order, learned recipes, equipped gear and appearance. */
     static void Player(Stream& S,Model& Pack,SurvivalEquipment::Outfit& Gear,
-                       SurvivalStory::Model& Story,SurvivalAvatar::Profile& Look,int MaxStage=SurvivalStory::LastStage) {
+                       SurvivalStory::Model& Story,SurvivalAvatar::Profile& Look,int MaxStage=SurvivalStory::LastStage,int MaxItem=45) {
         for(auto& Stack:Pack.Data){
-            S.Field(Stack.Type,0,45); S.Field(Stack.Count,0,SurvivalInventory::StackLimit);
+            S.Field(Stack.Type,0,MaxItem); S.Field(Stack.Count,0,SurvivalInventory::StackLimit);
             if((Stack.Type==Item::None)!=(Stack.Count==0)) S.Good=false;
         }
         if(Pack.Weight()>SurvivalInventory::CapacityGrams) S.Good=false;
         int Index=0;
         for(auto& I:Gear.Worn){
-            S.Field(I,0,45);
+            S.Field(I,0,MaxItem);
             if(I!=Item::None && !SurvivalEquipment::CanEquipInSlot(I,static_cast<SurvivalEquipment::Slot>(Index))) S.Good=false;
             ++Index;
         }
@@ -288,10 +288,14 @@ struct Snapshot {
         // Versions 1 and 2 retain identical layouts; v3 extends valid stage IDs only.
         // v4 persists damage per building. All earlier records are pristine.
         int Version=Exploration.known?11:(Goods.empty()?9:10);
-        S.Field(Version,1,11);
+        if(!S.Reading){
+            for(int i=0;i<SurvivalInventory::Slots;++i)if(SurvivalInventory::Grade(Pack.Get(i).Type)>=0)Version=12;
+            for(int i=0;i<SurvivalEquipment::Slots;++i)if(SurvivalInventory::Grade(Gear.Get(i))>=0)Version=12;
+        }
+        S.Field(Version,1,12);
         if(Version>=4) S.Field(BuilderKit,0,1);
         else BuilderKit=true;
-        Codec::Player(S,Pack,Gear,Story,Look,SurvivalStory::StageLimit(Version>=4?3:Version));
+        Codec::Player(S,Pack,Gear,Story,Look,SurvivalStory::StageLimit(Version>=4?3:Version),Version>=12?65:45);
         Player.Save(S);
         for(int& Value:Bars) S.Field(Value,0,100000);
         S.Field(Seconds,0,1000000000);

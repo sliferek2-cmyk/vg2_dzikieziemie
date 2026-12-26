@@ -313,6 +313,10 @@ void ASurvivalCharacter::HitMonster(float Damage,const FVector& Impulse,bool Pro
         const auto Bars=Vitals->GetVitals();
         Damage=Inventory->HeroStats().StrikePower(Damage,Projectile,Bars.Health,Bars.Stamina);
     }
+    if(Inventory && !Projectile){
+        const auto Chest=static_cast<SurvivalInventory::Item>(Inventory->GetWorn(int32(SurvivalEquipment::Slot::Chest)));
+        Damage=SurvivalInventory::PairStrike(Attack.Equipped,Chest,Damage);
+    }
     auto& Brain=DuelTarget->Brain;
     auto& Defender=DuelTarget->Sentinel;
     if(Defender.rank>=0 && !Projectile && Attack.Equipped==DzCombat::Item::WoodenSword && !DuelTarget->Prone.exposed()){

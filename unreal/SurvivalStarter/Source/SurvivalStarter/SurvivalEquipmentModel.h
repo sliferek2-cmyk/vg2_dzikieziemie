@@ -31,7 +31,7 @@ namespace SurvivalEquipment
     /** Item to equipment slot; non-equippable items return Count (invalid). */
     inline Slot EquipmentSlot(Item Type)
     {
-        if(SurvivalInventory::OrcGear(Type))return Slot::Chest;
+        if(SurvivalInventory::LocalMail(Type) || SurvivalInventory::OrcGear(Type))return Slot::Chest;
         if(SurvivalInventory::IsWeapon(Type)) return Slot::Weapon;
         switch(Type) {
             case Item::Cap:return Slot::Head;

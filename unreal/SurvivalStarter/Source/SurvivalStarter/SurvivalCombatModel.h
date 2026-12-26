@@ -7,6 +7,11 @@ using SurvivalInventory::Item;
 struct Weapon {float Damage,Reach,Cost,Contact,Recovery;};
 /** Reach, timing and stamina distinguish the existing weapon slots. */
 inline Weapon Stats(Item W){
+    if(SurvivalInventory::LocalWeapon(W)){
+        const int r=SurvivalInventory::Grade(W);
+        constexpr float reach[]={175,192,264,188,183,224,210,270,205,235};
+        return {24.f+4*r,reach[r],17.f-.5f*r,.21f,.36f};
+    }
     switch(W){
     case Item::StoneKnife:return {16,140,8,.12f,.25f};
     case Item::StoneSpear:return {29,290,17,.29f,.49f};

@@ -1,3 +1,4 @@
+#include "SurvivalForgeView.h"
 #include "SurvivalPreviewActor.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -226,6 +227,14 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
     SetClothes(Inventory,(bProxy || Custom) && Character.AvatarRow()<0);
     if(Custom) {
         FitPlayerKit(*Avatar,Style,static_cast<SurvivalInventory::Item>(Inventory.GetWorn(int32(SurvivalEquipment::Slot::Chest))));
+        DzForge::Armour(*Avatar,4,static_cast<SurvivalInventory::Item>(Inventory.GetWorn(1)),Style);
+        for(int32 Side=0;Side<2;++Side){
+            const auto Gear=static_cast<SurvivalInventory::Item>(Inventory.GetWorn(Side?11:6));
+            DzForge::Weapon(*Avatar,5+Side,Gear,FVector(15,Side?-55.:55.,72),.76);
+            if(SurvivalInventory::LocalWeapon(Gear)){
+                for(int32 Index:{Side?16:9,Side?19:17,Side?20:18})Clothing[Index]->SetVisibility(false);
+            }
+        }
         for(int32 I=1;I<8;++I) Clothing[I]->SetVisibility(false);
         const double H=Style.Cm();
         Clothing[0]->SetRelativeLocation(FVector(3,0,H*.984));

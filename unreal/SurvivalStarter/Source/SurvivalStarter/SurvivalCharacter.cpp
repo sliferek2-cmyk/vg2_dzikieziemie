@@ -1,3 +1,4 @@
+#include "SurvivalForgeView.h"
 #include "SurvivalCharacter.h"
 #include "SurvivalTreeChoice.h"
 #include "SurvivalFieldUI.h"
@@ -72,6 +73,11 @@ ASurvivalCharacter::ASurvivalCharacter()
     OffhandShield->SetGenerateOverlapEvents(false);
     OffhandShield->SetCastShadow(false);
     OffhandShield->SetVisibility(false);
+    ForgeHeld=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("RegionalWeapon"));
+    ForgeHeld->SetupAttachment(ToolRoot);
+    ForgeHeld->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    ForgeHeld->SetVisibility(false);
+    ForgeHeld->SetCastShadow(false);
     GripHand=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RightGrip"));
     GripSleeve=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Forearm"));
     HeldVisual=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeldEquipmentVisual"));
@@ -479,10 +485,26 @@ void ASurvivalCharacter::UpdateHeldVisual()
     }
     if(LastVisualItem==ID && bLastVisualVisible==Visible) return;
     LastVisualItem=ID;bLastVisualVisible=Visible;
+    ForgeHeld->SetVisibility(false);
     HeldVisual->SetVisibility(false);HeldFallback->SetVisibility(false);
     GripHand->SetVisibility(false);GripSleeve->SetVisibility(false);
     if(!Visible) return;
     const auto Item=static_cast<SurvivalInventory::Item>(Type);
+    if(SurvivalInventory::LocalWeapon(Item)){
+        FVector Anchor(74,34,-32);
+        const auto Reference=SurvivalInventory::Item::WoodenSword;
+        if(SurvivalArt::ApplyEquipment(*HeldVisual,Reference,FVector(83,38,-17),FRotator(-20,-22,-9),1.,true)
+            && SurvivalArt::FitGrip(*GripHand,*GripSleeve,*HeldVisual,Reference)){
+            GripHand->SetVisibility(true);
+            GripSleeve->SetVisibility(true);
+            Anchor=GripHand->GetRelativeLocation();
+        }
+        const int Tier=SurvivalInventory::Grade(Item);
+        DzForge::Weapon(*ForgeHeld,0,Item,FVector::ZeroVector,Tier==2||Tier==7?.72:.88);
+        ForgeHeld->SetRelativeLocationAndRotation(Anchor,FRotator(-23,-15,12));
+        ForgeHeld->SetVisibility(true);
+        return;
+    }
     // Keep tool proportions independent of the smaller inventory preview.
     const auto View=SurvivalEquipmentVisual::HeldPose(Item);
     const FVector Center(View.X,View.Y,View.Z);
@@ -807,7 +829,7 @@ bool ASurvivalCharacter::FieldPress()
     if(Atlas){
         if(Workshop){
             const auto Panel=M.Board(1050,800,400,280);
-            if(Panel.In(0,98,335,300)){RecipeChoice=int((Panel.Y-98)/75);WorkshopNote.Reset();}
+            if(Panel.In(0,98,335,372)){RecipeChoice=int((Panel.Y-98)/62);WorkshopNote.Reset();}
             else if(Panel.In(372,444,433,54))MakeRegional();
             else if(Panel.In(0,525,340,50))Workshop=false;
             return true;
