@@ -1,5 +1,12 @@
 #pragma once
 struct FMiraState {
+    // 0 ready, 1 trial, 2 riddle, 3 relief, 4 verdict, 5 alliance, 6 payout.
+    int Oath[10]{}, Seconds[10]{}, Defeated[10]{}, Threshold[10]{};
+    int Allies() const {int N=0;for(int V:Oath)N+=V==5;return N;}
+    int Completed() const {int N=0;for(int V:Oath)N+=V>=5?4:V>1?V-1:0;return N;}
+    void OathKill(int K,int Level){
+        if(K>=0&&K<10&&Oath[K]==3&&Level>=Threshold[K]&&Defeated[K]<2)++Defeated[K];
+    }
     // 0 offer, 1-2 tracks, 3 report, 4 craft offer, 5 crafting, 6 trophy offer, 7 hunting, 8 done.
     int Trace[10]{}, Demand[10]{};
     int Contract[10]{}, Trophies[10]{}, Required[10]{}, MinEnemy[10]{};
@@ -8,6 +15,9 @@ struct FMiraState {
     int Made[8]{}, Harvested[56]{}, Regrow[56]{}, Accepted[35]{};
     template<class Stream> void Save(Stream& S,int Version){
         for(int I=0;I<10;++I){
+            if(Version>=14){
+                S.Field(Oath[I],0,6);S.Field(Seconds[I],0,60);S.Field(Defeated[I],0,2);S.Field(Threshold[I],0,60);
+            }else Oath[I]=Seconds[I]=Defeated[I]=Threshold[I]=0;
             if(Version>=13){S.Field(Trace[I],0,8);S.Field(Demand[I],0,3);}
             else {Trace[I]=0;Demand[I]=0;}
         }

@@ -28,6 +28,7 @@ FVector ASurvivalCharacter::MiraDestination() const {
     return Valley->ValleyOrigin+FVector(Spot.x,Spot.y,DzValley::SurfaceZ(Spot.x,Spot.y));
 }
 void ASurvivalCharacter::MiraHunt(int K,int EnemyLevel){
+    Mira.OathKill(K,EnemyLevel);
     if(K<0||K>=10||Mira.Contract[K]!=1||EnemyLevel<Mira.MinEnemy[K]||Mira.Trophies[K]>=Mira.Required[K])return;
     ++Mira.Trophies[K];
     MiraSay(FString::Printf(TEXT("%s   •   Polowanie %d/%d"),*MiraBook::RegionName(K),Mira.Trophies[K],Mira.Required[K]));

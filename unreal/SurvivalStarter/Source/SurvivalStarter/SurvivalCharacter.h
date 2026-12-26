@@ -416,6 +416,9 @@ private:
     void MiraHunt(int Region,int EnemyLevel);
     void MiraContract(bool Accept);
     void MiraTrace(bool Accept);
+    int OathChoice=0;
+    void MiraOath(bool Accept);
+    void MiraOathSecond();
     FVector MiraDestination() const;
     FMiraState Mira;
     bool MiraOpen=false, MiraBuilt=false;
