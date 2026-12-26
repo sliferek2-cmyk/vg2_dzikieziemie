@@ -79,6 +79,8 @@ ASurvivalCharacter::ASurvivalCharacter()
     ForgeHeld->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     ForgeHeld->SetVisibility(false);
     ForgeHeld->SetCastShadow(false);
+    LeftFist=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LeftFist"));
+    LeftSleeve=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LeftForearm"));
     GripHand=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RightGrip"));
     GripSleeve=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Forearm"));
     HeldVisual=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeldEquipmentVisual"));
@@ -116,8 +118,8 @@ ASurvivalCharacter::ASurvivalCharacter()
     Missile->SetVisibility(false);
     if(Cube.Succeeded()) Missile->SetStaticMesh(Cube.Object);
     if(Cube.Succeeded()) {HeldVisual->SetStaticMesh(Cube.Object);HeldFallback->SetStaticMesh(Cube.Object);}
-    for(UStaticMeshComponent* Visual:{HeldVisual.Get(),HeldFallback.Get(),GripHand.Get(),GripSleeve.Get()}) {
-        Visual->SetupAttachment(Visual==GripSleeve.Get()?static_cast<USceneComponent*>(FollowCamera.Get()):ToolRoot.Get());
+    for(UStaticMeshComponent* Visual:{HeldVisual.Get(),HeldFallback.Get(),GripHand.Get(),GripSleeve.Get(),LeftFist.Get(),LeftSleeve.Get()}) {
+        Visual->SetupAttachment((Visual==GripSleeve.Get() || Visual==LeftSleeve.Get())?static_cast<USceneComponent*>(FollowCamera.Get()):ToolRoot.Get());
         Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Visual->SetGenerateOverlapEvents(false);Visual->SetCastShadow(false);
         // This component is shown only by local selection logic; do not rely on view-owner filtering.
@@ -369,11 +371,15 @@ void ASurvivalCharacter::UpdateCameraZoom(float DeltaSeconds)
     if(!CameraBoom || !FollowCamera) return;
     const bool Lateral=WalkDemo && SideView && !bClimbing && !bBuildMode && !RidingDemo;
     CameraBoom->bUsePawnControlRotation=!Lateral;
+    CameraBoom->SocketOffset=FVector::ZeroVector;
     if(Lateral){
         const auto Facing=FRotator(0,GetControlRotation().Yaw,0);
         CameraBoom->SetWorldRotation(FRotator(-7.,Facing.Yaw-78.,0));
-        CameraBoom->TargetOffset=Facing.Vector()*85.+FVector(0,0,-1);
-        CameraBoom->TargetArmLength=FMath::Max(390.f,TargetCameraDistance);
+        // Sweep from inside our own capsule. An offset pivot can be inside the
+        // opponent at close range and retract the entire boom into its mesh.
+        CameraBoom->TargetOffset=FVector(0,0,20);
+        CameraBoom->SocketOffset=FVector(0,88,0);
+        CameraBoom->TargetArmLength=FMath::Max(485.f,TargetCameraDistance);
         FollowCamera->SetFieldOfView(67.f);
         return;
     }
@@ -577,12 +583,17 @@ void ASurvivalCharacter::UpdateHeldVisual()
     ForgeHeld->SetVisibility(false);
     HeldVisual->SetVisibility(false);HeldFallback->SetVisibility(false);
     GripHand->SetVisibility(false);GripSleeve->SetVisibility(false);
+    LeftFist->SetVisibility(false);LeftSleeve->SetVisibility(false);
     if(!Visible) return;
     if(Boxing || Item==SurvivalInventory::Item::WarChain){
         const auto Reference=SurvivalInventory::Item::WoodenSword;
         if(SurvivalArt::ApplyEquipment(*HeldVisual,Reference,FVector(83,38,-17),FRotator(-20,-22,-9),1.,true)
             && SurvivalArt::FitGrip(*GripHand,*GripSleeve,*HeldVisual,Reference)){
             GripHand->SetRelativeLocation(FVector(55,24,-19));
+            if(Boxing && SurvivalArt::FitGrip(*LeftFist,*LeftSleeve,*HeldVisual,Reference)){
+                LeftFist->SetRelativeScale3D(LeftFist->GetRelativeScale3D()*FVector(1,-1,1));
+                LeftFist->SetVisibility(true);LeftSleeve->SetVisibility(true);
+            }
             GripHand->SetVisibility(true);GripSleeve->SetVisibility(true);
         }
         HeldVisual->SetVisibility(false);
@@ -1728,18 +1739,22 @@ void ASurvivalCharacter::AnimateChips()
     }
 }
 
-/** The hand shares the tool root. Track only the flexible forearm from a fixed elbow. */
+/** Fit each sleeve to its own wrist, including the mirrored left guard. */
 void ASurvivalCharacter::TrackWrist()
 {
-    if(!GripHand->IsVisible() || !GripSleeve->GetStaticMesh()) return;
-    const FVector Joint=GripHand->GetRelativeLocation()+GripHand->GetRelativeRotation().RotateVector(FVector(-8,4,-3));
-    const FVector Wrist=ToolRoot->GetRelativeTransform().TransformPosition(Joint);
-    const FVector Delta=FVector(20,53,-65)-Wrist;
-    const auto Bounds=GripSleeve->GetStaticMesh()->GetBounds();
-    const double Unit=20.5/FMath::Max(double(Bounds.BoxExtent.Z),.001);
-    const FVector Axis=Bounds.Origin.Z<0.?-FVector::UpVector:FVector::UpVector;
-    const FQuat Aim=FQuat::FindBetweenNormals(Axis,Delta.GetSafeNormal());
-    GripSleeve->SetRelativeTransform(FTransform(Aim,Wrist,FVector(Unit,Unit,Unit*Delta.Size()/40.)));
+    auto Fit=[this](UStaticMeshComponent* Hand,UStaticMeshComponent* Sleeve,double Side){
+        if(!Hand->IsVisible() || !Sleeve->GetStaticMesh())return;
+        const FVector Joint=Hand->GetRelativeLocation()+Hand->GetRelativeRotation().RotateVector(FVector(-8,4*Side,-3));
+        const FVector Wrist=ToolRoot->GetRelativeTransform().TransformPosition(Joint);
+        const FVector Delta=FVector(20,53*Side,-65)-Wrist;
+        const auto Bounds=Sleeve->GetStaticMesh()->GetBounds();
+        const double Unit=20.5/FMath::Max(double(Bounds.BoxExtent.Z),.001);
+        const FVector Axis=Bounds.Origin.Z<0.?-FVector::UpVector:FVector::UpVector;
+        const FQuat Aim=FQuat::FindBetweenNormals(Axis,Delta.GetSafeNormal());
+        Sleeve->SetRelativeTransform(FTransform(Aim,Wrist,FVector(Unit,Unit,Unit*Delta.Size()/40.)));
+    };
+    Fit(GripHand.Get(),GripSleeve.Get(),1.);
+    Fit(LeftFist.Get(),LeftSleeve.Get(),-1.);
 }
 
 /** Validate the original target every frame. Releasing stops repeats but lets a committed blow finish. */
@@ -2024,9 +2039,15 @@ void ASurvivalCharacter::DemoTick(float Dt)
     DemoSnow=FMath::Clamp(DemoSnow+Dt*(Snowing?.16:Raining?-.34:-.18),0.,1.);
     DemoWet=FMath::Clamp(DemoWet+Dt*(Raining?.28:-.12),0.,1.);
     if(!Ride && RiderMesh) RiderMesh->SetVisibility(false);
-    if(!Ride && !OutsideView()){HideFigure();ToolRoot->SetHiddenInGame(false,true);GripSleeve->SetHiddenInGame(false);OffhandShield->SetHiddenInGame(false);for(auto& Part:DemoParts) Part->SetVisibility(false);return;}
-    ToolRoot->SetHiddenInGame(true,true);
-    GripSleeve->SetHiddenInGame(true); OffhandShield->SetHiddenInGame(true);
+    const bool External=Ride || OutsideView();
+    ToolRoot->SetHiddenInGame(External,true);
+    for(auto* Component:{GripSleeve.Get(),LeftSleeve.Get(),OffhandShield.Get()})
+        Component->SetHiddenInGame(External);
+    if(!External){
+        HideFigure();
+        for(auto& Part:DemoParts)Part->SetVisibility(false);
+        return;
+    }
     if(Ride){
         HideFigure();
         for(auto& Part:DemoParts) Part->SetVisibility(false);

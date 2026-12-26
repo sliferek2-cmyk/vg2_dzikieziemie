@@ -197,7 +197,7 @@ void ASurvivalHUD::DrawHUD()
         Text(TEXT("PAUZA    /    STEROWANIE"),495,32,1.2f,Light);
         Box(32,77,736,1,FLinearColor(.18,.16,.12));
         const TCHAR* Keys[]={TEXT("WASD"),TEXT("Shift / Ctrl"),TEXT("Spacja"),TEXT("E"),TEXT("Tab / I"),TEXT("F / Enter"),TEXT("1–4 / 5–6"),TEXT("7–8 / 0"),TEXT("J / F2"),TEXT("F5 / F6"),TEXT("B"),TEXT("LPM"),TEXT("PPM"),TEXT("F / ŚPM"),TEXT("Strzałki"),TEXT("Enter / Q"),TEXT("R / X / H"),TEXT("L"),TEXT("F8 / Shift"),TEXT("O / F10")};
-        const TCHAR* Info[]={TEXT("Ruch"),TEXT("Sprint / kucanie"),TEXT("Skok"),TEXT("Interakcja, drzwi, winda"),TEXT("Plecak"),TEXT("Użyj przedmiotu"),TEXT("Skróty / topór i kilof"),TEXT("Broń / puste ręce"),TEXT("Dziennik / osada"),TEXT("Zapis / odczyt w kreatorze"),TEXT("Młotek budowlany"),TEXT("Wybierz projekt lub postaw"),TEXT("Budowa / rozbiórka"),TEXT("Katalog / pobierz wzór"),TEXT("Projekt i kategoria"),TEXT("Wybierz / materiał"),TEXT("Obrót, rozbiórka, naprawa"),TEXT("Materiały w demo"),TEXT("Wsiądź, zsiądź / galop"),TEXT("Pogoda / widok IK")};
+        const TCHAR* Info[]={TEXT("Ruch"),TEXT("Sprint / kucanie"),TEXT("Skok"),TEXT("Interakcja, drzwi, winda"),TEXT("Plecak"),TEXT("Użyj przedmiotu"),TEXT("Skróty / topór i kilof"),TEXT("Broń / pięści"),TEXT("Dziennik / osada"),TEXT("Zapis / odczyt w kreatorze"),TEXT("Młotek budowlany"),TEXT("Wybierz projekt lub postaw"),TEXT("Budowa / rozbiórka"),TEXT("Katalog / pobierz wzór"),TEXT("Projekt i kategoria"),TEXT("Wybierz / materiał"),TEXT("Obrót, rozbiórka, naprawa"),TEXT("Materiały w demo"),TEXT("Wsiądź, zsiądź / galop"),TEXT("Pogoda / Shift+F10 bok")};
         Text(TEXT("BOHATER"),32,95,1.15f,Gold);Text(TEXT("BUDOWA I DEMO"),412,95,1.15f,Gold);
         for(int32 I=0;I<20;++I){
             const auto X=I<10?32.f:412.f,Y=136.f+(I%10)*31.f;
@@ -234,6 +234,31 @@ void ASurvivalHUD::DrawHUD()
     if(Character->bTownPanel && Character->Inventory){DrawMarket(*Character);return;}
     if(Character->Atlas && Character->Valley.IsValid() && !Character->IsBuildMode()){DrawValley(*Character);return;}
     const FSurvivalVitals Data = Character->Vitals->GetVitals();
+    if(Character->Inventory && Character->OutsideView() && !Character->RidingDemo && !Character->bClimbing &&
+        !Character->bJournalOpen && !Character->IsBuildMode() && !Character->BeltPointer && Character->Valley.IsValid()){
+        // Leave the central silhouette and the ground around both feet clear.
+        LedgerBox(DzTree::Shadow,17,15,262,94);
+        DrawVital(TEXT("Zdrowie"), Data.Health, 24.f, FLinearColor(.98f,.27f,.18f));
+        DrawVital(TEXT("Energia"), Data.Stamina, 52.f, FLinearColor(.35f,.86f,.69f));
+        LedgerText(Character->GetToolName(),DzTree::Gold,26,81);
+        if(Character->DuelTarget.IsValid() || Character->DefeatView>0 || Character->PlayerFall.active) DrawDuel(*Character);
+        else if(Character->Attack.Mode==DzCombat::Phase::Draw){
+            const auto Power=FMath::Clamp(Character->Attack.Power,0.f,1.f);
+            LedgerBox(DzTree::Shadow,17,111,262,39);
+            LedgerText(FString::Printf(TEXT("Naciąg   %d%%"),FMath::RoundToInt(100*Power)),DzTree::Bone,26,114);
+            LedgerBox(DzTree::Gold,26,138,244*Power,4);
+        }
+        if(!Character->DuelTarget.IsValid()){
+            auto Hint=Character->GetHarvestPrompt();
+            if(Hint.IsEmpty() && Character->Inventory->NoticeFresh())Hint=Character->Inventory->GetNotice();
+            if(!Hint.IsEmpty()){
+                const float W=FMath::Min(640.f,Canvas->SizeX-32.f);
+                LedgerBox(DzTree::Shadow,17,Canvas->SizeY-48,W,30);
+                LedgerText(Hint,DzTree::Bone,26,Canvas->SizeY-43,nullptr,FMath::Min(1.f,(W-20.f)/(8.f*Hint.Len())));
+            }
+        }
+        return;
+    }
     if(!Character->BuildPointer()){
     LedgerBox(DzTree::Shadow,17,15,262,123);
     LedgerBox(FLinearColor(.01f,.018f,.02f,.91f),17,141,347,49);
@@ -607,6 +632,7 @@ UTexture2D* ASurvivalHUD::GetItemIcon(int32 ItemID)
         return GetItemIcon(Icons[ItemID-46]);
     }
     if(SurvivalInventory::OrcGear(SurvivalInventory::Item(ItemID)))return GetItemIcon(int32(ESurvivalItem::FiberVest));
+    if(ItemID==int32(ESurvivalItem::WarChain)) return GetItemIcon(int32(ESurvivalItem::StoneMace));
     if(ItemID==int32(ESurvivalItem::Gold)) return GetItemIcon(int32(ESurvivalItem::CopperOre));
     if(ItemID==int32(ESurvivalItem::Clay)) return GetItemIcon(int32(ESurvivalItem::Stone));
     if(const auto* Cached=ItemIcons.Find(ItemID)) return Cached->Get();
@@ -1021,9 +1047,10 @@ void ASurvivalHUD::DrawDuel(const ASurvivalCharacter& Hero)
 {
     // Clear the compass even when it shows a resource and a map pin together.
     const float Mid=Canvas->SizeX*.5f;
-    const float Top=(Hero.MapChoice.Pin>=0 && Hero.Survey!=0)?94.f:72.f;
+    const bool External=Hero.OutsideView();
+    const float Top=External?15.f:(Hero.MapChoice.Pin>=0 && Hero.Survey!=0)?94.f:72.f;
     const float Width=FMath::Min(386.f,Canvas->SizeX*.68f);
-    const float Left=FMath::Min(Canvas->SizeX-Width-10.f,FMath::Max(Top>90?372.f:287.f,Mid-Width*.5f));
+    const float Left=External?Canvas->SizeX-Width-17.f:FMath::Min(Canvas->SizeX-Width-10.f,FMath::Max(Top>90?372.f:287.f,Mid-Width*.5f));
     const FLinearColor Gold(.98f,.7f,.32f),Paper(1.f,.92f,.74f),Dark(.018f,.012f,.009f,.93f);
     const FString State=Hero.DuelLabel();
     if(const auto* Target=Hero.DuelTarget.Get()){
@@ -1071,7 +1098,7 @@ void ASurvivalHUD::DrawDuel(const ASurvivalCharacter& Hero)
         const float Alpha=Point.Opacity(Now);
         if(Alpha<=0) continue;
         const float Y=Canvas->SizeY*.49f-82.f*float(Now-Point.Start);
-        const float Offset=Canvas->SizeX*.13f;
+        const float Offset=Canvas->SizeX*(External?.255f:.13f);
         if(Point.Type==Kind::Dealt){
             DrawDuelPoint(FString::Printf(TEXT("−%d"),Point.Amount),Gold,Mid+Offset,Y-25.f*DealtRow++,Alpha);
         }else if(Point.Type==Kind::Taken){

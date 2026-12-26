@@ -32,11 +32,6 @@ inline Weapon Stats(Item W){
     default:return {};
     }
 }
-/** Horizontal aim, real separation and solid cover gate melee contact. */
-inline bool StrikeHits(Item W,float Range,float Aim,bool Clear){
-    const float Reach=Stats(W).Reach;
-    return Reach>0 && Range<=Reach && Aim>.72f && Clear;
-}
 enum class Phase {Idle,Windup,Draw,Recover};
 enum class Event {None,Strike,Fire};
 struct Action {

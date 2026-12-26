@@ -26,6 +26,14 @@ int main(){
         assert(end.hit==1 && start.hit==1 && std::abs(end.x-start.x)<.001);
         assert(motion(w,Phase::Recover,s.Recovery).x==0);
     }
+    for(double sign:{-1.,1.}){
+        auto strike=motion(Item::Fists,Phase::Recover,0,sign);
+        assert(strike.x>30 && strike.y*sign<0);
+    }
+    assert(multiplier(Item::WarChain,127)==.5f && multiplier(Item::WarChain,128)==1.f);
+    assert(multiplier(Item::WarChain,190)==1.f && multiplier(Item::WarChain,191)==1.3f);
+    assert(multiplier(Item::StoneSpear,124)==.72f && multiplier(Item::StoneSpear,125)==1.f);
+    assert(multiplier(Item::StoneSpear,203)==1.f && multiplier(Item::StoneSpear,204)==1.22f);
     assert(damage(Item::WarChain,213,1,true)>damage(Item::WarChain,96,1,true));
     assert(damage(Item::StoneSpear,250,.8f,true)==0);
     assert(stress(Item::BattleAxe)==2 && stress(Item::StoneAxe)==1);

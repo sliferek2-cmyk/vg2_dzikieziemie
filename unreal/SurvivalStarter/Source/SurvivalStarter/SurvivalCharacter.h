@@ -53,6 +53,7 @@ class SURVIVALSTARTER_API ASurvivalCharacter : public ACharacter
     TArray<FVector> FigureRest,FigureNormals,FigurePos,FigureN;
     TArray<FColor> FigureColors;
     SurvivalAvatar::Profile FigureStyle;
+    FQuat FigureAlignment=FQuat::Identity;
     int32 FigureItem=-1,FigurePlate=-1;
     void HideFigure();
     bool PoseFigure(float Dt);
@@ -496,6 +497,8 @@ private:
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> ForgeHeld;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> GripHand;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> GripSleeve;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> LeftFist;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> LeftSleeve;
     /** Aim the cuff away from the wrist toward a camera-local elbow. */
     void TrackWrist();
     /** Shield stays camera-relative while the right hand moves independently. */

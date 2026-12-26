@@ -19,14 +19,19 @@ inline Style style(Item w){
     default:return Style::Slash;
     }
 }
+inline float multiplier(Item w,float distance){
+    if(style(w)==Style::Thrust)return distance<125?.72f:distance>DzCombat::Stats(w).Reach*.70f?1.22f:1.f;
+    if(style(w)==Style::Flail)return distance<128?.5f:distance>190?1.3f:1.f;
+    return 1.f;
+}
 // Contact is sampled once, after the stamina reservation. Long weapons need room.
 inline float damage(Item w,float distance,float aim,bool clear){
     const auto stats=DzCombat::Stats(w);
     if(!clear || stats.Reach<=0 || distance>stats.Reach || distance<0)return 0;
-    float cone=.72f,scale=1.f;
+    float cone=.72f;
     switch(style(w)){
-    case Style::Thrust:cone=.91f;scale=distance<125?.72f:distance>stats.Reach*.70f?1.22f:1.f;break;
-    case Style::Flail:cone=.58f;scale=distance<128?.5f:distance>190?1.3f:1.f;break;
+    case Style::Thrust:cone=.91f;break;
+    case Style::Flail:cone=.58f;break;
     case Style::Unarmed:cone=.82f;break;
     case Style::Staff:cone=.60f;break;
     case Style::Chop:cone=.81f;break;
@@ -35,7 +40,7 @@ inline float damage(Item w,float distance,float aim,bool clear){
     case Style::Knife:cone=.87f;break;
     default:break;
     }
-    return aim>cone?stats.Damage*scale:0;
+    return aim>cone?stats.Damage*multiplier(w,distance):0;
 }
 inline int stress(Item w){
     return style(w)==Style::Smash || style(w)==Style::Chop?2:1;

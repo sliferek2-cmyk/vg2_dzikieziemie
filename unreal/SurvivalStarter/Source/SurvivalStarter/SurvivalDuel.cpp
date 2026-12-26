@@ -107,7 +107,7 @@ void ASurvivalCharacter::StartDuel()
     if(!Valley.IsValid() || DuelTarget.IsValid() || !Inventory || !Controller) return;
     if(Training && Vitals && Vitals->GetVitals().Health<=0){PrepareArena();return;}
     if(CombatWeapon()==SurvivalInventory::Item::None){
-        Inventory->SetNotice(TEXT("Wybierz broń klawiszem 7 lub 8"));return;
+        Inventory->SetNotice(TEXT("0 • pięści   5 • siekiera   7 / 8 • broń"));return;
     }
     const auto* Player=Cast<APlayerController>(Controller);
     if(Player && (Player->IsInputKeyDown(EKeys::LeftShift)||Player->IsInputKeyDown(EKeys::RightShift))){
@@ -137,7 +137,8 @@ void ASurvivalCharacter::StartDuel()
     SwordChain={};ShieldBash={};BladeGuard={};PushedEnemy.Reset();
     DuelFeedback={};
     Attack={};HeldNode.Reset();Guarding=false;GuardTime=0;
-    Inventory->SetNotice(TEXT("Strzałki + LPM • miecz   |   W + PPM + LPM • powalenie"));
+    Inventory->SetNotice(CombatWeapon()==DzCombat::Item::WoodenSword?
+        TEXT("Strzałki + LPM • miecz   |   W + PPM + LPM • powalenie"):TEXT("LPM • atak   |   Alt • unik   |   X • przewrót"));
 }
 
 /** Use existing resources without changing inventory save identifiers. */
@@ -1034,6 +1035,16 @@ void ASurvivalCharacter::PoseCombat(float Dt)
     ShieldExtension=Extension;
     ShieldLift=FMath::FInterpConstantTo(Old,(Guarding || ShieldBash.active)?1.f:0.f,Dt,8.f);
     if(Old!=ShieldLift && bShieldShown) OffhandShield->AddRelativeLocation(FVector(-8,26,23)*(ShieldLift-Old));
+    if(DuelTarget.IsValid() && CombatWeapon()==DzCombat::Item::Fists){
+        const auto Phase=Attack.Equipped==DzCombat::Item::Fists?Attack.Mode:DzCombat::Phase::Idle;
+        for(int Side:{1,-1}){
+            const auto Punch=DzMelee::motion(DzCombat::Item::Fists,Side==PunchSide?Phase:DzCombat::Phase::Idle,Attack.Time,Side);
+            auto* Hand=Side>0?GripHand.Get():LeftFist.Get();
+            Hand->SetRelativeLocationAndRotation(FVector(47+Punch.x,22*Side+Punch.y,-14+Punch.z),
+                FRotator(-10+8*Punch.hit,-20*Side,Side*(-12+52*Punch.hit)));
+        }
+        return;
+    }
     if(CombatWeapon()==DzCombat::Item::WarChain && !OutsideView() && (!ChainSettled || Attack.Mode!=DzCombat::Phase::Idle)){
         ChainSettled=Attack.Mode==DzCombat::Phase::Idle;
         const auto Frame=DzMelee::motion(DzCombat::Item::WarChain,Attack.Mode,Attack.Time);
@@ -1063,8 +1074,7 @@ void ASurvivalCharacter::PoseCombat(float Dt)
     const auto Pivot=GripHand->IsVisible()?GripHand->GetRelativeLocation():HeldVisual->GetRelativeLocation();
     const auto Base=ToolRoot->GetRelativeTransform();
     const FQuat Turn=FRotator(Frame.pitch*.68,Frame.yaw*.65,Frame.y*.6).Quaternion()*Base.GetRotation();
-    const double Lateral=Attack.Equipped==DzCombat::Item::Fists && PunchSide<0?-48.*(Frame.hit+Frame.load+Frame.follow):0.;
-    const auto Wrist=Base.TransformPosition(Pivot)+FVector(Frame.x,Frame.y+Lateral,Frame.z);
+    const auto Wrist=Base.TransformPosition(Pivot)+FVector(Frame.x,Frame.y,Frame.z);
     ToolRoot->SetRelativeLocationAndRotation(Wrist-Turn.RotateVector(Pivot),Turn);
 }
 
@@ -1093,7 +1103,20 @@ FString ASurvivalCharacter::DuelLabel() const
     const auto& Brain=DuelTarget->Brain;
     FString State=Guarding?TEXT("TARCZA"):TEXT("LPM — atak");
     if(Attack.Mode==DzCombat::Phase::Draw) State=FString::Printf(TEXT("Naciąg %d%%"),FMath::RoundToInt(100*Attack.Power));
-    const bool Sword=CombatWeapon()==DzCombat::Item::WoodenSword;
+    const auto Current=CombatWeapon();
+    const bool Sword=Current==DzCombat::Item::WoodenSword;
+    if(!Guarding && Attack.Mode!=DzCombat::Phase::Draw && Current!=DzCombat::Item::None && !Sword){
+        const double Gap=FVector::Dist(GetActorLocation(),DuelTarget->StrikePoint());
+        const auto Kind=DzMelee::style(Current);
+        if(Current==DzCombat::Item::Fists)State=Attack.Mode==DzCombat::Phase::Idle?TEXT("PIĘŚCI • LPM"):
+            PunchSide>0?TEXT("PRAWA PIĘŚĆ"):TEXT("LEWA PIĘŚĆ");
+        else if(Kind==DzMelee::Style::Thrust || Kind==DzMelee::Style::Flail){
+            const auto Bonus=DzMelee::multiplier(Current,float(Gap));
+            if(Gap>DzCombat::Stats(Current).Reach)State=TEXT("PODEJDŹ BLIŻEJ");
+            else if(Bonus<1.f)State=TEXT("ZA BLISKO");
+            else if(Bonus>1.f)State=FString::Printf(TEXT("DYSTANS +%d%%"),FMath::RoundToInt(100.f*Bonus-100.f));
+        }
+    }
     if(BladeGuard.held)State=TEXT("GARDA MIECZEM");
     else if(Sword && SwordChain.window>0)State=FString::Printf(TEXT("SERIA %d/3"),SwordChain.stage);
     if(Sword && DuelTarget->Prone.exposed())State=TEXT("DOBICIE • DÓŁ + LPM");
