@@ -117,5 +117,5 @@ int main(){
             sides(id,mesh);replay(id,mesh);++total;
         }
     }
-    assert(total==64);
+    assert(total==DzNight::Count);
 }

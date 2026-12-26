@@ -29,7 +29,7 @@ void abilities(){
     e.select(6);assert(e.flank(400)<0 && e.flank(200)==0);
     e.select(7);e.decide(.01f,90,1,true);e.decide(2,90,1,true);assert(e.retreat());
     e.select(8);speed=e.speed(500);e.pulse(1.7f);assert(e.speed(500)>speed);
-    assert(cycle(0,-1)==63 && cycle(63,1)==0 && cycle(63,5)==4);
+    assert(cycle(0,-1)==67 && cycle(67,1)==0 && cycle(67,5)==4);
     assert(channel(-4)==0 && channel(270)==255 && rig(-1)==Species::Spider);
 }
 /** Validate closed shaft geometry, unit weights and degenerate face rejection. */
@@ -84,7 +84,7 @@ int main(){
             Enemy e;e.select(id);
             auto mesh=base;assert(sculpt(mesh,id) && mesh.Valid());
             if(id<4){assert(mesh.Vertices.size()==base.Vertices.size());continue;}
-            if(id<54)assert(mesh.Vertices.size()>base.Vertices.size());
+            if(id<54 || id>=64)assert(mesh.Vertices.size()>base.Vertices.size());
             else assert(mesh.Vertices.size()>5000 && mesh.Indices.size()>15000 && int(e.Ability)==id-54);
             names.insert(List[id-4].Name);
             uint64_t hash=1469598103934665603ull;
@@ -110,6 +110,6 @@ int main(){
             b.skin(pose,fall);verify(mesh,fall);
         }
     }
-    assert(names.size()==60 && shapes.size()==60);
-    printf("PASS: %zu distinct night meshes, 60 encounters, 4 legacy rigs\n",shapes.size());
+    assert(names.size()==64 && shapes.size()==64);
+    printf("PASS: %zu distinct night meshes, 64 encounters, 4 legacy rigs\n",shapes.size());
 }

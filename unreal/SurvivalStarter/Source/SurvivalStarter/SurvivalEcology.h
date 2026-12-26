@@ -1,6 +1,7 @@
 #pragma once
 #include "SurvivalNight.h"
 #include <array>
+#include "SurvivalBiomes.h"
 
 /** Deterministic two-dimensional population in valley centimetres, independent of rendering. */
 namespace DzEco {
@@ -60,7 +61,7 @@ struct World {
         a.brain.select(dens[i/Slots].species);a.brain.rhythm+=unsigned(i+1)*7919u+unsigned(seconds);a.pos=bed(i);
         a.heading={(i/Slots)%2?-1.f:1.f,0};
     }
-    /** Sixty species occupy paired or three-way territories, away from the starter crossroads. */
+    /** Sixty-four species occupy paired or three-way territories, away from the starter crossroads. */
     void seed(){
         *this=World{};
         for(int d=0;d<Dens;++d){
@@ -74,14 +75,18 @@ struct World {
             den.nocturnal=d%2==0;
             den.hunger=d<2?.67f+.025f*d:.16f+.031f*((d*13)%24);
             if(d>=Pairs){
-                constexpr int sizes[]={2,3,1,2,2,1,2,3,3,1};
-                constexpr float radii[]={21,19,27,24,20,26,25,18,22,28};
-                constexpr bool nightShift[]={true,true,false,false,true,false,false,true,true,true};
+                constexpr int sizes[]={2,3,1,2,2,1,2,3,3,1,1,3,2,1};
+                constexpr float radii[]={21,19,27,24,20,26,25,18,22,28,26,21,24,28};
+                constexpr bool nightShift[]={true,true,false,false,true,false,false,true,true,true,false,true,true,false};
                 const int k=d-Pairs;
                 den.species=54+k;
                 den.home=centre+Point{0,k%2?-3100.f:3100.f};
                 den.count=sizes[k];den.nocturnal=nightShift[k];
-                den.border=100*radii[k];den.hunger=.68f+.024f*k;
+                den.border=100*radii[k];den.hunger=std::min(.96f,.68f+.024f*k);
+                if(d>=DzHabitat::FirstDen){
+                    const auto site=DzHabitat::Centre(d-DzHabitat::FirstDen);
+                    den.home={float(site.x),float(site.y)};
+                }
             }
             for(int j=0;j<Slots;++j){
                 int i=d*Slots+j;

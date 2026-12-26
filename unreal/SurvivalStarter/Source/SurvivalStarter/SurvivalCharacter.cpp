@@ -236,6 +236,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     if(!bStyleStarted) StartCreator();
     if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle")))ValleyBattle(DeltaSeconds);
     static const bool Probe=FParse::Param(FCommandLine::Get(),TEXT("DZCheck"));
+    if(Probe && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZBiomeTour"))){BiomeTour(DeltaSeconds);return;}
     if(Probe && GetNetMode()==NM_Standalone){
         if(FParse::Param(FCommandLine::Get(),TEXT("DZHeroQA"))) CheckHeroProgress();
         else if(FParse::Param(FCommandLine::Get(),TEXT("DuelQA"))) DuelCheck();

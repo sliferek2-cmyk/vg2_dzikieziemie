@@ -19,7 +19,13 @@ void geography(){
             assert(a.brain.Id==den.species);++total;
         }
     }
-    assert(roster.size()==60&&total==145);
+    for(int i=0;i<4;i++){
+        auto den=w.dens[60+i];
+        assert(den.species==64+i && DzHabitat::At(den.home.x,den.home.y)==i);
+        assert(DzHabitat::Cover(i,den.home.x,den.home.y)==1.);
+    }
+    assert(DzHabitat::At(0,0)==-1);
+    assert(roster.size()==64&&total==152);
 }
 /** Test leadership, detection, ally exclusion, refusal of a second claim and delayed respawn. */
 void pack(){
@@ -76,7 +82,7 @@ void replay(){
         }
     }
     assert(w.births>0 && w.kills>=w.births);
-    printf("6400 ticks, 60 dens, 145 creatures, %d attacks, %d deaths, %d respawns\n",w.attacks,w.kills,w.births);
+    printf("6400 ticks, 64 dens, 152 creatures, %d attacks, %d deaths, %d respawns\n",w.attacks,w.kills,w.births);
 }
 /** All added packs can acquire either neighbour and eventually attack in their own active period. */
 void contested(){
@@ -104,7 +110,7 @@ void contested(){
             if(a.brain.Telegraph && a.prey>=0)windups.insert(a.brain.Id);
         }
     }
-    assert(windups.size()==10 && hunts.size()==10);
+    assert(windups.size()==14 && hunts.size()==14);
 }
 /** Check opposite approach vectors, retained sides and failover without consuming a combo. */
 void roles(){

@@ -151,6 +151,7 @@ void ASurvivalHUD::DrawVital(const FString& Label,float Value,float Y,const FLin
 /** Samples the local player's live component and displays four readable bars. */
 void ASurvivalHUD::DrawHUD()
 {
+    if(FParse::Param(FCommandLine::Get(),TEXT("DZBiomeTour")))return;
     Super::DrawHUD();
     const auto* OwnerPC=GetOwningPlayerController();
     const auto* Hero=OwnerPC?Cast<ASurvivalCharacter>(OwnerPC->GetPawn()):nullptr;
