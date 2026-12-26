@@ -1,5 +1,6 @@
 #include "SurvivalForgeView.h"
 #include "SurvivalArcheryModel.h"
+#include "SurvivalChain.h"
 #include "SurvivalArt.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
@@ -26,6 +27,9 @@ static void RenderGear(UProceduralMeshComponent& Surface,int Section,const Mesh&
     Surface.CreateMeshSection(Section,P,Indices,N,TArray<FVector2D>(),Colors,TArray<FProcMeshTangent>(),false);
     Surface.SetMaterial(Section,SurvivalArt::Find(TEXT("AvatarV1")));
 }
+void ChainMesh(UProceduralMeshComponent& Surface,double Load,double Hit,double Follow){
+    RenderGear(Surface,0,chain(Load,Hit,Follow),FVector::ZeroVector,1.);
+}
 void Archery(UProceduralMeshComponent& Surface,int Section,int Rank,ArchPart Part){
     if(Rank<0 || Rank>=10)return;
     const auto Shape=Part==ArchPart::Shaft?arrow(Rank):Part==ArchPart::Case?quiver(Rank):bow(Rank,Part==ArchPart::Strung);
@@ -40,7 +44,8 @@ void Weapon(UProceduralMeshComponent& Surface,int Section,SurvivalInventory::Ite
         auto Preview=bow(SurvivalInventory::BowRank(Gear),true);
         for(auto& FaceData:Preview.faces)for(auto* Q:{&FaceData.a,&FaceData.b,&FaceData.c})*Q={Q->y,-Q->x,Q->z};
         RenderGear(Surface,Section,Preview,Offset+FVector(0,0,16),Scale);
-    }else if(SurvivalInventory::LocalWeapon(Gear))RenderGear(Surface,Section,weapon(SurvivalInventory::Grade(Gear)),Offset,Scale);
+    }else if(Gear==SurvivalInventory::Item::WarChain)RenderGear(Surface,Section,chain(0,0,0),Offset,Scale);
+    else if(SurvivalInventory::LocalWeapon(Gear))RenderGear(Surface,Section,weapon(SurvivalInventory::Grade(Gear)),Offset,Scale);
     else if(Section<Surface.GetNumSections())Surface.ClearMeshSection(Section);
 }
 void Armour(UProceduralMeshComponent& Surface,int Section,SurvivalInventory::Item Gear,const SurvivalAvatar::Profile& Style){

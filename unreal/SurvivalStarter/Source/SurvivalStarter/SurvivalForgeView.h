@@ -4,6 +4,7 @@
 #include "SurvivalAvatarModel.h"
 class UProceduralMeshComponent;
 namespace DzForge {
+void ChainMesh(UProceduralMeshComponent& Surface,double Load,double Hit,double Follow);
 enum class ArchPart { Bow, Strung, Case, Shaft };
 void Archery(UProceduralMeshComponent& Surface,int Section,int Rank,ArchPart Part);
 FVector BowTip(int Rank,bool Upper);

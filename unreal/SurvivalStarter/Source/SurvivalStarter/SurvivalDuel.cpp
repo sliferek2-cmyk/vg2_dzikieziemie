@@ -1,4 +1,5 @@
 #include "SurvivalEcology.h"
+#include "SurvivalMelee.h"
 #include "SurvivalCharacter.h"
 #include "SurvivalBrood.h"
 #include "SurvivalHarvestActor.h"
@@ -24,9 +25,14 @@ SurvivalInventory::Item ASurvivalCharacter::CombatWeapon() const
 {
     using SurvivalInventory::Item;
     if(!Valley.IsValid() || GetNetMode()!=NM_Standalone || !IsLocallyControlled() ||
-       !Inventory || !Vitals || Vitals->GetVitals().Health<=0 || ActiveWeaponSlot<0 ||
-       bStartingStyle || bClimbing || RidingDemo || WalkDemo || MenuVisible || bBuildMode ||
+       !Inventory || !Vitals || Vitals->GetVitals().Health<=0 ||
+       bStartingStyle || bClimbing || RidingDemo || MenuVisible || bBuildMode ||
        bInventoryOpen || bTownPanel || bJournalOpen || Atlas) return Item::None;
+    if(ActiveWeaponSlot<0){
+        if(EquippedTool==SurvivalHarvest::Tool::Hands)return Item::Fists;
+        if(ActiveHarvestTool()==SurvivalHarvest::Tool::Axe)return Item::StoneAxe;
+        return Item::None;
+    }
     const auto W=static_cast<Item>(Inventory->GetWorn(ActiveWeaponSlot));
     return SurvivalInventory::IsWeapon(W)?W:Item::None;
 }
@@ -218,6 +224,7 @@ bool ASurvivalCharacter::TryCombat()
     }
     if(!Attack.Begin(W,Vitals->Vitals.Stamina)) Inventory->SetNotice(TEXT("Brak wytrzymałości"));
     else{
+        if(W==SurvivalInventory::Item::Fists)PunchSide=-PunchSide;
         if(W==SurvivalInventory::Item::WoodenSword){
             SwordForward=FRotator(0,GetControlRotation().Yaw,0).Vector();
             SwordChain.start();
@@ -331,7 +338,7 @@ void ASurvivalCharacter::HitMonster(float Damage,const FVector& Impulse,bool Pro
         if(Damage<=0)return;
     }
     if(Defender.ironBust && !DuelTarget->Prone.exposed())
-        Damage=HitGear(DuelTarget.Get(),Damage,Projectile?2:1);
+        Damage=HitGear(DuelTarget.Get(),Damage,Projectile?2:DzMelee::stress(Attack.Equipped));
     const float Before=Brain.Health;
     const bool Revived=Brain.Returned,ArmourGone=Brain.Broken;
     const bool Killed=Brain.wound(Damage,Projectile);
@@ -434,9 +441,11 @@ void ASurvivalCharacter::FireMissile(int32 Slot)
     if(RegionalShot)DzForge::Archery(*FlyingArrow,0,SurvivalInventory::BowRank(FiredWith),DzForge::ArchPart::Shaft);
     FlyingArrow->SetVisibility(RegionalShot);
     MissileDamage=DzCombat::Impact(Attack.Equipped,Attack.Power);
-    MissileVelocity=FollowCamera->GetForwardVector()*DzCombat::Speed(Attack.Equipped,Attack.Power);
+    // External camera offsets must never let a projectile start behind the player.
+    const FVector Origin=WalkDemo?GetPawnViewLocation():FollowCamera->GetComponentLocation();
+    MissileVelocity=(WalkDemo?GetControlRotation().Vector():FollowCamera->GetForwardVector())*DzCombat::Speed(Attack.Equipped,Attack.Power);
     MissileLife=3.f;
-    Missile->SetWorldLocationAndRotation(FollowCamera->GetComponentLocation(),MissileVelocity.Rotation());
+    Missile->SetWorldLocationAndRotation(Origin,MissileVelocity.Rotation());
     const bool BowShot=Attack.Equipped==SurvivalInventory::Item::HuntingBow;
     UStaticMesh* Arrow=BowShot?NockedArrow->GetStaticMesh():nullptr;
     Missile->SetStaticMesh(Arrow?Arrow:LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")));
@@ -1005,11 +1014,12 @@ void ASurvivalCharacter::StepWeapon(float Dt,SurvivalInventory::Item W){
     }
     if(SwordSweep.open)SweepSword();
     if(Result==DzCombat::Event::Strike && W!=SurvivalInventory::Item::WoodenSword){
-        const auto S=DzCombat::Stats(W);
-        const FVector Delta=DuelTarget->GetActorLocation()-GetActorLocation();
-        const float Aim=FVector::DotProduct(Delta.GetSafeNormal(),GetControlRotation().Vector());
-        if(DzCombat::StrikeHits(W,Delta.Size(),Aim,MonsterVisible())){
-            HitMonster(S.Damage,GetControlRotation().Vector().GetSafeNormal2D());
+        const FVector Delta=DuelTarget->StrikePoint()-GetActorLocation();
+        const auto Forward=GetControlRotation().Vector().GetSafeNormal2D();
+        const float Aim=float(FVector::DotProduct(Delta.GetSafeNormal2D(),Forward));
+        const float Damage=DzMelee::damage(W,float(Delta.Size()),Aim,FMath::Abs(Delta.Z)<120. && MonsterVisible());
+        if(Damage>0){
+            HitMonster(Damage,Forward);
         }
         else Inventory->SetNotice(TEXT("Pudło"));
     }
@@ -1024,6 +1034,11 @@ void ASurvivalCharacter::PoseCombat(float Dt)
     ShieldExtension=Extension;
     ShieldLift=FMath::FInterpConstantTo(Old,(Guarding || ShieldBash.active)?1.f:0.f,Dt,8.f);
     if(Old!=ShieldLift && bShieldShown) OffhandShield->AddRelativeLocation(FVector(-8,26,23)*(ShieldLift-Old));
+    if(CombatWeapon()==DzCombat::Item::WarChain && !OutsideView() && (!ChainSettled || Attack.Mode!=DzCombat::Phase::Idle)){
+        ChainSettled=Attack.Mode==DzCombat::Phase::Idle;
+        const auto Frame=DzMelee::motion(DzCombat::Item::WarChain,Attack.Mode,Attack.Time);
+        DzForge::ChainMesh(*ForgeHeld,Frame.load,Frame.hit,Frame.follow);
+    }
     if(!BladeGuard.held && (Attack.Mode==DzCombat::Phase::Idle || CombatWeapon()!=Attack.Equipped))return;
     if(BladeGuard.held || Attack.Equipped==SurvivalInventory::Item::WoodenSword){
         // Keep the pivot in the fist. TrackWrist then fits the sleeve to this motion.
@@ -1044,9 +1059,13 @@ void ASurvivalCharacter::PoseCombat(float Dt)
         ToolRoot->AddRelativeLocation(FVector(-14,-16,11)*Attack.Power);return;
     }
     if(S.Reach<=0) return;
-    const float Stroke=Attack.Mode==DzCombat::Phase::Windup?Attack.Time/S.Contact:1.f-Attack.Time/S.Recovery;
-    ToolRoot->AddRelativeLocation(FVector(17,-26,9)*Stroke);
-    ToolRoot->AddRelativeRotation(FRotator(-14,-18,-27)*Stroke);
+    const auto Frame=DzMelee::motion(Attack.Equipped,Attack.Mode,Attack.Time,PunchSide);
+    const auto Pivot=GripHand->IsVisible()?GripHand->GetRelativeLocation():HeldVisual->GetRelativeLocation();
+    const auto Base=ToolRoot->GetRelativeTransform();
+    const FQuat Turn=FRotator(Frame.pitch*.68,Frame.yaw*.65,Frame.y*.6).Quaternion()*Base.GetRotation();
+    const double Lateral=Attack.Equipped==DzCombat::Item::Fists && PunchSide<0?-48.*(Frame.hit+Frame.load+Frame.follow):0.;
+    const auto Wrist=Base.TransformPosition(Pivot)+FVector(Frame.x,Frame.y+Lateral,Frame.z);
+    ToolRoot->SetRelativeLocationAndRotation(Wrist-Turn.RotateVector(Pivot),Turn);
 }
 
 /** Show health, draw percentage and a readable warning before contact. */

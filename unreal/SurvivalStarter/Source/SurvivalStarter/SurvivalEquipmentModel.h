@@ -16,7 +16,8 @@ namespace SurvivalEquipment
         return Key>=5 && Key<=8?Gear[Key-5]:Slot::Count;
     }
     constexpr int Slots=static_cast<int>(Slot::Count);
-    constexpr int Recipes=26;
+    constexpr int ChainRecipe=26;
+    constexpr int Recipes=ChainRecipe+1;
     /** Keep both weapon slots adjacent in the HUD without renumbering persisted item slots. */
     inline Slot SlotAtRow(int Row) {
         constexpr std::array<Slot,Slots> Order={Slot::Head,Slot::Chest,Slot::Legs,Slot::Feet,Slot::Hands,Slot::Cloak,
@@ -101,6 +102,7 @@ namespace SurvivalEquipment
             case 22:return {Item::WoodenShovel,1,{{{Item::Wood,2},{Item::Branch,1},{Item::Rope,1}}}};
             case 23:return {Item::WovenHood,1,{{{Item::Bark,3},{Item::Rope,1},{}}}};
             case 24:return {Item::FiberVest,1,{{{Item::Bark,4},{Item::Rope,2},{}}}};
+            case ChainRecipe:return {Item::WarChain,1,{{{Item::IronOre,3},{Item::Wood,1},{Item::Rope,1}}}};
             case 25:return {Item::BarkSandals,1,{{{Item::Bark,2},{Item::Rope,1},{}}}};
             default:return {};
         }

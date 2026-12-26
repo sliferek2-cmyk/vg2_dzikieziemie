@@ -17,6 +17,9 @@ inline Weapon Stats(Item W){
         return {24.f+4*r,reach[r],17.f-.5f*r,.21f,.36f};
     }
     switch(W){
+    case Item::Fists:return {11,146,6,.12f,.21f};
+    case Item::StoneAxe:return {25,168,15,.25f,.40f};
+    case Item::WarChain:return {34,258,23,.39f,.55f};
     case Item::StoneKnife:return {16,140,8,.12f,.25f};
     case Item::StoneSpear:return {29,290,17,.29f,.49f};
     case Item::WoodenClub:return {21,180,13,.24f,.4f};

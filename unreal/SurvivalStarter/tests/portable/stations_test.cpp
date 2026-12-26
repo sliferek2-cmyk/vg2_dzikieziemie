@@ -11,7 +11,8 @@ static void Requests(){
     assert(!Allowed(Intent::Equip,0,12) && Allowed(Intent::Remove,2,0));
     assert(!Allowed(Intent::Move,12,1) && !Allowed(Intent::Split,99,1));
     assert(Allowed(Intent::Merge,0,0) && !Allowed(Intent::Drop,0,3));
-    assert(!Allowed(Intent::Learn,26,1) && !Allowed(Intent::Craft,2,100));
+    assert(Allowed(Intent::Learn,SurvivalEquipment::ChainRecipe,1));
+    assert(!Allowed(Intent::Learn,SurvivalEquipment::Recipes,1) && !Allowed(Intent::Craft,2,100));
     assert(Allowed(Intent::Interact,0,0) && !Allowed(Intent::Swing,-1,0));
     assert(!Allowed(Intent::Build,45,0) && Allowed(Intent::Demolish,0,0));
     assert(!Allowed(static_cast<Intent>(-1),0,0));

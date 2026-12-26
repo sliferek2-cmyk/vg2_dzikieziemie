@@ -298,7 +298,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     if(PlayerFall.active || DefeatView>0)return;
     if(bClimbing) {
         for(auto& Part:DemoParts) Part->SetVisibility(false);
-        RidingDemo=false;SetForestView(false);if(RiderMesh) RiderMesh->SetVisibility(false);UpdateCameraZoom(DeltaSeconds);
+        HideFigure();RidingDemo=false;SetForestView(false);if(RiderMesh) RiderMesh->SetVisibility(false);UpdateCameraZoom(DeltaSeconds);
         TickLadder(DeltaSeconds);
         UpdateClimbVisual();
         if(Vitals) Vitals->SetWantsSprint(false);
@@ -367,6 +367,16 @@ void ASurvivalCharacter::ZoomCamera(float Value)
 void ASurvivalCharacter::UpdateCameraZoom(float DeltaSeconds)
 {
     if(!CameraBoom || !FollowCamera) return;
+    const bool Lateral=WalkDemo && SideView && !bClimbing && !bBuildMode && !RidingDemo;
+    CameraBoom->bUsePawnControlRotation=!Lateral;
+    if(Lateral){
+        const auto Facing=FRotator(0,GetControlRotation().Yaw,0);
+        CameraBoom->SetWorldRotation(FRotator(-7.,Facing.Yaw-78.,0));
+        CameraBoom->TargetOffset=Facing.Vector()*85.+FVector(0,0,-1);
+        CameraBoom->TargetArmLength=FMath::Max(390.f,TargetCameraDistance);
+        FollowCamera->SetFieldOfView(67.f);
+        return;
+    }
     if(EyeView()){
         CameraBoom->TargetArmLength=0.f;
         CameraBoom->TargetOffset=GetPawnViewLocation()-GetActorLocation();
@@ -375,7 +385,7 @@ void ASurvivalCharacter::UpdateCameraZoom(float DeltaSeconds)
         return;
     }
     FollowCamera->SetFieldOfView(SurvivalCameraZoom::DefaultFov);
-    CameraBoom->TargetOffset.Z=bClimbing?0.:(RidingDemo?98.:(WalkDemo?50.:HouseOrigin.IsNearlyZero()?0.:52.));
+    CameraBoom->TargetOffset=FVector(0,0,bClimbing?0.:(RidingDemo?98.:(WalkDemo?50.:HouseOrigin.IsNearlyZero()?0.:52.)));
     {
         float Distance=10000.f;
         for(TActorIterator<ASurvivalSceneryActor> It(GetWorld()); It; ++It)
@@ -500,8 +510,9 @@ void ASurvivalCharacter::UpdateHeldVisual()
 {
     if(!HeldVisual || !HeldFallback || !Inventory || !Vitals) return;
     const auto Type=bBuildMode?ESurvivalItem::StoneHammer:Inventory->GetActiveVisualItem(ActiveWeaponSlot,EquippedTool);
-    const bool Visible=IsLocallyControlled() && !bClimbing && !bInventoryOpen && !BuildPointer() && Vitals->GetVitals().Health>0.f && Type!=ESurvivalItem::None;
-    const int32 ID=static_cast<int32>(Type);
+    const bool Boxing=DuelTarget.IsValid() && CombatWeapon()==SurvivalInventory::Item::Fists;
+    const bool Visible=IsLocallyControlled() && !bClimbing && !bInventoryOpen && !BuildPointer() && Vitals->GetVitals().Health>0.f && (Boxing || Type!=ESurvivalItem::None);
+    const int32 ID=Boxing?int32(SurvivalInventory::Item::Fists):static_cast<int32>(Type);
     const bool ShowShield=Visible && SurvivalEquipmentVisual::AllowsShield(static_cast<SurvivalInventory::Item>(Type)) &&
         Inventory->GetWorn(static_cast<int>(SurvivalEquipment::Slot::Shield))==ESurvivalItem::WoodenShield;
     if(ShowShield!=bShieldShown) {
@@ -567,6 +578,21 @@ void ASurvivalCharacter::UpdateHeldVisual()
     HeldVisual->SetVisibility(false);HeldFallback->SetVisibility(false);
     GripHand->SetVisibility(false);GripSleeve->SetVisibility(false);
     if(!Visible) return;
+    if(Boxing || Item==SurvivalInventory::Item::WarChain){
+        const auto Reference=SurvivalInventory::Item::WoodenSword;
+        if(SurvivalArt::ApplyEquipment(*HeldVisual,Reference,FVector(83,38,-17),FRotator(-20,-22,-9),1.,true)
+            && SurvivalArt::FitGrip(*GripHand,*GripSleeve,*HeldVisual,Reference)){
+            GripHand->SetRelativeLocation(FVector(55,24,-19));
+            GripHand->SetVisibility(true);GripSleeve->SetVisibility(true);
+        }
+        HeldVisual->SetVisibility(false);
+        if(!Boxing){
+            ChainSettled=false;
+            ForgeHeld->SetRelativeLocationAndRotation(FVector(55,24,-19),FRotator(0,0,0));
+            ForgeHeld->SetVisibility(true);
+        }
+        return;
+    }
     if(Regional){
         const auto Reference=SurvivalInventory::Item::HuntingBow;
         if(SurvivalArt::ApplyEquipment(*HeldVisual,Reference,FVector(82,41,-14),FRotator(-8,0,-6),1.,true)
@@ -625,7 +651,7 @@ FString ASurvivalCharacter::GetToolName() const
 {
     const auto Current=Inventory?Inventory->GetActiveVisualItem(ActiveWeaponSlot,EquippedTool):ESurvivalItem::None;
     if(Current!=ESurvivalItem::None) return USurvivalInventoryComponent::ItemName(Current);
-    return TEXT("Puste ręce");
+    return DuelTarget.IsValid()?TEXT("Pięści"):TEXT("Puste ręce");
 }
 /** Returns the targeted resource's current state for the HUD. */
 FString ASurvivalCharacter::GetHarvestPrompt() const
@@ -1985,7 +2011,11 @@ void ASurvivalCharacter::DemoTick(float Dt)
         RidingDemo=!RidingDemo; if(RidingDemo) TargetCameraDistance=525.f;
         Inventory->SetNotice(RidingDemo?TEXT("Horse | Shift gallop | F8 dismount"):TEXT("On foot"));
     }
-    if(!bBuildMode && Key(EKeys::F10)) WalkDemo=!WalkDemo;
+    if(!bBuildMode && Key(EKeys::F10)){
+        const bool Shift=PC->IsInputKeyDown(EKeys::LeftShift)||PC->IsInputKeyDown(EKeys::RightShift);
+        if(Shift){SideView=!SideView || !WalkDemo;WalkDemo=true;}
+        else{WalkDemo=!WalkDemo;SideView=false;}
+    }
     if(bIsCrouched || bBuildMode) RidingDemo=false;
     const bool Ride=RidingDemo;
     FName Sky;
@@ -1994,15 +2024,20 @@ void ASurvivalCharacter::DemoTick(float Dt)
     DemoSnow=FMath::Clamp(DemoSnow+Dt*(Snowing?.16:Raining?-.34:-.18),0.,1.);
     DemoWet=FMath::Clamp(DemoWet+Dt*(Raining?.28:-.12),0.,1.);
     if(!Ride && RiderMesh) RiderMesh->SetVisibility(false);
-    if(!Ride && !WalkDemo){ToolRoot->SetHiddenInGame(false,true);GripSleeve->SetHiddenInGame(false);OffhandShield->SetHiddenInGame(false);for(auto& Part:DemoParts) Part->SetVisibility(false);return;}
+    if(!Ride && !OutsideView()){HideFigure();ToolRoot->SetHiddenInGame(false,true);GripSleeve->SetHiddenInGame(false);OffhandShield->SetHiddenInGame(false);for(auto& Part:DemoParts) Part->SetVisibility(false);return;}
     ToolRoot->SetHiddenInGame(true,true);
     GripSleeve->SetHiddenInGame(true); OffhandShield->SetHiddenInGame(true);
     if(Ride){
+        HideFigure();
         for(auto& Part:DemoParts) Part->SetVisibility(false);
         GetCharacterMovement()->MaxWalkSpeed=(bSprintHeld && Vitals && Vitals->CanSprint())?820.f:310.f;
         if(!AnimateRider(Dt,GetVelocity().Size2D())){
             RidingDemo=false;Inventory->SetNotice(TEXT("Missing Content/DZRide.bin"));
         }
+        return;
+    }
+    if(PoseFigure(Dt)){
+        for(auto& Part:DemoParts)Part->SetVisibility(false);
         return;
     }
     const double Speed=GetVelocity().Size2D();

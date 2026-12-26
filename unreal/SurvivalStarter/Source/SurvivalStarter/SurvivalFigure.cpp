@@ -1,0 +1,268 @@
+#include "SurvivalCharacter.h"
+#include "SurvivalInventoryComponent.h"
+#include "SurvivalAvatarView.h"
+#include "SurvivalForgeView.h"
+#include "SurvivalArt.h"
+#include "SurvivalLegIK.h"
+#include "SurvivalMelee.h"
+#include "ProceduralMeshComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+
+namespace DzFigure {
+using V=FVector;
+using Item=SurvivalInventory::Item;
+// Rest and posed joints share the creator's 175 cm reference space.
+struct Limb {
+    V a,b,c,start,joint,end;
+    FQuat upper,lower;
+    void solve(V A,V B,V C,V Root,V Goal,V Pole){
+        a=A;b=B;c=C;start=Root;
+        const V axis=(Goal-Root).GetSafeNormal();
+        const auto bend=SurvivalLegIK::Solve((B-A).Size(),(C-B).Size(),(Goal-Root).Size());
+        const V normal=(Pole-axis*V::DotProduct(Pole,axis)).GetSafeNormal();
+        joint=Root+axis*bend.Along+normal*bend.Bend;
+        end=Root+axis*bend.Reach;
+        upper=FQuat::FindBetweenNormals((B-A).GetSafeNormal(),(joint-Root).GetSafeNormal());
+        lower=FQuat::FindBetweenNormals((C-B).GetSafeNormal(),(end-joint).GetSafeNormal());
+    }
+    void skin(V p,V n,double amount,V& point,V& normal,bool leg)const{
+        const double t=DzMelee::smooth(.5+V::DotProduct(p-b,(c-a).GetSafeNormal())/14.);
+        V moved=FMath::Lerp(start+upper.RotateVector(p-a),joint+lower.RotateVector(p-b),t);
+        V rotated=FMath::Lerp(upper.RotateVector(n),lower.RotateVector(n),t);
+        if(leg){
+            const double boot=DzMelee::smooth((14.-p.Z)/9.);
+            moved=FMath::Lerp(moved,end+p-c,boot);
+            rotated=FMath::Lerp(rotated,n,boot);
+        }
+        point=FMath::Lerp(point,moved,amount);
+        normal=FMath::Lerp(normal,rotated,amount).GetSafeNormal();
+    }
+};
+
+template<class T> T* part(ASurvivalCharacter* Owner,USceneComponent* Parent){
+    auto* Mesh=NewObject<T>(Owner);
+    Mesh->SetupAttachment(Parent);
+    Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Mesh->SetCanEverAffectNavigation(false);
+    Mesh->SetGenerateOverlapEvents(false);
+    Mesh->RegisterComponent();
+    return Mesh;
+}
+}
+
+bool ASurvivalCharacter::OutsideView()const{
+    auto* PC=Cast<APlayerController>(Controller);
+    return WalkDemo || (PC && PC->GetViewTarget() && PC->GetViewTarget()!=this);
+}
+
+void ASurvivalCharacter::HideFigure(){
+    if(Figure)Figure->SetVisibility(false,true);
+    BowCase->SetVisibility(false);
+    BackQuiver->SetVisibility(false);
+}
+
+bool ASurvivalCharacter::PoseFigure(float Dt){
+    using V=FVector;
+    using Item=SurvivalInventory::Item;
+    using Style=DzMelee::Style;
+    if(!Figure){
+        Figure=DzFigure::part<UProceduralMeshComponent>(this,GetRootComponent());
+        FigureArmour=DzFigure::part<UProceduralMeshComponent>(this,Figure);
+        FigureWeapon=DzFigure::part<UProceduralMeshComponent>(this,Figure);
+        FigureArrow=DzFigure::part<UProceduralMeshComponent>(this,Figure);
+        FigureTool=DzFigure::part<UStaticMeshComponent>(this,Figure);
+        FigureShield=DzFigure::part<UStaticMeshComponent>(this,Figure);
+        FigureShaft=DzFigure::part<UStaticMeshComponent>(this,Figure);
+        FigureUpper=DzFigure::part<UStaticMeshComponent>(this,Figure);
+        FigureLower=DzFigure::part<UStaticMeshComponent>(this,Figure);
+        for(auto* String:{FigureUpper.Get(),FigureLower.Get()}){
+            String->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
+            SurvivalArt::Apply(*String,TEXT("Cord"));
+        }
+        SurvivalArt::ApplyEquipment(*FigureShield,Item::WoodenShield,V::ZeroVector,FRotator::ZeroRotator);
+    }
+    auto Look=Appearance;
+    for(int I=0;I<6;++I)Look.Worn[I]=Inventory->GetWorn(I)!=ESurvivalItem::None;
+    const auto Plate=static_cast<Item>(Inventory->GetWorn(int32(SurvivalEquipment::Slot::Chest)));
+    const double Unit=Look.Cm()/175.;
+    bool Changed=FigureRest.IsEmpty() || FigurePlate!=int(Plate);
+    for(int I=0;I<6;++I)Changed|=Look.Worn[I]!=FigureStyle.Worn[I];
+    for(int I=0;I<SurvivalAvatar::Count;++I)Changed|=Look.Value[I]!=FigureStyle.Value[I];
+    if(Changed){
+        if(!SurvivalAvatar::Rebuild(*Figure,Look)){HideFigure();return false;}
+        FigureRest.Reset();FigureNormals.Reset();FigureColors.Reset();
+        for(const auto& Vertex:Figure->GetProcMeshSection(0)->ProcVertexBuffer){
+            FigureRest.Add(Vertex.Position/Unit);FigureNormals.Add(Vertex.Normal);FigureColors.Add(Vertex.Color);
+        }
+        FigurePos.SetNumUninitialized(FigureRest.Num());
+        FigureN.SetNumUninitialized(FigureRest.Num());
+        DzForge::Armour(*FigureArmour,0,Plate,Look);
+        FigureStyle=Look;FigurePlate=int(Plate);
+    }
+    Figure->SetVisibility(true);
+    auto W=CombatWeapon();
+    if(W==Item::None)W=static_cast<Item>(Inventory->GetActiveVisualItem(ActiveWeaponSlot,EquippedTool));
+    const bool Bow=SurvivalInventory::IsBow(W);
+    const bool Local=SurvivalInventory::LocalBow(W);
+    const bool Forged=SurvivalInventory::LocalWeapon(W);
+    const bool Flail=W==Item::WarChain;
+    const bool Empty=W==Item::None || W==Item::Fists;
+    const bool Draw=Bow && Attack.Equipped==W && Attack.Mode==DzCombat::Phase::Draw;
+    const bool Active=Attack.Equipped==W && Attack.Mode!=DzCombat::Phase::Idle;
+    const auto Kind=DzMelee::style(W);
+    const double Travel=GetCharacterMovement()->IsMovingOnGround()?GetVelocity().Size2D():0.;
+    const double Rate=FMath::Min(Travel/165.,1.);
+    DemoPhase=SurvivalLegIK::Advance(DemoPhase,Travel*Dt/Unit,23.);
+    const auto Facing=FRotator(0,GetControlRotation().Yaw,0);
+    const auto Vel=Facing.UnrotateVector(GetVelocity()).GetSafeNormal2D();
+    const auto Yaw=Facing.Quaternion();
+    const double GroundZ=GetActorLocation().Z-GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+    const auto Feet=V(GetActorLocation().X,GetActorLocation().Y,GroundZ);
+    const double Dodge=Evasion.remaining>0?FMath::Sin(PI*Evasion.phase()):0.;
+    const double Tilt=Evasion.roll && Dodge>0?2.*PI*FMath::Clamp((Evasion.phase()-.12)/.76,0.,1.):.21*Dodge;
+    const auto RollAxis=V::CrossProduct(V::UpVector,EvadeDirection).GetSafeNormal();
+    const auto Tumble=RollAxis.IsNearlyZero()?FQuat::Identity:FQuat(RollAxis,Tilt);
+    const V Pivot(0,0,85.*Unit);
+    const double Bob=Rate*(2.*FMath::Cos(12.56637*DemoPhase)-3.)-(bIsCrouched?32.:0.)-18.*Dodge;
+    Figure->SetWorldTransform(FTransform(Tumble*Yaw,Feet+Pivot-Tumble.RotateVector(Pivot),V(Unit)));
+    const double Sign=W==Item::Fists?PunchSide:W==Item::WoodenSword?DzFinish::direction(SwordCut,SwordChain):1.;
+    auto Swing=DzMelee::motion(W,Active?Attack.Mode:DzCombat::Phase::Idle,Attack.Time,Sign);
+    if(W==Item::WoodenSword && DzFinish::vertical(SwordCut)){
+        Swing=DzMelee::motion(Item::BattleAxe,Active?Attack.Mode:DzCombat::Phase::Idle,
+            Attack.Time*(Attack.Mode==DzCombat::Phase::Windup?.42/.2:.66/.37));
+        if(SwordCut==DzFinish::Cut::Up){Swing.z=-Swing.z;Swing.pitch=-Swing.pitch;}
+    }
+    const double Hit=Swing.hit;
+    const double Twist=Bow?24.:Sign*(Swing.load*29.-Hit*17.-Swing.follow*27.);
+    const FQuat Torso=FRotator(-5.*Hit-10.*Dodge,Twist,0).Quaternion();
+    const V Hip(1,0,89);
+    const auto Spine=[&](V P){return Hip+V(5.*Hit,0,Bob)+Torso.RotateVector(P-Hip);};
+    V R(32,23,111),L(19,-28,111);
+    double Elev=65.,Bearing=-8.;
+    const auto Aim=FRotator(FMath::Clamp(FRotator::NormalizeAxis(GetControlRotation().Pitch),-62.,62.),0,0).Quaternion();
+    const V Shoulder(3,0,141);
+    const int Rank=SurvivalInventory::BowRank(W);
+    const double DrawDepth=Local?-DzForge::BowTip(Rank,true).X:18.;
+    if(Bow){
+        L=Shoulder+Aim.RotateVector(V(60,-11,0));
+        R=L-Aim.RotateVector(V(DrawDepth+38.*(Draw?Attack.Power:0.),-4.,-2.));
+        if(!Draw)R=V(18,28,102);
+    }else if(Empty){
+        if(DuelTarget.IsValid()){
+            L=V(32,-15,137);R=V(32,15,137);
+            (PunchSide>0?R:L)+=V(Swing.x,Swing.y,Swing.z);
+        }else{
+            R=V(4,26,81);L=V(4,-26,81);
+        }
+    }else{
+        if(Kind==Style::Thrust || Kind==Style::Staff){
+            R=V(13,17,110);
+            Elev=Kind==Style::Thrust?14.:21.;
+            Bearing=-20.;
+        }
+        if(Flail)Elev=59.;
+        R+=V(Swing.x,Swing.y,Swing.z);
+        Elev+=Swing.pitch;Bearing+=Swing.yaw;
+        if(BladeGuard.held){R=V(36,1,124);Elev=56.;Bearing=-68.;}
+        if(Kind==Style::Staff || W==Item::StoneSpear || W==Item::SunLance || W==Item::AzureFork)
+            L=R+FRotator(Elev,Bearing,0).Vector()*31.;
+        else if(bShieldShown)L=V(33+20*ShieldLift,-25,111+19*ShieldLift);
+    }
+    DzFigure::Limb Arms[2],Legs[2];
+    const bool Male=Look.Value[SurvivalAvatar::Body]!=0;
+    for(int J=0;J<2;++J){
+        const double S=J?1.:-1.;
+        const auto Step=SurvivalLegIK::Sample(DemoPhase,J==1,23.,15.);
+        const V Ankle(2,10*S,8);
+        const V Joint(1,10*S,88);
+        V Foot=Ankle+Rate*(Step.Offset*Vel+V(0,0,Step.Lift));
+        Foot+=V(10.*S,4.*S,0)*(1.-Rate)*(DuelTarget.IsValid()?1.:0.);
+        Legs[J].solve(Joint,V(4,10*S,46),Ankle,Joint+V(0,0,Bob),Foot,V(1,S*.12,0));
+        V Goal=J?R:L;
+        if(Empty && !DuelTarget.IsValid())Goal.X-=Step.Offset*Rate*.75;
+        const V Arm(2,19*S,Male?139.:137.);
+        Arms[J].solve(Arm,V(5,40*S,Male?116.:113.),V(Male?31.:27.,Male?53*S:50*S,Male?101.:99.),
+            Spine(Arm),Goal+V(0,0,Bob),V(-.5,S*.76,-1.));
+    }
+    for(int I=0;I<FigureRest.Num();++I){
+        const V P=FigureRest[I],N=FigureNormals[I];
+        const int J=P.Y>0?1:0;
+        const double Chest=DzMelee::smooth((P.Z-83.)/39.);
+        V Pos=FMath::Lerp(P+V(0,0,Bob),Spine(P),Chest);
+        V Normal=FMath::Lerp(N,Torso.RotateVector(N),Chest);
+        if(P.Z<94.)Legs[J].skin(P,N,DzMelee::smooth((94.-P.Z)/16.),Pos,Normal,true);
+        const double ArmWeight=DzMelee::smooth((FMath::Abs(P.Y)-15.)/11.)*DzMelee::smooth((P.Z-85.)/8.);
+        if(ArmWeight>0)Arms[J].skin(P,N,ArmWeight,Pos,Normal,false);
+        FigurePos[I]=Pos*Unit;FigureN[I]=Normal;
+    }
+    Figure->UpdateMeshSection(0,FigurePos,FigureN,TArray<FVector2D>(),FigureColors,TArray<FProcMeshTangent>());
+    FigureArmour->SetVisibility(SurvivalInventory::LocalMail(Plate));
+    FigureArmour->SetRelativeTransform(FTransform(Torso,Spine(V::ZeroVector),V(1./Unit)));
+    if(FigureItem!=int(W)){
+        FigureItem=int(W);FigureChainSettled=false;
+        if(Local){
+            DzForge::Archery(*FigureWeapon,0,Rank,DzForge::ArchPart::Bow);
+            DzForge::Archery(*FigureArrow,0,Rank,DzForge::ArchPart::Shaft);
+        }else if(Forged)DzForge::Weapon(*FigureWeapon,0,W);
+        else if(!Empty && !Flail){
+            FigureTool->SetStaticMesh(nullptr);
+            SurvivalArt::ApplyEquipment(*FigureTool,W,V::ZeroVector,FRotator::ZeroRotator,1.,true);
+            if(Bow)FigureShaft->SetStaticMesh(NockedArrow->GetStaticMesh());
+        }
+    }
+    const auto LocalR=Arms[1].end,LocalL=Arms[0].end;
+    const auto WeaponRot=FRotator(Elev,Bearing,0).Quaternion()*FRotator(-90.,0,0).Quaternion();
+    FigureShield->SetVisibility(bShieldShown);
+    if(bShieldShown)FigureShield->SetRelativeLocation(LocalL+V(5,0,0));
+    FigureWeapon->SetVisibility(Local || Forged || Flail);
+    FigureTool->SetVisibility(!Empty && !Local && !Forged && !Flail && FigureTool->GetStaticMesh());
+    FigureShaft->SetVisibility(Draw && !Local);
+    FigureArrow->SetVisibility(Draw && Local);
+    FigureUpper->SetVisibility(Bow && (Local || Draw));
+    FigureLower->SetVisibility(Bow && (Local || Draw));
+    BowCase->SetVisibility(Local);
+    BackQuiver->SetVisibility(Bow && !Local);
+    if(Bow){
+        const auto Back=Figure->GetComponentTransform();
+        const auto Q=Back.GetRotation()*Torso*FRotator(0,0,24).Quaternion()*FRotator(0,Local?180.:90.,0).Quaternion();
+        auto* Quiver=Local?static_cast<USceneComponent*>(BowCase.Get()):static_cast<USceneComponent*>(BackQuiver.Get());
+        Quiver->SetWorldTransform(FTransform(Q,Back.TransformPosition(Spine(V(-23,-5,119))),V(Local?.86:1.)));
+        if(Local)FigureWeapon->SetRelativeLocationAndRotation(LocalL,Aim);
+        else{
+            FigureTool->SetStaticMesh(Draw?DrawStave.Get():RestBow.Get());
+            FigureTool->SetRelativeLocationAndRotation(LocalL,Aim*FRotator(0,180,0).Quaternion());
+        }
+        const auto Tail=Draw?LocalR:LocalL-Aim.RotateVector(V(DrawDepth,0,0));
+        const auto ShaftAim=(LocalL-Tail).Rotation().Quaternion();
+        if(Draw && Local)FigureArrow->SetRelativeLocationAndRotation(Tail,ShaftAim);
+        if(Draw && !Local)FigureShaft->SetRelativeLocationAndRotation(Tail+ShaftAim.RotateVector(V(38,0,0)),ShaftAim);
+        for(auto* Line:{FigureUpper.Get(),FigureLower.Get()}){
+            const bool Top=Line==FigureUpper.Get();
+            const auto Tip=LocalL+Aim.RotateVector(Local?DzForge::BowTip(Rank,Top):V(-18,0,Top?63.:-63.));
+            const auto Axis=Tip-Tail;
+            Line->SetRelativeTransform(FTransform(FRotationMatrix::MakeFromZ(Axis).ToQuat(),(Tail+Tip)*.5,V(.005,.005,Axis.Size()/100.)));
+        }
+    }else if(Flail || Forged){
+        if(Flail && (Active || !FigureChainSettled)){
+            DzForge::ChainMesh(*FigureWeapon,Swing.load,Hit,Swing.follow);
+            FigureChainSettled=!Active;
+        }
+        FigureWeapon->SetRelativeLocationAndRotation(LocalR,WeaponRot);
+    }else if(!Empty && FigureTool->GetStaticMesh()){
+        const auto Grip=SurvivalEquipmentVisual::GripFor(W);
+        const auto Bounds=FigureTool->GetStaticMesh()->GetBounds();
+        const auto Extent=Bounds.BoxExtent;
+        const int Axis=SurvivalEquipmentVisual::LongAxis(Extent.X,Extent.Y,Extent.Z);
+        const auto Long=Axis==0?V::ForwardVector:Axis==1?V::RightVector:V::UpVector;
+        const auto Dir=Bounds.Origin[Axis]<0.?-Long:Long;
+        const auto Alignment=FQuat::FindBetweenNormals(Dir,V::UpVector);
+        const auto Center=LocalR-WeaponRot.RotateVector(V(Grip.X,0,Grip.Z));
+        const auto Rotation=WeaponRot*Alignment;
+        FigureTool->SetRelativeLocationAndRotation(Center-Rotation.RotateVector(Bounds.Origin*FigureTool->GetRelativeScale3D()),Rotation);
+    }
+    return true;
+}

@@ -10,10 +10,10 @@ void Weapons(){
     for(int I=0;I<=int(Item::Gold);++I){
         const Item W=Item(I);
         const auto S=Stats(W);
-        assert((S.Damage>0)==SurvivalInventory::IsWeapon(W));
+        assert((S.Damage>0)==(SurvivalInventory::IsWeapon(W) || W==Item::StoneAxe));
         if(S.Damage>0){assert(S.Cost>0 && S.Recovery>0);++Count;}
     }
-    assert(Count==9);
+    assert(Count==10);
     assert(!StrikeHits(Item::StoneKnife,175,1,true));
     assert(StrikeHits(Item::StoneSpear,275,1,true));
     assert(!StrikeHits(Item::StoneSpear,275,1,false));
@@ -182,5 +182,5 @@ int main(){
     using namespace DuelTests;
     Roster();CheckFeedback();Weapons();Slash();Swing();Ranged();Guard();Evade();
     for(int Fps:{20,60,144}) Duel(Fps);
-    std::cout<<"Duel: 9 weapons, guard, dodge and 3 encounter rates PASS\n";
+    std::cout<<"Duel: 10 inventory weapons, guard, dodge and 3 encounter rates PASS\n";
 }

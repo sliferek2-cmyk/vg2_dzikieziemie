@@ -85,7 +85,8 @@ FString USurvivalInventoryComponent::ItemName(ESurvivalItem Type)
         case ESurvivalItem::Cloak: return TEXT("Płaszcz");
         case ESurvivalItem::WoodenClub: return TEXT("Pałka");
         case ESurvivalItem::WoodenShield: return TEXT("Tarcza");
-        case ESurvivalItem::StoneAxe: return TEXT("Topór");
+        case ESurvivalItem::StoneAxe: return TEXT("Kamienna siekiera");
+        case ESurvivalItem::WarChain: return TEXT("Łańcuch bojowy");
         case ESurvivalItem::StonePickaxe: return TEXT("Kilof");
         case ESurvivalItem::WoodenSword: return TEXT("Drewniany miecz");
         case ESurvivalItem::StoneSpear: return TEXT("Włócznia");

@@ -29,6 +29,11 @@ struct Stream {
 };
 /** Private model adapters keep the on-disk format independent of memory layout. */
 struct Codec {
+    static bool UsesChain(const Model& Pack,const SurvivalEquipment::Outfit& Gear,const SurvivalStory::Model& Story){
+        if(Pack.Count(Item::WarChain) || Story.Learned[SurvivalEquipment::ChainRecipe])return true;
+        for(int i=0;i<SurvivalEquipment::Slots;++i)if(Gear.Get(i)==Item::WarChain)return true;
+        return false;
+    }
     /** Retain slot order, learned recipes, equipped gear and appearance. */
     static void Player(Stream& S,Model& Pack,SurvivalEquipment::Outfit& Gear,
                        SurvivalStory::Model& Story,SurvivalAvatar::Profile& Look,int MaxStage=SurvivalStory::LastStage,int MaxItem=45) {
@@ -45,7 +50,10 @@ struct Codec {
         }
         S.Field(Gear.StarterGranted,0,1);
         S.Field(Story.CurrentMode,1,2); S.Field(Story.Step,0,MaxStage);
-        for(auto& Known:Story.Learned) S.Field(Known,0,1);
+        // Preserve the exact layout of old checkpoints and network profiles.
+        for(int I=0;I<SurvivalEquipment::ChainRecipe;++I)S.Field(Story.Learned[I],0,1);
+        if(MaxItem>=76)S.Field(Story.Learned[SurvivalEquipment::ChainRecipe],0,1);
+        else if(S.Reading)Story.Learned[SurvivalEquipment::ChainRecipe]=false;
         // Later milestones cannot be restored without the required recipe knowledge.
         if(Story.Step>=SurvivalStory::Stage::CraftHammer && !Story.Learned[SurvivalStory::HammerRecipe]) S.Good=false;
         for(int I=0;I<SurvivalAvatar::Count;++I) S.Field(Look.Value[I],0,SurvivalAvatar::Options[I]-1);
@@ -296,10 +304,11 @@ struct Snapshot {
             for(int i=0;i<SurvivalInventory::Slots;++i)if(SurvivalInventory::LocalBow(Pack.Get(i).Type))Version=13;
             for(int i=0;i<SurvivalEquipment::Slots;++i)if(SurvivalInventory::LocalBow(Gear.Get(i)))Version=13;
         }
-        S.Field(Version,1,13);
+        if(!S.Reading && Codec::UsesChain(Pack,Gear,Story))Version=14;
+        S.Field(Version,1,14);
         if(Version>=4) S.Field(BuilderKit,0,1);
         else BuilderKit=true;
-        Codec::Player(S,Pack,Gear,Story,Look,SurvivalStory::StageLimit(Version>=4?3:Version),Version>=13?75:Version>=12?65:45);
+        Codec::Player(S,Pack,Gear,Story,Look,SurvivalStory::StageLimit(Version>=4?3:Version),Version>=14?76:Version>=13?75:Version>=12?65:45);
         Player.Save(S);
         for(int& Value:Bars) S.Field(Value,0,100000);
         S.Field(Seconds,0,1000000000);

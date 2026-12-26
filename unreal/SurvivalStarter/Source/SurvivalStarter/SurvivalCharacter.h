@@ -38,7 +38,25 @@ UCLASS()
 class SURVIVALSTARTER_API ASurvivalCharacter : public ACharacter
 {
     GENERATED_BODY()
-    bool RidingDemo=false, WalkDemo=false;
+    bool RidingDemo=false, WalkDemo=false,SideView=false;
+    int32 PunchSide=-1;
+    bool ChainSettled=false,FigureChainSettled=false;
+    UPROPERTY(Transient) TObjectPtr<class UProceduralMeshComponent> FigureArmour;
+    UPROPERTY(Transient) TObjectPtr<class UProceduralMeshComponent> Figure;
+    UPROPERTY(Transient) TObjectPtr<class UProceduralMeshComponent> FigureWeapon;
+    UPROPERTY(Transient) TObjectPtr<class UProceduralMeshComponent> FigureArrow;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> FigureTool;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> FigureShield;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> FigureShaft;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> FigureUpper;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> FigureLower;
+    TArray<FVector> FigureRest,FigureNormals,FigurePos,FigureN;
+    TArray<FColor> FigureColors;
+    SurvivalAvatar::Profile FigureStyle;
+    int32 FigureItem=-1,FigurePlate=-1;
+    void HideFigure();
+    bool PoseFigure(float Dt);
+    bool OutsideView()const;
     double DemoPhase=0, DemoSnow=0, DemoWet=0;
     UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> DemoParts;
     UPROPERTY(Transient) TObjectPtr<class UProceduralMeshComponent> RiderMesh;
