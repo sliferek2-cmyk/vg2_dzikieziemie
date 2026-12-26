@@ -2,10 +2,10 @@ DZIKIE ZIEMIE    /    LISTY MIRY I BIOMY    /    WERSJA LOKALNA
 Unreal Engine 5.9   •   Win64   •   baza GitHub main a685f38816e1ee9cf5baba77d56cb0950d63959d
 
 Wypakuj cały ZIP. Uruchom START-Dzikie-Ziemie.bat. Rozpocznij grę solo w dużej Dolinie.
-Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Zacznij nową postacią. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
+Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Możesz wczytać zapis z pierwszej wersji Mira i Biomy. Przed zapisem wykonaj kopię, jeśli planujesz wrócić do starszej wersji. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
 
 PIERWSZE KROKI
-G otwiera dziennik. Od pierwszej strony PgUp prowadzi do łowów, kolejne PgUp do warsztatu. PgDn wraca do następnej strony. T zmienia wybór, V zatwierdza. Zamknij panel klawiszem G, aby ruszyć dalej. Świat w tym czasie nie zatrzymuje się.
+G otwiera dziennik. Od pierwszej strony PgUp prowadzi do Śladów, kolejne PgUp do Łowów, a trzecie do warsztatu. PgDn wraca do następnej strony. T zmienia wybór, V zatwierdza. Zamknij panel klawiszem G, aby ruszyć dalej. Świat w tym czasie nie zatrzymuje się.
 Prolog zaczyna się w Grocie Korzeni. Wejdź między podpory, podejdź do pulpitu, zabierz zwój klawiszem E. Zbieraj przy mosiężnych proporcach, przerabiaj składniki na stole przy łuku i oddawaj gotowe wyroby. Przy czerwonej chorągwi E przyjmuje zlecenie. W plecaku sprawdzisz zasoby podstawowe, na stronie 18 wyroby i surowce Miry.
 
 STRONY
@@ -18,6 +18,12 @@ STRONY
 17   Rynsztunek, racje i wypłata złota. Polowanie na żywność nie liczy się do zleceń bojowych.
 18   Warsztat. Wykonuj pojedyncze wyroby lub całą potrzebną partię przy śledzonym zadaniu. Gdy w dzienniku pojawi się zamiennik, T pozwala wybrać go zamiast zwykłych kosztów, V przy stole zużywa jedną sztukę na brakującą partię.
 19   Łowy Miry. Wybierz biom klawiszem T i przyjmij zlecenie przez V. Możesz przyjąć kilka i wracać do nich.
+
+20   Ślady. Po trzy zadania w każdym z dziesięciu biomów. Wybierz biom klawiszem T i przyjmij zadanie przez V. Do kolejnych zadań w tym samym biomie wracasz na tej stronie.
+
+ŚLADY
+Zbadaj dwa wskazane miejsca przy złotych pędach. Na miejscu wciśnij G i V, a następnie zdaj raport przy stole obok łuku. Nie musisz zbierać roślin, żeby zbadać trop. W drugim zadaniu zbierz surowiec podstawowy i rzadki składnik z pędów w tym biomie. W trzecim potrzebujesz łupu z jego patroli. W obu przypadkach wykonaj wyrób i oddaj go przy stole przez G i V na stronie 20. Można wykorzystać wcześniej zdobyte materiały. Każde z trzech zadań ma własną nagrodę. Liczba potrzebnych sztuk jest ustalana przy przyjęciu i nie rośnie przy awansie.
+Wczytanie starszego zapisu z wersji Mira i Biomy pozostawia nowe historie dostępne od początku. Ślady są wliczane do 130 zadań pobocznych.
 
 ŁOWY MIRY
 Na mapie M znajdź biom. Wskaż sektor i przytrzymaj lewy Shift, aby obejrzeć sakwę. Przy złotych pędach naciśnij U. Potrzeba po jednej sztuce dwóch podstawowych dóbr z danego biomu.

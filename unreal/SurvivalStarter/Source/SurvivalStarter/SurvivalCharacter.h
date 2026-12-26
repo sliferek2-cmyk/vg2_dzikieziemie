@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "SurvivalLocalLoot.h"
 
 #include "CoreMinimal.h"
@@ -415,6 +415,7 @@ private:
     int TrackBiome=-1, TrackNode=-1;
     void MiraHunt(int Region,int EnemyLevel);
     void MiraContract(bool Accept);
+    void MiraTrace(bool Accept);
     FVector MiraDestination() const;
     FMiraState Mira;
     bool MiraOpen=false, MiraBuilt=false;

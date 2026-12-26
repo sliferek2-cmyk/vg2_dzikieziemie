@@ -106,6 +106,7 @@ void ASurvivalCharacter::MiraReward(int Points,int Factor,const FString& Outcome
     NoteTimeM=15; PuzzleM=0; PickM=0;
 }
 #include "MiraBiomes.inl"
+#include "MiraTrace.inl"
 #include "MiraWorkshop.inl"
 void ASurvivalCharacter::MiraAction(bool Accept){
     using namespace MiraBook;
@@ -127,6 +128,7 @@ void ASurvivalCharacter::MiraAction(bool Accept){
     auto Choice=[&](int Count){return PickM%Count;};
     GoalM=0; HintM.Reset();ChoiceM.Reset();ActionM.Reset();SupplyM.Reset();RecipeM=-1;BatchM=0;
     TrackBiome=TrackNode=-1;
+    if(P==19){MiraTrace(Accept);return;}
     if(P==18){MiraContract(Accept);return;}
     if(P==17){
         int K=Choice(8);
@@ -355,13 +357,14 @@ void ASurvivalCharacter::MiraTick(float Dt){
     if(Key(EKeys::G)) MiraOpen=!MiraOpen;
     if(MiraOpen){
         int D=int(Key(EKeys::PageDown))-int(Key(EKeys::PageUp));
-        if(D){PageM=(PageM+19+D)%19;PickM=PageM==18?MiraBook::BestRegion(Inventory->HeroStats().Level()):0;}
+        if(D){PageM=(PageM+20+D)%20;PickM=PageM>=18?MiraBook::BestRegion(Inventory->HeroStats().Level()):0;}
         if(Key(EKeys::T)) PickM=(PickM+1)%840;
         if(Key(EKeys::V)) MiraAction(true);
     }
     MiraAction(false);
     PromptM.Reset();
     if(TrackBiome>=0){
+        if(PageM==19){PromptM=ChoiceM;return;}
         PromptM=TrackNode>=0?TEXT("U   Zbieraj przy złotych pędach"):FString::Printf(TEXT("Bestie poz. %d+    %d/%d"),M.MinEnemy[TrackBiome],M.Trophies[TrackBiome],M.Required[TrackBiome]);
         return;
     }
@@ -431,11 +434,12 @@ void ASurvivalHUD::DrawMira(const ASurvivalCharacter& C){
     int Total=0,Extras=0;
     for(int I=0;I<7;I++){Total+=M.Stage[I];Extras+=M.SideDone[I]+M.Cache[I]+int(M.Race[I]>0);}
     for(int I:M.Local)Extras+=I;
+    for(int I:M.Trace)Extras+=int(I>=4)+int(I>=6)+int(I>=8);
     for(int I:M.Route)Extras+=int(I==3);
     int Hunts=0;for(int Done:M.Contract)Hunts+=int(Done==2);
-    Line(FString::Printf(TEXT("Główne %d/58     Poboczne %d/100    Łowy %d/10    Pieczęć %d/%d%s"),Total,Extras,Hunts,M.Stage[R],Limit(R),*Air),30,60,1.12f,Mint);
-    const TCHAR* Category=P==0?TEXT("Fabuła"):P==1?TEXT("Listy"):P<7?TEXT("Osady"):P==7?TEXT("Bieg"):P==8?TEXT("Skrytka"):P==9?TEXT("Portal"):P<16?TEXT("Wyprawy"):P==16?TEXT("Sprzęt"):P==17?TEXT("Warsztat"):TEXT("Łowy");
-    Line(FString::Printf(TEXT("%02d / 19    %s    •    %s"),P+1,Category,*C.TitleM),30,99,1.42f,Paper);
+    Line(FString::Printf(TEXT("Główne %d/58     Poboczne %d/130    Łowy %d/10    Pieczęć %d/%d%s"),Total,Extras,Hunts,M.Stage[R],Limit(R),*Air),30,60,1.12f,Mint);
+    const TCHAR* Category=P==0?TEXT("Fabuła"):P==1?TEXT("Listy"):P<7?TEXT("Osady"):P==7?TEXT("Bieg"):P==8?TEXT("Skrytka"):P==9?TEXT("Portal"):P<16?TEXT("Wyprawy"):P==16?TEXT("Sprzęt"):P==17?TEXT("Warsztat"):P==18?TEXT("Łowy"):TEXT("Ślady");
+    Line(FString::Printf(TEXT("%02d / 20    %s    •    %s"),P+1,Category,*C.TitleM),30,99,1.42f,Paper);
     Wrap(C.HintM,141,91,Paper);
     if(P==0&&R==6&&M.Stage[R]==8){
         for(int I=0;I<25;I++)Line(FString::Chr(I==C.KiteM?'@':Sky[I/5][I%5]),605+(I%5)*30,215+I/5*22,1.32f,I==C.KiteM?Gold:Mint);
@@ -460,7 +464,7 @@ void ASurvivalHUD::DrawMira(const ASurvivalCharacter& C){
     Line(Guide,30,355,1.32f,Mint,400);
     Line(C.ActionM.IsEmpty()?FString():FString(TEXT("V    "))+C.ActionM,455,355,1.32f,Gold,390);
     if(C.NoteTimeM>0)Wrap(C.NoteM,401,92,Gold);
-    Line(TEXT("1 Fabuła     2 Listy     3–7 Zlecenia    8 Bieg    9 Skrytka    10 Portal    11–16 Wyprawy    17 Sprzęt    18 Warsztat    19 Łowy"),30,487,1.04f,Mint);
+    Line(TEXT("1 Fabuła     2 Listy     3–7 Zlecenia    8 Bieg    9 Skrytka    10 Portal    11–16 Wyprawy    17 Sprzęt    18 Warsztat    19 Łowy    20 Ślady"),30,487,1.04f,Mint);
     Line(TEXT("PgUp / PgDn   Strony       T   Wybór       V   Wykonaj       G   Zamknij       F5   Zapis"),30,526,1.16f,Paper);
 }
 #include "Components/CapsuleComponent.h"
@@ -571,6 +575,30 @@ void ASurvivalCharacter::MiraQA(){
     if(F==24&&!Load){SetActorLocation(MiraPoint(0,2)+FVector(0,0,120));Press(EKeys::V);}
     if(F==27&&!Load)UE_LOG(LogTemp,Display,TEXT("MiraQA scroll=%d"),Mira.Prologue);
     if(F==32)MiraOpen=true;
+    if(F==53&&!Load){
+        const auto SavedM=Mira;const auto SavedBag=LocalGoods;const auto SavedStats=Inventory->Training;
+        int Passed=0;
+        for(int I=0;I<10;++I){
+            int K=DzHabitat::Order[I];
+            PageM=19;PickM=I;MiraAction(true);
+            for(int J=0;J<2;++J){
+                MiraAction(false); SetActorLocation(MiraDestination()+FVector(0,0,100));
+                MiraAction(true);
+            }
+            SetActorLocation(MiraPoint(Mira.World,18)+FVector(-130,0,110));
+            MiraAction(true);MiraAction(true);
+            auto& BagRow=LocalGoods.stock[K];
+            for(int J=0;J<6;J++)BagRow[J]=0;
+            MiraAction(true);if(Mira.Trace[K]!=5)continue;
+            BagRow[K%2]=4;BagRow[2]=1;MiraAction(true);MiraAction(true);
+            MiraAction(true);if(Mira.Trace[K]!=7)continue;
+            BagRow[3]=3;MiraAction(true);
+            int After=Mira.XP;MiraAction(true);
+            Passed+=Mira.Trace[K]==8&&Mira.XP==After&&BagRow[2]==0&&BagRow[3]==3-Mira.Demand[K];
+        }
+        UE_LOG(LogTemp,Display,TEXT("MiraQA traces=%d/10"),Passed);
+        Mira=SavedM;LocalGoods=SavedBag;Inventory->Training=SavedStats;PageM=19;PickM=1;
+    }
     if(F==51&&!Load){
         int Good=0;
         const auto Snapshot=Mira;const auto Bag=LocalGoods;const auto Stats=Inventory->Training;

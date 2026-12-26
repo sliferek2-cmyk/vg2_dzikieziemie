@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "SurvivalLocalLoot.h"
 #include "MiraState.h"
 #include "SurvivalStoryModel.h"
@@ -289,10 +289,10 @@ struct Snapshot {
         // Versions 1 and 2 retain identical layouts; v3 extends valid stage IDs only.
         // v4 persists damage per building. All earlier records are pristine.
         int Version=Goods.empty()?9:10;
-        if(WithMira)Version=12;
-        S.Field(Version,1,12);
+        if(WithMira)Version=13;
+        S.Field(Version,1,13);
         if(Version==11)return false;
-        WithMira=Version==12;
+        WithMira=Version>=12;
         if(WithMira)Mira.Save(S,Version);
         if(Version>=4) S.Field(BuilderKit,0,1);
         else BuilderKit=true;

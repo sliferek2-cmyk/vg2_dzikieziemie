@@ -1,10 +1,16 @@
-﻿#pragma once
+#pragma once
 struct FMiraState {
+    // 0 offer, 1-2 tracks, 3 report, 4 craft offer, 5 crafting, 6 trophy offer, 7 hunting, 8 done.
+    int Trace[10]{}, Demand[10]{};
     int Contract[10]{}, Trophies[10]{}, Required[10]{}, MinEnemy[10]{};
     int Prologue=0, World=0, XP=0, Gold=0, Watch=0, Post=0, Filter=0, Shield=0, Dust=0, Time=0, Hunt=0, Rain=0;
     int Stage[7]{}, SideDone[7]{}, Local[35]{}, Race[7]{}, Cache[7]{}, Route[6]{}, Stock[8]{}, Power[4]{}, Item[4]{}, Grade[4]{};
     int Made[8]{}, Harvested[56]{}, Regrow[56]{}, Accepted[35]{};
     template<class Stream> void Save(Stream& S,int Version){
+        for(int I=0;I<10;++I){
+            if(Version>=13){S.Field(Trace[I],0,8);S.Field(Demand[I],0,3);}
+            else {Trace[I]=0;Demand[I]=0;}
+        }
         if(Version>=12)for(int I=0;I<10;I++){
             S.Field(Contract[I],0,2);S.Field(Trophies[I],0,3);S.Field(Required[I],0,3);S.Field(MinEnemy[I],0,60);
         }
