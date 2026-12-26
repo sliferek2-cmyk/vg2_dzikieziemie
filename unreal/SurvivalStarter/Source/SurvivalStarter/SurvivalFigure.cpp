@@ -197,7 +197,7 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         if(P.Z<94.)Legs[J].skin(P,N,DzMelee::smooth((94.-P.Z)/16.),Pos,Normal,true);
         const double ArmWeight=DzMelee::smooth((FMath::Abs(P.Y)-15.)/11.)*DzMelee::smooth((P.Z-85.)/8.);
         if(ArmWeight>0)Arms[J].skin(P,N,ArmWeight,Pos,Normal,false);
-        FigurePos[I]=Pos*Unit;FigureN[I]=Normal;
+        FigurePos[I]=Pos;FigureN[I]=Normal;
     }
     Figure->UpdateMeshSection(0,FigurePos,FigureN,TArray<FVector2D>(),FigureColors,TArray<FProcMeshTangent>());
     FigureArmour->SetVisibility(SurvivalInventory::LocalMail(Plate));
