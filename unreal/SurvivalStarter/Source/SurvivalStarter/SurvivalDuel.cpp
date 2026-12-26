@@ -138,7 +138,7 @@ void ASurvivalCharacter::StartDuel()
     DuelFeedback={};
     Attack={};HeldNode.Reset();Guarding=false;GuardTime=0;
     Inventory->SetNotice(CombatWeapon()==DzCombat::Item::WoodenSword?
-        TEXT("Strzałki + LPM • miecz   |   W + PPM + LPM • powalenie"):TEXT("LPM • atak   |   Alt • unik   |   X • przewrót"));
+        TEXT("Strzałki + LPM • miecz   |   W + PPM + LPM • powalenie"):TEXT("Strzałki + LPM • kierunek   |   2× WASD • unik   |   Shift + ruch + LPM • wypad"));
 }
 
 /** Use existing resources without changing inventory save identifiers. */
@@ -149,6 +149,18 @@ int32 ASurvivalCharacter::AmmoSlot(SurvivalInventory::Item Weapon) const
     for(int32 I=0;I<SurvivalInventory::Slots;++I)
         if(Inventory->GetSlot(I).Type==Ammo && Inventory->GetSlot(I).Count>0) return I;
     return INDEX_NONE;
+}
+
+DzFoot::Aim ASurvivalCharacter::ReadStrikeAim() const
+{
+    auto Held=[this](FKey A,FKey B,FKey C,FKey D){
+        return CombatHeld(A)||CombatHeld(B)||CombatHeld(C)||CombatHeld(D);
+    };
+    return DzFoot::select(
+        Held(EKeys::Left,EKeys::NumPadFour,EKeys::NumPadOne,EKeys::NumPadSeven),
+        Held(EKeys::Right,EKeys::NumPadSix,EKeys::NumPadThree,EKeys::NumPadNine),
+        Held(EKeys::Down,EKeys::NumPadTwo,EKeys::NumPadOne,EKeys::NumPadThree),
+        Held(EKeys::Up,EKeys::NumPadEight,EKeys::NumPadSeven,EKeys::NumPadNine));
 }
 
 /** Sample direction once per attack and continuously while guarding. */
@@ -225,11 +237,17 @@ bool ASurvivalCharacter::TryCombat()
     }
     if(!Attack.Begin(W,Vitals->Vitals.Stamina)) Inventory->SetNotice(TEXT("Brak wytrzymałości"));
     else{
-        if(W==SurvivalInventory::Item::Fists)PunchSide=-PunchSide;
+        const FVector Input(int(CombatHeld(EKeys::W))-int(CombatHeld(EKeys::S)),int(CombatHeld(EKeys::D))-int(CombatHeld(EKeys::A)),0);
+        StepAxis=FRotator(0,GetControlRotation().Yaw,0).RotateVector(Input.GetSafeNormal2D());
+        AttackStep.start(W,bSprintHeld && !StepAxis.IsNearlyZero() && !bIsCrouched &&
+            GetCharacterMovement()->IsMovingOnGround(),Vitals->Vitals.Stamina);
+        StrikeAim=DzCombat::Stats(W).Reach>0?ReadStrikeAim():DzFoot::Aim{};
+        StrikeForward=FRotator(0,GetControlRotation().Yaw,0).Vector();
+        if(W==SurvivalInventory::Item::Fists)PunchSide=StrikeAim.side?-StrikeAim.side:-PunchSide;
         if(W==SurvivalInventory::Item::WoodenSword){
             SwordForward=FRotator(0,GetControlRotation().Yaw,0).Vector();
             SwordChain.start();
-            SwordCut=SwordDirection();
+            SwordCut=StrikeAim.cut();
             if(BattleLive)++BattleSwings;
             if(BattleLive)UE_LOG(LogTemp,Display,TEXT("ValleyLive f=%d swing stage=%d cut=%d"),BattleFrames,SwordChain.stage,int(SwordCut));
             SwordSweep.begin(DzFinish::direction(SwordCut,SwordChain));
@@ -670,7 +688,7 @@ void ASurvivalCharacter::SweepSword(bool ShieldContact)
         const FVector Delta=Point-Origin;
         auto& P=Targets[I];
         P={float(FVector::DotProduct(Delta,SwordForward)),float(FVector::DotProduct(Delta,Right)),float(Delta.Z),true};
-        if(DzSword::eligible(P))
+        if(DzSword::eligible(P) && (ShieldContact || DzFoot::inArc(StrikeAim,P.forward,P.right)))
             P.visible=!GetWorld()->LineTraceTestByChannel(Origin,Point,ECC_Visibility,Query);
     }
     if(ShieldContact){
@@ -695,7 +713,7 @@ void ASurvivalCharacter::SweepSword(bool ShieldContact)
         if(!Enemy || Enemy->Brain.Health<=0 || (Pack && !FocusWild(Enemy)))continue;
         const FVector Radial=SwordForward*FMath::Cos(Contact.angle)+Right*FMath::Sin(Contact.angle);
         const FVector Tangent=SwordForward*FMath::Sin(Contact.angle)-Right*FMath::Cos(Contact.angle);
-        HitMonster(SwordChain.damage(Enemy->Brain.swordDamage()),Radial*.37+Tangent*(.93*SwordSweep.sign));
+        HitMonster(SwordChain.damage(Enemy->Brain.swordDamage()),Radial*.37+Tangent*(.93*SwordSweep.sign)+FVector::UpVector*(StrikeAim.up*.48));
     }
     if(Pack && Saved.IsValid())FocusWild(Saved.Get());
     if(!SwordSweep.open && !SwordSweep.mask)Inventory->SetNotice(TEXT("Pudło"));
@@ -762,13 +780,15 @@ void ASurvivalCharacter::TickShieldBash(float Dt)
 /** Sample movement once so camera turns cannot steer an ongoing roll. */
 void ASurvivalCharacter::StartEvasion(bool Roll)
 {
-    if(ShieldBash.active || Evasion.cooldown>0 || Attack.Mode!=DzCombat::Phase::Idle || StrokeState.Pending ||
+    if(ShieldBash.active || Evasion.cooldown>0 || !DzFoot::canBreak(Attack) || StrokeState.Pending ||
        bStartingStyle || bInventoryOpen || bBuildMode || bClimbing || RidingDemo ||
        !GetCharacterMovement()->IsMovingOnGround())return;
     if(!Evasion.begin(Roll,Vitals->Vitals.Stamina)){
         Inventory->SetNotice(TEXT("Brak wytrzymałości"));return;
     }
-    FVector Axis(GetInputAxisValue(TEXT("MoveForward")),GetInputAxisValue(TEXT("MoveRight")),0);
+    Attack={};SwordSweep.open=false;BladeGuard={};
+    FVector Axis(int(CombatHeld(EKeys::W))-int(CombatHeld(EKeys::S)),int(CombatHeld(EKeys::D))-int(CombatHeld(EKeys::A)),0);
+    if(Axis.IsNearlyZero())Axis=FVector(GetInputAxisValue(TEXT("MoveForward")),GetInputAxisValue(TEXT("MoveRight")),0);
     if(Axis.SizeSquared()<.01)Axis=FVector(-1,0,0);
     if(BattleLive)UE_LOG(LogTemp,Display,TEXT("ValleyLive f=%d evasion roll=%d"),BattleFrames,int(Roll));
     SwordChain={};
@@ -968,7 +988,7 @@ void ASurvivalCharacter::TickDuel(float Dt)
 {
     if(!WorldPins.IsEmpty())PruneWorldPins();
     if(PlayerFall.active || DefeatView>0){TickPlayerFall(Dt);return;}
-    if(!DuelTarget.IsValid()){Evasion={};SwordChain={};ShieldBash={};BladeGuard={};PushedEnemy.Reset();}
+    if(!DuelTarget.IsValid()){DodgeTaps={};Evasion={};SwordChain={};ShieldBash={};BladeGuard={};PushedEnemy.Reset();}
     // Finish a lethal slash instead of snapping to idle as soon as the target dies.
     if(!DuelTarget.IsValid() && Attack.Mode==DzCombat::Phase::Recover &&
        Attack.Equipped==SurvivalInventory::Item::WoodenSword && CombatWeapon()==Attack.Equipped){
@@ -994,8 +1014,14 @@ void ASurvivalCharacter::TickDuel(float Dt)
     if(W==DzCombat::Item::WoodenSword)SwordChain.tick(Dt);
     else SwordChain={};
     TickShieldBash(Dt);
-    if(CombatPressed(EKeys::X))StartEvasion(true);
-    else if(CombatPressed(EKeys::LeftAlt))StartEvasion(false);
+    const bool Free=!MenuVisible && !Atlas && !bJournalOpen && !bTownPanel && !HeroSheetOpen && !bInventoryOpen && !bBuildMode;
+    if(Free){
+        const unsigned Edges=unsigned(CombatPressed(EKeys::W)) | unsigned(CombatPressed(EKeys::S))<<1 |
+            unsigned(CombatPressed(EKeys::A))<<2 | unsigned(CombatPressed(EKeys::D))<<3;
+        const bool Quick=!BattleLive && DodgeTaps.update(Dt,Edges);
+        if(CombatPressed(EKeys::X))StartEvasion(true);
+        else if(Quick || CombatPressed(EKeys::LeftAlt))StartEvasion(false);
+    }else DodgeTaps={};
     TickEvasion(Dt);
     TickDefense(Dt);
     if(MissileLife>0) TickMissile(Dt);
@@ -1005,6 +1031,16 @@ void ASurvivalCharacter::TickDuel(float Dt)
 }
 void ASurvivalCharacter::StepWeapon(float Dt,SurvivalInventory::Item W){
     const int32 Ammo=Attack.Mode==DzCombat::Phase::Draw && MissileLife<=0?AmmoSlot(W):INDEX_NONE;
+    if(AttackStep.active){
+        if(!DuelTarget.IsValid() || W!=Attack.Equipped || !GetCharacterMovement()->IsMovingOnGround() ||
+           Attack.Mode!=DzCombat::Phase::Windup)AttackStep.active=false;
+        const double Advance=AttackStep.travel(Attack,Dt);
+        if(Advance>0){
+            FHitResult Block;
+            AddActorWorldOffset(StepAxis*Advance,true,&Block);
+            if(Block.bBlockingHit)AttackStep.active=false;
+        }
+    }
     const auto Result=Attack.Step(Dt,W,CombatHeld(EKeys::LeftMouseButton),Ammo!=INDEX_NONE,Vitals->Vitals.Stamina);
     if(Result==DzCombat::Event::Fire){FireMissile(Ammo);Vitals->OnVitalsUpdated.Broadcast();}
     if(!DuelTarget.IsValid())return;
@@ -1016,11 +1052,13 @@ void ASurvivalCharacter::StepWeapon(float Dt,SurvivalInventory::Item W){
     if(SwordSweep.open)SweepSword();
     if(Result==DzCombat::Event::Strike && W!=SurvivalInventory::Item::WoodenSword){
         const FVector Delta=DuelTarget->StrikePoint()-GetActorLocation();
-        const auto Forward=GetControlRotation().Vector().GetSafeNormal2D();
+        const auto Facing=StrikeAim.chosen()?StrikeForward:GetControlRotation().Vector().GetSafeNormal2D();
+        const auto Right=FVector::CrossProduct(FVector::UpVector,Facing);
+        const auto Forward=(Facing+Right*(.22*StrikeAim.side)).GetSafeNormal();
         const float Aim=float(FVector::DotProduct(Delta.GetSafeNormal2D(),Forward));
         const float Damage=DzMelee::damage(W,float(Delta.Size()),Aim,FMath::Abs(Delta.Z)<120. && MonsterVisible());
         if(Damage>0){
-            HitMonster(Damage,Forward);
+            HitMonster(Damage,Forward+Right*(.3*StrikeAim.side)+FVector::UpVector*(.45*StrikeAim.up));
         }
         else Inventory->SetNotice(TEXT("Pudło"));
     }
@@ -1038,7 +1076,7 @@ void ASurvivalCharacter::PoseCombat(float Dt)
     if(DuelTarget.IsValid() && CombatWeapon()==DzCombat::Item::Fists){
         const auto Phase=Attack.Equipped==DzCombat::Item::Fists?Attack.Mode:DzCombat::Phase::Idle;
         for(int Side:{1,-1}){
-            const auto Punch=DzMelee::motion(DzCombat::Item::Fists,Side==PunchSide?Phase:DzCombat::Phase::Idle,Attack.Time,Side);
+            const auto Punch=DzFoot::pose(DzCombat::Item::Fists,Side==PunchSide?Phase:DzCombat::Phase::Idle,Attack.Time,Side,StrikeAim);
             auto* Hand=Side>0?GripHand.Get():LeftFist.Get();
             Hand->SetRelativeLocationAndRotation(FVector(47+Punch.x,22*Side+Punch.y,-14+Punch.z),
                 FRotator(-10+8*Punch.hit,-20*Side,Side*(-12+52*Punch.hit)));
@@ -1053,9 +1091,15 @@ void ASurvivalCharacter::PoseCombat(float Dt)
     if(!BladeGuard.held && (Attack.Mode==DzCombat::Phase::Idle || CombatWeapon()!=Attack.Equipped))return;
     if(BladeGuard.held || Attack.Equipped==SurvivalInventory::Item::WoodenSword){
         // Keep the pivot in the fist. TrackWrist then fits the sleeve to this motion.
-        const auto Cut=BladeGuard.held?
+        auto Cut=BladeGuard.held?
             DzCombat::BlendCut({},BladeGuard.pose(),BladeGuard.age/.09f):
             DzFinish::pose(SwordCut,SwordChain,Attack.Mode,Attack.Time);
+        if(!BladeGuard.held && StrikeAim.diagonal()){
+            const auto Arc=DzFoot::pose(Attack.Equipped,Attack.Mode,Attack.Time,1.,StrikeAim);
+            Cut.Up+=float(Arc.z*.75);
+            Cut.Pitch+=float(Arc.z*.85);
+            Cut.Roll*=.7f;
+        }
         const FVector Pivot=GripHand->IsVisible()?GripHand->GetRelativeLocation():HeldVisual->GetRelativeLocation();
         const FQuat Turn=FRotator(Cut.Pitch,0,Cut.Roll).Quaternion();
         const FTransform Base=ToolRoot->GetRelativeTransform();
@@ -1070,7 +1114,7 @@ void ASurvivalCharacter::PoseCombat(float Dt)
         ToolRoot->AddRelativeLocation(FVector(-14,-16,11)*Attack.Power);return;
     }
     if(S.Reach<=0) return;
-    const auto Frame=DzMelee::motion(Attack.Equipped,Attack.Mode,Attack.Time,PunchSide);
+    const auto Frame=DzFoot::pose(Attack.Equipped,Attack.Mode,Attack.Time,1.,StrikeAim);
     const auto Pivot=GripHand->IsVisible()?GripHand->GetRelativeLocation():HeldVisual->GetRelativeLocation();
     const auto Base=ToolRoot->GetRelativeTransform();
     const FQuat Turn=FRotator(Frame.pitch*.68,Frame.yaw*.65,Frame.y*.6).Quaternion()*Base.GetRotation();
@@ -1132,6 +1176,10 @@ FString ASurvivalCharacter::DuelLabel() const
         }
         if(DuelTarget->Sentinel.rank>=0)return FString::Printf(TEXT("Strażnicy • %d   |   %s"),WildGroup.count,*State);
         return FString::Printf(TEXT("Stado • %d   |   %s"),WildGroup.count,*State);
+    }
+    if(Attack.Mode==DzCombat::Phase::Windup && (StrikeAim.chosen() || AttackStep.active)){
+        State=AttackStep.active?TEXT("WYPAD"):TEXT("ATAK");
+        if(StrikeAim.chosen())State+=FString::Printf(TEXT(" • %s"),UTF8_TO_TCHAR(StrikeAim.label()));
     }
     if(Brain.Telegraph) State=SectorWarning(DuelTarget.Get());
     else if(DuelTarget->GuardRead.phase==DzGuard::Phase::Circle)State=TEXT("OBEJŚCIE GARDY");

@@ -918,7 +918,7 @@ void ASurvivalCharacter::FieldInput()
     if(!PC)return;
     if(!Atlas){MapChoice.Focus=-1;Workshop=false;}
     BeltPointer=!MenuVisible && !HeroSheetOpen && !bInventoryOpen && !bBuildMode && !bStartingStyle &&
-        !Atlas && !bTownPanel && PC->IsInputKeyDown(EKeys::LeftAlt);
+        !Atlas && !bTownPanel && !DuelTarget.IsValid() && PC->IsInputKeyDown(EKeys::LeftAlt);
     const bool Capture=Atlas || bTownPanel || BeltPointer;
     if(Capture!=FieldCaptured){
         FieldCaptured=Capture;

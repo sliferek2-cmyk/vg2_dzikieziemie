@@ -130,15 +130,17 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
     const double Bob=Rate*(2.*FMath::Cos(12.56637*DemoPhase)-3.)-(bIsCrouched?32.:0.)-18.*Dodge;
     Figure->SetWorldTransform(FTransform(Tumble*Yaw,Feet+Pivot-Tumble.RotateVector(Pivot),V(Unit)));
     const double Sign=W==Item::Fists?PunchSide:W==Item::WoodenSword?DzFinish::direction(SwordCut,SwordChain):1.;
-    auto Swing=DzMelee::motion(W,Active?Attack.Mode:DzCombat::Phase::Idle,Attack.Time,Sign);
+    auto Swing=DzFoot::pose(W,Active?Attack.Mode:DzCombat::Phase::Idle,Attack.Time,Sign,StrikeAim);
     if(W==Item::WoodenSword && DzFinish::vertical(SwordCut)){
         Swing=DzMelee::motion(Item::BattleAxe,Active?Attack.Mode:DzCombat::Phase::Idle,
             Attack.Time*(Attack.Mode==DzCombat::Phase::Windup?.42/.2:.66/.37));
         if(SwordCut==DzFinish::Cut::Up){Swing.z=-Swing.z;Swing.pitch=-Swing.pitch;}
     }
     const double Hit=Swing.hit;
-    const double Twist=Bow?37.:Sign*(Swing.load*29.-Hit*17.-Swing.follow*27.);
-    const FQuat Torso=FRotator(-5.*Hit-10.*Dodge,Twist,0).Quaternion();
+    const auto Stride=Facing.UnrotateVector(StepAxis)*(AttackStep.active && Active?Swing.load*15.:0.);
+    const double TurnSide=Active && StrikeAim.side?-StrikeAim.side:Sign;
+    const double Twist=Bow?37.:TurnSide*(Swing.load*29.-Hit*17.-Swing.follow*27.);
+    const FQuat Torso=FRotator(-5.*Hit-10.*Dodge-6.*Rate*Vel.X,Twist,Rate*Vel.Y*9.+(Active?StrikeAim.side*Hit*6.:0.)).Quaternion();
     const V Hip(1,0,89);
     const auto Spine=[&](V P){return Hip+V(5.*Hit,0,Bob)+Torso.RotateVector(P-Hip);};
     V R(32,23,111),L(19,-28,111);
@@ -181,6 +183,7 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         const V Joint(1,10*S,88);
         V Foot=Ankle+Rate*(Step.Offset*Vel+V(0,0,Step.Lift));
         Foot+=V(10.*S,4.*S,0)*(1.-Rate)*(DuelTarget.IsValid()?1.:0.);
+        Foot+=Stride*(S*(Stride.Y+.5*Stride.X)>=0?1.:-.45);
         Legs[J].solve(Joint,V(4,10*S,46),Ankle,Joint+V(0,0,Bob),Foot,V(1,S*.12,0));
         V Goal=J?R:L;
         if(Empty && !DuelTarget.IsValid())Goal.X-=Step.Offset*Rate*.75;

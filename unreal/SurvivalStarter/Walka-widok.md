@@ -23,3 +23,17 @@ W walce jedno kliknięcie **LPM** rozpoczyna cios. Podejdź do przeciwnika, zani
 Włócznia wymaga dokładnego celowania. Pchnięcie z dystansu ponad 2,03 m daje 22% premii, a poniżej 1,25 m traci 28% obrażeń. Maczuga i topór szybciej niszczą pancerz przeciwników z metalowym napierśnikiem.
 
 W trybie fabularnym naucz się receptury w ramach zaawansowanego rzemiosła. Do wykonania łańcucha potrzeba 3 sztuk rudy żelaza, 1 drewna i 1 liny. W walce trzymaj dystans od 1,91 do 2,58 m, żeby uzyskać 30% premii. Poniżej 1,28 m łańcuch zadaje połowę obrażeń.
+
+## Kierunek i ruch w walce jednoosobowej
+
+Przytrzymaj strzałkę lub dwie sąsiednie strzałki i kliknij **LPM**. Kierunek oznacza koniec zamachu. Na przykład **↓ + →** prowadzi broń z lewej góry w prawy dół. Zamiast strzałek można użyć klawiatury numerycznej z włączonym Num Lock. Klawisze 7, 9, 1 i 3 dają skosy, a 4, 6, 8 i 2 kierunki proste. Bez tych klawiszy działają dotychczasowe serie.
+
+Skosy miecza mają węższy łuk niż poziome cięcia. Do dobicia leżącego przeciwnika użyj samej strzałki w dół. Przy pozostałych broniach wybór strony przesuwa celowanie i kierunek odrzutu. Kierunek góra lub dół zmienia tor ciosu, nie wybiera automatycznie części ciała.
+
+| Ruch | Sterowanie | Koszt wytrzymałości |
+| --- | --- | ---: |
+| Szybki unik | Dwukrotnie W, A, S lub D w ciągu 0,26 s albo lewy Alt z ruchem | 14 |
+| Przewrót | X z kierunkiem ruchu | 25 |
+| Wypad do 64 cm w kierunku ruchu | Shift + WASD + LPM na ziemi | 8 dodatkowo |
+
+Wypad działa też w bok, w tył i po skosie. Przy zbyt małym zapasie na wypad nadal możesz wykonać zwykły cios, jeśli wystarczy na niego energii. Po 55% czasu powrotu broni po ciosie możesz wykonać unik lub przewrót. Poza walką lewy Alt nadal otwiera pasek.

@@ -13,6 +13,7 @@
 #include "SurvivalCombatModel.h"
 #include "SurvivalBladeGuard.h"
 #include "SurvivalEvasion.h"
+#include "SurvivalFootwork.h"
 #include "SurvivalPlayerFall.h"
 #include "SurvivalPackDuel.h"
 #include "SurvivalOrcVoice.h"
@@ -672,6 +673,12 @@ private:
     /** Restore movement, camera and the normal first-person presentation. */
     void EndPlayerFall();
     DzEvade::Motion Evasion;
+    DzFoot::Taps DodgeTaps;
+    DzFoot::Step AttackStep;
+    FVector StepAxis=FVector::ZeroVector;
+    DzFoot::Aim StrikeAim;
+    DzFoot::Aim ReadStrikeAim() const;
+    FVector StrikeForward=FVector::ForwardVector;
     FVector EvadeDirection=FVector::ZeroVector;
     /** Reserve stamina and lock camera-relative movement. */
     void StartEvasion(bool Roll);
