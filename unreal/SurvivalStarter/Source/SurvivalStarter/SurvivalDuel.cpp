@@ -8,6 +8,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "Engine/StaticMesh.h"
 #include "InputCoreTypes.h"
 #include "HAL/PlatformMisc.h"
 #include "HAL/PlatformProcess.h"
@@ -385,7 +386,11 @@ void ASurvivalCharacter::FireMissile(int32 Slot)
     MissileVelocity=FollowCamera->GetForwardVector()*DzCombat::Speed(Attack.Equipped,Attack.Power);
     MissileLife=3.f;
     Missile->SetWorldLocationAndRotation(FollowCamera->GetComponentLocation(),MissileVelocity.Rotation());
-    Missile->SetWorldScale3D(Attack.Equipped==SurvivalInventory::Item::HuntingBow?FVector(.52,.018,.018):FVector(.065));
+    const bool BowShot=Attack.Equipped==SurvivalInventory::Item::HuntingBow;
+    UStaticMesh* Arrow=BowShot?NockedArrow->GetStaticMesh():nullptr;
+    Missile->SetStaticMesh(Arrow?Arrow:LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")));
+    Missile->SetWorldScale3D(Arrow?FVector(1.):BowShot?FVector(.52,.018,.018):FVector(.065));
+    if(FParse::Param(FCommandLine::Get(),TEXT("LesnikQA"))) UE_LOG(LogTemp,Display,TEXT("Projectile %s"),*GetNameSafe(Missile->GetStaticMesh()));
     Missile->SetVisibility(true);
 }
 
@@ -1029,7 +1034,17 @@ void ASurvivalCharacter::DuelCheck()
 {
     auto* PC=Cast<APlayerController>(Controller);
     if(!PC || !bStyleStarted || !Inventory || !Valley.IsValid()) return;
-    const int32 T=++DuelFrame;
+    const bool Lesnik=FParse::Param(FCommandLine::Get(),TEXT("LesnikQA"));
+    const int32 Frame=++DuelFrame;
+    const int32 T=Lesnik && Frame>=45 ? (Frame<165 ? 44 : Frame-120) : Frame;
+    if(Lesnik){
+        if(Frame==52){ WalkDemo=true; TargetCameraDistance=156.f; }
+        if(Frame==135) WalkDemo=false;
+        if(Frame==42 || Frame==124 || Frame==161 || Frame==210 || Frame==244 || Frame==258 || Frame==261){
+            UE_LOG(LogTemp,Display,TEXT("LesnikQA %d held=%s quiver=%d arrow=%d string=%d"), Frame,*GetNameSafe(HeldVisual->GetStaticMesh()),int(BackQuiver->IsVisible()),int(NockedArrow->IsVisible()),int(StringTop->IsVisible() && StringBottom->IsVisible() && StringTop->GetStaticMesh() && StringBottom->GetStaticMesh()));
+            FScreenshotRequest::RequestScreenshot(FPaths::Combine(FPaths::ProjectSavedDir(),FString::Printf(TEXT("Lesnik-%d.png"),Frame)),false,false);
+        }
+    }
     const auto Key=[&](FKey Button,bool Down){
         PC->InputKey(FInputKeyEventArgs(nullptr,INPUTDEVICEID_NONE,Button,Down?IE_Pressed:IE_Released,Down?1.f:0.f,false,0));
     };

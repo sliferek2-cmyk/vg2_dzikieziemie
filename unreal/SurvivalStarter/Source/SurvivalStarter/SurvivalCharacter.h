@@ -28,6 +28,7 @@ class ASurvivalPreviewActor;
 class ASurvivalMentorActor;
 class ASurvivalMineLadder;
 class UTextureRenderTarget2D;
+class UStaticMesh;
 class UStaticMeshComponent;
 class USkeletalMeshComponent;
 
@@ -655,6 +656,12 @@ private:
     float GuardTime=0,ShieldLift=0,MissileLife=0,MissileDamage=0;
     FVector MissileVelocity=FVector::ZeroVector;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Missile;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> BackQuiver;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> NockedArrow;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> StringTop;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> StringBottom;
+    UPROPERTY() TObjectPtr<UStaticMesh> DrawStave;
+    UPROPERTY() TObjectPtr<UStaticMesh> RestBow;
     /** Swings the selected tool against a reachable node with a cooldown. */
     void SwingTool();
     /** Creates two test nodes on valid floors when no authored nodes exist. */

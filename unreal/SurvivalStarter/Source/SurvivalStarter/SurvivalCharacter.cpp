@@ -34,6 +34,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -85,6 +86,19 @@ ASurvivalCharacter::ASurvivalCharacter()
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
     Missile=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DuelMissile"));
     Missile->SetupAttachment(GetRootComponent());
+    BackQuiver=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LesnikBack"));
+    BackQuiver->SetupAttachment(GetRootComponent());
+    NockedArrow=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LesnikArrow"));
+    NockedArrow->SetupAttachment(ToolRoot.Get());
+    StringTop=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BowStringTop"));
+    StringBottom=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BowStringBottom"));
+    StringTop->SetupAttachment(ToolRoot.Get());
+    StringBottom->SetupAttachment(ToolRoot.Get());
+    for(auto* Part:{BackQuiver.Get(),NockedArrow.Get(),StringTop.Get(),StringBottom.Get()}){
+        Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Part->SetCanEverAffectNavigation(false);
+        Part->SetVisibility(false);
+    }
     Missile->SetAbsolute(true,true,true);
     Missile->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Missile->SetVisibility(false);
@@ -483,6 +497,35 @@ void ASurvivalCharacter::UpdateHeldVisual()
         OffhandShield->SetVisibility(ShowShield && SurvivalArt::ApplyEquipment(*OffhandShield,
             SurvivalInventory::Item::WoodenShield,FVector(72,-50,-32),FRotator(-9,24,0),1.,true));
     }
+    const bool BowActive=Visible && Type==ESurvivalItem::HuntingBow;
+    // Update the string and quiver even when the cached equipment ID stays unchanged.
+    if(BowActive && !RestBow){
+        DrawStave=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/SurvivalArt/EquipmentLibrary/Lesnik/SM_Stave_F4.SM_Stave_F4"),nullptr,LOAD_NoWarn);
+        RestBow=SurvivalArt::FindEquipment(SurvivalInventory::Item::HuntingBow);
+        for(auto* Line:{StringTop.Get(),StringBottom.Get()}){
+            Line->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
+            Line->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/SurvivalArt/EquipmentLibrary/Lesnik/M_DZ_Len.M_DZ_Len")));
+        }
+        BackQuiver->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/SurvivalArt/EquipmentLibrary/Lesnik/SM_Quiver_F4.SM_Quiver_F4"),nullptr,LOAD_NoWarn));
+        NockedArrow->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/SurvivalArt/EquipmentLibrary/Lesnik/SM_Arrow_F4.SM_Arrow_F4"),nullptr,LOAD_NoWarn));
+    }
+    BackQuiver->SetVisibility(BowActive && WalkDemo && !RidingDemo && BackQuiver->GetStaticMesh());
+    const bool Drawing=BowActive && EyeView() && Attack.Mode==DzCombat::Phase::Draw &&
+        LastVisualItem==ID && bLastVisualVisible && DrawStave && RestBow && NockedArrow->GetStaticMesh() &&
+        AmmoSlot(SurvivalInventory::Item::HuntingBow)!=INDEX_NONE;
+    NockedArrow->SetVisibility(Drawing);
+    StringTop->SetVisibility(Drawing);
+    StringBottom->SetVisibility(Drawing);
+    if(Drawing){
+        if(HeldVisual->GetStaticMesh()!=DrawStave) HeldVisual->SetStaticMesh(DrawStave);
+        const FVector Tail(64.-38.*Attack.Power,38.5,-6.);
+        NockedArrow->SetRelativeLocation(Tail+FVector(38.,0.,0.));
+        for(auto* Line:{StringTop.Get(),StringBottom.Get()}){
+            const auto Tip=HeldVisual->GetRelativeTransform().TransformPosition(FVector(17.85,0,Line==StringTop.Get()?63.:-63.));
+            const auto Delta=Tip-Tail;
+            Line->SetRelativeTransform(FTransform(FRotationMatrix::MakeFromZ(Delta).ToQuat(),(Tail+Tip)*.5,FVector(.0024,.0024,Delta.Size()/100.)));
+        }
+    }else if(RestBow && DrawStave && HeldVisual->GetStaticMesh()==DrawStave) HeldVisual->SetStaticMesh(RestBow);
     if(LastVisualItem==ID && bLastVisualVisible==Visible) return;
     LastVisualItem=ID;bLastVisualVisible=Visible;
     ForgeHeld->SetVisibility(false);
@@ -1951,6 +1994,9 @@ void ASurvivalCharacter::DemoTick(float Dt)
     Ball({0,0,H+59},{19,19,21},Hide); Ball({2,0,H+72},{26,24,30},Hide);
     Ball({0,0,H+80},{30,28,21},Dark);
     Ball({-19,0,H+34},{18,35,42},Dark);
+    const bool WearingQuiver=BackQuiver->IsVisible() && BackQuiver->GetStaticMesh();
+    DemoParts[Index-1]->SetVisibility(!WearingQuiver);
+    if(WearingQuiver) BackQuiver->SetWorldTransform(FTransform(Base.GetRotation()*FRotator(0,0,24).Quaternion()*FRotator(0,90,0).Quaternion(),Base.TransformPosition(FVector(-25,-4,H+31)),FVector(1)));
     for(int Side:{-1,1}){
         double Y=Side*11.;
         auto Step=SurvivalLegIK::Sample(DemoPhase,Side>0,26.,16.);
@@ -1972,6 +2018,7 @@ void ASurvivalCharacter::DemoTick(float Dt)
     };
     Layer({0,0,H+89},{26,24,5});
     Layer({-19,0,H+54},{17,31,5});
+    if(WearingQuiver) DemoParts[Index-1]->SetVisibility(false);
     for(int Side:{-1,1}) Layer({0,Side*19.,H+54},{17,15,5});
     const FName WetTag(TEXT("WetDemo"));
     if(DemoParts[0]->ComponentTags.Contains(WetTag)!=(DemoWet>.5)){
