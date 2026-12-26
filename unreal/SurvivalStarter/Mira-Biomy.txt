@@ -1,0 +1,46 @@
+DZIKIE ZIEMIE    /    LISTY MIRY I BIOMY    /    WERSJA LOKALNA
+Unreal Engine 5.9   •   Win64   •   baza GitHub main a685f38816e1ee9cf5baba77d56cb0950d63959d
+
+Wypakuj cały ZIP. Uruchom START-Dzikie-Ziemie.bat. Rozpocznij grę solo w dużej Dolinie.
+Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Zacznij nową postacią. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
+
+PIERWSZE KROKI
+G otwiera dziennik. Od pierwszej strony PgUp prowadzi do łowów, kolejne PgUp do warsztatu. PgDn wraca do następnej strony. T zmienia wybór, V zatwierdza. Zamknij panel klawiszem G, aby ruszyć dalej. Świat w tym czasie nie zatrzymuje się.
+Prolog zaczyna się w Grocie Korzeni. Wejdź między podpory, podejdź do pulpitu, zabierz zwój klawiszem E. Zbieraj przy mosiężnych proporcach, przerabiaj składniki na stole przy łuku i oddawaj gotowe wyroby. Przy czerwonej chorągwi E przyjmuje zlecenie. W plecaku sprawdzisz zasoby podstawowe, na stronie 18 wyroby i surowce Miry.
+
+STRONY
+1   Prolog i 58 misji fabularnych. Po 10 etapach Osady wybierz na stronie 10 Morze Soli lub Las Odwróconych Gwiazd.
+2   Listy mieszkańców.
+3–7   Zagadka i dostawa dla każdego z pięciu miejsc w krainie.
+8–9   Biegi i skrytki.
+10   Portal. Zmień cel przez T i potwierdź V przy łuku.
+11–16   Wyprawy przez krainy. W drugim etapie przynieś wskazany surowiec albo ukończ lokalne polowanie. Po przejściu przez portal wróć na stronę wyprawy.
+17   Rynsztunek, racje i wypłata złota. Polowanie na żywność nie liczy się do zleceń bojowych.
+18   Warsztat. Wykonuj pojedyncze wyroby lub całą potrzebną partię przy śledzonym zadaniu. Gdy w dzienniku pojawi się zamiennik, T pozwala wybrać go zamiast zwykłych kosztów, V przy stole zużywa jedną sztukę na brakującą partię.
+19   Łowy Miry. Wybierz biom klawiszem T i przyjmij zlecenie przez V. Możesz przyjąć kilka i wracać do nich.
+
+ŁOWY MIRY
+Na mapie M znajdź biom. Wskaż sektor i przytrzymaj lewy Shift, aby obejrzeć sakwę. Przy złotych pędach naciśnij U. Potrzeba po jednej sztuce dwóch podstawowych dóbr z danego biomu.
+Pokonuj miejscowe patrole. Przy ostatnim ciosie ty i przeciwnik musicie znajdować się w jego macierzystym biomie. Liczą się bestie spełniające próg poziomu pokazany w dzienniku. Możesz najpierw walczyć, potem zbierać. Wracaj z materiałami do stołu przy łuku, wybierz właściwe łowy i zatwierdź V.
+Liczba celów i minimalny poziom bestii ustalają się przy przyjęciu. Na mapie są też strefy dla przeciwników powyżej limitu 50 poziomów bohatera. Możesz do nich ruszyć na własne ryzyko.
+Insert pokazuje bohatera i jego umiejętności. PD z misji zasilają tę samą postać. Poziom po naliczeniu PD wpływa na złoto oraz siłę losowego sprzętu.
+
+To odrębna kompilacja głównej linii gry. Wykorzystuje jej postać, walkę, mapę i ekwipunek. Siedem krain Miry pozostaje obszarami jednej Doliny.
+
+PRZEWODNIK PO ŁOWACH
+Przedziały podają poziomy bestii w biomie. Imię z opowieści wskazuje okolicę. Liczy się każda miejscowa bestia od poziomu wskazanego w dzienniku.
+
+ 1–15   Kwietne Łąki          Gniazdo wśród kwiatów      Łąkowy len i miodunka polna
+15–20   Sosnowa Knieja        Dym w sosnach              Sosnowe łyko i szyszka smolna
+20–25   Złota Brzezina        Bursztynowa przysięga      Kora złotobrzozy i złoty sok
+25–30   Miedziany Step        Pod zieloną patyną         Stepowa ostnica i malachit stepu
+30–35   Wierzbowe Moczary     Płuca topielca             Bagienny tatarak i torf wierzbowy
+35–40   Rubinowy Sad          Drzewa wisielców           Rubinowe jabłko i kora karminowa
+40–45   Szronowy Bór          Krew na śniegu             Igły szronojodły i śnieżny mech
+45–50   Błękitne Iglice       Szklany szlak              Błękitny kwarc i lazurowy porost
+50–55   Cierniowe Uroczysko   Ostatnia cierniowa straż   Cierniopęd i fioletowy oset
+55–60   Popielisko            Głos spod popiołu          Popielny wrzos i czarny pumeks
+
+Przykład dla bohatera na poziomie 22 w Złotej Brzezinie. Przyjmij zlecenie i pokonaj jedną miejscową bestię na poziomie co najmniej 20. Zbierz korę i sok. Wróć do stołu i zakończ polowanie. Jeśli po przyjęciu wbijesz poziom 25, nadal wystarczy jeden przeciwnik. Gdy przyjmiesz to samo zlecenie dopiero na poziomie 25, wymóg wyniesie dwie bestie od poziomu 22.
+
+Każde polowanie daje losowy sprzęt i złoto. Lepszy przedmiot zastępuje używany, słabszy zostaje sprzedany. Rozliczenie sprawdzisz na stronie 17.

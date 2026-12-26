@@ -1,4 +1,4 @@
-#include "SurvivalCharacter.h"
+﻿#include "SurvivalCharacter.h"
 #include "SurvivalTreeChoice.h"
 #include "SurvivalFieldUI.h"
 #include "SurvivalValleyModel.h"
@@ -242,7 +242,8 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     static const bool Probe=FParse::Param(FCommandLine::Get(),TEXT("DZCheck"));
     if(Probe && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZBiomeTour"))){BiomeTour(DeltaSeconds);return;}
     if(Probe && GetNetMode()==NM_Standalone){
-        if(FParse::Param(FCommandLine::Get(),TEXT("DZHeroQA"))) CheckHeroProgress();
+        if(FParse::Param(FCommandLine::Get(),TEXT("MiraQA"))) MiraQA();
+        else if(FParse::Param(FCommandLine::Get(),TEXT("DZHeroQA"))) CheckHeroProgress();
         else if(FParse::Param(FCommandLine::Get(),TEXT("DuelQA"))) DuelCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("ValleyQA"))) ValleyCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("CameraQA"))) CameraCheck();
@@ -258,7 +259,8 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     UpdateHeldVisual();
     if(!Probe) TickWildlife(DeltaSeconds);
     TickDuel(DeltaSeconds);
-    if(PlayerFall.active || DefeatView>0)return;
+    if(PlayerFall.active || DefeatView>0){MiraOpen=false;return;}
+    if(Valley.IsValid()&&GetNetMode()==NM_Standalone && (!Probe||FParse::Param(FCommandLine::Get(),TEXT("MiraQA")))) MiraTick(DeltaSeconds);
     if(bClimbing) {
         for(auto& Part:DemoParts) Part->SetVisibility(false);
         RidingDemo=false;SetForestView(false);if(RiderMesh) RiderMesh->SetVisibility(false);UpdateCameraZoom(DeltaSeconds);
@@ -378,6 +380,7 @@ void ASurvivalCharacter::Interact()
     if(ForwardIntent(DzWorld::Intent::Interact)) return;
     if(bInventoryOpen || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     if(RetryGear())return;
+    if(MiraBuilt && MiraInteract())return;
     if(InteractLadder())return;
     if(auto* Light=SwingPiece(); Light && Light->GetPiece()==SurvivalBuild::Piece::Candelabra){
         Light->SetCandle(!Light->IsLit());

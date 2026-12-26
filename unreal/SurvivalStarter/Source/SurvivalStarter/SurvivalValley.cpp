@@ -1,6 +1,6 @@
-#include "SurvivalBiomes.h"
+﻿#include "SurvivalBiomes.h"
 #include "SurvivalSceneryActor.h"
-#include "SurvivalValleyModel.h"
+#include "MiraLayout.h"
 #include "SurvivalArt.h"
 #include "Scalability.h"
 #include "SurvivalTreeWind.h"
@@ -109,7 +109,7 @@ void ASurvivalSceneryActor::ExtendValley()
         for(int K=0;K<4;++K){
             const auto Extra=Satellite(I,J,K);
             const FVector Site=ValleyOrigin+FVector(Extra.X,Extra.Y,SurfaceZ(Extra.X,Extra.Y)+2.);
-            SpawnSite(Site,Extra.Type,90.*K+13.*I+7.*J);
+            if(!MiraLand::Reserved(Site-ValleyOrigin))SpawnSite(Site,Extra.Type,90.*K+13.*I+7.*J);
         }
     }
     Cache(At(800,0));
@@ -143,6 +143,7 @@ void ASurvivalSceneryActor::ExtendValley()
             if(NearSatellite(X,Y,310.)) continue;
             const double Size=Random.FRandRange(.82f,1.56f);
             const double Lift=Band==1?28.*Size:Band==0?-12.:-3.;
+            if(MiraLand::Reserved(FVector(X,Y,0)))continue;
             Plants.Emplace(FRotator(0,Random.FRand()*360.,0).Quaternion()*Basis,ValleyOrigin+FVector(X,Y,SurfaceZ(X,Y)+Lift),FVector(Size));
         }
         Group->AddInstances(Plants,false,true,false);

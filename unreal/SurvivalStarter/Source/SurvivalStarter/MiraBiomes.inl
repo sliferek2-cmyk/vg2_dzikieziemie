@@ -1,0 +1,74 @@
+namespace MiraBook {
+static const TCHAR* TrailNames[]={
+    TEXT("Bursztynowa przysięga"),TEXT("Płuca topielca"),TEXT("Krew na śniegu"),TEXT("Ostatnia cierniowa straż"),
+    TEXT("Gniazdo wśród kwiatów"),TEXT("Dym w sosnach"),TEXT("Pod zieloną patyną"),TEXT("Drzewa wisielców"),
+    TEXT("Szklany szlak"),TEXT("Głos spod popiołu")};
+static const TCHAR* TrailStories[]={
+    TEXT("Na pniu rośnie poroże zaginionego myśliwego. Oczyść szlak wokół Złotorożca i zamknij ślady w żywicy."),
+    TEXT("Bagno oddycha przez puste hełmy. Usuń straż Zarodnika i sporządź okład na jad dla przeprawy."),
+    TEXT("W śniegu leży wciąż ciepły list. Rozbij patrol Szronopyska i przygotuj izolację dla kurierów."),
+    TEXT("Ciernie niosą imiona zmarłych. Przerwij krąg Cierniowego kolosa i wykonaj pieczęć ochronną."),
+    TEXT("Pszczelarz zniknął między ulami. Przetrzeb stado w pobliżu Bagnika i utkaj opatrunki dla ocalałych."),
+    TEXT("Z popiołu zwęglonej chaty wychodzą tropy. Usuń zagrożenie w ostoi Krwawego ogara i przygotuj rozpałkę."),
+    TEXT("Mira znalazła drut w ranie posłańca. Oczyść szlak Gniewu pustkowi i zbuduj przewodnik do łuku."),
+    TEXT("Gałęzie zwracają puste sznury. Przepędź patrol Jelenia wisielców i uwarz wywar dla Ruty."),
+    TEXT("Przez pęknięcie w lodzie widać drugie niebo. Oczyść ścieżki Lodowego tkacza i wyszlifuj zwierciadło."),
+    TEXT("W schronie gaśnie piec. Przełam straż Psa pogorzelisk i złóż wkład do pompy Wery.")};
+static int BestRegion(int LevelNow){
+    int R=0;
+    while(R<9 && DzHabitat::Low(DzHabitat::Order[R+1])<=LevelNow)++R;
+    return R;
+}
+static FString RegionName(int K){return UTF8_TO_TCHAR(DzHabitat::Names[K]);}
+static FString GoodsName(int K,int I){return UTF8_TO_TCHAR(DzLoot::Goods[K][I]);}
+}
+FVector ASurvivalCharacter::MiraDestination() const {
+    if(TrackBiome<0)return MiraPoint(Mira.World,GoalM);
+    const auto Spot=TrackNode<0?DzHabitat::Centre(TrackBiome):DzLoot::Spot(TrackBiome,TrackNode);
+    return Valley->ValleyOrigin+FVector(Spot.x,Spot.y,DzValley::SurfaceZ(Spot.x,Spot.y));
+}
+void ASurvivalCharacter::MiraHunt(int K,int EnemyLevel){
+    if(K<0||K>=10||Mira.Contract[K]!=1||EnemyLevel<Mira.MinEnemy[K]||Mira.Trophies[K]>=Mira.Required[K])return;
+    ++Mira.Trophies[K];
+    MiraSay(FString::Printf(TEXT("%s   •   Polowanie %d/%d"),*MiraBook::RegionName(K),Mira.Trophies[K],Mira.Required[K]));
+}
+void ASurvivalCharacter::MiraContract(bool Accept){
+    using namespace MiraBook;
+    int Rank=PickM%10,K=DzHabitat::Order[Rank],L=Inventory->HeroStats().Level();
+    int& Status=Mira.Contract[K];
+    int Min=DzHabitat::Low(K), Max=DzHabitat::High(K);
+    int Count=Status?Mira.Required[K]:FMath::Clamp(1+(L-Min)/5,1,3);
+    int Floor=Status?Mira.MinEnemy[K]:FMath::Clamp(L-3,Min,Max-1);
+    TitleM=FString::Printf(TEXT("%s   /   %s   %d–%d"),TrailNames[K],*RegionName(K),Min,Max);
+    HintM=TrailStories[K];
+    GoalM=18;
+    if(Status==2){ChoiceM=TEXT("Ukończono. T wybiera kolejne polowanie.");return;}
+    SupplyM=FString::Printf(TEXT("%s %d/1     %s %d/1     Bestie poz. %d+   %d/%d"),*GoodsName(K,0),LocalGoods.stock[K][0],*GoodsName(K,1),LocalGoods.stock[K][1],Floor,Mira.Trophies[K],Count);
+    if(!Status){
+        ChoiceM=L<Min?TEXT("Powyżej twojego poziomu. Możesz podjąć ryzyko."):TEXT("Pokonaj dowolne bestie z miejscowych patroli na terenie biomu.");
+        ActionM=TEXT("Przyjmij polowanie");
+        if(Accept){Status=1;Mira.Required[K]=Count;Mira.MinEnemy[K]=Floor;MiraSay(TEXT("Zlecenie przyjęte. U zbiera surowce przy złotych pędach."));}
+        return;
+    }
+    for(int I=0;I<2;++I)if(LocalGoods.stock[K][I]==0){
+        TrackBiome=K;TrackNode=I;
+        double Best=1.e20;
+        for(int J=I;J<8;J+=2){
+            auto P=DzLoot::Spot(K,J);
+            double Score=LocalGoods.wait[K][J]*200000.+FVector::Dist2D(GetActorLocation()-Valley->ValleyOrigin,FVector(P.x,P.y,0));
+            if(Score<Best){TrackNode=J;Best=Score;}
+        }
+        ChoiceM=FString(TEXT("U   Zbierz przy złotych pędach   /   "))+GoodsName(K,I);
+        if(Accept)GatherLocal();
+        ActionM=TEXT("Zbierz w pobliżu");return;
+    }
+    if(Mira.Trophies[K]<Count){
+        TrackBiome=K;ChoiceM=TEXT("Poluj w granicach biomu. Do celu liczą się miejscowe patrole.");return;
+    }
+    ChoiceM=TEXT("Przy stole zużyjesz po jednej sztuce obu surowców.");
+    ActionM=TEXT("Wykonaj i oddaj wyrób");
+    if(Accept&&MiraNear(18)){
+        --LocalGoods.stock[K][0];--LocalGoods.stock[K][1];Status=2;
+        MiraReward(25+5*Rank,3,TrailNames[K]);PickM=Rank;
+    }
+}

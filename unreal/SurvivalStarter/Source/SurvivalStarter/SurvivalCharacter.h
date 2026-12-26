@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "SurvivalLocalLoot.h"
 
 #include "CoreMinimal.h"
@@ -17,6 +17,7 @@
 #include "SurvivalPackDuel.h"
 #include "SurvivalOrcVoice.h"
 #include "SurvivalMapSelection.h"
+#include "MiraState.h"
 #include "SurvivalCharacter.generated.h"
 
 class USceneComponent;
@@ -411,6 +412,36 @@ private:
     /** Refund and remove a player-built targeted piece; no duplicate refunds. */
     void DemolishBuild();
     friend class ASurvivalHUD;
+    int TrackBiome=-1, TrackNode=-1;
+    void MiraHunt(int Region,int EnemyLevel);
+    void MiraContract(bool Accept);
+    FVector MiraDestination() const;
+    FMiraState Mira;
+    bool MiraOpen=false, MiraBuilt=false;
+    int PageM=0, PickM=0, PuzzleM=0, RaceM=0, KiteM=20, GoalM=1, FrameM=0;
+    double ClockM=0, RaceTimeM=0, NoteTimeM=0;
+    FString NoteM,TitleM,HintM,ActionM,ChoiceM;
+    void MiraTick(float Dt);
+    void MiraAction(bool Accept);
+    void MiraQA();
+    void MiraBuild();
+    void MiraCave(int R,int G);
+    void MiraStation(int R,int G);
+    void MiraUpdatePile(int N);
+    bool MiraNear(int G) const;
+    bool MiraInteract();
+    int MiraRaw(int K) const;
+    bool MiraGather(int K);
+    bool MiraCraft(int K,int Count);
+    bool MiraPrepare(int K,int Qty,int Target,bool Accept);
+    void MiraSay(const FString& Text);
+    void MiraTestCaves();
+    TWeakObjectPtr<UStaticMeshComponent> MiraPiles[56][4];
+    int RecipeM=-1, BatchM=0;
+    FString SupplyM, PromptM;
+    void MiraReward(int Points,int Factor,const FString& Outcome);
+    FVector MiraPoint(int RealmId,int Index) const;
+
     bool MenuVisible=false,MenuPaused=false,ConfirmExit=false,FreeBuildCursor=false;
     int32 MenuSelection=0;
     FVector2D TestPointer=FVector2D(-1,-1);

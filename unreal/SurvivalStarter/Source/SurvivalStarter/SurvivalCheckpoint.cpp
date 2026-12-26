@@ -1,4 +1,4 @@
-#include "SurvivalCharacter.h"
+﻿#include "SurvivalCharacter.h"
 #include "SurvivalClimateDirector.h"
 #include "SurvivalBuildActor.h"
 #include "SurvivalHarvestActor.h"
@@ -16,7 +16,7 @@ namespace DzCheckpoint {
 static FString Slot(UWorld* World,int Index){
     if(FParse::Param(FCommandLine::Get(),TEXT("DZHeroQA")) && FParse::Param(FCommandLine::Get(),TEXT("DZCheck")))
         return FString::Printf(TEXT("DZ_HeroQA_%d"),Index);
-    if(FParse::Param(FCommandLine::Get(),TEXT("Dolina1000"))) return FString::Printf(TEXT("DZ_Valley1000_%s_%d"),
+    if(FParse::Param(FCommandLine::Get(),TEXT("Dolina1000"))) return FString::Printf(TEXT("DZ_MiraBiomes_%s_%d"),
         FParse::Param(FCommandLine::Get(),TEXT("DZCheck"))?TEXT("QA"):TEXT("Play"),Index);
     if(FParse::Param(FCommandLine::Get(),TEXT("Dom50"))) return FString::Printf(TEXT("DZ_House50_%s_%d"),
         FParse::Param(FCommandLine::Get(),TEXT("HouseQA"))?TEXT("QA"):TEXT("Play"),Index);
@@ -111,6 +111,7 @@ static bool StageObjects(UWorld* World,const DzWorld::Snapshot& State,TArray<AAc
 void ASurvivalCharacter::SaveWorld(){
     if(GetNetMode()!=NM_Standalone || !Inventory || !Vitals || bInventoryOpen || Vitals->GetVitals().Health<=0) return;
     DzWorld::Snapshot State;
+    State.Mira=Mira; State.WithMira=Valley.IsValid();
     State.Goods=LocalGoods;
     State.BuilderKit=DemoGrant;
     State.Player=DzCheckpoint::Position(*this);
@@ -159,6 +160,7 @@ void ASurvivalCharacter::ApplyCheckpoint(const DzWorld::Snapshot& State){
     }
     if(!Ready){for(auto* A:Created) A->Destroy();Inventory->SetNotice(TEXT("Restore failed"));return;}
     for(auto* A:Old) A->Destroy();
+    Mira=State.Mira;
     LocalGoods=State.Goods;GoodsClock=0.f;
     DemoGrant=State.BuilderKit;
     Inventory->Model=State.Pack;Inventory->Outfit=State.Gear;Inventory->Story=State.Story;Inventory->Training=State.Hero;Inventory->TrainingUntil=0.;Appearance=State.Look;

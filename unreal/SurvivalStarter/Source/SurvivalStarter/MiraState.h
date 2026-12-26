@@ -1,0 +1,32 @@
+﻿#pragma once
+struct FMiraState {
+    int Contract[10]{}, Trophies[10]{}, Required[10]{}, MinEnemy[10]{};
+    int Prologue=0, World=0, XP=0, Gold=0, Watch=0, Post=0, Filter=0, Shield=0, Dust=0, Time=0, Hunt=0, Rain=0;
+    int Stage[7]{}, SideDone[7]{}, Local[35]{}, Race[7]{}, Cache[7]{}, Route[6]{}, Stock[8]{}, Power[4]{}, Item[4]{}, Grade[4]{};
+    int Made[8]{}, Harvested[56]{}, Regrow[56]{}, Accepted[35]{};
+    template<class Stream> void Save(Stream& S,int Version){
+        if(Version>=12)for(int I=0;I<10;I++){
+            S.Field(Contract[I],0,2);S.Field(Trophies[I],0,3);S.Field(Required[I],0,3);S.Field(MinEnemy[I],0,60);
+        }
+        if(Version>=11){
+            for(int& V:Made) S.Field(V,0,99);
+            for(int& V:Harvested) S.Field(V,0,8);
+            for(int& V:Regrow) S.Field(V,0,90);
+            for(int& V:Accepted) S.Field(V,0,1);
+        }
+        S.Field(Prologue,0,14); S.Field(World,0,6); S.Field(XP,0,20000); S.Field(Gold,0,10000000);
+        for(auto* V:{&Watch,&Post,&Filter}) S.Field(*V,0,1);
+        for(auto* V:{&Shield,&Dust,&Time,&Hunt,&Rain}) S.Field(*V,0,200000);
+        for(int I=0;I<7;++I){
+            S.Field(Stage[I],0,I==1||I==2?4:10);
+            S.Field(SideDone[I],0,I==6?0:I==3||I==4?3:1);
+            S.Field(Race[I],0,200000000); S.Field(Cache[I],0,1);
+        }
+        for(int& V:Local) S.Field(V,0,2);
+        for(int& V:Route) S.Field(V,0,3);
+        for(int& V:Stock) S.Field(V,0,999);
+        for(int I=0;I<4;++I){
+            S.Field(Power[I],0,1000); S.Field(Item[I],0,I?2:3); S.Field(Grade[I],0,3);
+        }
+    }
+};
