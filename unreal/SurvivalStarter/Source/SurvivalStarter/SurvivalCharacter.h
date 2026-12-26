@@ -17,6 +17,7 @@
 #include "SurvivalPackDuel.h"
 #include "SurvivalOrcVoice.h"
 #include "SurvivalMapSelection.h"
+#include "SurvivalArrowRecovery.h"
 #include "SurvivalCharacter.generated.h"
 
 class USceneComponent;
@@ -28,6 +29,7 @@ class ASurvivalPreviewActor;
 class ASurvivalMentorActor;
 class ASurvivalMineLadder;
 class UTextureRenderTarget2D;
+class UStaticMesh;
 class UStaticMeshComponent;
 class USkeletalMeshComponent;
 
@@ -612,6 +614,23 @@ private:
     float HitGear(ASurvivalBrood* Enemy,float Damage,int32 Stress);
     /** Retry nearby loot after freeing backpack space. */
     bool RetryGear();
+    TArray<TWeakObjectPtr<class ASurvivalBrood>> ArrowBodies;
+    class ASurvivalBrood* NearbyArrowBody()const;
+    FString RecoveryPrompt()const;
+    bool RetrieveArrows();
+    struct FWorldPin {
+        TWeakObjectPtr<USceneComponent> Shaft;
+        DzRecovery::Batch State;
+        double Expires=0;
+        double Tail=0;
+        FString Place;
+    };
+    TArray<FWorldPin> WorldPins;
+    void PinToWorld(USceneComponent* Support,FVector Point,FString Place);
+    void PruneWorldPins();
+    int32 NearbyWorldPin()const;
+    bool TakeWorldPin(int32 Index);
+    void StepWeapon(float Dt,SurvivalInventory::Item W);
     /** Track impact changes for the combat HUD and test log. */
     void GearMessage(const FString& Text);
     TArray<FString> GearHistory;
@@ -666,7 +685,17 @@ private:
     bool Guarding=false;
     float GuardTime=0,ShieldLift=0,MissileLife=0,MissileDamage=0;
     FVector MissileVelocity=FVector::ZeroVector;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> BowCase;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> DrawArrow;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> FlyingArrow;
+    SurvivalInventory::Item FiredWith=SurvivalInventory::Item::None;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Missile;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> BackQuiver;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> NockedArrow;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> StringTop;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> StringBottom;
+    UPROPERTY() TObjectPtr<UStaticMesh> DrawStave;
+    UPROPERTY() TObjectPtr<UStaticMesh> RestBow;
     /** Swings the selected tool against a reachable node with a cooldown. */
     void SwingTool();
     /** Creates two test nodes on valid floors when no authored nodes exist. */

@@ -101,7 +101,7 @@ void ASurvivalHUD::DrawValley(const ASurvivalCharacter& Hero)
     if(Hero.Workshop){
         const int K=DzHabitat::Order[Hero.RecipeRank],R=Hero.RecipeChoice;
         const auto& Stock=Hero.LocalGoods.stock[K];
-        const TCHAR* Groups[]={TEXT("BROŃ"),TEXT("PANCERZ"),TEXT("PRZEDMIOT"),TEXT("RELIKT"),TEXT("BROŃ BIOMU"),TEXT("ZBROJA BIOMU")};
+        const TCHAR* Groups[]={TEXT("BROŃ"),TEXT("PANCERZ"),TEXT("PRZEDMIOT"),TEXT("RELIKT"),TEXT("BROŃ BIOMU"),TEXT("ZBROJA BIOMU"),TEXT("ŁUK + KOŁCZAN + STRZAŁY")};
         const auto NameOf=[&](int Idx){return USurvivalInventoryComponent::ItemName(static_cast<ESurvivalItem>(DzExpedition::Products[K][Idx]));};
         const auto Teal=FLinearColor(.028f,.105f,.091f);
         Label(TEXT("Warsztat"),0,2,1.95f,Paper);
@@ -109,11 +109,11 @@ void ASurvivalHUD::DrawValley(const ASurvivalCharacter& Hero)
         Label(FString::Printf(TEXT("<    %02d    %s    >"),Hero.RecipeRank+1,UTF8_TO_TCHAR(DzHabitat::Names[K])),375,32,1.34f,Gold);
         Box(0,78,806,1,DzTree::Wire);
         for(int Q=0;Q<DzExpedition::Recipes;++Q){
-            const int Top=98+Q*62;
-            Box(0,Top,335,58,Q==R?Teal:DzTree::Shadow);
-            if(Q==R)Box(0,Top,4,58,Gold);
+            const int Top=98+Q*53;
+            Box(0,Top,335,50,Q==R?Teal:DzTree::Shadow);
+            if(Q==R)Box(0,Top,4,50,Gold);
             Label(Groups[Q],16,Top+7,.79f,Q==R?Gold:DzTree::Patina);
-            Label(NameOf(Q),16,Top+27,1.02f,Paper);
+            Label(NameOf(Q),16,Top+23,1.02f,Paper);
             if(DzExpedition::ready(Hero.LocalGoods,K,Q))Label(TEXT("+"),302,Top+21,1.25f,Gold);
         }
         Label(TEXT("Góra / dół    Wybierz przepis"),0,476,.91f,Paper);
@@ -127,6 +127,10 @@ void ASurvivalHUD::DrawValley(const ASurvivalCharacter& Hero)
         if(SurvivalInventory::OrcGear(KindId))Desc=FString::Printf(TEXT("Ochrona tułowia    •    Trwałość  %d/3"),SurvivalInventory::Plates(KindId));
         if(SurvivalInventory::LocalMail(KindId))Desc=FString::Printf(TEXT("Redukcja obrażeń   %d%%"),SurvivalInventory::GuardPercent(KindId));
         if(SurvivalInventory::LocalWeapon(KindId))Desc=FString::Printf(TEXT("Obrażenia  %.0f     •     Koszt energii  %.1f"),Specs.Damage,Specs.Cost);
+        if(SurvivalInventory::LocalBow(KindId)){
+            Desc=FString::Printf(TEXT("Obrażenia %.0f   •   %.0f m/s   •   Energia %.1f"),Specs.Damage,DzCombat::Speed(KindId,1.f)/100.f,Specs.Cost);
+            Label(FString::Printf(TEXT("Pełny naciąg +%d%%   •   Kolejny strzał po %.2f s"),SurvivalInventory::DrawBonus(KindId),Specs.Recovery),375,169,.88f,Gold);
+        }
         Label(Desc,375,144,.94f,DzTree::Patina);
         if(SurvivalInventory::Grade(KindId)>=0)Label(FString::Printf(TEXT("Komplet   +%d%% obrażeń broni"),SurvivalInventory::PairPercent(KindId)),375,169,.92f,Gold);
         Label(TEXT("Z SAKWY"),375,200,.9f,Gold);

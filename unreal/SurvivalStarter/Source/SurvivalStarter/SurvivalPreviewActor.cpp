@@ -231,7 +231,7 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
         for(int32 Side=0;Side<2;++Side){
             const auto Gear=static_cast<SurvivalInventory::Item>(Inventory.GetWorn(Side?11:6));
             DzForge::Weapon(*Avatar,5+Side,Gear,FVector(15,Side?-55.:55.,72),.76);
-            if(SurvivalInventory::LocalWeapon(Gear)){
+            if(SurvivalInventory::LocalWeapon(Gear) || SurvivalInventory::LocalBow(Gear)){
                 for(int32 Index:{Side?16:9,Side?19:17,Side?20:18})Clothing[Index]->SetVisibility(false);
             }
         }

@@ -7,6 +7,10 @@ using SurvivalInventory::Item;
 struct Weapon {float Damage,Reach,Cost,Contact,Recovery;};
 /** Reach, timing and stamina distinguish the existing weapon slots. */
 inline Weapon Stats(Item W){
+    if(SurvivalInventory::LocalBow(W)){
+        const int r=SurvivalInventory::BowRank(W);
+        return {56.f+3*r,0,17.f-.5f*r,0,.50f-.02f*r};
+    }
     if(SurvivalInventory::LocalWeapon(W)){
         const int r=SurvivalInventory::Grade(W);
         constexpr float reach[]={175,192,264,188,183,224,210,270,205,235};
@@ -174,12 +178,12 @@ struct Monster {
 };
 /** Existing branches and stones are consumed without extending the save format. */
 inline Item Ammunition(Item W){
-    return W==Item::HuntingBow?Item::Branch:W==Item::Sling?Item::Stone:Item::None;
+    return SurvivalInventory::IsBow(W)?Item::Branch:W==Item::Sling?Item::Stone:Item::None;
 }
 /** Analytic drop within a single collision segment. */
 inline double Drop(double GravityZ,double Seconds){return .5*GravityZ*Seconds*Seconds;}
 /** Initial speed and impact power for arrows or sling stones. */
-inline float Speed(Item W,float Power){return (W==Item::HuntingBow?4200.f:2900.f)*(.38f+.62f*Power);}
+inline float Speed(Item W,float Power){return (SurvivalInventory::LocalBow(W)?4400.f+200*SurvivalInventory::BowRank(W):W==Item::HuntingBow?4200.f:2900.f)*(.38f+.62f*Power);}
 /** Weak releases retain a fraction of full damage. */
-inline float Impact(Item W,float Power){return Stats(W).Damage*(.32f+.68f*Power);}
+inline float Impact(Item W,float Power){return Stats(W).Damage*(.32f+.68f*Power)*(Power>=1.f?1.f+.01f*SurvivalInventory::DrawBonus(W):1.f);}
 }

@@ -1,4 +1,5 @@
 #pragma once
+#include "CoreMinimal.h"
 #include "SurvivalBiomes.h"
 namespace DzPatrol {
 struct Entry { const TCHAR* Name; int Bones; float Half,Radius,Width; };

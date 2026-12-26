@@ -5,21 +5,21 @@
 
 namespace DzExpedition {
 using SurvivalInventory::Item;
-constexpr int Recipes=6;
+constexpr int Recipes=7;
 // Products use the regular backpack, equipment slots, wear and combat routines.
 constexpr Item Products[DzHabitat::Count][Recipes]={
-    {Item::HuntingBow,Item::OrcHide2,Item::StoneAxe,Item::OrcBronze3,SurvivalInventory::WeaponAt(2),SurvivalInventory::MailAt(2)},
-    {Item::StoneSpear,Item::OrcHide3,Item::Torch,Item::OrcIron3,SurvivalInventory::WeaponAt(4),SurvivalInventory::MailAt(4)},
-    {Item::BattleAxe,Item::OrcIron2,Item::StoneHammer,Item::OrcIron3,SurvivalInventory::WeaponAt(6),SurvivalInventory::MailAt(6)},
-    {Item::StoneMace,Item::OrcBronze3,Item::WoodenShield,Item::OrcIron3,SurvivalInventory::WeaponAt(8),SurvivalInventory::MailAt(8)},
-    {Item::StoneKnife,Item::OrcHide1,Item::Rope,Item::OrcHide3,SurvivalInventory::WeaponAt(0),SurvivalInventory::MailAt(0)},
-    {Item::WoodenSword,Item::OrcHide1,Item::StonePickaxe,Item::HuntingBow,SurvivalInventory::WeaponAt(1),SurvivalInventory::MailAt(1)},
-    {Item::Sling,Item::OrcBronze2,Item::WoodenShovel,Item::BattleAxe,SurvivalInventory::WeaponAt(3),SurvivalInventory::MailAt(3)},
-    {Item::WoodenStaff,Item::OrcBronze1,Item::WoodenHoe,Item::OrcHide3,SurvivalInventory::WeaponAt(5),SurvivalInventory::MailAt(5)},
-    {Item::StoneSpear,Item::OrcIron3,Item::WovenHood,Item::HuntingBow,SurvivalInventory::WeaponAt(7),SurvivalInventory::MailAt(7)},
-    {Item::BattleAxe,Item::OrcIron3,Item::Gloves,Item::OrcBronze3,SurvivalInventory::WeaponAt(9),SurvivalInventory::MailAt(9)}
+    {Item::HuntingBow,Item::OrcHide2,Item::StoneAxe,Item::OrcBronze3,SurvivalInventory::WeaponAt(2),SurvivalInventory::MailAt(2),SurvivalInventory::BowAt(2)},
+    {Item::StoneSpear,Item::OrcHide3,Item::Torch,Item::OrcIron3,SurvivalInventory::WeaponAt(4),SurvivalInventory::MailAt(4),SurvivalInventory::BowAt(4)},
+    {Item::BattleAxe,Item::OrcIron2,Item::StoneHammer,Item::OrcIron3,SurvivalInventory::WeaponAt(6),SurvivalInventory::MailAt(6),SurvivalInventory::BowAt(6)},
+    {Item::StoneMace,Item::OrcBronze3,Item::WoodenShield,Item::OrcIron3,SurvivalInventory::WeaponAt(8),SurvivalInventory::MailAt(8),SurvivalInventory::BowAt(8)},
+    {Item::StoneKnife,Item::OrcHide1,Item::Rope,Item::OrcHide3,SurvivalInventory::WeaponAt(0),SurvivalInventory::MailAt(0),SurvivalInventory::BowAt(0)},
+    {Item::WoodenSword,Item::OrcHide1,Item::StonePickaxe,Item::HuntingBow,SurvivalInventory::WeaponAt(1),SurvivalInventory::MailAt(1),SurvivalInventory::BowAt(1)},
+    {Item::Sling,Item::OrcBronze2,Item::WoodenShovel,Item::BattleAxe,SurvivalInventory::WeaponAt(3),SurvivalInventory::MailAt(3),SurvivalInventory::BowAt(3)},
+    {Item::WoodenStaff,Item::OrcBronze1,Item::WoodenHoe,Item::OrcHide3,SurvivalInventory::WeaponAt(5),SurvivalInventory::MailAt(5),SurvivalInventory::BowAt(5)},
+    {Item::StoneSpear,Item::OrcIron3,Item::WovenHood,Item::HuntingBow,SurvivalInventory::WeaponAt(7),SurvivalInventory::MailAt(7),SurvivalInventory::BowAt(7)},
+    {Item::BattleAxe,Item::OrcIron3,Item::Gloves,Item::OrcBronze3,SurvivalInventory::WeaponAt(9),SurvivalInventory::MailAt(9),SurvivalInventory::BowAt(9)}
 };
-constexpr int Cost[Recipes][6]={{2,1,0,1,0,0},{1,2,0,1,1,0},{1,1,1,0,0,0},{2,2,1,0,1,1},{3,2,1,2,1,0},{2,3,2,3,1,0}};
+constexpr int Cost[Recipes][6]={{2,1,0,1,0,0},{1,2,0,1,1,0},{1,1,1,0,0,0},{2,2,1,0,1,1},{3,2,1,2,1,0},{2,3,2,3,1,0},{3,3,2,2,1,0}};
 enum class Result {Missing,Full,Done};
 inline bool ready(const DzLoot::Bag& bag,int k,int r){
     if(k<0 || k>=DzHabitat::Count || r<0 || r>=Recipes)return false;

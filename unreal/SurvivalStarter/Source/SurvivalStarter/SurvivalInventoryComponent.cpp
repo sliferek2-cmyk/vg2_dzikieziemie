@@ -1,4 +1,5 @@
-﻿#include "SurvivalInventoryComponent.h"
+#include "SurvivalInventoryComponent.h"
+#include "Misc/CommandLine.h"
 #include "SurvivalVitalsComponent.h"
 #include "Engine/World.h"
 
@@ -63,6 +64,7 @@ bool USurvivalInventoryComponent::MoveItem(int32 From,int32 To)
 FString USurvivalInventoryComponent::ItemName(ESurvivalItem Type)
 {
     const auto Regional=static_cast<SurvivalInventory::Item>(Type);
+    if(SurvivalInventory::LocalBow(Regional))return UTF8_TO_TCHAR(SurvivalInventory::BowName(Regional));
     if(SurvivalInventory::Grade(Regional)>=0)return UTF8_TO_TCHAR(SurvivalInventory::LocalName(Regional));
     switch(Type) {
         case ESurvivalItem::Food: return TEXT("Jagody");

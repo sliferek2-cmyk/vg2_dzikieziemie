@@ -1,4 +1,5 @@
 #include "SurvivalCharacter.h"
+#include "Misc/Paths.h"
 #include "SurvivalBrood.h"
 #include "SurvivalInventoryComponent.h"
 #include "SurvivalSceneryActor.h"

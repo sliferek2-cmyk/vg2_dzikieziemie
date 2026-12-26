@@ -1,6 +1,6 @@
 # Dzikie Ziemie • Krajobrazy R7 i Bestiariusz 100
 
-Gałąź testowa do gry solo na Windows. Punktem wyjścia jest `83c69edc0052fcf924190c5a4248162a17b62551`. Wersja obejmuje wcześniejsze, zależne od siebie zmiany Bestiariusza i R7. Domyślna gałąź rozwinęła później łucznictwo. Przed scaleniem trzeba uzgodnić oba zestawy zmian i ponowić kompilację i testy. Nie instalować na istniejącym wydaniu.
+Gałąź testowa do gry solo na Windows. Punktem wyjścia jest `83c69edc0052fcf924190c5a4248162a17b62551`. Wersja obejmuje wcześniejsze, zależne od siebie zmiany Bestiariusza i R7. Po pomiarach dołączono zmiany łucznictwa z gałęzi głównej do `35208425cb4fa1de21808b275d57e1062c5a5152`. Nie instalować na istniejącym wydaniu.
 
 ## Jak uruchomić
 
@@ -13,7 +13,7 @@ Oba korzystają z DX11, TAA, limitu 90 FPS i wspólnego katalogu Profil100 obok 
 
 ## Porównanie w grze
 
-Test rzeczywisty z 26.12.2026 w spakowanej grze UE 5.9 Win64 Development. Złota Brzezina, ten sam punkt widzenia i obraz 1920 × 1080. Pierwsze zdjęcie pokazuje ustawienia R6, drugie pokazuje R7. R7 dodaje warstwy gór, mgłę, cienie kierunkowe i roślinność dostosowaną do biomów. Zmniejszono gęstość drobnych traw, a nieruchome drzewa i skały aktualizują się podczas opadania i regeneracji.
+Kod z pomiaru i zdjęć ma SHA `cf4fca6be93127ebba3481cb99d00adb2fe99b71`. Test rzeczywisty z 26.12.2026 w spakowanej grze UE 5.9 Win64 Development. Złota Brzezina, ten sam punkt widzenia i obraz 1920 × 1080. Pierwsze zdjęcie pokazuje ustawienia R6, drugie pokazuje R7. R7 dodaje warstwy gór, mgłę, cienie kierunkowe i roślinność dostosowaną do biomów. Zmniejszono gęstość drobnych traw, a nieruchome drzewa i skały aktualizują się podczas opadania i regeneracji.
 
 | Wcześniejsza grafika • 70% | R7 • 85% |
 | --- | --- |

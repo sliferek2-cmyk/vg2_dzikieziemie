@@ -12,7 +12,11 @@
 #include "SurvivalSentinelRag.h"
 #include "SurvivalOrcActing.h"
 #include "SurvivalOrcArmour.h"
+#include "SurvivalWounds.h"
+#include "SurvivalArrowRecovery.h"
 #include "SurvivalBrood.generated.h"
+
+class UMeshComponent;
 
 /** A single collision capsule drives a licensed animated opponent. */
 UCLASS()
@@ -22,6 +26,17 @@ class SURVIVALSTARTER_API ASurvivalBrood : public ACharacter
 public:
     /** Construct only a capsule and a skinned render surface. */
     ASurvivalBrood();
+    struct FShotSurface {
+        FIntVector Triangle=FIntVector(-1,-1,-1);
+        FVector Weights=FVector::ZeroVector;
+        FVector Direction=FVector::ForwardVector;
+        DzWound::Zone Zone=DzWound::Zone::Body;
+    };
+    DzWound::State Wounds;
+    FShotSurface LocateArrow(FVector Contact,FVector Flight) const;
+    void EmbedArrow(const FShotSurface& Shot,SurvivalInventory::Item Bow);
+    DzRecovery::Result RecoverArrows(class USurvivalInventoryComponent& Pack);
+    int32 ArrowCount()const{return Embedded.Num();}
     /** Load and verify the selected bind mesh before beginning the encounter. */
     bool Configure(int32 EntryId,int32 Variant=INDEX_NONE);
     int32 PatrolModel=INDEX_NONE;
@@ -91,6 +106,16 @@ public:
     const TCHAR* EncounterName()const;
     double Pulse=0;
 private:
+    struct FArrowPin {
+        TWeakObjectPtr<UMeshComponent> Shaft;
+        FIntVector Vertices;
+        FVector Weights,Normal,Direction;
+        double Tail=0;
+    };
+    TArray<FArrowPin> Embedded;
+    DzRecovery::Batch Recovery;
+    void UpdatePins();
+    void ClearPins();
     /** Move the collider and rebase physical particles without an impulse. */
     void TickGuardRoll(float Dt);
     /** Reuse one vertex buffer and fixed topology for all clips. */

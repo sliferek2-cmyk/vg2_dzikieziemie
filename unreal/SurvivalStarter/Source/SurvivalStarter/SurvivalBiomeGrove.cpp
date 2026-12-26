@@ -1,5 +1,6 @@
 #include "SurvivalSceneryActor.h"
 #include "SurvivalLocalLoot.h"
+#include "SurvivalArrowAnchor.h"
 #include "SurvivalValleyModel.h"
 #include "SurvivalArt.h"
 #include "ProceduralMeshComponent.h"
@@ -55,6 +56,17 @@ struct Grove {
             Last=Next;
         }
     }
+    TArray<ASurvivalSceneryActor::FTrunkSurface> Trunks;
+    // Keep exactly the generated facets. No collision for players, leaves or grass.
+    void Trunk(Vec A,Vec B,double Bottom,double Top,Vec Color,int Sides=6){
+        const int32 First=P.Num();
+        Limb(A,B,Bottom,Top,Color,Sides);
+        auto& Surface=Trunks.AddDefaulted_GetRef();
+        for(int32 I=First;I<P.Num();++I){
+            Surface.Bounds+=P[I];
+            Surface.Triangles.Add(P[I]);
+        }
+    }
     /** Six additional silhouettes share the same batched terrain mesh. */
     void RegionalTree(Vec Base,double H){
         const Vec Wood=Kind==9?Vec(19,14,12):Vec(51,29,13);
@@ -64,12 +76,12 @@ struct Grove {
             for(int J=0;J<6;++J){
                 const Vec End=Base+Ray(J*1.047,J?H*.28:0)+Up*H*(J?Range(.23f,.65f):.89);
                 const double Width=H*(J?.065:.105);
-                Limb(Base,End,Width*1.28,Width,Vec(13,78,129));
+                Trunk(Base,End,Width*1.28,Width,Vec(13,78,129));
                 Limb(End,End+Up*Width*2.7,Width,0,Vec(59,201,232));
             }
             return;
         }
-        Limb(Base,Top,H*.056,H*.009,Wood,8);
+        Trunk(Base,Top,H*.056,H*.009,Wood,8);
         for(int J=0;J<9;++J){
             const double T=.28+J*.078;
             const Vec Fork=Base+(Top-Base)*T;
@@ -104,7 +116,7 @@ struct Grove {
         const Vec Lean=Ray(Range(0,6.28f),H*(Kind==2?.017:.084));
         const Vec Tip=Base+Up*H+Lean;
         const double W=H*(Kind==0?.028:.047);
-        Limb(Base,Tip,W,1,Bark,8);
+        Trunk(Base,Tip,W,1,Bark,8);
         for(int J=0;J<5;++J)Limb(Base+Up*H*.16,Base+Ray(J*1.257,3*W),W*.65,2,Bark);
         if(Kind==0)for(int J=1;J<9;++J){
             const double F=.05*J;
@@ -212,10 +224,12 @@ struct Grove {
 void ASurvivalSceneryActor::GrowBiomes(){
     auto* Ink=SurvivalArt::Find(TEXT("AvatarV1"));
     if(!Ink)return;
+    Trunks.Reset();
     for(int K=0;K<DzHabitat::Count;++K){
         DzGrove::Grove Patch(K);
         Patch.Layers=GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZVista"));
         Patch.Grow();
+        Trunks.Append(MoveTemp(Patch.Trunks));
         // Permanent beds with a pair of golden shoots. HUD shows regrowth.
         for(int N=0;N<DzLoot::Nodes;++N){
             const auto Site=DzLoot::Spot(K,N);
@@ -305,4 +319,23 @@ void ASurvivalSceneryActor::GrowBiomes(){
         Mesh->SetCullDistance(17500.f);
         UE_LOG(LogTemp,Display,TEXT("BiomeGrove id=%d faces=%d"),K,Patch.Faces.Num()/3);
     }
+}
+
+// Limit the arrow ray to the first blocking level surface in this simulation step.
+bool ASurvivalSceneryActor::TraceTrunk(const FVector& A,const FVector& B,FVector& Contact)const{
+    const FVector Start=A-ValleyOrigin,Delta=B-A;
+    FBox Segment(ForceInit);
+    Segment+=Start;Segment+=Start+Delta;
+    auto V=[](FVector P){return DzArrow::V{P.X,P.Y,P.Z};};
+    DzArrow::Anchor Nearest;
+    Nearest.depth=1.00000001;
+    for(const auto& Trunk:Trunks){
+        if(!Segment.Intersect(Trunk.Bounds))continue;
+        const auto& T=Trunk.Triangles;
+        for(int32 I=0;I+2<T.Num();I+=3)
+            Nearest.test(I,I+1,I+2,V(T[I]),V(T[I+1]),V(T[I+2]),V(Start),V(Delta),0.);
+    }
+    if(Nearest.a<0)return false;
+    Contact=A+Delta*Nearest.depth;
+    return true;
 }

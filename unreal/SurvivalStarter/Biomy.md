@@ -91,3 +91,28 @@ Premia zwiększa obrażenia ciosu przed obroną potwora, kiedy aktywna broń i z
 | Błękitne Iglice | Trójząb iglic | 52 | Pancerz iglic | 29% | +19% |
 | Cierniowe Uroczysko | Buława cierni | 56 | Zbroja cierni | 32% | +21% |
 | Popielisko | Głownia żaru | 60 | Płyta popiołu | 35% | +23% |
+
+## Zestawy łucznicze
+
+Siódma receptura w każdym biomie daje jeden komplet. Potrzeba 3 sztuk surowca A, 3 B, 2 bonusów ze zbioru, 2 materiałów z puli 50% i 1 z puli 25%. Wybierz łuk w jednym z dwóch miejsc na broń. Kołczan i strzały dopasują się automatycznie. Kołczan widać w widoku zza pleców (F10), a każdy strzał zużywa jedną gałąź.
+
+| Biom | Łuk | Obrażenia bazowe | Pełny naciąg | Prędkość przy pełnym naciągu | Przerwa po strzale | Energia |
+|---|---|---:|---:|---:|---:|---:|
+| Kwietne Łąki | Łuk lilii | 56 | +5% | 44 m/s | 0,50 s | 17 |
+| Sosnowa Knieja | Łuk kniei | 59 | +7% | 46 m/s | 0,48 s | 16,5 |
+| Złota Brzezina | Łuk słońca | 62 | +9% | 48 m/s | 0,46 s | 16 |
+| Miedziany Step | Łuk stepu | 65 | +11% | 50 m/s | 0,44 s | 15,5 |
+| Wierzbowe Moczary | Łuk trzcin | 68 | +13% | 52 m/s | 0,42 s | 15 |
+| Rubinowy Sad | Łuk rubinowy | 71 | +15% | 54 m/s | 0,40 s | 14,5 |
+| Szronowy Bór | Łuk szronu | 74 | +17% | 56 m/s | 0,38 s | 14 |
+| Błękitne Iglice | Łuk iglic | 77 | +19% | 58 m/s | 0,36 s | 13,5 |
+| Cierniowe Uroczysko | Łuk cierni | 80 | +21% | 60 m/s | 0,34 s | 13 |
+| Popielisko | Łuk żaru | 83 | +23% | 62 m/s | 0,32 s | 12,5 |
+
+Premia działa po pełnym naciągnięciu cięciwy przez 1,1 s. Przerwa po strzale określa czas do rozpoczęcia kolejnego naciągu. Trafienia zadające obrażenia pozostawiają strzały w ciele żywego potwora do jego śmierci. Dotyczy to również łuku myśliwskiego Leśnik.
+
+## Trafienia strzałami
+
+Każdy łuk, również Leśnik, korzysta z miejsca trafienia na poruszającym się modelu. Głowa daje 75% dodatkowych obrażeń przed redukcją przez pancerz. Przy pełnym naciągu premia łuku działa przed mnożnikiem za głowę. Tułów otrzymuje zwykłe obrażenia.
+
+Trafienie w nogę spowalnia przeciwnika o 40% na 6 sekund. Ranny skraca krok po trafionej stronie. Trafienie w rękę osłabia bezpośrednie obrażenia jego ciosów o 25% na 5 sekund. Oba efekty mogą działać naraz. Kolejne trafienie w daną strefę odnawia czas działania, a w przypadku nóg również zmienia stronę utykania. Ześlizgnięcie się strzały po obszarze kolizji bez trafienia w model nie daje premii ani urazu.

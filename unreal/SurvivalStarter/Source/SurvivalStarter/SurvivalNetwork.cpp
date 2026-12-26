@@ -1,4 +1,5 @@
 #include "SurvivalCharacter.h"
+#include "Misc/Paths.h"
 #include "SurvivalInventoryComponent.h"
 #include "Net/UnrealNetwork.h"
 #include "Engine/World.h"
