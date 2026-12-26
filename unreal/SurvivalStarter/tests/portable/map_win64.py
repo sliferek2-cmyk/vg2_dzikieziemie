@@ -7,7 +7,7 @@ import subprocess
 
 from check_valley_battle import frame_size
 
-SCREENS = ('Mapa.png', 'MapaKlawiatura.png', 'MapaTrop.png', 'Poziomy.png', 'Chwyt.png')
+SCREENS = ('Mapa.png', 'MapaKlawiatura.png', 'MapaTrop.png', 'Poziomy.png', 'Chwyt.png', 'Sakwa.png')
 
 
 def verify(log, reload):

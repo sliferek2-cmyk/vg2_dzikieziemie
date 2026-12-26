@@ -2609,6 +2609,11 @@ void ASurvivalCharacter::FieldQA(int32 Frame)
     if(Frame==94)UE_LOG(LogTemp,Display,TEXT("FieldQA pin=%d"),MapChoice.Pin);
     if(Frame==95)Click(1030,465);
     if(Frame==97)UE_LOG(LogTemp,Display,TEXT("FieldQA survey=%d"),Survey);
+    // Exercise the same modifier as the player in both packaged QA sessions.
+    if(Frame==96)Event(EKeys::LeftShift,true);
+    if(Frame==99 && Atlas && PC->IsInputKeyDown(EKeys::LeftShift))
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Sakwa.png"),false,false);
+    if(Frame==100)Event(EKeys::LeftShift,false);
     if(Frame==98 || Frame==100 || Frame==104){
         if(Frame==104){Atlas=true;FieldInput();}
         const FKey Key=Frame==98?EKeys::Right:Frame==100?EKeys::Enter:EKeys::Delete;

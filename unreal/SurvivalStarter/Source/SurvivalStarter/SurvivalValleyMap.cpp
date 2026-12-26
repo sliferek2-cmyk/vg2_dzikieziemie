@@ -172,7 +172,7 @@ void ASurvivalHUD::DrawValley(const ASurvivalCharacter& Hero)
             if(B==0 || B==3)Label(B==0?TEXT("ZBIÓR U    •    1 z 2 + bonus"):TEXT("POLOWANIE    •    1 losowanie"),550,LootRow-27,.87f,DzTree::Patina);
             Label(UTF8_TO_TCHAR(DzLoot::Goods[PreviewBiome][B]),550,LootRow,.89f,Paper);
             Label(FString::Printf(TEXT("%d%%"),DzLoot::Chance[B]),709,LootRow,.85f,Gold);
-            Label(FString::Printf(TEXT("×%d"),Hero.LocalGoods.stock[PreviewBiome][B]),757,LootRow,.83f,Paper);
+            Label(FString::Printf(TEXT("x%d"),Hero.LocalGoods.stock[PreviewBiome][B]),757,LootRow,.83f,Paper);
         }
         Label(TEXT("20% polowań bez łupu"),550,510,.87f,Paper);
         Label(TEXT("Zwolnij Shift, aby wrócić"),550,548,.96f,Gold);
