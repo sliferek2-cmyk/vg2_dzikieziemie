@@ -601,6 +601,10 @@ private:
     float HitGear(ASurvivalBrood* Enemy,float Damage,int32 Stress);
     /** Retry nearby loot after freeing backpack space. */
     bool RetryGear();
+    TArray<TWeakObjectPtr<class ASurvivalBrood>> ArrowBodies;
+    class ASurvivalBrood* NearbyArrowBody()const;
+    FString RecoveryPrompt()const;
+    bool RetrieveArrows();
     /** Track impact changes for the combat HUD and test log. */
     void GearMessage(const FString& Text);
     TArray<FString> GearHistory;

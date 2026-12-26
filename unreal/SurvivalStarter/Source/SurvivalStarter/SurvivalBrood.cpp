@@ -1,4 +1,5 @@
 #include "SurvivalBrood.h"
+#include "SurvivalInventoryComponent.h"
 #include "SurvivalForgeView.h"
 #include "SurvivalArrowAnchor.h"
 #include "SurvivalArmourFinish.h"
@@ -328,7 +329,7 @@ ASurvivalBrood::FShotSurface ASurvivalBrood::LocateArrow(FVector Contact,FVector
     return Shot;
 }
 void ASurvivalBrood::EmbedArrow(const FShotSurface& Shot,SurvivalInventory::Item Bow){
-    if(Dying || Shot.Triangle.X<0 || !SurvivalInventory::IsBow(Bow))return;
+    if(Recovery.sorted || Shot.Triangle.X<0 || !SurvivalInventory::IsBow(Bow))return;
     const bool Local=SurvivalInventory::LocalBow(Bow);
     UMeshComponent* Shaft=nullptr;
     if(Local){
@@ -366,6 +367,17 @@ void ASurvivalBrood::UpdatePins(){
         const auto Along=Normal.IsNearlyZero()?Pin.Direction:FQuat::FindBetweenNormals(Pin.Normal,Normal).RotateVector(Pin.Direction);
         Pin.Shaft->SetRelativeLocationAndRotation(Point-Along*Pin.Tail,Along.Rotation());
     }
+}
+DzRecovery::Result ASurvivalBrood::RecoverArrows(USurvivalInventoryComponent& Pack){
+    if(!Dying || Embedded.IsEmpty())return {};
+    const auto Result=Recovery.collect(Embedded.Num(),[](){return FMath::RandRange(0,99);},
+        [&Pack](int Count){return Pack.AddItem(ESurvivalItem::Branch,Count);});
+    for(int I=0;I<Result.saved+Result.broken;++I){
+        auto Pin=Embedded.Pop();
+        if(Pin.Shaft.IsValid())Pin.Shaft->DestroyComponent();
+    }
+    if(Embedded.IsEmpty())SetLifeSpan(4.f);
+    return Result;
 }
 void ASurvivalBrood::ClearPins(){
     for(auto& Pin:Embedded)if(Pin.Shaft.IsValid())Pin.Shaft->DestroyComponent();
@@ -532,7 +544,6 @@ void ASurvivalBrood::Defeat(const FVector& Impulse,float Damage)
     if(Dying) return;
     const FVector Local=GetActorTransform().InverseTransformVectorNoScale(Impulse).GetSafeNormal2D();
     if(!Local.IsNearlyZero()){FallX=float(Local.X);FallY=float(Local.Y);}
-    ClearPins();
     FallDamage=Damage;
     GetCharacterMovement()->DisableMovement();
     GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -708,6 +719,7 @@ void ASurvivalBrood::Tick(float DeltaSeconds)
     }
     if(MovieStep)DeltaSeconds=.02f;
     if(!Dying && Prone.remaining<=0)return;
+    if(Dying && DeathTime>=5.f){SetActorTickEnabled(false);return;}
     if(Dying)DeathTime+=DeltaSeconds;
     else Prone.tick(DeltaSeconds);
     if(!Dying && Sentinel.rank>=0 && Sentinel.rank<3)TickGuardRoll(DeltaSeconds);

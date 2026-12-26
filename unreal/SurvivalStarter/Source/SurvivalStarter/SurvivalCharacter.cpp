@@ -414,6 +414,7 @@ void ASurvivalCharacter::Interact()
     if(BuildPointer() || Atlas || bTownPanel) return;
     if(ForwardIntent(DzWorld::Intent::Interact)) return;
     if(bInventoryOpen || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
+    if(RetrieveArrows())return;
     if(RetryGear())return;
     if(InteractLadder())return;
     if(auto* Light=SwingPiece(); Light && Light->GetPiece()==SurvivalBuild::Piece::Candelabra){
@@ -630,6 +631,8 @@ FString ASurvivalCharacter::GetToolName() const
 FString ASurvivalCharacter::GetHarvestPrompt() const
 {
     if(bClimbing)return FMath::Abs(LadderState.Pos-std::round(LadderState.Pos/DzLadder::Spacing)*DzLadder::Spacing)<=.5 ? TEXT("W/S climb | E exit at landing") : TEXT("W/S climb | stop at landing to exit");
+    const auto Arrows=RecoveryPrompt();
+    if(!Arrows.IsEmpty())return Arrows;
     if(NearbyLadder())return TEXT("[E] Climb ladder");
     AActor* Focus=FindInteractionTarget();
     if(const auto* Part=SwingPiece()){

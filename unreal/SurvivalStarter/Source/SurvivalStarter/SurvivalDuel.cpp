@@ -358,6 +358,12 @@ void ASurvivalCharacter::HitMonster(float Damage,const FVector& Impulse,bool Pro
     }
     LeaveWild(true);
     DuelTarget->Defeat(Impulse,Damage);
+    // TickMissile attaches the killing shaft immediately after HitMonster returns.
+    if(DuelTarget->ArrowCount() || (Projectile && SurvivalInventory::IsBow(FiredWith))){
+        ArrowBodies.RemoveAll([](const TWeakObjectPtr<ASurvivalBrood>& Ref){return !Ref.IsValid() || !Ref->ArrowCount();});
+        ArrowBodies.Add(DuelTarget);
+        DuelTarget->SetLifeSpan(60.f);
+    }
     if(RegionalFight){
         DuelTarget.Reset();RefreshPack();
         const int Prize=LocalGoods.hunt(Region,FMath::RandRange(0,99));
@@ -376,6 +382,40 @@ void ASurvivalCharacter::HitMonster(float Damage,const FVector& Impulse,bool Pro
         return;
     }
     Inventory->SetNotice(Gold?TEXT("Zwycięstwo   +1 złoto"):TEXT("Zwycięstwo   Plecak pełny"));
+}
+
+ASurvivalBrood* ASurvivalCharacter::NearbyArrowBody()const{
+    if(GetNetMode()!=NM_Standalone || bClimbing)return nullptr;
+    ASurvivalBrood* Best=nullptr;
+    double RangeSq=FMath::Square(220.);
+    const auto Here=GetActorLocation();
+    for(const auto& Ref:ArrowBodies){
+        auto* Corpse=Ref.Get();
+        if(!Corpse || !Corpse->ArrowCount())continue;
+        const auto Point=Corpse->PhysicalHip()+FVector(0,0,15);
+        const double DistanceSq=FVector::DistSquared(Here,Point);
+        if(DistanceSq>RangeSq)continue;
+        FCollisionQueryParams Ray(SCENE_QUERY_STAT(ArrowRecovery),false,this);
+        Ray.AddIgnoredActor(Corpse);
+        if(GetWorld()->LineTraceTestByChannel(Here,Point,ECC_Visibility,Ray))continue;
+        RangeSq=DistanceSq;Best=Corpse;
+    }
+    return Best;
+}
+FString ASurvivalCharacter::RecoveryPrompt()const{
+    if(const auto* Corpse=NearbyArrowBody())
+        return FString::Printf(TEXT("[E] Wyciągnij strzały   •   %d szt."),Corpse->ArrowCount());
+    return {};
+}
+bool ASurvivalCharacter::RetrieveArrows(){
+    auto* Corpse=NearbyArrowBody();
+    if(!Corpse)return false;
+    const auto Result=Corpse->RecoverArrows(*Inventory);
+    FString Summary=FString::Printf(TEXT("Strzały   •   odzyskano %d   •   złamano %d   •   zapas %d"),
+        Result.saved,Result.broken,Inventory->CountItem(ESurvivalItem::Branch));
+    if(Corpse->ArrowCount())Summary+=TEXT("   •   Plecak pełny");
+    Inventory->SetNotice(Summary);
+    return true;
 }
 
 /** Start the arrow at the eye to match the first-person reticle. */
@@ -422,10 +462,8 @@ void ASurvivalCharacter::TickMissile(float Dt)
                     HitMonster(DzWound::impact(MissileDamage,Shot.Zone),MissileVelocity,true);
                     if(ArrowHit && IsValid(Victim) && Victim->Brain.Health<PriorHP){
                         const bool Survived=Victim->Brain.Health>0;
-                        if(Survived){
-                            Victim->Wounds.apply(Shot.Zone);
-                            Victim->EmbedArrow(Shot,FiredWith);
-                        }
+                        if(Survived)Victim->Wounds.apply(Shot.Zone);
+                        Victim->EmbedArrow(Shot,FiredWith);
                         if(Shot.Zone==DzWound::Zone::Head)GearMessage(TEXT("Trafienie w głowę   +75% obrażeń"));
                         else if(Survived && Shot.Zone==DzWound::Zone::Arm)GearMessage(TEXT("Ranna ręka   −25% obrażeń przez 5 s"));
                         else if(Survived && Shot.Zone!=DzWound::Zone::Body)GearMessage(TEXT("Ranna noga   −40% prędkości przez 6 s"));

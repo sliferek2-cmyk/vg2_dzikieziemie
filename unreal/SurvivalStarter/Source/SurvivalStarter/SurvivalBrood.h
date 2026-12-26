@@ -13,6 +13,7 @@
 #include "SurvivalOrcActing.h"
 #include "SurvivalOrcArmour.h"
 #include "SurvivalWounds.h"
+#include "SurvivalArrowRecovery.h"
 #include "SurvivalBrood.generated.h"
 
 /** A single collision capsule drives a licensed animated opponent. */
@@ -32,6 +33,7 @@ public:
     DzWound::State Wounds;
     FShotSurface LocateArrow(FVector Contact,FVector Flight) const;
     void EmbedArrow(const FShotSurface& Shot,SurvivalInventory::Item Bow);
+    DzRecovery::Result RecoverArrows(class USurvivalInventoryComponent& Pack);
     int32 ArrowCount()const{return Embedded.Num();}
     /** Load and verify the selected bind mesh before beginning the encounter. */
     bool Configure(int32 EntryId);
@@ -106,6 +108,7 @@ private:
         double Tail=0;
     };
     TArray<FArrowPin> Embedded;
+    DzRecovery::Batch Recovery;
     void UpdatePins();
     void ClearPins();
     /** Move the collider and rebase physical particles without an impulse. */
