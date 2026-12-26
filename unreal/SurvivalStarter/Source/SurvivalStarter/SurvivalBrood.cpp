@@ -1,4 +1,5 @@
 #include "SurvivalBrood.h"
+#include "SurvivalPatrol100.h"
 #include "SurvivalArmourFinish.h"
 #include "SurvivalCharacter.h"
 #include "Components/AudioComponent.h"
@@ -71,6 +72,7 @@ const TCHAR* ASurvivalBrood::EncounterName()const
     static const TCHAR* Names[]={TEXT("Strażnik • Lazur"),TEXT("Strażnik • Ametyst"),TEXT("Strażnik • Bursztyn"),TEXT("Gracz")};
     static const TCHAR* Clans[]={TEXT("Ork • Lazur"),TEXT("Ork • Ametyst"),TEXT("Ork • Bursztyn")};
     if(Sentinel.orc && Sentinel.rank>=0 && Sentinel.rank<3)return Clans[Sentinel.rank];
+    if(PatrolModel!=INDEX_NONE)return DzPatrol::Models[PatrolModel].Name;
     return Sentinel.rank>=0?Names[Sentinel.rank]:Title(Brain.Id);
 }
 
@@ -295,32 +297,41 @@ void ASurvivalBrood::RenderSentinel(bool Initial)
 }
 
 /** Load only the selected skin. Missing content aborts instead of showing an invisible target. */
-bool ASurvivalBrood::Configure(int32 EntryId)
+FBox ASurvivalBrood::PatrolBounds() const { return BodySurface->Bounds.GetBox(); }
+bool ASurvivalBrood::Configure(int32 EntryId,int32 Variant)
 {
     const auto Form=DzNight::rig(EntryId);
     static const TCHAR* Assets[]={TEXT("tarantula"),TEXT("werewolf"),TEXT("horned-demon"),TEXT("antler-wraith")};
     const int32 Index=int32(Form);
     if(Index<0 || Index>=int32(DzCombat::Species::Count)) return false;
     TArray<uint8> Bytes;
-    const FString Path=FPaths::ProjectContentDir()/(FString(Assets[Index])+TEXT(".dzb"));
+    if(Variant < -1 || Variant>=100)return false;
+    PatrolModel=Variant;
+    const auto* Info=Variant>=0?&DzPatrol::Models[Variant]:nullptr;
+    const FString ModelName=Info?FString::Printf(TEXT("Bestiary100/B%02d_%02d"),Variant/10+1,Variant%10+1):FString(Assets[Index]);
+    const FString Path=FPaths::ProjectContentDir()/(ModelName+TEXT(".dzb"));
     auto* Surface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/SurvivalArt/TreeWind/M_Brood.M_Brood"));
     if(!Surface || !FFileHelper::LoadFileToArray(Bytes,*Path) || !Model.Load(Bytes.GetData(),Bytes.Num())){
-        UE_LOG(LogTemp,Error,TEXT("Bestiary unavailable: %s"),Assets[Index]);
+        UE_LOG(LogTemp,Error,TEXT("Bestiary unavailable: %s"),*ModelName);
         return false;
     }
     constexpr int32 RigSizes[]={35,49,49,43};
-    if(int32(Model.Bones)!=RigSizes[Index]) return false;
-    if(!DzNight::sculpt(Model,EntryId))return false;
+    if(int32(Model.Bones)!=(Info?Info->Bones:RigSizes[Index])) return false;
+    if(!Info && !DzNight::sculpt(Model,EntryId))return false;
     Brain.select(EntryId);
     GetCharacterMovement()->MaxWalkSpeed=Brain.profile().Speed;
     constexpr float Halves[]={48,89,116,102};
     constexpr float Radii[]={48,43,54,39};
-    const float Half=Halves[Index];
-    const float Factor=DzNight::sizeOf(EntryId);
+    const float Half=Info?Info->Half:Halves[Index];
+    const float Factor=Info?1.f:DzNight::sizeOf(EntryId);
     AddActorWorldOffset(FVector(0,0,Half*Factor-61.f));
     SetActorScale3D(FVector(Factor));
-    GetCapsuleComponent()->SetCapsuleSize(Radii[Index],Half);
-    BodySurface->SetRelativeLocation(FVector(0,0,-Half));
+    GetCapsuleComponent()->SetCapsuleSize(Info?Info->Radius:Radii[Index],Half);
+    // Keep a long snout outside the camera at melee range. Anchor the capsule near the forequarters.
+    float Front=0.f;
+    if(Info)for(const auto& V:Model.Vertices)Front=FMath::Max(Front,V.Position[0]);
+    const float Shift=Info?FMath::Max(0.f,Front-Info->Radius-12.f):0.f;
+    BodySurface->SetRelativeLocation(FVector(-Shift,0,-Half));
     BodySurface->SetMaterial(0,Surface);
     const int32 Count=int32(Model.Vertices.size());
     Positions.SetNumUninitialized(Count);Normals.SetNumUninitialized(Count);
@@ -330,7 +341,7 @@ bool ASurvivalBrood::Configure(int32 EntryId)
         Channels.Emplace(V.Color[3]/255.,0.);
     }
     RenderPose(0,0,true);
-    UE_LOG(LogTemp,Display,TEXT("DuelQA model=%s vertices=%d bones=%d"),Assets[Index],Count,int32(Model.Bones));
+    UE_LOG(LogTemp,Display,TEXT("DuelQA model=%s vertices=%d bones=%d"),*ModelName,Count,int32(Model.Bones));
     return true;
 }
 
@@ -338,7 +349,19 @@ bool ASurvivalBrood::Configure(int32 EntryId)
 void ASurvivalBrood::RenderPose(int32 Clip,float Phase,bool Initial)
 {
     DzBestiary::Matrix Palette[128];
-    if(Dying || Prone.remaining>0){
+    if(PatrolModel!=INDEX_NONE){
+        if(Dying || Prone.remaining>0){
+            Model.Sample(3,Dying?FMath::Clamp(DeathTime/Model.Clips[3].Duration,0.f,1.f):Prone.weight(),Palette);
+        }else{
+            Model.Sample(Clip,FMath::Clamp(Phase,0.f,1.f),Palette);
+            if(Clip==0 && PatrolMotion>0.001f){
+                DzBestiary::Matrix Walk[128];
+                Model.Sample(1,PatrolStep,Walk);
+                for(uint32 J=0;J<Model.Bones;J++)for(int K=0;K<12;K++)
+                    Palette[J].M[K]=FMath::Lerp(Palette[J].M[K],Walk[J].M[K],PatrolMotion);
+            }
+        }
+    }else if(Dying || Prone.remaining>0){
         FMemory::Memcpy(Palette,LastLivePose,sizeof(Palette));
         Doll.skin(LastLivePose,Palette);
         if(!Dying && Prone.weight()<1.f){
@@ -362,6 +385,11 @@ void ASurvivalBrood::RenderPose(int32 Clip,float Phase,bool Initial)
         Positions[I]=FVector(P[0],P[1],P[2]);
         Normals[I]=FVector(N[0],N[1],N[2]).GetSafeNormal();
     }
+    if(PatrolModel>=0){
+        double Bottom=10000.;
+        for(const auto& P:Positions) Bottom=FMath::Min(Bottom,P.Z);
+        for(auto& P:Positions)P.Z-=Bottom;
+    }
     if(Initial){
         TArray<int32> Faces;
         Faces.Append(Model.Indices.data(),int32(Model.Indices.size()));
@@ -380,7 +408,7 @@ void ASurvivalBrood::PoseLegs(float Dt,float WildlifeSpeed)
     }
     SickleDrive.advance(Brain,Dt);
     const auto P=Brain.profile();
-    const float Impact=Brain.Form==DzCombat::Species::Spider?.79f:.57f;
+    const float Impact=PatrolModel>=0?.5f:(Brain.Form==DzCombat::Species::Spider?.79f:.57f);
     const float Speed=WildlifeSpeed>=0?WildlifeSpeed:float(GetVelocity().Size2D());
     {
         const float Factor=DzNight::sizeOf(Brain.Id);
@@ -388,6 +416,10 @@ void ASurvivalBrood::PoseLegs(float Dt,float WildlifeSpeed)
         DzLocomotion::advance(Gait,Brain.Form,Dt,Speed/Factor,float(Local.Y)/Factor,float(Local.Z),GetCharacterMovement()->IsFalling());
         DodgeTime=FMath::Max(0.f,DodgeTime-Dt);
         LeapCooldown=FMath::Max(0.f,LeapCooldown-Dt);
+    }
+    if(PatrolModel>=0){
+        PatrolMotion=FMath::FInterpTo(PatrolMotion,FMath::Clamp(Speed/85.f,0.f,1.f),Dt,10.f);
+        PatrolStep=FMath::Fmod(PatrolStep+Dt*FMath::Clamp(Speed/155.f,.45f,2.1f)/Model.Clips[1].Duration,1.f);
     }
     if(WasWarning && !Brain.Telegraph) FollowThrough=Brain.Delay>.8f?.34f:0.f;
     WasWarning=Brain.Telegraph;
@@ -403,7 +435,7 @@ void ASurvivalBrood::PoseLegs(float Dt,float WildlifeSpeed)
         }else RenderPose(2,Impact*.4f*Lift);
         return;
     }
-    if(Brain.Id==DzSickle::Id){
+    if(PatrolModel<0 && Brain.Id==DzSickle::Id){
         // A single gait generator owns foot trajectories, including the support phase.
         RenderPose(0,FMath::Fmod(float(Pulse)/Model.Clips[0].Duration,1.f));
         return;
@@ -441,6 +473,7 @@ bool ASurvivalBrood::KnockDown(bool Heavy,float Distance,const FVector& Impulse)
         DzSentinel::launch(Doll,SentinelPose,{float(Local.X),float(Local.Y),0},125.f);
         return true;
     }
+    if(PatrolModel>=0)return true;
     Doll.start(Brain.Form,LastLivePose,int(Model.Bones),{-.25f,-.48f,0},12);
     return true;
 }
@@ -464,6 +497,7 @@ void ASurvivalBrood::Defeat(const FVector& Impulse,float Damage)
         }
         Prone={};Dying=true;Sentinel.cancel();SetLifeSpan(5.f);return;
     }
+    if(PatrolModel>=0){Prone={};Dying=true;SetLifeSpan(5.f);return;}
     if(Prone.remaining<=0)Doll.start(Brain.Form,LastLivePose,int(Model.Bones),{FallX,FallY,0},FallDamage);
     Prone={};
     if(FParse::Param(FCommandLine::Get(),TEXT("DuelRagTest")) && FParse::Param(FCommandLine::Get(),TEXT("DuelQA")))
@@ -627,6 +661,7 @@ void ASurvivalBrood::Tick(float DeltaSeconds)
     if(!Dying && Prone.remaining<=0)return;
     if(Dying)DeathTime+=DeltaSeconds;
     else Prone.tick(DeltaSeconds);
+    if(PatrolModel>=0){RenderPose(0,0);return;}
     if(!Dying && Sentinel.rank>=0 && Sentinel.rank<3)TickGuardRoll(DeltaSeconds);
     Remainder+=FMath::Min(.1f,DeltaSeconds);
     while(Remainder>=DzRag::Dt){

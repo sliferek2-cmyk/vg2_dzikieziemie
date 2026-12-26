@@ -17,6 +17,7 @@ struct Grove {
     TArray<int32> Faces;
     FRandomStream R;
     int Kind;
+    bool Layers=false;
     explicit Grove(int K):R(19371+K*7919),Kind(K){}
     double Range(float A,float B){return R.FRandRange(A,B);}
     /** Flat facets with clockwise front faces as in the terrain mesh. */
@@ -194,6 +195,13 @@ struct Grove {
             if(Large && (D.Size2D()<1120 || (D.X>0 && D.X<1800 && FMath::Abs(D.Y)<820)))continue;
             const Vec A(X,Y,DzValley::SurfaceZ(X,Y)-(Large?37.:2.));
             if(Large)Tree(A,Range(440,940));
+            else if(Layers && Kind==2 && J%3==0){
+                // Keep the original scattering stream but leave the snow to the terrain layer.
+                const int32 Count=P.Num(),Triangles=Faces.Num();
+                Tuft(A,Range(60,175),Range(19,54),Vec(169,203,225));
+                P.SetNum(Count,EAllowShrinking::No);N.SetNum(Count,EAllowShrinking::No);
+                Colors.SetNum(Count,EAllowShrinking::No);Faces.SetNum(Triangles,EAllowShrinking::No);
+            }
             else if(Kind==2 && J%3==0)Tuft(A,Range(60,175),Range(19,54),Vec(169,203,225));
             else Plants(A,Range(12,44));
         }
@@ -206,6 +214,7 @@ void ASurvivalSceneryActor::GrowBiomes(){
     if(!Ink)return;
     for(int K=0;K<DzHabitat::Count;++K){
         DzGrove::Grove Patch(K);
+        Patch.Layers=GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZVista"));
         Patch.Grow();
         // Permanent beds with a pair of golden shoots. HUD shows regrowth.
         for(int N=0;N<DzLoot::Nodes;++N){
@@ -217,6 +226,73 @@ void ASurvivalSceneryActor::GrowBiomes(){
                 Patch.Limb(Bed,Tip,5,3,FVector(113,102,36));
                 Patch.Tuft(Tip,12,22,FVector(255,191,52));
             }
+        }
+        if(Patch.Layers){
+            // A second deterministic stream keeps all harvest sites and loot beds identical.
+            auto C=DzHabitat::Centre(K);
+            DzGrove::Grove Extra(K);
+            Extra.R.Initialize(50731+K*613);
+            using V=FVector;
+            const V Leaf[]={V(139,54,4),V(3,53,33),V(40,67,86),V(56,12,39),V(41,95,12),
+                V(6,44,21),V(133,63,12),V(111,12,18),V(16,87,98),V(19,11,8)};
+            const V Petal[]={V(219,133,18),V(225,181,125),V(156,217,248),V(225,82,135),V(244,214,105),
+                V(72,113,35),V(229,135,44),V(249,106,108),V(101,225,249),V(238,48,4)};
+            for(int J=0;J<415;++J){
+                double Phi=Extra.Range(0,6.2832f);
+                const V D=DzGrove::Ray(Phi,J%3?Extra.Range(700,5250):Extra.Range(360,2120));
+                double X=C.x+D.X,Y=C.y+D.Y;
+                if(DzHabitat::Cover(K,X,Y)<.25 || FMath::Min(FMath::Abs(X),FMath::Abs(Y))<560. ||
+                   std::hypot(X,Y)<3200. || DzValley::NearSatellite(X,Y,140.) ||
+                   std::hypot(X-DzValley::Hub(DzValley::Index(X)),Y-DzValley::Hub(DzValley::Index(Y)))<460.)continue;
+                const V Foot(X,Y,DzValley::SurfaceZ(X,Y)-5);
+                const V Up(0,0,1);
+                const double Tall=Extra.Range(17,48);
+                if(J%6==0){
+                    const V Slate=K==9?V(16,12,14):K==2 || K==8?V(29,48,68):V(33,31,26);
+                    for(int H=0;H<3;++H){
+                        const V A=Foot+DzGrove::Ray(Phi+H*2.18,Tall*H*.55);
+                        const auto RockTint=Slate*Extra.Range(.69f,1.4f);
+                        const double R0=Tall*(1.28-.36*H);
+                        const double Rise=R0*Extra.Range(.52f,1.05f);
+                        V Tops[7],Feet[7];
+                        const V Crest=A+Up*Rise+DzGrove::Ray(Phi+.73,.27*R0);
+                        for(int B=0;B<7;++B){
+                            V Rad=DzGrove::Ray(Phi+B*.8976,R0*Extra.Range(.86f,1.23f));
+                            Rad.Y*=.82;
+                            Feet[B]=A+Rad*1.1-Up*R0*.28;
+                            Tops[B]=Crest+Rad*.68-Up*Rise*Extra.Range(.08f,.48f);
+                        }
+                        for(int B=0;B<7;++B){
+                            int Next=(B+1)%7;
+                            Extra.Tri(Feet[B],Feet[Next],Tops[B],RockTint*.65);
+                            Extra.Tri(Tops[B],Feet[Next],Tops[Next],RockTint*.83);
+                            Extra.Tri(Tops[B],Tops[Next],Crest,RockTint);
+                        }
+                        if(K==2) Extra.Tuft(A+Up*Tall*.32,Tall*(1.17-.31*H),Tall*(1.13-.32*H),V(156,182,203),7);
+                    }
+                }else if(J%5==1 && K!=2 && K!=8 && K!=9){
+                    for(int H=0;H<6;++H){
+                        const V Tip=Foot+DzGrove::Ray(Phi+H*2.4,Tall*.77)+Up*Tall*Extra.Range(.29f,.95f);
+                        Extra.Tuft(Tip,Tall*.96,Tall*.64,Leaf[K]*Extra.Range(.55f,1.11f),8);
+                    }
+                }else{
+                    for(int H=0;H<16;++H){
+                        const V Pos=Foot+DzGrove::Ray(Phi+H*2.4,Extra.Range(3,86));
+                        const V RootPos(Pos.X,Pos.Y,DzValley::SurfaceZ(Pos.X,Pos.Y)-3.);
+                        const V Dir=DzGrove::Ray(Phi+H*1.78,1);
+                        const V Cross=V::CrossProduct(Dir,Up);
+                        const V Bud=RootPos+(Dir*.48+Up)*Tall*Extra.Range(.53f,1.29f);
+                        Extra.Tri(RootPos-Cross*5,RootPos+Cross*5,Bud,Leaf[K]*Extra.Range(.6f,1.12f));
+                        if(H%4==0 && K!=5 && K!=9)Extra.Tuft(Bud,4.7,5.6,Petal[K],4);
+                    }
+                }
+            }
+            auto* Cover=NewObject<UProceduralMeshComponent>(this);
+            Cover->SetupAttachment(Root);Cover->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Cover->SetCanEverAffectNavigation(false);Cover->SetCastShadow(true);
+            Cover->RegisterComponent();Cover->SetWorldLocation(ValleyOrigin);
+            Cover->CreateMeshSection(0,Extra.P,Extra.Faces,Extra.N,TArray<FVector2D>(),Extra.Colors,TArray<FProcMeshTangent>(),false);
+            Cover->SetMaterial(0,Ink);Cover->SetCullDistance(14000.f);
         }
         auto* Mesh=NewObject<UProceduralMeshComponent>(this);
         Mesh->SetupAttachment(Root);

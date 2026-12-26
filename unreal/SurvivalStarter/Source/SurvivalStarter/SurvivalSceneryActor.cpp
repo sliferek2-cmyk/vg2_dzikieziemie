@@ -22,6 +22,7 @@
 ASurvivalSceneryActor::ASurvivalSceneryActor()
 {
     PrimaryActorTick.bCanEverTick=true;
+    if(FParse::Param(FCommandLine::Get(),TEXT("DZLanHunt"))){bReplicates=true;bAlwaysRelevant=true;}
     Root=CreateDefaultSubobject<USceneComponent>(TEXT("SceneryRoot"));
     SetRootComponent(Root);
     Grass=CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Grass"));
@@ -48,7 +49,7 @@ void ASurvivalSceneryActor::BeginPlay()
     if(!SurvivalArt::Apply(*Grass,TEXT("Grass")))
         if(auto* Mat=Grass->CreateDynamicMaterialInstance(0)) Mat->SetVectorParameterValue(TEXT("Color"),FLinearColor(.09f,.37f,.055f));
     ParticleMaterial=Particles->CreateDynamicMaterialInstance(0);
-    Expanded=GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("Dolina1000"));
+    Expanded=(GetNetMode()==NM_Standalone || FParse::Param(FCommandLine::Get(),TEXT("DZLanHunt"))) && FParse::Param(FCommandLine::Get(),TEXT("Dolina1000"));
     if(Expanded) ExtendValley(); else TextureDemoGround();
     PlantGrass();
     for(int32 I=0;I<SurvivalScenery::ParticleCount;++I) Particles->AddInstance(FTransform::Identity);

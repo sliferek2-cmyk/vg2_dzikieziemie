@@ -60,6 +60,10 @@ void ASurvivalHarvestActor::BeginPlay()
     Model=Node(!bRock?Kind::Tree:Mineral==1?Kind::Iron:Mineral==2?Kind::Copper:Kind::Rock);
     UpdateMaterials();
     GladeBasis=SurvivalArt::GladeRotation();
+    if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZVista"))){
+        TInlineComponentArray<UStaticMeshComponent*> Pieces(this);
+        for(auto* M:Pieces)M->SetCullDistance(bRock?9800.f:20200.f);
+    }
     // Keep the main sphere and trunk for reliable harvesting collision.
     if(!bRock) bPine=SurvivalArt::ApplyGlade(*Crown,TEXT("GladePine"),TEXT("Leaves"));
     else {
@@ -107,6 +111,9 @@ void ASurvivalHarvestActor::SetMeshActive(UStaticMeshComponent& Mesh,bool Active
 void ASurvivalHarvestActor::RefreshVisual()
 {
     const Phase P=Model.GetPhase();
+    // Only the settling and regrowth clocks advance. Strike, Collect and restore all call RefreshVisual.
+    if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZVista")))
+        SetActorTickEnabled(P==Phase::Falling || P==Phase::Depleted);
     const bool Tree=!bRock;
     SetMeshActive(*Trunk,Tree && P!=Phase::Depleted);
     SetMeshActive(*Crown,Tree && (P==Phase::Standing || P==Phase::Falling));
