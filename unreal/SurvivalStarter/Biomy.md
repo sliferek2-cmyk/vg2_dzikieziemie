@@ -110,3 +110,9 @@ Siódma receptura w każdym biomie daje jeden komplet. Potrzeba 3 sztuk surowca 
 | Popielisko | Łuk żaru | 83 | +23% | 62 m/s | 0,32 s | 12,5 |
 
 Premia działa po pełnym naciągnięciu cięciwy przez 1,1 s. Przerwa po strzale określa czas do rozpoczęcia kolejnego naciągu. Trafienia zadające obrażenia pozostawiają strzały w ciele żywego potwora do jego śmierci. Dotyczy to również łuku myśliwskiego Leśnik.
+
+## Trafienia strzałami
+
+Każdy łuk, również Leśnik, korzysta z miejsca trafienia na poruszającym się modelu. Głowa daje 75% dodatkowych obrażeń przed redukcją przez pancerz. Przy pełnym naciągu premia łuku działa przed mnożnikiem za głowę. Tułów otrzymuje zwykłe obrażenia.
+
+Trafienie w nogę spowalnia przeciwnika o 40% na 6 sekund. Ranny skraca krok po trafionej stronie. Trafienie w rękę osłabia bezpośrednie obrażenia jego ciosów o 25% na 5 sekund. Oba efekty mogą działać naraz. Kolejne trafienie w daną strefę odnawia czas działania, a w przypadku nóg również zmienia stronę utykania. Ześlizgnięcie się strzały po obszarze kolizji bez trafienia w model nie daje premii ani urazu.

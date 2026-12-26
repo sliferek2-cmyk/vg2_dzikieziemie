@@ -12,6 +12,7 @@
 #include "SurvivalSentinelRag.h"
 #include "SurvivalOrcActing.h"
 #include "SurvivalOrcArmour.h"
+#include "SurvivalWounds.h"
 #include "SurvivalBrood.generated.h"
 
 /** A single collision capsule drives a licensed animated opponent. */
@@ -22,7 +23,15 @@ class SURVIVALSTARTER_API ASurvivalBrood : public ACharacter
 public:
     /** Construct only a capsule and a skinned render surface. */
     ASurvivalBrood();
-    void EmbedArrow(FVector Contact,FVector Flight,SurvivalInventory::Item Bow);
+    struct FShotSurface {
+        FIntVector Triangle=FIntVector(-1,-1,-1);
+        FVector Weights=FVector::ZeroVector;
+        FVector Direction=FVector::ForwardVector;
+        DzWound::Zone Zone=DzWound::Zone::Body;
+    };
+    DzWound::State Wounds;
+    FShotSurface LocateArrow(FVector Contact,FVector Flight) const;
+    void EmbedArrow(const FShotSurface& Shot,SurvivalInventory::Item Bow);
     int32 ArrowCount()const{return Embedded.Num();}
     /** Load and verify the selected bind mesh before beginning the encounter. */
     bool Configure(int32 EntryId);

@@ -417,9 +417,19 @@ void ASurvivalCharacter::TickMissile(float Dt)
                 auto* Victim=DuelTarget.Get();
                 if(Victim){
                     const float PriorHP=Victim->Brain.Health;
-                    HitMonster(MissileDamage,MissileVelocity,true);
-                    if(IsValid(Victim) && Victim->Brain.Health>0 && Victim->Brain.Health<PriorHP && SurvivalInventory::IsBow(FiredWith))
-                        Victim->EmbedArrow(Hit.ImpactPoint,MissileVelocity,FiredWith);
+                    const bool ArrowHit=SurvivalInventory::IsBow(FiredWith);
+                    const auto Shot=ArrowHit?Victim->LocateArrow(Hit.ImpactPoint,MissileVelocity):ASurvivalBrood::FShotSurface{};
+                    HitMonster(DzWound::impact(MissileDamage,Shot.Zone),MissileVelocity,true);
+                    if(ArrowHit && IsValid(Victim) && Victim->Brain.Health<PriorHP){
+                        const bool Survived=Victim->Brain.Health>0;
+                        if(Survived){
+                            Victim->Wounds.apply(Shot.Zone);
+                            Victim->EmbedArrow(Shot,FiredWith);
+                        }
+                        if(Shot.Zone==DzWound::Zone::Head)GearMessage(TEXT("Trafienie w głowę   +75% obrażeń"));
+                        else if(Survived && Shot.Zone==DzWound::Zone::Arm)GearMessage(TEXT("Ranna ręka   −25% obrażeń przez 5 s"));
+                        else if(Survived && Shot.Zone!=DzWound::Zone::Body)GearMessage(TEXT("Ranna noga   −40% prędkości przez 6 s"));
+                    }
                 }
             }
             else Inventory->SetNotice(TEXT("Pocisk trafił w przeszkodę"));
@@ -475,7 +485,7 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
             const float Forward=FMath::Clamp((float(Gap.Size2D())-Radius)/115.f,-1.f,1.f);
             const float Side=Gap.Size2D()<650.?Wing*.56f:Wing*.19f;
             const FVector Offset=Dir*Forward+FVector(-Dir.Y,Dir.X,0)*Side;
-            Movement->MaxWalkSpeed=Enemy->Brain.speed(float(Gap.Size()))*.82f;
+            Movement->MaxWalkSpeed=Enemy->Wounds.pace()*Enemy->Brain.speed(float(Gap.Size()))*.82f;
             if(Offset.SizeSquared()>.025)Enemy->AddMovementInput(Offset.GetSafeNormal2D(),1.f,true);
             else Movement->StopMovementImmediately();
         }
@@ -494,7 +504,7 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
     if(Travelling && Move!=DzCombat::Intent::Bite)return;
     const auto Form=Enemy->Brain.Form;
     const auto Profile=Enemy->Brain.profile();
-    Enemy->GetCharacterMovement()->MaxWalkSpeed=Enemy->Brain.speed(float(Gap.Size()));
+    Enemy->GetCharacterMovement()->MaxWalkSpeed=Enemy->Wounds.pace()*Enemy->Brain.speed(float(Gap.Size()));
     if(Move==DzCombat::Intent::Chase){
         const FVector Approach=Dir+FVector(-Dir.Y,Dir.X,0)*Enemy->Brain.flank(float(Gap.Size()));
         Enemy->AddMovementInput(Approach.GetSafeNormal2D(),1.f,true);
@@ -512,20 +522,21 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
         return;
     }
     if(Human && Assault.shield && Gap.Size()>150.)return;
-    const int32 Loss=BladeGuard.held?
+    const int32 RawLoss=BladeGuard.held?
         BladeGuard.defend(IncomingSector(Enemy),Profile,Vitals->Vitals.Stamina):
         Enemy->Brain.defend(Facing,Guarding,GuardTime,Vitals->Vitals.Stamina);
-    Enemy->Brain.recordDefense(Loss);
+    const int32 Loss=Enemy->Wounds.outgoing(RawLoss);
+    Enemy->Brain.recordDefense(RawLoss);
         if(BattleLive)UE_LOG(LogTemp,Display,TEXT("ValleyLive f=%d defence blade=%d shield=%d loss=%d"),BattleFrames,int(BladeGuard.held),int(Guarding),Loss);
-    Enemy->GuardRead.observe(Loss,Profile);
-    if(Loss<Profile.Damage) BlockConfirmed=true;
-    const float Shove=Enemy->Brain.contact(Loss,Vitals->Vitals.Stamina);
+    Enemy->GuardRead.observe(RawLoss,Profile);
+    if(RawLoss<Profile.Damage) BlockConfirmed=true;
+    const float Shove=Enemy->Brain.contact(RawLoss,Vitals->Vitals.Stamina);
     if(Shove>0)LaunchCharacter(Dir*Shove+FVector(0,0,125),true,true);
-    if(Enemy->Brain.Id<4 && Form==DzCombat::Species::Wraith && Loss==Profile.Damage) Inventory->SetNotice(TEXT("Widmo wysysa wytrzymałość"));
+    if(Enemy->Brain.Id<4 && Form==DzCombat::Species::Wraith && RawLoss==Profile.Damage) Inventory->SetNotice(TEXT("Widmo wysysa wytrzymałość"));
     const double Now=GetWorld()->GetTimeSeconds();
-    DuelFeedback.Defense(Loss,Now,Profile.Damage);
+    DuelFeedback.Defense(RawLoss,Now,Profile.Damage);
     const float Before=Vitals->GetVitals().Health;
-    if(Human && Assault.connects(float(Gap.Size()),Clear,Loss==Profile.Damage) && FallFromShield(Enemy))return;
+    if(Human && Assault.connects(float(Gap.Size()),Clear,RawLoss==Profile.Damage) && FallFromShield(Enemy))return;
     if(Loss>0){
         const int32 ChestSlot=int32(SurvivalEquipment::Slot::Chest);
         const auto Old=Inventory->GetWorn(ChestSlot);
@@ -1069,6 +1080,23 @@ void ASurvivalCharacter::DuelCheck()
     FParse::Value(FCommandLine::Get(),TEXT("DuelForm="),Variant);
     if(T>=36 && T<36+FMath::Clamp(Variant,0,3)) Tap(EKeys::Y);
     if(T==45) Tap(EKeys::L);
+    // Isolated packaged check. Probe the actual moving demon without changing its health.
+    if(T==52 && FParse::Param(FCommandLine::Get(),TEXT("ZoneQA"))){
+        uint32 Mask=0;
+        if(DuelTarget.IsValid()){
+            const auto Space=DuelTarget->GetActorTransform();
+            for(int32 Height=-80;Height<=108 && Mask!=31;Height+=12){
+                for(int32 Side:{0,-18,18,-34,34,-47,47}){
+                    const auto Point=Space.TransformPosition(FVector(54,Side,Height));
+                    const auto Shot=DuelTarget->LocateArrow(Point,-DuelTarget->GetActorForwardVector());
+                    if(Shot.Triangle.X>=0)Mask|=1u<<int32(Shot.Zone);
+                }
+            }
+        }
+        UE_LOG(LogTemp,Display,TEXT("ZoneQA mask=%u"),Mask);
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
     if(T==55) Key(EKeys::LeftMouseButton,true);
     if(T==135) Key(EKeys::LeftMouseButton,false);
     if(T==165) Tap(EKeys::Seven);

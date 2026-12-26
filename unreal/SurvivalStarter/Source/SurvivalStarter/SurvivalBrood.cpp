@@ -254,7 +254,7 @@ void ASurvivalBrood::RenderSentinel(bool Initial)
     const bool Physical=Dying || Prone.remaining>0;
     DzSentinel::Frames Frames{};
     if(Physical)Frames=DzSentinel::frames(Doll);
-    else DzSentinel::build(Model,Sentinel,Brain,float(GetVelocity().Size2D()),SentinelPose);
+    else DzSentinel::build(Model,Sentinel,Brain,float(GetVelocity().Size2D()),SentinelPose,Wounds.side);
     if(Sentinel.ironBust){
         RenderIron(Initial,Physical?&Frames:nullptr);
         for(int32 Piece=0;Piece<3;Piece++)RenderPlate(Piece,Physical?&Frames:nullptr);
@@ -298,8 +298,9 @@ void ASurvivalBrood::RenderSentinel(bool Initial)
 }
 
 // The collision capsule identifies the target. An animated triangle determines the wound.
-void ASurvivalBrood::EmbedArrow(FVector Contact,FVector Flight,SurvivalInventory::Item Bow){
-    if(Dying || Positions.IsEmpty() || !SurvivalInventory::IsBow(Bow))return;
+ASurvivalBrood::FShotSurface ASurvivalBrood::LocateArrow(FVector Contact,FVector Flight) const{
+    FShotSurface Shot;
+    if(Dying || Positions.IsEmpty())return Shot;
     const auto& Space=BodySurface->GetComponentTransform();
     const auto Origin=Space.InverseTransformPosition(Contact);
     const auto Axis=Space.InverseTransformVectorNoScale(Flight).GetSafeNormal();
@@ -309,7 +310,25 @@ void ASurvivalBrood::EmbedArrow(FVector Contact,FVector Flight,SurvivalInventory
         const int32 A=Model.Indices[I],B=Model.Indices[I+1],C=Model.Indices[I+2];
         Hit.test(A,B,C,Vec(Positions[A]),Vec(Positions[B]),Vec(Positions[C]),Vec(Origin),Vec(Axis));
     }
-    if(Hit.a<0)return;
+    if(Hit.a<0)return Shot;
+    Shot.Triangle=FIntVector(Hit.a,Hit.b,Hit.c);
+    Shot.Weights=FVector(1.-Hit.u-Hit.v,Hit.u,Hit.v);
+    Shot.Direction=Axis;
+    // Keep grazing capsule contacts at base damage without a special effect.
+    if(Hit.depth==1e9)return Shot;
+    if(Sentinel.rank<0){
+        Shot.Zone=DzWound::skin(Brain.Form,Model.Vertices[Hit.a],Model.Vertices[Hit.b],Model.Vertices[Hit.c],Hit.u,Hit.v);
+    }else{
+        const int32 Piece=Model.Vertices[Hit.a].Joint[0];
+        if(Piece==DzSentinel::Helmet)Shot.Zone=DzWound::Zone::Head;
+        if(Piece>=DzSentinel::LeftThigh && Piece<=DzSentinel::LeftBoot)Shot.Zone=DzWound::Zone::LeftLeg;
+        if(Piece>=DzSentinel::RightThigh && Piece<=DzSentinel::RightBoot)Shot.Zone=DzWound::Zone::RightLeg;
+        if(Piece>=DzSentinel::LeftArm && Piece<=DzSentinel::RightSleeve)Shot.Zone=DzWound::Zone::Arm;
+    }
+    return Shot;
+}
+void ASurvivalBrood::EmbedArrow(const FShotSurface& Shot,SurvivalInventory::Item Bow){
+    if(Dying || Shot.Triangle.X<0 || !SurvivalInventory::IsBow(Bow))return;
     const bool Local=SurvivalInventory::LocalBow(Bow);
     UMeshComponent* Shaft=nullptr;
     if(Local){
@@ -327,10 +346,11 @@ void ASurvivalBrood::EmbedArrow(FVector Contact,FVector Flight,SurvivalInventory
     Shaft->RegisterComponent();
     FArrowPin Pin;
     Pin.Shaft=Shaft;
-    Pin.Vertices=FIntVector(Hit.a,Hit.b,Hit.c);
-    Pin.Weights=FVector(1.-Hit.u-Hit.v,Hit.u,Hit.v);
-    Pin.Direction=Axis;
-    Pin.Normal=FVector::CrossProduct(Positions[Hit.b]-Positions[Hit.a],Positions[Hit.c]-Positions[Hit.a]).GetSafeNormal();
+    Pin.Vertices=Shot.Triangle;
+    Pin.Weights=Shot.Weights;
+    Pin.Direction=Shot.Direction;
+    const auto& Tri=Shot.Triangle;
+    Pin.Normal=FVector::CrossProduct(Positions[Tri.Y]-Positions[Tri.X],Positions[Tri.Z]-Positions[Tri.X]).GetSafeNormal();
     Pin.Tail=Local?68.:26.;
     Embedded.Add(Pin);
     UpdatePins();
@@ -370,6 +390,7 @@ bool ASurvivalBrood::Configure(int32 EntryId)
     if(int32(Model.Bones)!=RigSizes[Index]) return false;
     if(!DzNight::sculpt(Model,EntryId))return false;
     Brain.select(EntryId);
+    Wounds={};
     GetCharacterMovement()->MaxWalkSpeed=Brain.profile().Speed;
     constexpr float Halves[]={48,89,116,102};
     constexpr float Radii[]={48,43,54,39};
@@ -432,6 +453,7 @@ void ASurvivalBrood::RenderPose(int32 Clip,float Phase,bool Initial)
 void ASurvivalBrood::PoseLegs(float Dt,float WildlifeSpeed)
 {
     Pulse+=Dt;
+    Gait.limp=Wounds.side;
     if(Sentinel.rank>=0){
         Elapsed+=Dt;
         if(Elapsed>=1.f/30.f){Elapsed=0;RenderSentinel();}
@@ -677,6 +699,7 @@ void ASurvivalBrood::TickGuardRoll(float Dt)
 void ASurvivalBrood::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    Wounds.tick(DeltaSeconds);
     if(PlateSpeaker && PlateStop>=0 && GetWorld()->GetTimeSeconds()>=PlateStop){
         PlateSpeaker->Stop();PlateStop=-1;
     }
@@ -749,11 +772,11 @@ bool ASurvivalBrood::TryCreatureMove(const FVector& Gap,bool Clear)
     if(Movement->IsFalling())return true;
     if(!Movement->IsMovingOnGround() || Brain.Telegraph || Brain.Stunned)return false;
     if(DodgeTime>0){
-        Movement->MaxWalkSpeed=Pattern.dodge;
+        Movement->MaxWalkSpeed=Pattern.dodge*Wounds.pace();
         AddMovementInput(GetActorRightVector(),DodgeSide,true);
         return true;
     }
-    if(LeapCooldown>0 || Brain.Delay>0)return false;
+    if(Wounds.leg>0 || LeapCooldown>0 || Brain.Delay>0)return false;
     const float Distance=float(Gap.Size2D());
     const bool Attack=FMath::Abs(Gap.Z)<45 && DzLocomotion::launch(Brain,Distance,Clear);
     const bool Hop=!Attack && Clear && Gap.Z>45 && Gap.Z<105 && Distance>160 && Distance<360;
@@ -784,7 +807,7 @@ bool ASurvivalBrood::ReadGuard(float Dt,float Range,bool Clear,bool Guarding,flo
        || !Movement->IsWalkable(Ground)){
         GuardRead.cancel();Movement->StopMovementImmediately();return false;
     }
-    Movement->MaxWalkSpeed=GuardRead.speed(Range);
+    Movement->MaxWalkSpeed=GuardRead.speed(Range)*Wounds.pace();
     AddMovementInput(Side,1.f,true);
     return true;
 }
