@@ -31,6 +31,7 @@ void ASurvivalCharacter::CreateDens()
     DenStones->RegisterComponent();
     SurvivalArt::Apply(*DenStones,TEXT("Stone"));
     for(const auto& Den:Wildlife->dens){
+        if(!Den.count || (Den.patrol>=0 && Den.patrol!=4))continue;
         for(int32 J=2;J<15;++J){
             const float Angle=J*.39269908f+(Den.nocturnal?0.f:PI);
             const auto Place=Den.home+DzEco::Point{FMath::Cos(Angle),FMath::Sin(Angle)}*315.f;
@@ -166,7 +167,7 @@ void ASurvivalCharacter::TickWildlife(float Dt)
        !bStyleStarted || !Vitals || FParse::Param(FCommandLine::Get(),TEXT("DuelArena")))return;
     if(!Wildlife){
         Wildlife=MakeShared<DzEco::World>();
-        Wildlife->seed();
+        Wildlife->seedHunts();
         WildActors.SetNum(DzEco::Population+DzEco::Slots);
         CreateDens();
     }
@@ -190,7 +191,7 @@ void ASurvivalCharacter::TickWildlife(float Dt)
         const auto& Animal=Wildlife->animals[I];
         auto* Actor=WildActors[I].Get();
         const float Gap=DzEco::distance(Animal.pos,Hero);
-        if(!Animal.live() || Gap>5200){
+        if(!Animal.live() || Gap>3200){
             if(Actor){
                 if(!Animal.live())Actor->Defeat(FVector(Animal.impact.x,Animal.impact.y,0),25);
                 else Actor->Destroy();
@@ -198,7 +199,7 @@ void ASurvivalCharacter::TickWildlife(float Dt)
             }
             continue;
         }
-        if(!Actor && !Spawned && Gap<4700){
+        if(!Actor && !Spawned && Gap<2750){
             Actor=CreateWildActor(I);Spawned=true;
         }
         if(!Actor)continue;
@@ -208,7 +209,8 @@ void ASurvivalCharacter::TickWildlife(float Dt)
             FMath::RInterpTo(Actor->GetActorRotation(),Facing,Dt,10.f));
         Actor->Brain=Animal.brain;
         Actor->PoseLegs(Dt,Animal.stride);
-        const bool Hunting=Wildlife->dens[I/DzEco::Slots].nocturnal==DzEco::night(Hour);
+        const auto& PackDen=Wildlife->dens[I/DzEco::Slots];
+        const bool Hunting=PackDen.patrol>=0 || PackDen.nocturnal==DzEco::night(Hour);
         if(Gap<Closest && Gap<(Hunting?1550.f:550.f) && Animal.rest<=0 &&
             Animal.state!=DzEco::Mode::Flee && Animal.prey<0){
             Candidate=I;Closest=Gap;

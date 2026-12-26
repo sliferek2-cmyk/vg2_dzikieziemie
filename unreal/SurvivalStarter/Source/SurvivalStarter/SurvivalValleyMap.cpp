@@ -7,6 +7,7 @@
 #include "SurvivalBuildActor.h"
 #include "SurvivalSceneryActor.h"
 #include "SurvivalValleyModel.h"
+#include "SurvivalBiomes.h"
 #include "Engine/Canvas.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -19,6 +20,10 @@ void ASurvivalHUD::DrawValley(const ASurvivalCharacter& Hero)
     if(!Land) return;
     const auto Here=Hero.GetActorLocation()-Land->ValleyOrigin;
     const int I=Index(Here.X),J=Index(Here.Y);
+    const int LocalBiome=DzHabitat::Nearest(Here.X,Here.Y);
+    const auto Territory=[](int Id){
+        return FString::Printf(TEXT("%s   •   poz. %d–%d"),UTF8_TO_TCHAR(DzHabitat::Names[Id]),DzHabitat::Low(Id),DzHabitat::High(Id));
+    };
     const auto Sector=FString::Printf(TEXT("%c%d"),'A'+J,10-I);
     const auto Ink=FLinearColor(.012f,.026f,.022f,.96f),Paper=FLinearColor(.97f,.88f,.66f),Gold=FLinearColor(1.f,.64f,.18f);
     const float S=FMath::Min(Canvas->SizeY/800.f,Canvas->SizeX/1050.f);
@@ -61,7 +66,9 @@ void ASurvivalHUD::DrawValley(const ASurvivalCharacter& Hero)
                 FMath::Abs(Turn)>155?TEXT("za tobą"):Turn>0?TEXT("w prawo"):TEXT("w lewo");
             LedgerText(FString::Printf(TEXT("Cel %c%d    %.0f m    %s"),'A'+Pin%10,Pin/10+1,Target.Size2D()/100.,Side),Gold,Left,44);
         }
-        if(Pin<0 || Both)LedgerText(Guide,Both?DzTree::Patina:Gold,Left,Both?64:44);
+        if((Pin<0 && Hero.Survey) || Both)LedgerText(Guide,Both?DzTree::Patina:Gold,Left,Both?64:44);
+        if(Pin<0 && !Hero.Survey)LedgerText(Territory(LocalBiome),Gold,Left,44);
+
         return;
     }
     DrawRect(FLinearColor(.001f,.005f,.008f,.72f),0,0,Canvas->SizeX,Canvas->SizeY);
@@ -117,6 +124,13 @@ void ASurvivalHUD::DrawValley(const ASurvivalCharacter& Hero)
             Dot(Focus+FVector(FMath::Cos(A),FMath::Sin(A),0)*2350.,2,Gold);
         }
     }
+    // Numbered hunting centres show the difficulty order, independent of resource symbols.
+    for(int K=0;K<DzHabitat::Count;++K){
+        const auto Site=DzHabitat::Centre(K);
+        const float A=DzFieldUI::MapCoord(Site.y,12),B=DzFieldUI::MapCoord(-Site.x,12);
+        Box(A-10,B-10,20,20,Ink);
+        Label(FString::FromInt(1+DzHabitat::Rank(K)),A-5,B-7,.85f,Gold);
+    }
     Stamp(28,X+DzFieldUI::MapCoord(Here.Y,5)*S,Y+DzFieldUI::MapCoord(-Here.X,5)*S,62*S,Gold);
     Dot(Here,13,Ink); Dot(Here,9,Gold);
     Label(TEXT("Mapa doliny"),550,4,1.55f,Paper);
@@ -127,6 +141,8 @@ void ASurvivalHUD::DrawValley(const ASurvivalCharacter& Hero)
     Label(TEXT("TWÓJ SEKTOR"),550,91,.9f,Paper);
     Label(Sector,550,112,2.1f,Gold);
     Label(FString::Printf(TEXT("N  %+.0f m     E  %+.0f m"),Here.X/100.,Here.Y/100.),550,154,1,Paper);
+    const int PreviewBiome=Hover>=0 && Hover<100?DzHabitat::Nearest(Hub(9-Hover/10),Hub(Hover%10)):LocalBiome;
+    Label(Territory(PreviewBiome),550,178,.93f,DzTree::Patina);
     Label(TEXT("GŁÓWNE ZASOBY"),550,206,.96f,Gold);
     for(int K=0;K<4;++K){
         if(Hover==100+K || Hero.Survey==K+2)Box(542,229+K*30,270,29,FLinearColor(.028f,.105f,.091f));

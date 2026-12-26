@@ -54,8 +54,51 @@ struct Grove {
             Last=Next;
         }
     }
+    /** Six additional silhouettes share the same batched terrain mesh. */
+    void RegionalTree(Vec Base,double H){
+        const Vec Wood=Kind==9?Vec(19,14,12):Vec(51,29,13);
+        const Vec Slant=Ray(Range(0,6.28f),H*.09);
+        const Vec Top=Base+Up*H+Slant;
+        if(Kind==8){
+            for(int J=0;J<6;++J){
+                const Vec End=Base+Ray(J*1.047,J?H*.28:0)+Up*H*(J?Range(.23f,.65f):.89);
+                const double Width=H*(J?.065:.105);
+                Limb(Base,End,Width*1.28,Width,Vec(13,78,129));
+                Limb(End,End+Up*Width*2.7,Width,0,Vec(59,201,232));
+            }
+            return;
+        }
+        Limb(Base,Top,H*.056,H*.009,Wood,8);
+        for(int J=0;J<9;++J){
+            const double T=.28+J*.078;
+            const Vec Fork=Base+(Top-Base)*T;
+            const Vec Arm=Ray(2.4*J,H*(1.3-T)*.34);
+            if(Kind==5){
+                Tuft(Fork,H*(1.14-T)*.32,H*.32,Vec(9,Range(27,65),19),12);
+            }else if(Kind==6){
+                const Vec Head=Top+Arm+Up*Range(-42,26);
+                Limb(Fork,Head,H*.022,3,Wood);
+                Tuft(Head,H*.25,H*.078,Vec(159,52,9));
+            }else if(Kind==9){
+                const Vec Stub=Fork+Arm*.74+Up*H*.08;
+                Limb(Fork,Stub,H*.021,3,Wood);
+                Limb(Stub,Stub+Up*H*.22,5,0,Wood);
+                Limb(Stub,Stub+Arm*.37,5,0,Vec(114,29,7));
+            }else{
+                const Vec Head=Fork+Arm+Up*H*.23;
+                Limb(Fork,Head,H*.028,2,Wood);
+                const Vec Leaf=Kind==4?Vec(54,113,15):Vec(161,9,24);
+                for(int M=0;M<4;++M){
+                    const Vec B=Head+Ray(M*1.57,H*.105);
+                    Tuft(B,H*.166,H*.165,Leaf*Range(.66f,1.22f));
+                    if(Kind==7)Tuft(B-Up*H*.096,12,17,Vec(248,47,51));
+                }
+            }
+        }
+    }
     /** Birch, weeping willow, alpine spruce and a leafless thorn tree. */
     void Tree(Vec Base,double H){
+        if(Kind>=4){RegionalTree(Base,H*(Kind==7?.57:Kind==6?.68:Kind==5?1.14:.84));return;}
         const Vec Bark=Kind==0?Vec(156,137,104):Kind==3?Vec(32,16,30):Vec(45,28,16);
         const Vec Lean=Ray(Range(0,6.28f),H*(Kind==2?.017:.084));
         const Vec Tip=Base+Up*H+Lean;
@@ -104,12 +147,25 @@ struct Grove {
     }
     /** Distinct herb layers, with toadstools in the wet wood and amethyst spires in the thorns. */
     void Plants(Vec A,double Size){
-        const Vec Palette[]={Vec(136,82,9),Vec(23,75,47),Vec(46,90,112),Vec(70,23,78)};
+        const Vec Palette[]={Vec(136,82,9),Vec(23,75,47),Vec(46,90,112),Vec(70,23,78),
+            Vec(73,119,17),Vec(14,44,21),Vec(171,72,17),Vec(97,21,34),Vec(12,75,116),Vec(39,23,19)};
         for(int J=0;J<9;++J){
             const Vec D=Ray(2.4*J,Size);
             Tri(A+D*.1,A+D*.71+Up*Size*Range(.38f,1.51f),A+Ray(2.4*J+.95,Size*.28),Palette[Kind]);
         }
-        if(Kind==1){
+        if(Kind>=4){
+            const Vec Buds[]={Vec(252,201,40),Vec(14,71,22),Vec(228,105,19),Vec(253,53,102),Vec(77,223,246),Vec(252,48,3)};
+            if(Kind==9 || Kind==8){
+                Tuft(A,Size*.94,Size*1.22,Kind==9?Vec(31,25,26):Vec(21,87,135));
+                Limb(A+Up*Size*.6,A+Up*Size*1.53,Size*.45,0,Buds[Kind-4],5);
+            }else if(Kind==5){
+                for(int J=0;J<4;++J)Tuft(A+Up*Size*.24*J,Size*(.95-.17*J),Size*.6,Buds[1],6);
+            }else{
+                const Vec Bud=A+Up*Size*1.34;
+                Limb(A,Bud,2,1,Palette[Kind],3);
+                for(int J=0;J<5;++J)Tri(Bud,Bud+Ray(J*1.257,Size*.43)+Up*6,Bud+Ray(J*1.257+.97,Size*.43)+Up*6,Kind==4 && Size<28?Vec(243,239,197):Buds[Kind-4]);
+            }
+        }else if(Kind==1){
             const Vec Head=A+Up*Size*1.56;
             Limb(A,Head,Size*.19,Size*.13,Vec(180,151,82));
             Tuft(Head,Size*.68,Size*.48,Vec(197,22,6));
@@ -128,13 +184,14 @@ struct Grove {
     void Grow(){
         const auto C=DzHabitat::Centre(Kind);
         for(int J=0;J<2030;++J){
-            const bool Large=J<132;
+            const bool Large=J<(Kind==4?27:Kind==6?47:Kind==5?177:Kind>=7?103:132);
             const Vec D=Ray(Range(0,6.2832f),J%5?5500*FMath::Sqrt(R.FRand()):Range(350,1850));
             const double X=C.x+D.X,Y=C.y+D.Y;
+            if(Kind==4 && (std::hypot(X,Y)<3200 || std::min(std::abs(X),std::abs(Y))<560))continue;
             if(!DzValley::Inside(X,Y,250) || R.FRand()>DzHabitat::Cover(Kind,X,Y))continue;
             if(DzValley::NearSatellite(X,Y,Large?240:95))continue;
             if(std::hypot(X-DzValley::Hub(DzValley::Index(X)),Y-DzValley::Hub(DzValley::Index(Y)))<(Large?1370:430))continue;
-            if(Large && (D.Size2D()<675 || (D.X>0 && D.X<1800 && FMath::Abs(D.Y)<820)))continue;
+            if(Large && (D.Size2D()<1120 || (D.X>0 && D.X<1800 && FMath::Abs(D.Y)<820)))continue;
             const Vec A(X,Y,DzValley::SurfaceZ(X,Y)-(Large?37.:2.));
             if(Large)Tree(A,Range(440,940));
             else if(Kind==2 && J%3==0)Tuft(A,Range(60,175),Range(19,54),Vec(169,203,225));

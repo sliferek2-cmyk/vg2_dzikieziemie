@@ -5,7 +5,7 @@
 
 /** Deterministic two-dimensional population in valley centimetres, independent of rendering. */
 namespace DzEco {
-constexpr int Regions=25,Pairs=Regions*2,Dens=DzNight::Count-4,Slots=3,Population=Dens*Slots;
+constexpr int Regions=25,Pairs=Regions*2,Dens=DzNight::Count-4,Slots=3,Capacity=Dens+DzHabitat::Count*DzHabitat::Groups,Population=Capacity*Slots;
 constexpr float Step=.1f,Border=2200,Leash=4950;
 struct Point {float x=0,y=0;};
 /** Add a local displacement. */
@@ -31,6 +31,7 @@ struct Den {
     int leftWing=-1;
     float border=Border;
     Point home;
+    int biome=-1,patrol=-1;
     int species=0,count=0,leader=-1,target=-1;
     float hunger=0,alarm=0;
     bool nocturnal=false;
@@ -47,7 +48,9 @@ struct Animal {
     bool live()const{return brain.Health>0 && state!=Mode::Dead && state!=Mode::Duel;}
 };
 struct World {
-    std::array<Den,Dens> dens{};
+    int used=Dens;
+    int patrols[DzHabitat::Count][DzHabitat::Groups]{};
+    std::array<Den,Capacity> dens{};
     std::array<Animal,Population> animals{};
     float seconds=0;
     int attacks=0,kills=0,births=0;
@@ -59,11 +62,17 @@ struct World {
     void spawn(int i){
         auto& a=animals[i];a=Animal{};
         a.brain.select(dens[i/Slots].species);a.brain.rhythm+=unsigned(i+1)*7919u+unsigned(seconds);a.pos=bed(i);
+        const auto& den=dens[i/Slots];
+        if(den.biome>=0){
+            a.brain.Level=DzHabitat::Level(den.biome,den.patrol<0?i:DzHabitat::Ordinal(den.biome,den.patrol,i%Slots));
+            a.brain.Health=float(a.brain.profile().HP);
+        }
         a.heading={(i/Slots)%2?-1.f:1.f,0};
     }
     /** Sixty-four species occupy paired or three-way territories, away from the starter crossroads. */
     void seed(){
         *this=World{};
+        for(int i=Dens*Slots;i<Population;i++){animals[i].state=Mode::Dead;animals[i].wake=-1;}
         for(int d=0;d<Dens;++d){
             int zone=(region(d)+12)%Regions;
             Point centre{float((zone%5-2)*18000+4500),float((zone/5-2)*18000+5100)};
@@ -93,6 +102,45 @@ struct World {
                 if(j<den.count)spawn(i);
                 else {animals[i].state=Mode::Dead;animals[i].wake=-1;}
             }
+        }
+    }
+    /** Integrate resident dens into the grid first, then fill unoccupied hunting grounds. */
+    void seedHunts(){
+        seed();
+        for(auto& row:patrols)for(int& slot:row)slot=-1;
+        for(int d=0;d<Dens;++d){
+            auto& den=dens[d];
+            const int k=DzHabitat::Nearest(den.home.x,den.home.y);
+            den.biome=k;
+            const auto c=DzHabitat::Centre(k);
+            if(std::hypot(den.home.x-c.x,den.home.y-c.y)<5700){
+                int pick=-1;float best=1e9f;
+                for(int g=0;g<DzHabitat::Groups;++g){
+                    if(patrols[k][g]>=0)continue;
+                    auto s=DzHabitat::Anchor(k,g);
+                    float gap=distance(den.home,{float(s.x),float(s.y)});
+                    if(gap<best){best=gap;pick=g;}
+                }
+                if(pick>=0)patrols[k][pick]=d;
+            }
+        }
+        constexpr int species[]={64,65,66,67,5,9,23,34,26,19};
+        for(int k=0;k<DzHabitat::Count;++k)for(int g=0;g<DzHabitat::Groups;++g){
+            int& id=patrols[k][g];
+            if(id<0){
+                id=used++;
+                dens[id].species=g==4?species[k]:4+((13*k+7*g)%60);
+            }
+            auto& den=dens[id];
+            auto site=DzHabitat::Anchor(k,g);
+            den.home={float(site.x),float(site.y)};
+            den.biome=k;den.patrol=g;den.count=DzHabitat::PackSize(k,g);
+            den.nocturnal=false;den.border=850;
+        }
+        for(int d=0;d<used;++d)for(int j=0;j<Slots;++j){
+            int i=d*Slots+j;
+            if(j<dens[d].count)spawn(i);
+            else {animals[i].state=Mode::Dead;animals[i].wake=-1;}
         }
     }
     /** Record a single death, with delayed repopulation and no reward for wildlife kills. */
@@ -125,12 +173,12 @@ struct World {
             if(a.state==Mode::Dead && a.wake>0 && seconds>=a.wake){spawn(i);++births;}
             if(ready(i) && (den.leader<0 || i==den.front))den.leader=i;
         }
-        if(den.leader<0)return;
+        if(den.leader<0 || den.patrol>=0)return;
         const auto& leader=animals[den.leader];
         float best=1e6f;
         const int area=region(d);
         for(int r:{area*2,area*2+1,Pairs+area-1}){
-            if(r==d || r>=Dens || region(r)!=area)continue;
+            if(r==d || r>=Dens || region(r)!=area || dens[r].patrol>=0)continue;
             for(int j=0;j<dens[r].count;++j){
                 const int index=r*Slots+j;
                 const auto& other=animals[index];
@@ -274,7 +322,7 @@ struct World {
             return;
         }
         if(mind.Delay>0)mind.Delay=std::max(0.f,mind.Delay-Step);
-        if(a.rest>0||dark!=den.nocturnal||den.leader<0||home>den.border+300){
+        if(a.rest>0||(den.patrol<0 && dark!=den.nocturnal)||den.leader<0||home>den.border+300){
             a.state=home<28?Mode::Rest:mind.Health<mind.profile().HP*.2f?Mode::Flee:Mode::Return;
             if(home>=28)move(i,bed(i),mind.profile().Speed*.85f);
             else mind.Health=std::min(float(mind.profile().HP),mind.Health+Step*6);
@@ -282,6 +330,12 @@ struct World {
             a.state=Mode::Patrol;
             float angle=seconds*.093f+i/Slots*1.7f;
             Point goal=den.home+Point{std::cos(angle),std::sin(angle)}*1160;
+            if(den.patrol>=0){
+                // Roam all day on wandering loops of 3–7 m, leaving the next pack room.
+                const float t=seconds*(.18f+.019f*(i/Slots%5))+(den.patrol==4?-.58f:i/Slots*2.39f);
+                const float radius=500.f+185.f*std::sin(t*1.73f);
+                goal=den.home+Point{std::cos(t)*radius,std::sin(t)*radius};
+            }
             if(i!=den.leader)goal=animals[den.leader].pos+(bed(i)-bed(den.leader));
             move(i,goal,mind.profile().Speed*.55f);
         }
@@ -289,9 +343,9 @@ struct World {
     /** One fixed simulation step. Alternate update priority to avoid first-pack bias. */
     void tick(float hour){
         seconds+=Step;const bool dark=night(hour);
-        for(int d=0;d<Dens;++d)plan(d,dark);
-        for(int d=0;d<Dens;++d)coordinate(d);
-        for(int k=0;k<Population;++k)act(int(seconds/Step)%2?k:Population-1-k,dark);
+        for(int d=0;d<used;++d)plan(d,dark);
+        for(int d=0;d<used;++d)coordinate(d);
+        for(int k=0;k<used*Slots;++k)act(int(seconds/Step)%2?k:used*Slots-1-k,dark);
     }
 };
 }

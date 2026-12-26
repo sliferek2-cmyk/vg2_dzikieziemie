@@ -22,7 +22,7 @@ inline Species rig(int id){return id<0||id>=Count?Species::Spider:id<4?Species(i
 /** Uniform body and collision scale. */
 inline float sizeOf(int id){return id>=4 && id<Count?List[id-4].Percent*.01f:1.f;}
 struct Enemy: DzCombat::Monster {
-    int Id=0,Poison=0;
+    int Id=0,Poison=0,Level=0;
     float RiposteTime=0;
     /** Open a personal counter window only for an actual player parry. */
     void recordDefense(int loss){RiposteTime=loss==0?1.2f:0.f;}
@@ -63,6 +63,12 @@ struct Enemy: DzCombat::Monster {
         p.Damage=int(p.Damage*(.62f+.38f*k)+.5f);
         p.Speed/=std::sqrt(k);
         p.Reach*=.6f+.4f*k;p.Start*=.6f+.4f*k;
+        // Level zero retains the authored balance for arena and scripted fights.
+        if(Level>0){
+            p.HP=int(p.HP*(.68f+.022f*Level)+.5f);
+            p.Damage=int(p.Damage*(.72f+.016f*Level)+.5f);
+            p.Chip=int(p.Chip*(.8f+.012f*Level)+.5f);
+        }
         if(Ability==Gift::Fury && Health<p.HP*.5f){p.Speed*=1.33f;p.Recovery*=.54f;}
         // The small sickle spider reaches about 110 cm from its centre, plus player radius.
         if(Id==40){p.Start=150.f;p.Reach=152.f;}

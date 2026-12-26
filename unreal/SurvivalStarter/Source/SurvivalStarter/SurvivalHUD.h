@@ -85,6 +85,7 @@ private:
     /** Draw a tracked recipe in the world HUD. */
     void DrawTracker(const ASurvivalCharacter& Character);
     /** Draw target health and transient, separate hit and defense readouts. */
+    void DrawHuntLevels(const ASurvivalCharacter& Hero,bool Tour);
     void DrawDuel(const ASurvivalCharacter& Hero);
     /** Render one rising message with an outline and independent fade. */
     void DrawDuelPoint(const FString& Label,FLinearColor Tint,float X,float Y,float Alpha);

@@ -2,6 +2,7 @@
 #include "SurvivalFieldUI.h"
 #include "SurvivalTreeView.h"
 #include "SurvivalBrood.h"
+#include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "Misc/FileHelper.h"
 #include "SurvivalStationModel.h"
@@ -151,10 +152,13 @@ void ASurvivalHUD::DrawVital(const FString& Label,float Value,float Y,const FLin
 /** Samples the local player's live component and displays four readable bars. */
 void ASurvivalHUD::DrawHUD()
 {
-    if(FParse::Param(FCommandLine::Get(),TEXT("DZBiomeTour")))return;
+
     Super::DrawHUD();
     const auto* OwnerPC=GetOwningPlayerController();
     const auto* Hero=OwnerPC?Cast<ASurvivalCharacter>(OwnerPC->GetPawn()):nullptr;
+    if(Canvas && Hero && FParse::Param(FCommandLine::Get(),TEXT("DZBiomeTour"))){
+        DrawHuntLevels(*Hero,true);return;
+    }
     if(Canvas && Hero && Hero->SheetVisible()){DrawHeroSheet(*Hero);return;}
     if(Canvas && Hero && Hero->Inventory && !Hero->MenuVisible && !Hero->Atlas && !Hero->bTownPanel && !Hero->bInventoryOpen &&
         GetWorld()->GetTimeSeconds()<Hero->Inventory->TrainingUntil)
@@ -448,6 +452,7 @@ void ASurvivalHUD::DrawHUD()
             }
             DrawStory(*Character);
             DrawTracker(*Character);
+            DrawHuntLevels(*Character,false);
             DrawDuel(*Character);
 
             const auto* Pack=Character->Inventory.Get();
@@ -983,7 +988,29 @@ void ASurvivalHUD::DrawDuelPoint(const FString& Label,FLinearColor Tint,float X,
     LedgerText(Label,Tint,Left,Y,nullptr,1.45f);
 }
 
-/** Keep the center free for aiming. Hostile and friendly events use separate lanes. */
+/** Show nearby patrol levels without stacking labels or revealing hidden targets. */
+void ASurvivalHUD::DrawHuntLevels(const ASurvivalCharacter& Hero,bool Tour)
+{
+    if(!Hero.Wildlife || !Canvas)return;
+    TArray<FVector2D> Shown;
+    auto* PC=GetOwningPlayerController();
+    if(!PC)return;
+    for(int32 I=0;I<Hero.Wildlife->used*DzEco::Slots && Hero.WildActors.IsValidIndex(I);++I){
+        auto* Mob=Hero.WildActors[I].Get();
+        if(!Mob || Mob->Brain.Level<1 || Mob->Brain.Health<=0 || Hero.DuelTarget.Get()==Mob)continue;
+        if(!Tour && (Hero.GetDistanceTo(Mob)>1700.f || !PC->LineOfSightTo(Mob)))continue;
+        const FVector P=Project(Mob->GetActorLocation()+FVector(0,0,36+Mob->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
+        if(P.Z<=0 || P.X<42 || P.X>Canvas->SizeX-42 || P.Y<(Tour?35:175) || P.Y>Canvas->SizeY-95)continue;
+        bool Free=true;
+        for(auto At:Shown)if(FMath::Abs(P.X-At.X)<78 && FMath::Abs(P.Y-At.Y)<28)Free=false;
+        if(!Free)continue;
+        Shown.Emplace(P.X,P.Y);
+        LedgerBox(FLinearColor(.01f,.018f,.019f,.88f),P.X-35,P.Y-13,70,25);
+        LedgerText(FString::Printf(TEXT("Poz. %d"),Mob->Brain.Level),FLinearColor(1.f,.82f,.42f),P.X-24,P.Y-8,nullptr,1.04f);
+    }
+}
+
+/** Draw the target's actual scaled health and telegraph. */
 void ASurvivalHUD::DrawDuel(const ASurvivalCharacter& Hero)
 {
     // Clear the compass even when it shows a resource and a map pin together.
@@ -998,7 +1025,7 @@ void ASurvivalHUD::DrawDuel(const ASurvivalCharacter& Hero)
         const int32 Maximum=Brain.profile().HP;
         const float Fraction=FMath::Clamp(Brain.Health/Maximum,0.f,1.f);
         LedgerBox(Dark,Left,Top,Width,42);
-        const FString HP=FString::Printf(TEXT("%s   %d / %d HP"),Target->EncounterName(),FMath::CeilToInt(Brain.Health),Maximum);
+        const FString HP=(Brain.Level>0?FString::Printf(TEXT("Poz. %d   "),Brain.Level):FString())+FString::Printf(TEXT("%s   %d / %d HP"),Target->EncounterName(),FMath::CeilToInt(Brain.Health),Maximum);
         // A single enemy can also telegraph a long directional attack.
         const bool Alert=State.StartsWith(TEXT("ATAK")) || (Hero.WildGroup.count<=1 && Brain.Telegraph);
         const auto Tone=Alert?FLinearColor(1.f,.29f,.08f):Gold;
