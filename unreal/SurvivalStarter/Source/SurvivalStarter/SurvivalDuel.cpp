@@ -1,6 +1,8 @@
 #include "SurvivalEcology.h"
 #include "SurvivalCharacter.h"
 #include "SurvivalBrood.h"
+#include "SurvivalForgeView.h"
+#include "ProceduralMeshComponent.h"
 #include "SurvivalInventoryComponent.h"
 #include "SurvivalSceneryActor.h"
 #include "Camera/CameraComponent.h"
@@ -210,7 +212,7 @@ bool ASurvivalCharacter::TryCombat()
         return true;
     }
     if(DzCombat::Stats(W).Reach==0 && AmmoSlot(W)==INDEX_NONE){
-        Inventory->SetNotice(W==SurvivalInventory::Item::HuntingBow?TEXT("Potrzebujesz gałęzi"):TEXT("Potrzebujesz kamienia"));
+        Inventory->SetNotice(SurvivalInventory::IsBow(W)?TEXT("Potrzebujesz gałęzi"):TEXT("Potrzebujesz kamienia"));
         return true;
     }
     if(!Attack.Begin(W,Vitals->Vitals.Stamina)) Inventory->SetNotice(TEXT("Brak wytrzymałości"));
@@ -382,6 +384,10 @@ void ASurvivalCharacter::FireMissile(int32 Slot)
     if(Slot==INDEX_NONE || !Inventory->RemoveItem(Slot,1)){
         Vitals->Vitals.Stamina+=DzCombat::Stats(Attack.Equipped).Cost;return;
     }
+    FiredWith=Attack.Equipped;
+    const bool RegionalShot=SurvivalInventory::LocalBow(FiredWith);
+    if(RegionalShot)DzForge::Archery(*FlyingArrow,0,SurvivalInventory::BowRank(FiredWith),DzForge::ArchPart::Shaft);
+    FlyingArrow->SetVisibility(RegionalShot);
     MissileDamage=DzCombat::Impact(Attack.Equipped,Attack.Power);
     MissileVelocity=FollowCamera->GetForwardVector()*DzCombat::Speed(Attack.Equipped,Attack.Power);
     MissileLife=3.f;
@@ -389,9 +395,9 @@ void ASurvivalCharacter::FireMissile(int32 Slot)
     const bool BowShot=Attack.Equipped==SurvivalInventory::Item::HuntingBow;
     UStaticMesh* Arrow=BowShot?NockedArrow->GetStaticMesh():nullptr;
     Missile->SetStaticMesh(Arrow?Arrow:LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")));
-    Missile->SetWorldScale3D(Arrow?FVector(1.):BowShot?FVector(.52,.018,.018):FVector(.065));
+    Missile->SetWorldScale3D((RegionalShot || Arrow)?FVector(1.):BowShot?FVector(.52,.018,.018):FVector(.065));
     if(FParse::Param(FCommandLine::Get(),TEXT("LesnikQA"))) UE_LOG(LogTemp,Display,TEXT("Projectile %s"),*GetNameSafe(Missile->GetStaticMesh()));
-    Missile->SetVisibility(true);
+    Missile->SetVisibility(!RegionalShot);
 }
 
 /** Integrate gravity in small swept segments so fast arrows cannot jump over cover. */
@@ -407,11 +413,19 @@ void ASurvivalCharacter::TickMissile(float Dt)
         FHitResult Hit;
         if(GetWorld()->SweepSingleByChannel(Hit,A,B,FQuat::Identity,ECC_Visibility,FCollisionShape::MakeSphere(2.f),Query)){
             MissileLife=0;
-            if(Hit.GetActor()==DuelTarget.Get() || FocusWild(Hit.GetActor())) HitMonster(MissileDamage,MissileVelocity,true);
+            if(Hit.GetActor()==DuelTarget.Get() || FocusWild(Hit.GetActor())){
+                auto* Victim=DuelTarget.Get();
+                if(Victim){
+                    const float PriorHP=Victim->Brain.Health;
+                    HitMonster(MissileDamage,MissileVelocity,true);
+                    if(IsValid(Victim) && Victim->Brain.Health>0 && Victim->Brain.Health<PriorHP && SurvivalInventory::IsBow(FiredWith))
+                        Victim->EmbedArrow(Hit.ImpactPoint,MissileVelocity,FiredWith);
+                }
+            }
             else Inventory->SetNotice(TEXT("Pocisk trafił w przeszkodę"));
         }else Missile->SetWorldLocationAndRotation(B,MissileVelocity.Rotation());
     }
-    if(MissileLife<=0) Missile->SetVisibility(false);
+    if(MissileLife<=0){Missile->SetVisibility(false);FlyingArrow->SetVisibility(false);}
 }
 
 /** Lock facing during the tell so stepping aside can evade the bite. */
@@ -890,7 +904,7 @@ void ASurvivalCharacter::TickDuel(float Dt)
        GetDistanceTo(DuelTarget.Get())>4500.f){
         LeaveWild(false);
         if(DuelTarget.IsValid()) DuelTarget->Destroy();
-        DuelTarget.Reset();Evasion={};BladeGuard={};Guarding=false;Attack={};MissileLife=0;Missile->SetVisibility(false);return;
+        DuelTarget.Reset();Evasion={};BladeGuard={};Guarding=false;Attack={};MissileLife=0;Missile->SetVisibility(false);FlyingArrow->SetVisibility(false);return;
     }
     auto* Player=Cast<APlayerController>(Controller);
     if(!Player) return;

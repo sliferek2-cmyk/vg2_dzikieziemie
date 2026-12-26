@@ -292,10 +292,14 @@ struct Snapshot {
             for(int i=0;i<SurvivalInventory::Slots;++i)if(SurvivalInventory::Grade(Pack.Get(i).Type)>=0)Version=12;
             for(int i=0;i<SurvivalEquipment::Slots;++i)if(SurvivalInventory::Grade(Gear.Get(i))>=0)Version=12;
         }
-        S.Field(Version,1,12);
+        if(!S.Reading){
+            for(int i=0;i<SurvivalInventory::Slots;++i)if(SurvivalInventory::LocalBow(Pack.Get(i).Type))Version=13;
+            for(int i=0;i<SurvivalEquipment::Slots;++i)if(SurvivalInventory::LocalBow(Gear.Get(i)))Version=13;
+        }
+        S.Field(Version,1,13);
         if(Version>=4) S.Field(BuilderKit,0,1);
         else BuilderKit=true;
-        Codec::Player(S,Pack,Gear,Story,Look,SurvivalStory::StageLimit(Version>=4?3:Version),Version>=12?65:45);
+        Codec::Player(S,Pack,Gear,Story,Look,SurvivalStory::StageLimit(Version>=4?3:Version),Version>=13?75:Version>=12?65:45);
         Player.Save(S);
         for(int& Value:Bars) S.Field(Value,0,100000);
         S.Field(Seconds,0,1000000000);

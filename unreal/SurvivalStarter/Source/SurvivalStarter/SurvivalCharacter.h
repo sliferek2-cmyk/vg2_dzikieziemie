@@ -655,6 +655,10 @@ private:
     bool Guarding=false;
     float GuardTime=0,ShieldLift=0,MissileLife=0,MissileDamage=0;
     FVector MissileVelocity=FVector::ZeroVector;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> BowCase;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> DrawArrow;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> FlyingArrow;
+    SurvivalInventory::Item FiredWith=SurvivalInventory::Item::None;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Missile;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> BackQuiver;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> NockedArrow;

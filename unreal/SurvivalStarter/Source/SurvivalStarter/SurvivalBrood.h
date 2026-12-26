@@ -22,6 +22,8 @@ class SURVIVALSTARTER_API ASurvivalBrood : public ACharacter
 public:
     /** Construct only a capsule and a skinned render surface. */
     ASurvivalBrood();
+    void EmbedArrow(FVector Contact,FVector Flight,SurvivalInventory::Item Bow);
+    int32 ArrowCount()const{return Embedded.Num();}
     /** Load and verify the selected bind mesh before beginning the encounter. */
     bool Configure(int32 EntryId);
     /** Match animation phase to combat time, including interrupted attacks. */
@@ -88,6 +90,15 @@ public:
     const TCHAR* EncounterName()const;
     double Pulse=0;
 private:
+    struct FArrowPin {
+        TWeakObjectPtr<UMeshComponent> Shaft;
+        FIntVector Vertices;
+        FVector Weights,Normal,Direction;
+        double Tail=0;
+    };
+    TArray<FArrowPin> Embedded;
+    void UpdatePins();
+    void ClearPins();
     /** Move the collider and rebase physical particles without an impulse. */
     void TickGuardRoll(float Dt);
     /** Reuse one vertex buffer and fixed topology for all clips. */

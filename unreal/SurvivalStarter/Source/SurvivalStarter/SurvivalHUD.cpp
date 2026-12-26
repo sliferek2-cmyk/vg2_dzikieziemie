@@ -600,6 +600,7 @@ int32 ASurvivalHUD::InventorySlotAt(float X,float Y) const
 UTexture2D* ASurvivalHUD::GetItemIcon(int32 ItemID)
 {
     if(ItemID<=0) return nullptr;
+    if(SurvivalInventory::LocalBow(SurvivalInventory::Item(ItemID)))return GetItemIcon(int32(ESurvivalItem::HuntingBow));
     if(SurvivalInventory::LocalMail(SurvivalInventory::Item(ItemID)))return GetItemIcon(int32(ESurvivalItem::FiberVest));
     if(SurvivalInventory::LocalWeapon(SurvivalInventory::Item(ItemID))){
         constexpr int Icons[]={11,25,23,27,11,22,25,23,27,22};

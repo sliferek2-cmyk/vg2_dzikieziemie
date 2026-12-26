@@ -1,4 +1,6 @@
 #include "SurvivalBrood.h"
+#include "SurvivalForgeView.h"
+#include "SurvivalArrowAnchor.h"
 #include "SurvivalArmourFinish.h"
 #include "SurvivalCharacter.h"
 #include "Components/AudioComponent.h"
@@ -292,6 +294,62 @@ void ASurvivalBrood::RenderSentinel(bool Initial)
         TArray<int32> Faces;Faces.Append(Model.Indices.data(),int32(Model.Indices.size()));
         BodySurface->CreateMeshSection(0,Positions,Faces,Normals,Channels,Colors,TArray<FProcMeshTangent>(),false);
     }else BodySurface->UpdateMeshSection(0,Positions,Normals,Channels,Colors,TArray<FProcMeshTangent>());
+    if(Initial)ClearPins();else UpdatePins();
+}
+
+// The collision capsule identifies the target. An animated triangle determines the wound.
+void ASurvivalBrood::EmbedArrow(FVector Contact,FVector Flight,SurvivalInventory::Item Bow){
+    if(Dying || Positions.IsEmpty() || !SurvivalInventory::IsBow(Bow))return;
+    const auto& Space=BodySurface->GetComponentTransform();
+    const auto Origin=Space.InverseTransformPosition(Contact);
+    const auto Axis=Space.InverseTransformVectorNoScale(Flight).GetSafeNormal();
+    auto Vec=[](FVector V){return DzForge::V{V.X,V.Y,V.Z};};
+    DzArrow::Anchor Hit;
+    for(size_t I=0;I+2<Model.Indices.size();I+=3){
+        const int32 A=Model.Indices[I],B=Model.Indices[I+1],C=Model.Indices[I+2];
+        Hit.test(A,B,C,Vec(Positions[A]),Vec(Positions[B]),Vec(Positions[C]),Vec(Origin),Vec(Axis));
+    }
+    if(Hit.a<0)return;
+    const bool Local=SurvivalInventory::LocalBow(Bow);
+    UMeshComponent* Shaft=nullptr;
+    if(Local){
+        auto* Regional=NewObject<UProceduralMeshComponent>(this);
+        DzForge::Archery(*Regional,0,SurvivalInventory::BowRank(Bow),DzForge::ArchPart::Shaft);
+        Shaft=Regional;
+    }else{
+        auto* Standard=NewObject<UStaticMeshComponent>(this);
+        Standard->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/SurvivalArt/EquipmentLibrary/Lesnik/SM_Arrow_F4.SM_Arrow_F4")));
+        Shaft=Standard;
+    }
+    Shaft->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Shaft->SetCanEverAffectNavigation(false);
+    Shaft->SetupAttachment(BodySurface);
+    Shaft->RegisterComponent();
+    FArrowPin Pin;
+    Pin.Shaft=Shaft;
+    Pin.Vertices=FIntVector(Hit.a,Hit.b,Hit.c);
+    Pin.Weights=FVector(1.-Hit.u-Hit.v,Hit.u,Hit.v);
+    Pin.Direction=Axis;
+    Pin.Normal=FVector::CrossProduct(Positions[Hit.b]-Positions[Hit.a],Positions[Hit.c]-Positions[Hit.a]).GetSafeNormal();
+    Pin.Tail=Local?68.:26.;
+    Embedded.Add(Pin);
+    UpdatePins();
+}
+void ASurvivalBrood::UpdatePins(){
+    for(const auto& Pin:Embedded){
+        if(!Pin.Shaft.IsValid())continue;
+        const auto& A=Positions[Pin.Vertices.X];
+        const auto& B=Positions[Pin.Vertices.Y];
+        const auto& C=Positions[Pin.Vertices.Z];
+        const auto Point=A*Pin.Weights.X+B*Pin.Weights.Y+C*Pin.Weights.Z;
+        const auto Normal=FVector::CrossProduct(B-A,C-A).GetSafeNormal();
+        const auto Along=Normal.IsNearlyZero()?Pin.Direction:FQuat::FindBetweenNormals(Pin.Normal,Normal).RotateVector(Pin.Direction);
+        Pin.Shaft->SetRelativeLocationAndRotation(Point-Along*Pin.Tail,Along.Rotation());
+    }
+}
+void ASurvivalBrood::ClearPins(){
+    for(auto& Pin:Embedded)if(Pin.Shaft.IsValid())Pin.Shaft->DestroyComponent();
+    Embedded.Reset();
 }
 
 /** Load only the selected skin. Missing content aborts instead of showing an invisible target. */
@@ -367,6 +425,7 @@ void ASurvivalBrood::RenderPose(int32 Clip,float Phase,bool Initial)
         Faces.Append(Model.Indices.data(),int32(Model.Indices.size()));
         BodySurface->CreateMeshSection(0,Positions,Faces,Normals,Channels,Colors,TArray<FProcMeshTangent>(),false);
     }else BodySurface->UpdateMeshSection(0,Positions,Normals,Channels,Colors,TArray<FProcMeshTangent>());
+    if(Initial)ClearPins();else UpdatePins();
 }
 
 /** Sync maximum reach to the hit frame. The tarantula has a separate threat display. */
@@ -451,6 +510,7 @@ void ASurvivalBrood::Defeat(const FVector& Impulse,float Damage)
     if(Dying) return;
     const FVector Local=GetActorTransform().InverseTransformVectorNoScale(Impulse).GetSafeNormal2D();
     if(!Local.IsNearlyZero()){FallX=float(Local.X);FallY=float(Local.Y);}
+    ClearPins();
     FallDamage=Damage;
     GetCharacterMovement()->DisableMovement();
     GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
