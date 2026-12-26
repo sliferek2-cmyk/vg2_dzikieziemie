@@ -168,11 +168,11 @@ void ASurvivalHUD::DrawValley(const ASurvivalCharacter& Hero)
         }
         Label(TEXT("SAKWA BIOMU"),550,208,1.15f,Gold);
         for(int B=0;B<DzLoot::Columns;++B){
-            const int Row=267+B*33+(B>=3?35:0);
-            if(B==0 || B==3)Label(B==0?TEXT("ZBIÓR U    •    1 z 2 + bonus"):TEXT("POLOWANIE    •    1 losowanie"),550,Row-27,.87f,DzTree::Patina);
-            Label(UTF8_TO_TCHAR(DzLoot::Goods[PreviewBiome][B]),550,Row,.89f,Paper);
-            Label(FString::Printf(TEXT("%d%%"),DzLoot::Chance[B]),709,Row,.85f,Gold);
-            Label(FString::Printf(TEXT("×%d"),Hero.LocalGoods.stock[PreviewBiome][B]),757,Row,.83f,Paper);
+            const int LootRow=267+B*33+(B>=3?35:0);
+            if(B==0 || B==3)Label(B==0?TEXT("ZBIÓR U    •    1 z 2 + bonus"):TEXT("POLOWANIE    •    1 losowanie"),550,LootRow-27,.87f,DzTree::Patina);
+            Label(UTF8_TO_TCHAR(DzLoot::Goods[PreviewBiome][B]),550,LootRow,.89f,Paper);
+            Label(FString::Printf(TEXT("%d%%"),DzLoot::Chance[B]),709,LootRow,.85f,Gold);
+            Label(FString::Printf(TEXT("×%d"),Hero.LocalGoods.stock[PreviewBiome][B]),757,LootRow,.83f,Paper);
         }
         Label(TEXT("20% polowań bez łupu"),550,510,.87f,Paper);
         Label(TEXT("Zwolnij Shift, aby wrócić"),550,548,.96f,Gold);
