@@ -226,6 +226,11 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     if(Valley.IsValid()){
+        if(bStyleStarted && !bStartingStyle && GetNetMode()==NM_Standalone && Vitals && Vitals->GetVitals().Health>0.f){
+            const auto Place=GetActorLocation()-Valley->ValleyOrigin;
+            const int Pixel=Exploration.pixel(Place.Y)+256*Exploration.pixel(-Place.X);
+            if(Pixel!=LastChartPixel){Exploration.explore(Place.X,Place.Y);LastChartPixel=Pixel;}
+        }
         GoodsClock+=DeltaSeconds;
         while(GoodsClock>=1.f){LocalGoods.tick();GoodsClock-=1.f;}
     }
@@ -763,7 +768,7 @@ void ASurvivalCharacter::FieldInput()
 {
     auto* PC=Cast<APlayerController>(Controller);
     if(!PC)return;
-    if(!Atlas)MapChoice.Focus=-1;
+    if(!Atlas){MapChoice.Focus=-1;Workshop=false;}
     BeltPointer=!MenuVisible && !HeroSheetOpen && !bInventoryOpen && !bBuildMode && !bStartingStyle &&
         !Atlas && !bTownPanel && PC->IsInputKeyDown(EKeys::LeftAlt);
     const bool Capture=Atlas || bTownPanel || BeltPointer;
@@ -800,6 +805,13 @@ bool ASurvivalCharacter::FieldPress()
     PC->GetViewportSize(W,H);
     const DzFieldUI::Mouse M{X,Y,float(W),float(H)};
     if(Atlas){
+        if(Workshop){
+            const auto Panel=M.Board(1050,800,400,280);
+            if(Panel.In(0,98,335,300)){RecipeChoice=int((Panel.Y-98)/75);WorkshopNote.Reset();}
+            else if(Panel.In(372,444,433,54))MakeRegional();
+            else if(Panel.In(0,525,340,50))Workshop=false;
+            return true;
+        }
         const int Pick=M.Map();
         MapChoice.Focus=-1;
         if(DzFieldUI::MapSelection::Cell(Pick))MapChoice.Toggle(Pick);
@@ -1781,7 +1793,7 @@ void ASurvivalCharacter::NavigateMap()
     const int Dy=int(Press(EKeys::Down))-int(Press(EKeys::Up));
     if(Dx || Dy){
         const auto Here=GetActorLocation()-Valley->ValleyOrigin;
-        MapChoice.Step(Hover,DzFieldUI::MapSelection::Sector(Here.X,Here.Y),Dx,Dy);
+        MapChoice.Step(Hover,DzFieldUI::MapSelection::World(Here.X,Here.Y),Dx,Dy);
     }
     if(Press(EKeys::Delete))MapChoice.Pin=-1;
     else if(Press(EKeys::Enter) && !PC->IsInputKeyDown(EKeys::LeftAlt) && !PC->IsInputKeyDown(EKeys::RightAlt))
@@ -1804,8 +1816,16 @@ void ASurvivalCharacter::DemoTick(float Dt)
     if(Valley.IsValid() && Free && !MenuVisible && !bBuildMode){
         if(Key(EKeys::M)){Atlas=!Atlas;FieldInput();}
         if(Key(EKeys::N)) Survey=(Survey+1)%6;
-        if(Atlas)NavigateMap();
-        if(Key(EKeys::U)) GatherLocal();
+        if(Atlas && Key(EKeys::F)){
+            Workshop=!Workshop;WorkshopNote.Reset();
+            if(Workshop){
+                const auto Place=GetActorLocation()-Valley->ValleyOrigin;
+                RecipeRank=DzHabitat::Rank(DzHabitat::Nearest(Place.X,Place.Y));RecipeChoice=0;
+            }
+        }
+        if(Atlas && Workshop)WorkshopInput();
+        else if(Atlas)NavigateMap();
+        if(!Atlas && Key(EKeys::U)) GatherLocal();
     }
     if(bBuildMode && Free){
         if(Key(EKeys::Y) && !BuildPointer() && SurvivalBuild::Slab(BuildPiece)) Strip=Strip%3+1;
@@ -2343,7 +2363,33 @@ void ASurvivalCharacter::PlaceStrip()
     Inventory->ReportProgress(Inventory->Story.Built(BuildPiece));
 }
 
-/** The usual per-stack transfer still enforces pack mass and partial pickup. */
+/** One successful backpack insertion pays the entire regional recipe. */
+void ASurvivalCharacter::MakeRegional(){
+    if(!Workshop || !Atlas || !Valley.IsValid() || !Inventory || !Vitals ||
+        Vitals->GetVitals().Health<=0 || GetNetMode()!=NM_Standalone)return;
+    const int K=DzHabitat::Order[RecipeRank];
+    const auto Result=DzExpedition::make(LocalGoods,K,RecipeChoice,[this](SurvivalInventory::Item Product){
+        return Inventory->AddItem(static_cast<ESurvivalItem>(Product),1)==1;
+    });
+    if(Result==DzExpedition::Result::Done){
+        WorkshopNote=FString(TEXT("W plecaku   +1  "))+USurvivalInventoryComponent::ItemName(
+            static_cast<ESurvivalItem>(DzExpedition::Products[K][RecipeChoice]));
+        Inventory->SetNotice(WorkshopNote);
+    }else WorkshopNote=Result==DzExpedition::Result::Missing?TEXT("Brakuje składników"):TEXT("Brak miejsca w plecaku");
+}
+
+void ASurvivalCharacter::WorkshopInput(){
+    auto* PC=Cast<APlayerController>(Controller);
+    if(!PC)return;
+    const auto Press=[&](FKey KeyCode){return PC->WasInputKeyJustPressed(KeyCode);};
+    const int Dx=int(Press(EKeys::Right))-int(Press(EKeys::Left));
+    const int Dy=int(Press(EKeys::Down))-int(Press(EKeys::Up));
+    if(Dx || Dy)WorkshopNote.Reset();
+    RecipeRank=(RecipeRank+Dx+DzHabitat::Count)%DzHabitat::Count;
+    RecipeChoice=(RecipeChoice+Dy+DzExpedition::Recipes)%DzExpedition::Recipes;
+    if(Press(EKeys::Enter) && !PC->IsInputKeyDown(EKeys::LeftAlt) && !PC->IsInputKeyDown(EKeys::RightAlt))MakeRegional();
+}
+
 void ASurvivalCharacter::GatherLocal()
 {
     if(!Inventory || !Vitals || Vitals->GetVitals().Health<=0.f || RidingDemo || bClimbing) return;
@@ -2507,13 +2553,14 @@ void ASurvivalCharacter::CheckHeroProgress()
     if(Frame==45 && !Reload && Inventory->HeroStats().Field[3]==1)SaveWorld();
     // Exercise the real solo checkpoint in two isolated QA processes.
     if(Frame==44 && !Reload){
+        Exploration.explore(18200,5100);
         for(int K=0;K<DzHabitat::Count;++K){
             for(int N=0;N<DzLoot::Nodes;++N)LocalGoods.gather(K,N,N==0?0:99);
             for(int Roll:{0,50,75})LocalGoods.hunt(K,Roll);
         }
     }
     if(Frame==50){
-        bool LootOk=true;
+        bool LootOk=Exploration.visible(18200,5100) && !Exploration.visible(-47000,43000);
         for(int K=0;K<DzHabitat::Count;++K){
             for(int N=0;N<DzLoot::Nodes;++N){
                 const auto Spot=DzLoot::Spot(K,N);

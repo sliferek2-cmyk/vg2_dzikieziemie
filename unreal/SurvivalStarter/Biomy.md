@@ -1,6 +1,6 @@
 # Dziesięć biomów Doliny
 
-Wybierz tryb solo i 3-Dolina-1km.bat. Pod klawiszem M znajdziesz numerowane środki stref polowań. Współrzędne w metrach od startu odpowiadają osiom N (+X) i E (+Y). Podgląd sektora podaje trudność w jego środku. W terenie zakres odpowiada najbliższemu biomowi.
+Wybierz tryb solo i 3-Dolina-1km.bat. Mapa (M) przedstawia rzeźbę terenu bez podziału na sektory. Turkusowa kropka pokazuje gracza, kreska wskazuje kierunek patrzenia. Północ jest u góry. Podczas podróży odkrywasz obszar w promieniu ok. 90 m. LPM ustawia cel, strzałki przesuwają wskaźnik, Enter zatwierdza, Del usuwa cel. Współrzędne w tabeli to metry na północ (+X) i wschód (+Y) od startu.
 
 | Nr | Biom | Poziomy | N | E | Przeciwnik środkowego patrolu |
 |---|---|---|---|---|---|
@@ -28,7 +28,7 @@ Kamera rejestruje po 80 klatek każdego środkowego patrolu. Każde ujęcie zacz
 
 ## Sakwa biomu i szanse na łup
 
-Na mapie **M** wskaż sektor i przytrzymaj **lewy Shift**. Sakwa pokazuje stan zbiorów, szanse i punkty zbioru wybranego biomu. Poza granicą lasu lub polany mapa podpowiada najbliższy biom, ale łupy regionalne wymagają wejścia na jego teren.
+Na mapie **M** wskaż odkryte miejsce i przytrzymaj **lewy Shift**. Sakwa pokazuje stan zbiorów, szanse i punkty zbioru wybranego biomu. Poza granicą lasu lub polany mapa podpowiada najbliższy biom, ale łupy regionalne wymagają wejścia na jego teren.
 
 W każdym biomie znajdziesz osiem stanowisk z dwoma złotymi pędami. Cztery dają pierwszy surowiec, cztery drugi. Podejdź na 2,5 m i naciśnij **U**. Otrzymasz jedną sztukę surowca danego stanowiska i masz 25% szans na dodatkową sztukę bonusu. Odrost trwa 120 sekund gry.
 
@@ -47,4 +47,28 @@ Za pokonanie dzikiego potwora przysługuje jedno losowanie. Gracz, potwór i bio
 | Cierniowe Uroczysko | Cierniopęd | Fioletowy oset | Sok cierniowca | Płyta kolosa | Serce cierni | Korona Uroczyska |
 | Popielisko | Popielny wrzos | Czarny pumeks | Żarokwiat | Osmalona skóra | Obsydianowy kieł | Pieczęć pogorzelisk |
 
-Sakwa to osobny zbiór bez obciążenia plecaka. W tej wersji przedmioty są kolekcjonerskie, bez receptur i premii. F5 zapisuje zawartość i czas odrostu. Starsze zapisy otwierają się z pustą sakwą. Po pierwszym zbiorze lub zdobyciu łupu zapis wymaga wersji gry obsługującej sakwę.
+Sakwa to osobny zbiór bez obciążenia plecaka. F5 zapisuje zawartość, odrost i odsłonięty teren. F6 w kreatorze przywraca grę. Starsze zapisy zachowują zawartość sakwy, jeśli ją miały. Odkrywanie terenu zaczyna się przy wczytanej postaci. Zapis z odkrytą mapą wymaga wersji 11 formatu zapisu.
+
+## Warsztat w Dolinie
+
+Wciśnij M, potem F. Lewo i prawo wybierają biom. Góra i dół lub kliknięcie wybierają przepis. Enter lub przycisk wytwarza jedną sztukę. F wraca do mapy. Przy składniku wyświetlamy „masz / koszt”. Znak + oznacza komplet składników. Możesz wytwarzać w dowolnym miejscu, wyłącznie ze składników wybranego biomu. Gdy zabraknie miejsca albo składnika, zasoby zostają w sakwie. Wynik trafia do zwykłego plecaka i podlega normalnym regułom wyposażenia oraz zużycia.
+
+W poniższych przepisach A i B, bonus oraz materiały 50% i 25% pochodzą z tabeli powyżej. Procent określa źródło składnika. Sam wyrób jest pewny.
+
+* Broń zużywa 2 A, 1 B i 1 materiał 50%.
+* Pancerz zużywa 1 A, 2 B i po 1 materiale 50% i 25%.
+* Przedmiot zużywa po 1 A, B i bonusie.
+* Receptura reliktowa zużywa po 2 A i B oraz po 1 bonusie, materiale 25% i przedmiocie 5%.
+
+| Biom | Broń | Pancerz | Przedmiot | Z reliktu |
+|---|---|---|---|---|
+| Kwietne Łąki | Nóż | Kaftan 1/3 | Lina | Kaftan 3/3 |
+| Sosnowa Knieja | Drewniany miecz | Kaftan 1/3 | Kilof | Łuk |
+| Złota Brzezina | Łuk | Kaftan 2/3 | Siekiera | Brąz 3/3 |
+| Miedziany Step | Proca | Brąz 2/3 | Łopata | Topór bojowy |
+| Wierzbowe Moczary | Włócznia | Kaftan 3/3 | Pochodnia | Kirys 3/3 |
+| Rubinowy Sad | Kostur | Brąz 1/3 | Motyka | Kaftan 3/3 |
+| Szronowy Bór | Topór bojowy | Kirys 2/3 | Młot | Kirys 3/3 |
+| Błękitne Iglice | Włócznia | Kirys 3/3 | Kaptur | Łuk |
+| Cierniowe Uroczysko | Buława | Brąz 3/3 | Tarcza | Kirys 3/3 |
+| Popielisko | Topór bojowy | Kirys 3/3 | Rękawice | Brąz 3/3 |

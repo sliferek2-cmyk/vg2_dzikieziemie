@@ -39,7 +39,7 @@ static void Pointer(){
         const float S=std::min(W/1050,H/800);
         for(int I=0;I<100;++I){
             Mouse M{W/2+(I%10*52+26-400)*S,H/2+(I/10*52+26-280)*S,W,H};
-            assert(M.Map()==I && MapSelection::Sector(DzValley::Hub(9-I/10),DzValley::Hub(I%10))==I);
+            assert(M.Map()==MapSelection::World(DzValley::Hub(9-I/10),DzValley::Hub(I%10)));
         }
         const float B=std::min({W/950,H/860,1.2f});
         for(int K=1;K<=8;K++){
@@ -48,7 +48,7 @@ static void Pointer(){
         }
     }
     Mouse M{610,345,1600,900};
-    assert(M.Map()==34 && M.Board(1050,800,400,280).In(208,156,52,52));
+    assert(M.Map()==MapSelection::Point(231,187) && M.Board(1050,800,400,280).In(208,156,52,52));
     M.X=1030;M.Y=465;assert(M.Map()==102);
     M.X=420;M.Y=298;assert(M.Market()==0);
     M.X=1110;assert(M.Market()==1);
@@ -62,34 +62,24 @@ static void Pointer(){
     assert(Accept(5,{Item::StoneAxe,1}) && !Accept(5,{Item::StonePickaxe,1}));
     assert(!Accept(1,{}) && !Accept(9,{Item::Water,1}));
 }
-/** Each edge stops at the last sector. Arrow previews do not automatically move the pin. */
+/** A pointer can mark adjacent pixels without snapping to a large sector. */
 static void Navigation(){
-    assert(MapSelection::Sector(50000,-50000)==0 && MapSelection::Sector(-50000,50000)==99);
-    for(int I=0;I<100;++I){
-        for(int Dx:{-1,0,1})for(int Dy:{-1,0,1}){
-            MapSelection M;
-            M.Step(-1,I,Dx,Dy);
-            const int X=I%10,Y=I/10;
-            assert(M.Focus==(Y+Dy<0 || Y+Dy>9?Y:Y+Dy)*10+(X+Dx<0 || X+Dx>9?X:X+Dx));
-            assert(M.Pin==-1);
+    using A=MapSelection;
+    assert(A::World(50000,-50000)==A::Point(0,0) && A::World(-50000,50000)==A::Point(519,519));
+    for(int x:{0,1,100,260,510,519})for(int y:{0,151,519}){
+        int id=A::Point(x,y);
+        assert(A::World(A::North(id),A::East(id))==id);
+        for(int dx:{-1,0,1})for(int dy:{-1,0,1}){
+            A m;m.Step(-1,id,dx,dy);
+            assert(m.Focus==A::Point(x+10*dx,y+10*dy) && m.Pin==-1);
         }
     }
-    MapSelection M;
-    M.Pointer(610,345);
-    M.Toggle(34);
-    M.Step(102,45,1,0);
-    M.Pointer(610,345);
-    assert(M.Preview(102)==35 && M.Pin==34);
-    M.Toggle(M.Preview(102));
-    assert(M.Pin==35);
-    M.Pointer(612,346);
-    assert(M.Preview(22)==22 && M.Pin==35);
-    M.Step(22,45,0,-1);
-    assert(M.Focus==12);
-    for(int Invalid:{-1,100,103,104,105})M.Toggle(Invalid);
-    assert(M.Pin==35);
-    M.Toggle(35);
-    assert(M.Pin==-1);
+    A m;m.Pointer(610,345);m.Toggle(1205);m.Step(102,1311,1,0);
+    assert(m.Preview(102)==1215 && m.Pin==1205);
+    m.Toggle(m.Preview(102));m.Pointer(612,346);
+    assert(m.Preview(1322)==1322 && m.Pin==1215);
+    for(int invalid:{-1,100,103,104,105,999,271400})m.Toggle(invalid);
+    assert(m.Pin==1215);m.Toggle(1215);assert(m.Pin==-1);
 }
 /** The last event stays put as new messages arrive. The tooltip has a separate lane. */
 static void CombatLanes(){

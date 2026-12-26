@@ -48,21 +48,23 @@ struct ASurvivalCharacter {
 int main(){
     ASurvivalCharacter C;
     auto& M=C.MapChoice;
-    M.Toggle(34);
+    const int Click=DzFieldUI::MapSelection::Point(231,187);
+    M.Toggle(Click);
     C.Press(EKeys::Right);
-    assert(M.Focus==35 && M.Pin==34);
+    assert(M.Focus==Click+10 && M.Pin==Click);
     C.Press(EKeys::Enter);
-    assert(M.Pin==35);
-    C.PC.Alt=true;C.Press(EKeys::Enter);assert(M.Pin==35);
+    assert(M.Pin==Click+10);
+    C.PC.Alt=true;C.Press(EKeys::Enter);assert(M.Pin==Click+10);
     C.PC.Alt=false;
     C.MX=610;C.MY=345;C.Press(EKeys::Idle);assert(M.Focus==-1);
-    C.Press(EKeys::Enter);assert(M.Pin==34);
+    C.Press(EKeys::Enter);assert(M.Pin==Click);
     C.Press(EKeys::Enter);assert(M.Pin==-1);
+    const int North=DzFieldUI::MapSelection::Point(260,250);
     C.Mouse=false;C.Press(EKeys::Up);C.Press(EKeys::Enter);
-    assert(M.Focus==35 && M.Pin==35);
-    C.Stats.Health=0;C.Press(EKeys::Delete);assert(M.Pin==35);
-    C.Stats.Health=100;C.Valley.On=false;C.Press(EKeys::Delete);assert(M.Pin==35);
-    C.Valley.On=true;C.Controller=nullptr;C.Press(EKeys::Delete);assert(M.Pin==35);
+    assert(M.Focus==North && M.Pin==North);
+    C.Stats.Health=0;C.Press(EKeys::Delete);assert(M.Pin==North);
+    C.Stats.Health=100;C.Valley.On=false;C.Press(EKeys::Delete);assert(M.Pin==North);
+    C.Valley.On=true;C.Controller=nullptr;C.Press(EKeys::Delete);assert(M.Pin==North);
     C.Controller=&C.PC;C.Press(EKeys::Delete);assert(M.Pin==-1);
     puts("PASS: real map input method with simulated controller");
 }

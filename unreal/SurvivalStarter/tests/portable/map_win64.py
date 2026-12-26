@@ -18,8 +18,8 @@ def verify(log, reload):
         f'TreeMouseQA ok=1 reload={reload}', f'TraitsQA ok=1 reload={reload}',
         f'DZHeroQA ok=1 reload={reload} xp=90 level=10 wood=6',
         'FieldQA belt=1 slot=2', 'FieldQA moved=1', 'FieldQA rejected=1', 'LedgerQA pack=1 slot=0',
-        'FieldQA swapped=1', 'FieldQA pin=34', 'FieldQA survey=4',
-        'MapQA focus=35 pin=35 survey=4', 'MapQA cleared=1 survey=4',
+        'FieldQA swapped=1', 'FieldQA pin=98471', 'FieldQA survey=4',
+        'MapQA focus=98481 pin=98481 survey=4', 'MapQA cleared=1 survey=4',
         'MarketQA sale boards=7 coins=12 food=6', 'MarketQA buy boards=7 coins=9 food=7',
     ]
     cursor = 0

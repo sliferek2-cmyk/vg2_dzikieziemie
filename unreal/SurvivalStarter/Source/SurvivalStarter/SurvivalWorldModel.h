@@ -1,5 +1,5 @@
 #pragma once
-#include "SurvivalLocalLoot.h"
+#include "SurvivalExpedition.h"
 #include "SurvivalStoryModel.h"
 #include "HousePlan.h"
 #include "SurvivalHero.h"
@@ -276,6 +276,7 @@ struct Snapshot {
     SurvivalStory::Model Story;
     DzHero::Progress Hero;
     DzLoot::Bag Goods;
+    DzExpedition::Chart Exploration;
     SurvivalAvatar::Profile Look;
     Pose Player;
     int Bars[4]{},Seconds=0;
@@ -286,8 +287,8 @@ struct Snapshot {
     bool Save(Stream& S){
         // Versions 1 and 2 retain identical layouts; v3 extends valid stage IDs only.
         // v4 persists damage per building. All earlier records are pristine.
-        int Version=Goods.empty()?9:10;
-        S.Field(Version,1,10);
+        int Version=Exploration.known?11:(Goods.empty()?9:10);
+        S.Field(Version,1,11);
         if(Version>=4) S.Field(BuilderKit,0,1);
         else BuilderKit=true;
         Codec::Player(S,Pack,Gear,Story,Look,SurvivalStory::StageLimit(Version>=4?3:Version));
@@ -308,6 +309,8 @@ struct Snapshot {
         else Hero=DzHero::Progress{};
         if(Version>=10)Goods.transfer(S);
         else Goods=DzLoot::Bag{};
+        if(Version>=11)Exploration.transfer(S);
+        else Exploration=DzExpedition::Chart{};
         return S.Good && (!S.Reading || S.Offset==S.Words.size());
     }
 };

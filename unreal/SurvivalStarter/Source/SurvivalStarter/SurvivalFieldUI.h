@@ -1,4 +1,5 @@
 #pragma once
+#include "SurvivalMapSelection.h"
 #include "SurvivalWorldModel.h"
 #include "SurvivalValleyModel.h"
 
@@ -47,11 +48,11 @@ struct Mouse {
         if(S<=0)return {-1,-1,0,0};
         return {(X-W*.5f)/S+Cx,(Y-H*.5f)/S+Cy,W,H};
     }
-    /** Sectors are 0..99, legend icons 100..103 and close 104. */
+    /** Terrain points start at 1000, legend icons 100..103 and close 104. */
     int Map() const {
         if(!In(0,0,W,H))return -1;
         const auto P=Board(1050,800,400,280);
-        if(P.In(0,0,520,520))return int(P.Y/52)*10+int(P.X/52);
+        if(P.In(0,0,520,520))return MapSelection::Point(int(std::round(P.X)),int(std::round(P.Y)));
         if(P.In(542,229,270,120))return 100+int((P.Y-229)/30);
         if(P.In(542,534,270,44))return 104;
         if(P.In(544,493,281,30))return 105;
