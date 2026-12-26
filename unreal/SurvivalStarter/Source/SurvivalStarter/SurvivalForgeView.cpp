@@ -5,6 +5,7 @@
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 
+#include "SurvivalShields.h"
 namespace DzForge {
 static void RenderGear(UProceduralMeshComponent& Surface,int Section,const Mesh& Model,FVector Offset,double Scale){
     TArray<FVector> P,N;
@@ -46,6 +47,11 @@ void Weapon(UProceduralMeshComponent& Surface,int Section,SurvivalInventory::Ite
         RenderGear(Surface,Section,Preview,Offset+FVector(0,0,16),Scale);
     }else if(Gear==SurvivalInventory::Item::WarChain)RenderGear(Surface,Section,chain(0,0,0),Offset,Scale);
     else if(SurvivalInventory::LocalWeapon(Gear))RenderGear(Surface,Section,weapon(SurvivalInventory::Grade(Gear)),Offset,Scale);
+    else if(Section<Surface.GetNumSections())Surface.ClearMeshSection(Section);
+}
+void Shield(UProceduralMeshComponent& Surface,int Section,SurvivalInventory::Item Gear,FVector Offset,double Scale){
+    if(SurvivalInventory::LocalShield(Gear))
+        RenderGear(Surface,Section,shield(SurvivalInventory::ShieldRank(Gear)),Offset,Scale);
     else if(Section<Surface.GetNumSections())Surface.ClearMeshSection(Section);
 }
 void Armour(UProceduralMeshComponent& Surface,int Section,SurvivalInventory::Item Gear,const SurvivalAvatar::Profile& Style){

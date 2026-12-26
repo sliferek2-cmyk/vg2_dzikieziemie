@@ -33,6 +33,7 @@ namespace SurvivalEquipment
     inline Slot EquipmentSlot(Item Type)
     {
         if(SurvivalInventory::LocalMail(Type) || SurvivalInventory::OrcGear(Type))return Slot::Chest;
+        if(SurvivalInventory::LocalShield(Type))return Slot::Shield;
         if(SurvivalInventory::IsWeapon(Type)) return Slot::Weapon;
         switch(Type) {
             case Item::Cap:return Slot::Head;

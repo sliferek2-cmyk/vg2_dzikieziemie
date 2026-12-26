@@ -505,6 +505,9 @@ private:
     void TrackWrist();
     /** Shield stays camera-relative while the right hand moves independently. */
     UPROPERTY() TObjectPtr<UStaticMeshComponent> OffhandShield;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> RegionalShield;
+    UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> FigureBuckler;
+    int32 FigureShieldId=-1;
     bool bShieldShown=false;
     int32 LastVisualItem=-1;
     bool bLastVisualVisible=false;

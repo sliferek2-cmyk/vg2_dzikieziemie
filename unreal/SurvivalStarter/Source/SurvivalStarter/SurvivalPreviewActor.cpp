@@ -228,6 +228,12 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
     if(Custom) {
         FitPlayerKit(*Avatar,Style,static_cast<SurvivalInventory::Item>(Inventory.GetWorn(int32(SurvivalEquipment::Slot::Chest))));
         DzForge::Armour(*Avatar,4,static_cast<SurvivalInventory::Item>(Inventory.GetWorn(1)),Style);
+        const auto GuardItem=Character.AvatarRow()<0?static_cast<SurvivalInventory::Item>(Inventory.GetWorn(7)):SurvivalInventory::Item::None;
+        DzForge::Shield(*Avatar,7,GuardItem,FVector(30,-39,98),.76);
+        if(SurvivalInventory::LocalShield(GuardItem)){
+            Clothing[10]->SetVisibility(false);
+            ImportedEquipment[4]->SetVisibility(false);
+        }
         for(int32 Side=0;Side<2;++Side){
             const auto Gear=static_cast<SurvivalInventory::Item>(Inventory.GetWorn(Side?11:6));
             DzForge::Weapon(*Avatar,5+Side,Gear,FVector(15,Side?-55.:55.,72),.76);

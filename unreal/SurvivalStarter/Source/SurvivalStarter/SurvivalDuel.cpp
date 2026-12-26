@@ -211,7 +211,7 @@ FString ASurvivalCharacter::SectorWarning(const ASurvivalBrood* Enemy) const
     }
     if(ShieldGuard.held){
         const bool Front=IncomingSector(Enemy)!=DzFinish::Cut::Auto;
-        const TCHAR* Cover=!Front?TEXT("ODWRÓĆ SIĘ"):Vitals->GetVitals().Stamina<Enemy->Brain.profile().GuardCost?
+        const TCHAR* Cover=!Front?TEXT("ODWRÓĆ SIĘ"):Vitals->GetVitals().Stamina<ShieldGuard.cost(Enemy->Brain.profile())?
             TEXT("BRAK ENERGII"):ShieldGuard.armed?TEXT("PARADA"):TEXT("BLOK");
         return FString::Printf(TEXT("ATAK • %s   |   %s"),Label,Cover);
     }
@@ -1091,8 +1091,10 @@ void ASurvivalCharacter::PoseCombat(float Dt)
     ShieldLift=FMath::FInterpConstantTo(ShieldLift,(ShieldGuard.held || ShieldBash.active)?1.f:0.f,Dt,11.f);
     if(bShieldShown){
         const float Kick=ShieldGuard.recoil/.18f;
-        OffhandShield->SetRelativeLocation(ShieldRest+FVector(-8,34,25)*ShieldLift+
-            FVector(35,7,3)*Extension-FVector(7,3,4)*Kick);
+        const FVector GuardOffset=FVector(-8,34,25)*ShieldLift+
+            FVector(35,7,3)*Extension-FVector(7,3,4)*Kick;
+        OffhandShield->SetRelativeLocation(ShieldRest+GuardOffset);
+        RegionalShield->SetRelativeLocation(FVector(72,-50,-32)+GuardOffset);
     }
     if(DuelTarget.IsValid() && CombatWeapon()==DzCombat::Item::Fists){
         const auto Phase=Attack.Equipped==DzCombat::Item::Fists?Attack.Mode:DzCombat::Phase::Idle;
@@ -1170,9 +1172,9 @@ FString ASurvivalCharacter::DuelLabel() const
     FString State=ShieldGuard.held?TEXT("TARCZA"):TEXT("LPM — atak");
     if(Attack.Mode==DzCombat::Phase::Draw) State=FString::Printf(TEXT("Naciąg %d%%"),FMath::RoundToInt(100*Attack.Power));
     if(ShieldGuard.held){
-        const int32 Cost=Brain.profile().GuardCost;
+        const float Cost=ShieldGuard.cost(Brain.profile());
         if(Vitals->GetVitals().Stamina<Cost)return TEXT("TARCZA • ZA MAŁO ENERGII");
-        State=FString::Printf(TEXT("TARCZA • %d ENERGII ZA BLOK"),Cost);
+        State=FString::Printf(TEXT("TARCZA • %.1f ENERGII ZA BLOK"),Cost);
     }
     const auto Current=CombatWeapon();
     const bool Sword=Current==DzCombat::Item::WoodenSword;

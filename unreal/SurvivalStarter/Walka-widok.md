@@ -46,3 +46,22 @@ Załóż tarczę w ekwipunku i wybierz zgodną broń, np. miecz. Przytrzymaj **P
 - **Parada** zatrzymuje jeden cios bez utraty zdrowia, gdy podniesiesz tarczę w ostatnich 0,23 s. Następną paradę możesz rozpocząć po 0,42 s i ponownym naciśnięciu PPM.
 - **Przełamanie gardy** następuje przy braku energii na blok. Tarcza opada na 0,65 s. Trzymając PPM, podniesiesz ją ponownie.
 - **PPM + LPM** uderza tarczą. Przytrzymaj też **W**, aby spróbować powalić przeciwnika z bliska.
+
+## Tarcze biomów
+
+Otwórz mapę (M), a potem warsztat (F). Wybierz biom strzałkami w lewo i prawo, a następnie ostatni przepis strzałką w górę z pierwszej pozycji. Enter wytwarza tarczę. Załóż ją w slocie tarczy z bronią jednoręczną.
+
+Wartości względem zwykłej tarczy dotyczą obrażeń, które przechodzą przez frontalny blok (po zaokrągleniu co najmniej 1 pkt), zużycia energii i dodatkowego czasu na paradę ponad 230 ms. Parada nadal zatrzymuje wszystkie obrażenia.
+
+| Biom | Tarcza | Obrażenia po bloku | Koszt energii | Parada | Składniki |
+|---|---|---:|---:|---:|---|
+| Kwietne Łąki | Puklerz lilii | −10% | −4% | +10 ms | 3 × Łąkowy len, 2 × Miodunka polna, 1 × Pyłek świtu, 3 × Skóra bagnika, 1 × Mleczny pazur |
+| Sosnowa Knieja | Sosnowa straż | −15% | −7% | +15 ms | 3 × Sosnowe łyko, 2 × Szyszka smolna, 1 × Balsam kniei, 3 × Skóra ogara, 1 × Krwawy kieł |
+| Złota Brzezina | Słońce brzeziny | −20% | −10% | +20 ms | 3 × Kora złotobrzozy, 2 × Złoty sok, 1 × Brzozowy bursztyn, 3 × Skóra złotorożca, 1 × Pozłacane poroże |
+| Miedziany Step | Skrzydła stepu | −25% | −13% | +25 ms | 3 × Stepowa ostnica, 2 × Malachit stepu, 1 × Miedziana róża, 3 × Ścięgno pustkowi, 1 × Róg burzy |
+| Wierzbowe Moczary | Pawęż trzcin | −30% | −16% | +30 ms | 3 × Bagienny tatarak, 2 × Torf wierzbowy, 1 × Świetlisty zarodnik, 3 × Błona bagniska, 1 × Jad moczarów |
+| Rubinowy Sad | Rubinowa łza | −35% | −19% | +35 ms | 3 × Rubinowe jabłko, 2 × Kora karminowa, 1 × Nektar sadu, 3 × Zamsz wisielca, 1 × Karmazynowy róg |
+| Szronowy Bór | Gwiazda szronu | −40% | −22% | +40 ms | 3 × Igły szronojodły, 2 × Śnieżny mech, 1 × Żywica mrozu, 3 × Futro szronopyska, 1 × Lodowy kieł |
+| Błękitne Iglice | Błękitny bastion | −45% | −25% | +45 ms | 3 × Błękitny kwarc, 2 × Lazurowy porost, 1 × Pryzmat iglic, 3 × Nić tkacza, 1 × Kryształowa łuska |
+| Cierniowe Uroczysko | Korona cierni | −50% | −28% | +50 ms | 3 × Cierniopęd, 2 × Fioletowy oset, 1 × Sok cierniowca, 3 × Płyta kolosa, 1 × Serce cierni |
+| Popielisko | Serce popiołu | −55% | −31% | +55 ms | 3 × Popielny wrzos, 2 × Czarny pumeks, 1 × Żarokwiat, 3 × Osmalona skóra, 1 × Obsydianowy kieł |

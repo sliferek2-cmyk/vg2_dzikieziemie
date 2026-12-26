@@ -4,6 +4,8 @@
 namespace DzShield {
 // Only an actual press arms a parry. Holding through a swing resumes a normal block.
 struct Guard {
+    DzCombat::Item gear=DzCombat::Item::WoodenShield;
+    float cost(const DzCombat::Profile& p)const{return p.GuardCost*(100-SurvivalInventory::EnergySaving(gear))/100.f;}
     bool held=false,pressed=false,armed=false;
     float age=0,cooldown=0,broken=0,recoil=0;
     void lower(){held=armed=false;age=0;}
@@ -19,17 +21,17 @@ struct Guard {
             if(armed)cooldown=.42f;
         }
         held=true;age+=dt;
-        if(age>.23f)armed=false;
+        if(age>.23f+.001f*SurvivalInventory::ParryMs(gear))armed=false;
     }
     int defend(float facing,const DzCombat::Profile& p,float& stamina){
         if(!held || facing<.5f)return p.Damage;
-        if(stamina<p.GuardCost){
+        if(stamina<cost(p)){
             lower();broken=.65f;return p.Damage;
         }
-        stamina-=p.GuardCost;
+        stamina-=cost(p);
         const bool parry=armed;
         armed=false;recoil=.18f;
-        return parry?0:p.Chip;
+        return parry?0:std::max(1,(p.Chip*(100-SurvivalInventory::BlockBonus(gear))+50)/100);
     }
 };
 }

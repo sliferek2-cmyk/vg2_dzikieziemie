@@ -74,6 +74,13 @@ ASurvivalCharacter::ASurvivalCharacter()
     OffhandShield->SetGenerateOverlapEvents(false);
     OffhandShield->SetCastShadow(false);
     OffhandShield->SetVisibility(false);
+    RegionalShield=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("BiomeShield"));
+    RegionalShield->SetupAttachment(FollowCamera.Get());
+    RegionalShield->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    RegionalShield->SetGenerateOverlapEvents(false);
+    RegionalShield->SetCastShadow(false);
+    RegionalShield->SetVisibility(false);
+    RegionalShield->SetRelativeRotation(FRotator(-9,24,0));
     ForgeHeld=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("RegionalWeapon"));
     ForgeHeld->SetupAttachment(ToolRoot);
     ForgeHeld->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -519,12 +526,17 @@ void ASurvivalCharacter::UpdateHeldVisual()
     const bool Boxing=DuelTarget.IsValid() && CombatWeapon()==SurvivalInventory::Item::Fists;
     const bool Visible=IsLocallyControlled() && !bClimbing && !bInventoryOpen && !BuildPointer() && Vitals->GetVitals().Health>0.f && (Boxing || Type!=ESurvivalItem::None);
     const int32 ID=Boxing?int32(SurvivalInventory::Item::Fists):static_cast<int32>(Type);
+    const auto GuardItem=static_cast<SurvivalInventory::Item>(Inventory->GetWorn(int32(SurvivalEquipment::Slot::Shield)));
+    const bool RegionalGuard=SurvivalInventory::LocalShield(GuardItem);
     const bool ShowShield=Visible && SurvivalEquipmentVisual::AllowsShield(static_cast<SurvivalInventory::Item>(Type)) &&
-        Inventory->GetWorn(static_cast<int>(SurvivalEquipment::Slot::Shield))==ESurvivalItem::WoodenShield;
-    if(ShowShield!=bShieldShown) {
+        SurvivalInventory::IsShield(GuardItem);
+    if(ShowShield!=bShieldShown || ShieldGuard.gear!=GuardItem) {
+        ShieldGuard.gear=GuardItem;
+        RegionalShield->SetVisibility(ShowShield && RegionalGuard);
+        if(ShowShield && RegionalGuard)DzForge::Shield(*RegionalShield,0,GuardItem);
         bShieldShown=ShowShield;
         ShieldLift=0;ShieldGuard.lower();
-        OffhandShield->SetVisibility(ShowShield && SurvivalArt::ApplyEquipment(*OffhandShield,
+        OffhandShield->SetVisibility(ShowShield && !RegionalGuard && SurvivalArt::ApplyEquipment(*OffhandShield,
             SurvivalInventory::Item::WoodenShield,FVector(72,-50,-32),FRotator(-9,24,0),1.,true));
         ShieldRest=OffhandShield->GetRelativeLocation();
     }
@@ -956,7 +968,7 @@ bool ASurvivalCharacter::FieldPress()
     if(Atlas){
         if(Workshop){
             const auto Panel=M.Board(1050,800,400,280);
-            if(Panel.In(0,98,335,371)){RecipeChoice=int((Panel.Y-98)/53);WorkshopNote.Reset();}
+            if(Panel.In(0,98,335,DzExpedition::Recipes*DzExpedition::RowHeight)){RecipeChoice=int((Panel.Y-98)/DzExpedition::RowHeight);WorkshopNote.Reset();}
             else if(Panel.In(372,444,433,54))MakeRegional();
             else if(Panel.In(0,525,340,50))Workshop=false;
             return true;
@@ -2042,6 +2054,7 @@ void ASurvivalCharacter::DemoTick(float Dt)
     if(!Ride && RiderMesh) RiderMesh->SetVisibility(false);
     const bool External=Ride || OutsideView();
     ToolRoot->SetHiddenInGame(External,true);
+    RegionalShield->SetHiddenInGame(External);
     for(auto* Component:{GripSleeve.Get(),LeftSleeve.Get(),OffhandShield.Get()})
         Component->SetHiddenInGame(External);
     if(!External){

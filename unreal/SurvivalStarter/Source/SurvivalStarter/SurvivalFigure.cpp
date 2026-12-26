@@ -75,6 +75,7 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         FigureWeapon=DzFigure::part<UProceduralMeshComponent>(this,Figure);
         FigureArrow=DzFigure::part<UProceduralMeshComponent>(this,Figure);
         FigureTool=DzFigure::part<UStaticMeshComponent>(this,Figure);
+        FigureBuckler=DzFigure::part<UProceduralMeshComponent>(this,Figure);
         FigureShield=DzFigure::part<UStaticMeshComponent>(this,Figure);
         FigureShaft=DzFigure::part<UStaticMeshComponent>(this,Figure);
         FigureUpper=DzFigure::part<UStaticMeshComponent>(this,Figure);
@@ -235,8 +236,17 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
     }
     const auto LocalR=Arms[1].end,LocalL=Arms[0].end;
     const auto WeaponRot=FRotator(Elev,Bearing,0).Quaternion()*FRotator(-90.,0,0).Quaternion();
-    FigureShield->SetVisibility(bShieldShown);
-    if(bShieldShown && FigureShield->GetStaticMesh()){
+    const bool StyledShield=SurvivalInventory::LocalShield(ShieldGuard.gear);
+    FigureShield->SetVisibility(bShieldShown && !StyledShield);
+    FigureBuckler->SetVisibility(bShieldShown && StyledShield);
+    if(bShieldShown && StyledShield){
+        if(FigureShieldId!=int32(ShieldGuard.gear)){
+            FigureShieldId=int32(ShieldGuard.gear);
+            DzForge::Shield(*FigureBuckler,0,ShieldGuard.gear);
+        }
+        const auto TiltShield=FRotator(-8.*ShieldLift,-46.*(1.-ShieldLift),0).Quaternion();
+        FigureBuckler->SetRelativeLocationAndRotation(LocalL+TiltShield.RotateVector(V(9,0,0)),TiltShield);
+    }else if(bShieldShown && FigureShield->GetStaticMesh()){
         const auto TiltShield=FRotator(-8.*ShieldLift,-46.*(1.-ShieldLift),0).Quaternion();
         const auto TurnShield=TiltShield*ShieldAlignment;
         const V Offset=FigureShield->GetStaticMesh()->GetBounds().Origin*FigureShield->GetRelativeScale3D();
