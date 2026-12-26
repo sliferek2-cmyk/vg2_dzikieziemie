@@ -1,8 +1,9 @@
-#include "SurvivalForgeView.h"
 #include "SurvivalCharacter.h"
+#include "SurvivalForgeView.h"
 #include "SurvivalTreeChoice.h"
 #include "SurvivalFieldUI.h"
 #include "SurvivalValleyModel.h"
+#include "SurvivalBiomes.h"
 #include "SurvivalPanel.h"
 #include "SurvivalStationModel.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -267,6 +268,9 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
         while(GoodsClock>=1.f){LocalGoods.tick();GoodsClock-=1.f;}
     }
     if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZGroundMovie"))){GroundMovie();return;}
+    if(GetNetMode()!=NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZLanHunt"))){
+        HuntTick(DeltaSeconds);return;
+    }
     if(GetNetMode()!=NM_Standalone) TickLanHero();
     SyncOwner(DeltaSeconds);
     if(IsLocallyControlled())FieldInput();
@@ -278,7 +282,39 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle")))ValleyBattle(DeltaSeconds);
     static const bool Probe=FParse::Param(FCommandLine::Get(),TEXT("DZCheck"));
     if(Probe && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZBiomeTour"))){BiomeTour(DeltaSeconds);return;}
-    if(Probe && GetNetMode()==NM_Standalone){
+    // The route benchmark uses normal locomotion, camera, HUD and wildlife.
+    static const bool Walk=Probe && FParse::Param(FCommandLine::Get(),TEXT("DZWalkTest"));
+    if(Walk && GetNetMode()==NM_Standalone){
+        if(!bStyleStarted || !Valley.IsValid())return;
+        if(bStartingStyle){EnterWorld();return;}
+        static int Rank=0;
+        static double Begin=0,Prev=0;
+        static FVector From;
+        static TArray<double> Intervals;
+        const double Now=FPlatformTime::Seconds();
+        auto* OwnerPC=Cast<APlayerController>(Controller);
+        if(!OwnerPC)return;
+        if(!Begin){
+            const auto Place=DzHabitat::Centre(DzHabitat::Order[Rank]);
+            const double X=Place.x-4890.,Y=Place.y-1150.;
+            From=Valley->ValleyOrigin+FVector(X,Y,DzValley::SurfaceZ(X,Y)+GetCapsuleComponent()->GetScaledCapsuleHalfHeight()+4);
+            GetCharacterMovement()->StopMovementImmediately();
+            SetActorLocationAndRotation(From,FRotator::ZeroRotator,false,nullptr,ETeleportType::TeleportPhysics);
+            Begin=Prev=Now;Intervals.Reset();
+        }
+        const double Time=Now-Begin;
+        if(Prev-Begin>=.65)Intervals.Add((Now-Prev)*1000.);
+        Prev=Now;
+        OwnerPC->SetControlRotation(FRotator(-6.+3.*FMath::Sin(Time*2.),30.*FMath::Sin(Time*1.6),0.));
+        AddMovementInput(FVector(1,.12,0).GetSafeNormal(),.87f);
+        if(Time>=4.65){
+            FString Values;
+            for(double Ms:Intervals)Values+=FString::Printf(TEXT("%.4f,"),Ms);
+            UE_LOG(LogTemp,Display,TEXT("DZWalk zone=%d distance=%.0f hp=%.0f ms=%s"),Rank+1,FVector::Dist2D(GetActorLocation(),From),Vitals->GetVitals().Health,*Values);
+            if(++Rank>=10){UE_LOG(LogTemp,Display,TEXT("DZWalk complete"));FPlatformMisc::RequestExit(false);Rank=0;}
+            Begin=0;
+        }
+    }else if(Probe && GetNetMode()==NM_Standalone){
         if(FParse::Param(FCommandLine::Get(),TEXT("DZHeroQA"))) CheckHeroProgress();
         else if(FParse::Param(FCommandLine::Get(),TEXT("DuelQA"))) DuelCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("ValleyQA"))) ValleyCheck();
@@ -293,7 +329,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     }
     if(bStartingStyle) return;
     UpdateHeldVisual();
-    if(!Probe) TickWildlife(DeltaSeconds);
+    if(!Probe || Walk) TickWildlife(DeltaSeconds);
     TickDuel(DeltaSeconds);
     if(PlayerFall.active || DefeatView>0)return;
     if(bClimbing) {
@@ -499,7 +535,7 @@ SurvivalHarvest::Tool ASurvivalCharacter::ActiveHarvestTool() const
 void ASurvivalCharacter::UpdateHeldVisual()
 {
     if(!HeldVisual || !HeldFallback || !Inventory || !Vitals) return;
-    const auto Type=bBuildMode?ESurvivalItem::StoneHammer:Inventory->GetActiveVisualItem(ActiveWeaponSlot,EquippedTool);
+    const auto Type=(GetNetMode()!=NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZLanHunt")))?ESurvivalItem::WoodenSword:bBuildMode?ESurvivalItem::StoneHammer:Inventory->GetActiveVisualItem(ActiveWeaponSlot,EquippedTool);
     const bool Visible=IsLocallyControlled() && !bClimbing && !bInventoryOpen && !BuildPointer() && Vitals->GetVitals().Health>0.f && Type!=ESurvivalItem::None;
     const int32 ID=static_cast<int32>(Type);
     const bool ShowShield=Visible && SurvivalEquipmentVisual::AllowsShield(static_cast<SurvivalInventory::Item>(Type)) &&
@@ -984,6 +1020,7 @@ void ASurvivalCharacter::InventoryClick()
     if(!bInventoryOpen) {
         if(bBuildMode) BuildClick();
         else {
+            if(GetNetMode()!=NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZLanHunt")))return;
             if(TryCombat()) return;
             HeldNode=Cast<ASurvivalHarvestActor>(FindInteractionTarget());
             SwingTool();
@@ -2006,75 +2043,7 @@ void ASurvivalCharacter::DemoTick(float Dt)
         return;
     }
     const double Speed=GetVelocity().Size2D();
-    DemoPhase=SurvivalLegIK::Advance(DemoPhase,GetCharacterMovement()->IsMovingOnGround()?Speed*Dt:0,Ride?44.:26.);
-    int32 Index=0;
-    const FTransform Base(FRotator(0,GetActorRotation().Yaw,0),GetActorLocation()-FVector(0,0,GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
-    // Stable slots keep meshes and materials allocated across gait changes.
-    auto Ball=[&](FVector Pos,FVector Size,const TCHAR* Mat,FQuat Rot=FQuat::Identity){
-        if(!DemoParts.IsValidIndex(Index)){
-            auto* M=NewObject<UStaticMeshComponent>(this);
-            M->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere")));
-            M->SetCollisionEnabled(ECollisionEnabled::NoCollision);M->SetCanEverAffectNavigation(false);
-            M->SetupAttachment(GetRootComponent());M->RegisterComponent();
-            SurvivalArt::Apply(*M,Mat);DemoParts.Add(M);
-        }
-        auto* M=DemoParts[Index++].Get();M->SetVisibility(true);
-        M->SetWorldTransform(FTransform(Base.GetRotation()*Rot,Base.TransformPosition(Pos),Size*.01));
-    };
-    auto Bone=[&](FVector A,FVector B,double D,const TCHAR* Mat){
-        Ball((A+B)*.5,FVector(D,D,(A-B).Size()+D*.42),Mat,FRotationMatrix::MakeFromZ(B-A).ToQuat());
-    };
-    auto Limb=[&](FVector A,FVector B,double L,double Sign,double Width,const TCHAR* Mat){
-        auto S=SurvivalLegIK::Solve(L,L,(B-A).Size());
-        FVector Axis=(B-A).GetSafeNormal();
-        FVector K=A+Axis*S.Along+FVector(-Axis.Z,0,Axis.X)*S.Bend*Sign;
-        Bone(A,K,Width,Mat);Bone(K,A+Axis*S.Reach,Width*.85,Mat);
-    };
-    const TCHAR* Hide=TEXT("Hide"),*Dark=TEXT("Leather"),*Coat=TEXT("Cloth"),*Black=TEXT("Flint");
-    double Bob=FMath::Sin(12.56637*DemoPhase)*FMath::Min(1.,Speed/180.);
-    const double Bend=Evasion.remaining>0?FMath::Sin(PI*Evasion.phase()):0.;
-    const double Tuck=Evasion.roll?FMath::Min(1.,Bend*1.6):0.;
-    double H=(Ride?145+3*Bob:(bIsCrouched?56:86)+Bob)-18*Bend-9*Tuck;
-    Ball({0,0,H+29},{38,47,65},Coat);
-    Ball({0,0,H+10},{41,49,10},Dark);
-    Ball({0,0,H+59},{19,19,21},Hide); Ball({2,0,H+72},{26,24,30},Hide);
-    Ball({0,0,H+80},{30,28,21},Dark);
-    Ball({-19,0,H+34},{18,35,42},Dark);
-    const bool WearingQuiver=BackQuiver->IsVisible() || BowCase->IsVisible();
-    if(BowCase->IsVisible())BowCase->SetWorldTransform(FTransform(Base.GetRotation()*FRotator(0,0,24).Quaternion()*FRotator(0,180,0).Quaternion(),Base.TransformPosition(FVector(-26,-4,H+28)),FVector(.85)));
-    DemoParts[Index-1]->SetVisibility(!WearingQuiver);
-    if(WearingQuiver) BackQuiver->SetWorldTransform(FTransform(Base.GetRotation()*FRotator(0,0,24).Quaternion()*FRotator(0,90,0).Quaternion(),Base.TransformPosition(FVector(-25,-4,H+31)),FVector(1)));
-    for(int Side:{-1,1}){
-        double Y=Side*11.;
-        auto Step=SurvivalLegIK::Sample(DemoPhase,Side>0,26.,16.);
-        double F=FMath::Min(1.,Speed/140.);
-        FVector Foot(Ride?7:Step.Offset*F,Ride?Side*37.:Y,Ride?H-57:6+Step.Lift*F);
-        Foot+=FVector(24*Tuck,Side*12*Bend,38*Tuck);
-        Limb({0,Y,H},Foot,43,1,16,Dark);
-        Ball(Foot+FVector(6,0,0),{28,15,13},Black);
-        FVector Hand(Ride?44:-Step.Offset*F,Y*2.2,H+(Ride?20:-3));
-        Hand=FMath::Lerp(Hand,FVector(32,Y*1.6,H+29),Tuck);
-        FVector Elbow(-6-Hand.X*.18,Y*2.45,H+21);
-        Bone({0,Y*2,H+49},Elbow,14,Coat);Bone(Elbow,Hand,12,Dark);
-        Ball(Hand,{12,11,14},Hide);
-    }
-    const double Cover=DemoSnow*DemoSnow*(3.-2.*DemoSnow);
-    auto Layer=[&](FVector Pos,FVector Size){
-        Ball(Pos,Size*FMath::Max(.01,Cover),TEXT("Snow"));
-        DemoParts[Index-1]->SetVisibility(Cover>.02);
-    };
-    Layer({0,0,H+89},{26,24,5});
-    Layer({-19,0,H+54},{17,31,5});
-    if(WearingQuiver) DemoParts[Index-1]->SetVisibility(false);
-    for(int Side:{-1,1}) Layer({0,Side*19.,H+54},{17,15,5});
-    const FName WetTag(TEXT("WetDemo"));
-    if(DemoParts[0]->ComponentTags.Contains(WetTag)!=(DemoWet>.5)){
-        if(DemoWet>.5) DemoParts[0]->ComponentTags.AddUnique(WetTag);
-        else DemoParts[0]->ComponentTags.Remove(WetTag);
-        SurvivalArt::Apply(*DemoParts[0],DemoWet>.5?Dark:Coat);
-    }
-    while(Index<DemoParts.Num()) DemoParts[Index++]->SetVisibility(false);
-    if(Evasion.remaining>0)PoseEvasion(Base);
+    AnimateRider(Dt,Speed);
 }
 
 /** Keep the lowest visible part on the floor throughout the rotation. */
@@ -2134,6 +2103,83 @@ struct FDZRiderFrames
 /** Interpolate the actual Blender clips at travel speed, keeping tack and rider in phase. */
 bool ASurvivalCharacter::AnimateRider(float Dt,double Speed)
 {
+    const bool NetworkHunter=GetNetMode()!=NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZLanHunt"));
+    if(NetworkHunter || !RidingDemo){
+    const bool Ride=false;
+    DemoPhase=SurvivalLegIK::Advance(DemoPhase,GetCharacterMovement()->IsMovingOnGround()?Speed*Dt:0,Ride?44.:26.);
+    int32 Index=0;
+    const FTransform Base(FRotator(0,GetActorRotation().Yaw,0),GetActorLocation()-FVector(0,0,GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
+    // Stable slots keep meshes and materials allocated across gait changes.
+    auto Ball=[&](FVector Pos,FVector Size,const TCHAR* Mat,FQuat Rot=FQuat::Identity){
+        if(!DemoParts.IsValidIndex(Index)){
+            auto* M=NewObject<UStaticMeshComponent>(this);
+            M->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+            M->SetCollisionEnabled(ECollisionEnabled::NoCollision);M->SetCanEverAffectNavigation(false);
+            M->SetupAttachment(GetRootComponent());M->RegisterComponent();
+            SurvivalArt::Apply(*M,Mat);DemoParts.Add(M);
+        }
+        auto* M=DemoParts[Index++].Get();M->SetVisibility(true);
+        M->SetWorldTransform(FTransform(Base.GetRotation()*Rot,Base.TransformPosition(Pos),Size*.01));
+    };
+    auto Bone=[&](FVector A,FVector B,double D,const TCHAR* Mat){
+        Ball((A+B)*.5,FVector(D,D,(A-B).Size()+D*.42),Mat,FRotationMatrix::MakeFromZ(B-A).ToQuat());
+    };
+    auto Limb=[&](FVector A,FVector B,double L,double Sign,double Width,const TCHAR* Mat){
+        auto S=SurvivalLegIK::Solve(L,L,(B-A).Size());
+        FVector Axis=(B-A).GetSafeNormal();
+        FVector K=A+Axis*S.Along+FVector(-Axis.Z,0,Axis.X)*S.Bend*Sign;
+        Bone(A,K,Width,Mat);Bone(K,A+Axis*S.Reach,Width*.85,Mat);
+    };
+    const TCHAR* Hide=TEXT("Hide"),*Dark=TEXT("Leather"),*Coat=TEXT("Cloth"),*Black=TEXT("Flint");
+    double Bob=FMath::Sin(12.56637*DemoPhase)*FMath::Min(1.,Speed/180.);
+    const double Bend=Evasion.remaining>0?FMath::Sin(PI*Evasion.phase()):0.;
+    const double Tuck=Evasion.roll?FMath::Min(1.,Bend*1.6):0.;
+    double H=(Ride?145+3*Bob:(bIsCrouched?56:86)+Bob)-18*Bend-9*Tuck;
+    Ball({0,0,H+29},{38,47,65},Coat);
+    Ball({0,0,H+10},{41,49,10},Dark);
+    Ball({0,0,H+59},{19,19,21},Hide); Ball({2,0,H+72},{26,24,30},Hide);
+    Ball({0,0,H+80},{30,28,21},Dark);
+    Ball({-19,0,H+34},{18,35,42},Dark);
+    const bool WearingQuiver=BackQuiver->IsVisible() || BowCase->IsVisible();
+    if(BowCase->IsVisible())BowCase->SetWorldTransform(FTransform(Base.GetRotation()*FRotator(0,0,24).Quaternion()*FRotator(0,180,0).Quaternion(),Base.TransformPosition(FVector(-26,-4,H+28)),FVector(.85)));
+    DemoParts[Index-1]->SetVisibility(!WearingQuiver);
+    if(WearingQuiver) BackQuiver->SetWorldTransform(FTransform(Base.GetRotation()*FRotator(0,0,24).Quaternion()*FRotator(0,90,0).Quaternion(),Base.TransformPosition(FVector(-25,-4,H+31)),FVector(1)));
+    for(int Side:{-1,1}){
+        double Y=Side*11.;
+        auto Step=SurvivalLegIK::Sample(DemoPhase,Side>0,26.,16.);
+        double F=FMath::Min(1.,Speed/140.);
+        FVector Foot(Ride?7:Step.Offset*F,Ride?Side*37.:Y,Ride?H-57:6+Step.Lift*F);
+        Foot+=FVector(24*Tuck,Side*12*Bend,38*Tuck);
+        Limb({0,Y,H},Foot,43,1,16,Dark);
+        Ball(Foot+FVector(6,0,0),{28,15,13},Black);
+        FVector Hand(Ride?44:-Step.Offset*F,Y*2.2,H+(Ride?20:-3));
+        Hand=FMath::Lerp(Hand,FVector(32,Y*1.6,H+29),Tuck);
+        if(Side==1 && NetworkHunter)Hand=FVector(37,Y*2.2,H+31);
+        FVector Elbow((NetworkHunter && Side==1?21:-6)-Hand.X*.18,Y*2.45,H+21);
+        Bone({0,Y*2,H+49},Elbow,14,Coat);Bone(Elbow,Hand,12,Dark);
+        Ball(Hand,{12,11,14},Hide);
+        if(NetworkHunter && Side==1){Bone(Hand,Hand+FVector(61,0,50),7,Dark);Bone(Hand+FVector(15,0,-6),Hand+FVector(-4,0,16),5,Black);}
+    }
+    const double Cover=DemoSnow*DemoSnow*(3.-2.*DemoSnow);
+    auto Layer=[&](FVector Pos,FVector Size){
+        Ball(Pos,Size*FMath::Max(.01,Cover),TEXT("Snow"));
+        DemoParts[Index-1]->SetVisibility(Cover>.02);
+    };
+    Layer({0,0,H+89},{26,24,5});
+    Layer({-19,0,H+54},{17,31,5});
+    if(WearingQuiver) DemoParts[Index-1]->SetVisibility(false);
+    for(int Side:{-1,1}) Layer({0,Side*19.,H+54},{17,15,5});
+    const FName WetTag(TEXT("WetDemo"));
+    if(DemoParts[0]->ComponentTags.Contains(WetTag)!=(DemoWet>.5)){
+        if(DemoWet>.5) DemoParts[0]->ComponentTags.AddUnique(WetTag);
+        else DemoParts[0]->ComponentTags.Remove(WetTag);
+        SurvivalArt::Apply(*DemoParts[0],DemoWet>.5?Dark:Coat);
+    }
+    while(Index<DemoParts.Num()) DemoParts[Index++]->SetVisibility(false);
+    if(Evasion.remaining>0)PoseEvasion(Base);
+    return true;
+    }
+
     static const FDZRiderFrames Clips;
     if(!Clips.N) return false;
     const bool Still=Speed<8.,Fast=Speed>490.;

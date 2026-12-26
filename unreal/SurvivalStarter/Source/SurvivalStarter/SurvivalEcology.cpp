@@ -1,4 +1,5 @@
 #include "SurvivalEcology.h"
+#include "SurvivalPatrol100.h"
 #include "SurvivalCharacter.h"
 #include "SurvivalBrood.h"
 #include "SurvivalClimateDirector.h"
@@ -52,7 +53,9 @@ ASurvivalBrood* ASurvivalCharacter::CreateWildActor(int32 Index)
     const FVector Site=WildSite(Animal.pos)+FVector(0,0,61);
     auto* Actor=GetWorld()->SpawnActor<ASurvivalBrood>(ASurvivalBrood::StaticClass(),Site,FRotator::ZeroRotator,Params);
     if(!Actor)return nullptr;
-    if(!Actor->Configure(Animal.brain.Id)){Actor->Destroy();return nullptr;}
+    const auto& Habitat=Wildlife->dens[Index/DzEco::Slots];
+    const int32 Variant=DzPatrol::Pick(Habitat.biome,Habitat.patrol,Index%DzEco::Slots);
+    if(!Actor->Configure(Animal.brain.Id,Variant)){Actor->Destroy();return nullptr;}
     Actor->GetCharacterMovement()->DisableMovement();
     Actor->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Actor->Brain=Animal.brain;

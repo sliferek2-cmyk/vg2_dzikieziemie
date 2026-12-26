@@ -1,4 +1,5 @@
 #include "SurvivalEcology.h"
+#include "Misc/Paths.h"
 #include "SurvivalCharacter.h"
 #include "SurvivalBrood.h"
 #include "SurvivalHarvestActor.h"
@@ -23,6 +24,7 @@
 SurvivalInventory::Item ASurvivalCharacter::CombatWeapon() const
 {
     using SurvivalInventory::Item;
+    if(GetNetMode()!=NM_Standalone && IsLocallyControlled() && FParse::Param(FCommandLine::Get(),TEXT("DZLanHunt")))return Item::WoodenSword;
     if(!Valley.IsValid() || GetNetMode()!=NM_Standalone || !IsLocallyControlled() ||
        !Inventory || !Vitals || Vitals->GetVitals().Health<=0 || ActiveWeaponSlot<0 ||
        bStartingStyle || bClimbing || RidingDemo || WalkDemo || MenuVisible || bBuildMode ||

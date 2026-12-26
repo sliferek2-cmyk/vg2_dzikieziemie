@@ -64,6 +64,9 @@ void ASurvivalResourceActor::RefreshAppearance()
         Piece->SetRelativeLocation(Position/.45);
         Piece->SetRelativeScale3D(Size/45.);
         Piece->SetRelativeRotation(Angle);
+        if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZVista"))){
+            Piece->SetCullDistance(5800.f);Piece->SetCastShadow(false);
+        }
         Piece->RegisterComponent();
         SurvivalArt::Apply(*Piece,Material);
         return Piece;

@@ -167,6 +167,18 @@ private:
     /** Recheck action parameters and spend resources only on the server. */
     UFUNCTION(Server,Reliable)
     void ServerIntent(int32 Code,int32 A,int32 B);
+    UFUNCTION(Server,Reliable)
+    void ServerHunt(int32 Round,int32 Command,int32 Token);
+    UFUNCTION(Client,Reliable)
+    void ClientHunt(const TArray<int32>& Data);
+    void HuntTick(float Dt);
+    void HuntInput(int32 Round,int32 Command,int32 Token);
+    TWeakObjectPtr<ASurvivalCharacter> HuntPartner;
+    TWeakObjectPtr<class ASurvivalBrood> HuntBodies[3];
+    int32 HuntZone=0,HuntPhase=0,HuntBase=0,HuntHits=0,HuntAck=0,HuntSent=0,HuntLost=0,HuntSwitch=0,HuntShot=0,HuntToken=0;
+    float HuntTime=0,HuntDelay=0,HuntSend=0,HuntSwing=0;
+    bool HuntAsked=false,HuntReady=false;
+    TArray<int32> HuntData;
     /** Sample replicated data at a bounded cadence. */
     void SyncOwner(float Seconds);
     /** Bind one installation identifier to this owning connection. */

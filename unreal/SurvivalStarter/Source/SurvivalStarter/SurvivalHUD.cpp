@@ -1,4 +1,6 @@
 #include "SurvivalHUD.h"
+#include "Misc/Paths.h"
+#include "SurvivalBiomes.h"
 #include "SurvivalFieldUI.h"
 #include "SurvivalTreeView.h"
 #include "SurvivalBrood.h"
@@ -156,6 +158,27 @@ void ASurvivalHUD::DrawHUD()
     Super::DrawHUD();
     const auto* OwnerPC=GetOwningPlayerController();
     const auto* Hero=OwnerPC?Cast<ASurvivalCharacter>(OwnerPC->GetPawn()):nullptr;
+    if(Canvas && Hero && GetWorld()->GetNetMode()!=NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZLanHunt"))){
+        const float W=Canvas->SizeX,H=Canvas->SizeY;
+        const FLinearColor Ink(.014f,.022f,.027f,.87f),Gold(.98f,.73f,.32f),Paper(.95f,.97f,.92f);
+        const int Z=Hero->HuntZone;
+        LedgerBox(Ink,20,20,345,62);
+        LedgerText(Hero->HasAuthority()?TEXT("LAN   /   HOST"):TEXT("LAN   /   GOŚĆ"),Gold,34,27,nullptr,1.f);
+        LedgerText(Z>0&&Z<=10?FString::Printf(TEXT("%02d / 10    %s"),Z,UTF8_TO_TCHAR(DzHabitat::Names[DzHabitat::Order[Z-1]])):FString(TEXT("Oczekiwanie na partnera")),Paper,34,49,nullptr,1.15f);
+        const auto& D=Hero->HuntData;
+        if(!Hero->HuntPhase||D.Num()!=33||!Hero->Vitals)return;
+        LedgerBox(Ink,W-284,20,264,62);
+        LedgerText(FString::Printf(TEXT("Życie  %d     Wytrzymałość  %d"),int(Hero->Vitals->GetVitals().Health),int(Hero->Vitals->GetVitals().Stamina)),Paper,W-270,27,nullptr,1.f);
+        LedgerText(FString::Printf(TEXT("Patrol  %d/3     Trafienia  %d + %d"),D[3],D[7],D[8]),Gold,W-270,50,nullptr,1.f);
+        LedgerBox(Ink,W*.5f-206,H-86,412,62);
+        auto* Mark=Hero->DuelTarget.Get();
+        FString Line=Hero->HuntPhase==4?TEXT("Koniec wyprawy"):D[3]?TEXT("Zbiórka drużyny"):TEXT("Patrol pokonany");
+        if(Mark&&Hero->HuntPhase==2)Line=FString::Printf(TEXT("%s    /    %d PŻ"),Mark->EncounterName(),FMath::CeilToInt(Mark->Brain.Health));
+        LedgerText(Line,Gold,W*.5f-190,H-80,nullptr,1.1f);
+        LedgerText(TEXT("Miecz drewniany    /    LPM  atak    /    WASD  ruch"),Paper,W*.5f-190,H-54,nullptr,.94f);
+        LedgerBox(Paper,W*.5f-2,H*.5f-2,4,4);
+        return;
+    }
     if(Canvas && Hero && FParse::Param(FCommandLine::Get(),TEXT("DZBiomeTour"))){
         DrawHuntLevels(*Hero,true);return;
     }

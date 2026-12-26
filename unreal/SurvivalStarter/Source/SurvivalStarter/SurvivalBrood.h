@@ -16,6 +16,8 @@
 #include "SurvivalArrowRecovery.h"
 #include "SurvivalBrood.generated.h"
 
+class UMeshComponent;
+
 /** A single collision capsule drives a licensed animated opponent. */
 UCLASS()
 class SURVIVALSTARTER_API ASurvivalBrood : public ACharacter
@@ -36,7 +38,10 @@ public:
     DzRecovery::Result RecoverArrows(class USurvivalInventoryComponent& Pack);
     int32 ArrowCount()const{return Embedded.Num();}
     /** Load and verify the selected bind mesh before beginning the encounter. */
-    bool Configure(int32 EntryId);
+    bool Configure(int32 EntryId,int32 Variant=INDEX_NONE);
+    int32 PatrolModel=INDEX_NONE;
+    float PatrolStep=0,PatrolMotion=0;
+    FBox PatrolBounds() const;
     /** Match animation phase to combat time, including interrupted attacks. */
     void PoseLegs(float Dt,float WildlifeSpeed=-1.f);
     /** Finish a defeated creature without blocking the next fight. */

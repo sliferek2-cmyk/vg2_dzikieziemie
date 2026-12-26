@@ -43,7 +43,8 @@ void ASurvivalSceneryActor::ExtendValley()
     const auto Start=GetActorLocation();
     if(!World->LineTraceSingleByChannel(Floor,Start,Start-FVector(0,0,500),ECC_Visibility,Query)) return;
     ValleyOrigin=FVector(Start.X,Start.Y,Floor.ImpactPoint.Z);
-    auto* Land=NewObject<UProceduralMeshComponent>(this);
+    auto* Land=NewObject<UProceduralMeshComponent>(this,TEXT("DZValleyTerrain"));
+    if(GetNetMode()!=NM_Standalone)Land->SetNetAddressable();
     Land->SetupAttachment(Root);
     Land->SetCollisionProfileName(TEXT("BlockAll"));
     Land->bUseComplexAsSimpleCollision=true;
@@ -82,6 +83,7 @@ void ASurvivalSceneryActor::ExtendValley()
         const ESurvivalItem Types[]={ESurvivalItem::Wood,ESurvivalItem::Stone,ESurvivalItem::Food};
         for(int I=0;I<3;++I){
             const auto Place=Site+FVector(0,(I-1)*65,20);
+            if(!HasAuthority())continue;
             auto* Drop=World->SpawnActor<ASurvivalResourceActor>(Place,FRotator::ZeroRotator);
             if(!Drop) continue;
             Drop->ItemType=Types[I];Drop->Quantity=I==0?6:2;Drop->RefreshAppearance();
@@ -91,6 +93,7 @@ void ASurvivalSceneryActor::ExtendValley()
     /** Assign resource identity before BeginPlay so art, tools and loot match. */
     const auto SpawnSite=[&](const FVector& Site,int Type,double Yaw){
         const FTransform T(FRotator(0,Yaw,0),Site);
+        if(!HasAuthority())return;
         auto* Node=World->SpawnActorDeferred<ASurvivalHarvestActor>(ASurvivalHarvestActor::StaticClass(),T,nullptr,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
         if(!Node) return;
         Node->bRock=Type>0;Node->Mineral=Type>1?Type-1:0;
@@ -113,7 +116,9 @@ void ASurvivalSceneryActor::ExtendValley()
         }
     }
     Cache(At(800,0));
-    const int32 Foliage=Scalability::GetQualityLevels().FoliageQuality;
+    const bool Vista=GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZVista"));
+    // Startup console settings arrive after BeginPlay. Set the scatter budget before building HISM trees.
+    const int32 Foliage=Vista?1:Scalability::GetQualityLevels().FoliageQuality;
     // Each group shares one mesh. Cull distant clusters rather than ticking decorative actors.
     const auto Scatter=[&](const TCHAR* Name,const TCHAR* Mat,int Samples,int Cull,int Band){
         auto* Group=NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
@@ -151,10 +156,14 @@ void ASurvivalSceneryActor::ExtendValley()
             UE_LOG(LogTemp,Display,TEXT("ValleyPlants mesh=%s count=%d quality=%d"),Name,Group->GetInstanceCount(),Foliage);
         }
     };
-    Scatter(TEXT("GladePine"),TEXT("Leaves"),12200,12500,0);
+    Scatter(TEXT("GladePine"),TEXT("Leaves"),Vista?19600:12200,Vista?28500:12500,0);
     Scatter(TEXT("GladeRock"),TEXT("Stone"),2100,8400,1);
     Scatter(TEXT("GladeTuft"),TEXT("Grass"),MeadowSamples(Foliage),DzTreeWind::GrassCull(Foliage),2);
     Scatter(TEXT("GladeFern"),TEXT("Leaves"),MeadowSamples(Foliage)/6,4100,3);
     GrowBiomes();
+    if(Vista){
+        extern void DZBuildVista(ASurvivalSceneryActor&);
+        DZBuildVista(*this);
+    }
     UE_LOG(LogTemp,Display,TEXT("Valley1km size=%d nodes=%d stacks=%d origin=%s"),Segments*Step,Nodes,Stacks,*ValleyOrigin.ToString());
 }

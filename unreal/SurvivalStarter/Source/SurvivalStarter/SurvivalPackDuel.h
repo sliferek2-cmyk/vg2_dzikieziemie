@@ -30,7 +30,7 @@ struct Group {
     bool leave(DzEco::World& w,int id,bool killed){
         int slot=find(id);if(slot<0)return false;
         if(killed)w.die(id,{});else w.release(id);
-        if(active==slot){active=-1;pause=.55f;}
+        if(active==slot){last=slot;active=-1;approach=0;pause=.55f;}
         ids[slot]=-1;waiting[slot]=0;
         if(--count==0)*this=Group{};
         return true;
@@ -79,7 +79,7 @@ struct Group {
     /** Hold distinct flanks while the attacker closes, reserving room around the hero. */
     float wing(int slot)const{
         if(count<2 || slot==active)return 0;
-        const int centre=active>=0?active:last;
+        const int centre=active>=0?active:(last>=0?last:0);
         return (slot-centre+3)%3==1?1.f:-1.f;
     }
 };

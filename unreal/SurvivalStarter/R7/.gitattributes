@@ -1,0 +1,3 @@
+*.dzb binary
+*.webp binary
+*.bat text eol=crlf
