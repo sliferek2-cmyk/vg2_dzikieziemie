@@ -189,6 +189,42 @@ inline bool sculpt(Mesh& mesh,int id){
     const int bones[]={35,49,49,43};
     if(int(mesh.Bones)!=bones[int(rig(id))])return false;
     if(id<4)return true;
+    // Biome variants keep donor skin weights. New crests follow the head or thorax.
+    if(id>=64){
+        constexpr V hues[]={{255,156,23},{242,54,32},{86,210,255},{201,89,255}};
+        const V hue=hues[id-64];
+        for(auto& v:mesh.Vertices){
+            const float light=(v.Color[0]+v.Color[1]+v.Color[2])/765.f;
+            const V c=v.Color[3]?hue:hue*(.06f+light*.85f)+V{1,1,1}*(light*light*89.f);
+            v.Color[0]=channel(c.X);v.Color[1]=channel(c.Y);v.Color[2]=channel(c.Z);
+        }
+        Sculpt b{mesh,hue};
+        const V head=id==65?V{-21,0,38}:DzRag::Bind[int(rig(id))-1][5];
+        for(float side:{-1.f,1.f}){
+            if(id==65){
+                for(int j=0;j<4;++j){
+                    V cap=head+V{float(13*j-12),side*12,18.f+6*(j%2)};
+                    b.shaft(1,cap-V{0,0,24},cap,4,2,{141,96,55});
+                    b.shaft(1,cap,cap+V{0,0,9},11,3,hue);
+                }
+            }else if(id==64){
+                b.horn(5,head,head+V{-10,side*46,41},head+V{12,side*52,84},6);
+                for(int j=1;j<=4;++j){
+                    const float t=j*.18f;
+                    V root=head+V{-20*t+32*t*t,side*(92*t-40*t*t),82*t+2*t*t};
+                    b.horn(5,root,root+V{6,side*17,4},root+V{17,side*19,28},3);
+                }
+            }else{
+                const V spine=DzRag::Bind[int(rig(id))-1][3];
+                for(int j=0;j<6;++j){
+                    V root=spine+V{-8,side*(6+j*2),float(j*7-13)};
+                    b.horn(3,root,root+V{-24,side*14,9},root+V{-34,side*(13+j*3),float((id==66?16:37)+j*3)},5);
+                }
+                b.horn(5,head,head+V{12,side*31,12},head+V{31,side*20,id==66?-24.f:51.f},6);
+            }
+        }
+        return mesh.Valid();
+    }
     if(id>=54)return DzTen::build(mesh,id);
     const int group=(id-4)/5,style=(id-4)%5;
     const V tint=Tints[group]*(.69f+style*.055f);

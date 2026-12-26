@@ -1,3 +1,4 @@
+#include "SurvivalBiomes.h"
 #include "SurvivalSceneryActor.h"
 #include "SurvivalValleyModel.h"
 #include "SurvivalArt.h"
@@ -127,6 +128,8 @@ void ASurvivalSceneryActor::ExtendValley()
         FRandomStream Random(8673+Band);
         for(int K=0;K<Samples;++K){
             const double X=Random.FRandRange(-49800.f,49800.f),Y=Random.FRandRange(-49800.f,49800.f);
+            const int GroveKind=DzHabitat::At(X,Y);
+            if(GroveKind>=0 && (Band==0 || Band==1 || Band==3 || GroveKind==2))continue;
             if(Band==2){
                 AddMeadowPatch(Plants,Random,ValleyOrigin,Basis,X,Y);
                 continue;
@@ -152,5 +155,6 @@ void ASurvivalSceneryActor::ExtendValley()
     Scatter(TEXT("GladeRock"),TEXT("Stone"),2100,8400,1);
     Scatter(TEXT("GladeTuft"),TEXT("Grass"),MeadowSamples(Foliage),DzTreeWind::GrassCull(Foliage),2);
     Scatter(TEXT("GladeFern"),TEXT("Leaves"),MeadowSamples(Foliage)/6,4100,3);
+    GrowBiomes();
     UE_LOG(LogTemp,Display,TEXT("Valley1km size=%d nodes=%d stacks=%d origin=%s"),Segments*Step,Nodes,Stacks,*ValleyOrigin.ToString());
 }

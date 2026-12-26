@@ -1,0 +1,164 @@
+#include "SurvivalSceneryActor.h"
+#include "SurvivalBiomes.h"
+#include "SurvivalValleyModel.h"
+#include "SurvivalArt.h"
+#include "ProceduralMeshComponent.h"
+#include "Materials/MaterialInterface.h"
+
+namespace DzGrove {
+using Vec=FVector;
+const Vec Up(0,0,1);
+/** A horizontal radial vector in centimetres. */
+static Vec Ray(double Angle,double Radius){return Vec(FMath::Cos(Angle)*Radius,FMath::Sin(Angle)*Radius,0);}
+/** Batch trunks, crowns and undergrowth into a single non-blocking mesh per habitat. */
+struct Grove {
+    TArray<Vec> P,N;
+    TArray<FColor> Colors;
+    TArray<int32> Faces;
+    FRandomStream R;
+    int Kind;
+    explicit Grove(int K):R(19371+K*7919),Kind(K){}
+    double Range(float A,float B){return R.FRandRange(A,B);}
+    /** Flat facets with clockwise front faces as in the terrain mesh. */
+    void Tri(Vec A,Vec B,Vec C,Vec Color){
+        const Vec Normal=Vec::CrossProduct(B-A,C-A).GetSafeNormal();
+        if(Normal.IsNearlyZero())return;
+        const int32 I=P.Num();
+        Faces.Append({I,I+2,I+1});
+        const Vec T=Color*Range(.82f,1.08f);
+        const FColor Ink(uint8(FMath::Clamp(T.X,0.,255.)),uint8(FMath::Clamp(T.Y,0.,255.)),uint8(FMath::Clamp(T.Z,0.,255.)));
+        for(const auto& V:{A,B,C}){P.Add(V);N.Add(Normal);Colors.Add(Ink);}
+    }
+    /** Taper along a limb with a stable cross-section even for horizontal branches. */
+    void Limb(Vec A,Vec B,double Base,double Tip,Vec Color,int Sides=6){
+        const Vec Z=(B-A).GetSafeNormal();
+        const Vec U=Vec::CrossProduct(Z,FMath::Abs(Z.Z)>.91?Vec(1,0,0):Up).GetSafeNormal();
+        const Vec V=Vec::CrossProduct(Z,U);
+        Vec Prev=U;
+        for(int J=1;J<=Sides;++J){
+            const double T=J*6.283185307/Sides;
+            const Vec Next=U*FMath::Cos(T)+V*FMath::Sin(T);
+            Tri(A+Prev*Base,A+Next*Base,B+Next*Tip,Color);
+            if(Tip>0)Tri(A+Prev*Base,B+Next*Tip,B+Prev*Tip,Color);
+            Prev=Next;
+        }
+    }
+    /** Irregular lower skirt, illuminated upper facets and a displaced crown. */
+    void Tuft(Vec A,double Width,double Height,Vec Color,int Steps=8){
+        Vec Last=A+Vec(Width,0,0);
+        const Vec Top=A+Up*Height+Ray(Range(0,6.28f),Width*.17);
+        for(int J=1;J<=Steps;++J){
+            const Vec Next=J==Steps?A+Vec(Width,0,0):A+Ray(J*6.283185307/Steps,Width*Range(.78f,1.15f))+Up*Height*Range(-.21f,.14f);
+            Tri(Last,Next,Top,Color);
+            Tri(Next,Last,A-Up*Height*.51,Color*.42);
+            Last=Next;
+        }
+    }
+    /** Birch, weeping willow, alpine spruce and a leafless thorn tree. */
+    void Tree(Vec Base,double H){
+        const Vec Bark=Kind==0?Vec(156,137,104):Kind==3?Vec(32,16,30):Vec(45,28,16);
+        const Vec Lean=Ray(Range(0,6.28f),H*(Kind==2?.017:.084));
+        const Vec Tip=Base+Up*H+Lean;
+        const double W=H*(Kind==0?.028:.047);
+        Limb(Base,Tip,W,1,Bark,8);
+        for(int J=0;J<5;++J)Limb(Base+Up*H*.16,Base+Ray(J*1.257,3*W),W*.65,2,Bark);
+        if(Kind==0)for(int J=1;J<9;++J){
+            const double F=.05*J;
+            const Vec At=Base+(Tip-Base)*F;
+            Limb(At,At+Up*Range(3,9),W*(1.06-F),W*(1.05-F),Vec(32,23,19));
+        }
+        const double Start=Range(0,6.28f);
+        for(int J=0;J<11;++J){
+            const double F=.32+.056*J;
+            const Vec At=Base+(Tip-Base)*F;
+            const double Angle=Start+J*2.39996;
+            const Vec Out=Ray(Angle,H*(1.23-F)*(Kind==0?.21:.35));
+            if(Kind==2){
+                const double Width=H*(1.08-F)*.29;
+                Tuft(At,Width,H*.21,Vec(10,44,41),13);
+                Tuft(At+Up*H*.036,Width*.91,H*.19,Vec(171,209,231),13);
+                continue;
+            }
+            const Vec Fork=At+Out*.55+Up*H*.07;
+            const Vec End=At+Out+Up*H*.185;
+            Limb(At,Fork,W*.45,W*.26,Bark);
+            Limb(Fork,End,W*.28,1,Bark);
+            if(Kind==3){
+                for(int K=-1;K<=1;++K){
+                    const Vec Thorn=Fork+Ray(Angle+K*1.1,H*.11)+Up*H*(.24+.05*K);
+                    Limb(Fork,Thorn,W*.21,0,Vec(55,28,48));
+                    Tuft(Thorn,H*.022,H*.041,Vec(171,36,113),5);
+                }
+            }else{
+                const Vec Leaf=Kind==0?Vec(202,Range(46,125),6):Vec(20,Range(56,102),43);
+                for(int K=0;K<6;++K){
+                    const Vec Clump=End+Ray(K*1.047,H*.068)+Up*Range(-32,35);
+                    Tuft(Clump,H*.096,H*.114,Leaf*Range(.6f,1.22f));
+                    if(Kind==1){
+                        const Vec Strand=Clump+Ray(K*1.047,H*.057);
+                        Limb(Strand,Strand-Up*H*Range(.18f,.46f),H*.026,0,Leaf*.74,4);
+                    }
+                }
+            }
+        }
+    }
+    /** Distinct herb layers, with toadstools in the wet wood and amethyst spires in the thorns. */
+    void Plants(Vec A,double Size){
+        const Vec Palette[]={Vec(136,82,9),Vec(23,75,47),Vec(46,90,112),Vec(70,23,78)};
+        for(int J=0;J<9;++J){
+            const Vec D=Ray(2.4*J,Size);
+            Tri(A+D*.1,A+D*.71+Up*Size*Range(.38f,1.51f),A+Ray(2.4*J+.95,Size*.28),Palette[Kind]);
+        }
+        if(Kind==1){
+            const Vec Head=A+Up*Size*1.56;
+            Limb(A,Head,Size*.19,Size*.13,Vec(180,151,82));
+            Tuft(Head,Size*.68,Size*.48,Vec(197,22,6));
+            for(int J=0;J<5;++J)Tuft(Head+Ray(J*1.257,Size*.31)+Up*Size*.265,Size*.086,Size*.07,Vec(238,206,137),5);
+        }else if(Kind==3){
+            for(int J=0;J<3;++J){
+                const Vec Tip=A+Ray(J*2.094,Size*.45)+Up*(Size*(1.22+J*.52));
+                Limb(A,Tip,Size*.24,Size*.21,Vec(74,19,131));
+                Limb(Tip,Tip+Up*Size*.51,Size*.21,0,Vec(186,65,215));
+            }
+        }else{
+            Tuft(A+Up*Size,Size*.29,Size*.28,Kind==0?Vec(243,175,29):Vec(118,201,245),6);
+        }
+    }
+    /** Root even small plants on the interpolated collision triangles. */
+    void Grow(){
+        const auto C=DzHabitat::Centre(Kind);
+        for(int J=0;J<2030;++J){
+            const bool Large=J<132;
+            const Vec D=Ray(Range(0,6.2832f),J%5?5500*FMath::Sqrt(R.FRand()):Range(350,1850));
+            const double X=C.x+D.X,Y=C.y+D.Y;
+            if(!DzValley::Inside(X,Y,250) || R.FRand()>DzHabitat::Cover(Kind,X,Y))continue;
+            if(DzValley::NearSatellite(X,Y,Large?240:95))continue;
+            if(std::hypot(X-DzValley::Hub(DzValley::Index(X)),Y-DzValley::Hub(DzValley::Index(Y)))<(Large?1370:430))continue;
+            if(Large && (D.Size2D()<675 || (D.X>0 && D.X<1800 && FMath::Abs(D.Y)<820)))continue;
+            const Vec A(X,Y,DzValley::SurfaceZ(X,Y)-(Large?37.:2.));
+            if(Large)Tree(A,Range(440,940));
+            else if(Kind==2 && J%3==0)Tuft(A,Range(60,175),Range(19,54),Vec(169,203,225));
+            else Plants(A,Range(12,44));
+        }
+    }
+};
+}
+/** No per-plant tick, collision or replication. */
+void ASurvivalSceneryActor::GrowBiomes(){
+    auto* Ink=SurvivalArt::Find(TEXT("AvatarV1"));
+    if(!Ink)return;
+    for(int K=0;K<DzHabitat::Count;++K){
+        DzGrove::Grove Patch(K);
+        Patch.Grow();
+        auto* Mesh=NewObject<UProceduralMeshComponent>(this);
+        Mesh->SetupAttachment(Root);
+        Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Mesh->SetCanEverAffectNavigation(false);
+        Mesh->RegisterComponent();
+        Mesh->SetWorldLocation(ValleyOrigin);
+        Mesh->CreateMeshSection(0,Patch.P,Patch.Faces,Patch.N,TArray<FVector2D>(),Patch.Colors,TArray<FProcMeshTangent>(),false);
+        Mesh->SetMaterial(0,Ink);
+        Mesh->SetCullDistance(17500.f);
+        UE_LOG(LogTemp,Display,TEXT("BiomeGrove id=%d faces=%d"),K,Patch.Faces.Num()/3);
+    }
+}

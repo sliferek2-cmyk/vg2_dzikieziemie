@@ -574,6 +574,9 @@ private:
     void GroundMovie();
     /** Standalone player-side agent, never enabled in regular play. */
     void ValleyBattle(float Dt);
+    void BiomeTour(float Dt);
+    int32 TourTick=0;
+    TWeakObjectPtr<class ACameraActor> TourEye;
     /** Choose a visible opponent and aim using the normal controller. */
     ASurvivalBrood* BattleAim(float Dt,int32& Nearby);
     /** Execute a player command through normal keys or combat bindings. */
