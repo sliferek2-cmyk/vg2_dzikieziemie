@@ -523,9 +523,10 @@ void ASurvivalCharacter::UpdateHeldVisual()
         Inventory->GetWorn(static_cast<int>(SurvivalEquipment::Slot::Shield))==ESurvivalItem::WoodenShield;
     if(ShowShield!=bShieldShown) {
         bShieldShown=ShowShield;
-        ShieldLift=0;
+        ShieldLift=0;ShieldGuard.lower();
         OffhandShield->SetVisibility(ShowShield && SurvivalArt::ApplyEquipment(*OffhandShield,
             SurvivalInventory::Item::WoodenShield,FVector(72,-50,-32),FRotator(-9,24,0),1.,true));
+        ShieldRest=OffhandShield->GetRelativeLocation();
     }
     const auto Item=static_cast<SurvivalInventory::Item>(Type);
     const bool Regional=SurvivalInventory::LocalBow(Item);

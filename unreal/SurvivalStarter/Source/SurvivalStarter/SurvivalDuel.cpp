@@ -84,7 +84,7 @@ void ASurvivalCharacter::StartSentinels()
     }
     WildDuel=WildGroup.ids[1];DuelTarget=WildActors[WildDuel];
     SwordChain={};ShieldBash={};BladeGuard={};PushedEnemy.Reset();
-    DuelFeedback={};Attack={};HeldNode.Reset();Guarding=false;GuardTime=0;
+    DuelFeedback={};Attack={};HeldNode.Reset();ShieldGuard.lower();
     Inventory->SetNotice(TEXT("Trzej strażnicy • przełam gardę tarczą"));
 }
 
@@ -136,7 +136,7 @@ void ASurvivalCharacter::StartDuel()
     }
     SwordChain={};ShieldBash={};BladeGuard={};PushedEnemy.Reset();
     DuelFeedback={};
-    Attack={};HeldNode.Reset();Guarding=false;GuardTime=0;
+    Attack={};HeldNode.Reset();ShieldGuard.lower();
     Inventory->SetNotice(CombatWeapon()==DzCombat::Item::WoodenSword?
         TEXT("Strzałki + LPM • miecz   |   W + PPM + LPM • powalenie"):TEXT("Strzałki + LPM • kierunek   |   2× WASD • unik   |   Shift + ruch + LPM • wypad"));
 }
@@ -177,13 +177,17 @@ void ASurvivalCharacter::TickDefense(float Dt)
     const auto* PC=Cast<APlayerController>(Controller);
     const auto W=CombatWeapon();
     const bool Free=PC && !bInventoryOpen && !bBuildMode && !bClimbing && !RidingDemo &&
-        !ShieldBash.active && Evasion.remaining<=0 && Attack.Mode==DzCombat::Phase::Idle;
-    const bool Right=Free && CombatHeld(EKeys::RightMouseButton);
-    const bool Sword=Free && W==DzCombat::Item::WoodenSword &&
-        (CombatHeld(EKeys::MiddleMouseButton) || (!bShieldShown && Right));
+        !MenuVisible && !HeroSheetOpen && !bTownPanel && !Atlas && !bJournalOpen &&
+        !ShieldBash.active && Evasion.remaining<=0;
+    const bool Button=CombatHeld(EKeys::RightMouseButton);
+    const bool Sword=Free && DuelTarget.IsValid() && Attack.Mode==DzCombat::Phase::Idle &&
+        W==DzCombat::Item::WoodenSword && (CombatHeld(EKeys::MiddleMouseButton) || (!bShieldShown && Button));
     BladeGuard.update(Sword,Sword?SwordDirection():DzFinish::Cut::Auto,Dt);
-    Guarding=!Sword && Right && bShieldShown && DzCombat::Stats(W).Reach>0;
-    GuardTime=Guarding?GuardTime+Dt:0;
+    ShieldGuard.update(Button,Free && !Sword && bShieldShown && DzCombat::Stats(W).Reach>0 &&
+        DzFoot::canBreak(Attack),Dt);
+    if(ShieldGuard.held && Attack.Mode==DzCombat::Phase::Recover){
+        Attack={};SwordSweep.open=false;
+    }
 }
 
 /** Front attacks use height, side attacks use the attacker's actual camera bearing. */
@@ -205,6 +209,12 @@ FString ASurvivalCharacter::SectorWarning(const ASurvivalBrood* Enemy) const
     case DzFinish::Cut::Down:Label=TEXT("Z DOŁU");break;
     default:break;
     }
+    if(ShieldGuard.held){
+        const bool Front=IncomingSector(Enemy)!=DzFinish::Cut::Auto;
+        const TCHAR* Cover=!Front?TEXT("ODWRÓĆ SIĘ"):Vitals->GetVitals().Stamina<Enemy->Brain.profile().GuardCost?
+            TEXT("BRAK ENERGII"):ShieldGuard.armed?TEXT("PARADA"):TEXT("BLOK");
+        return FString::Printf(TEXT("ATAK • %s   |   %s"),Label,Cover);
+    }
     return FString::Printf(TEXT("ATAK • %s   |   %s"),Label,Enemy->Warning());
 }
 
@@ -222,11 +232,12 @@ bool ASurvivalCharacter::TryCombat()
     if(W==DzCombat::Item::WoodenSword && PC && (CombatHeld(EKeys::MiddleMouseButton) ||
         (!bShieldShown && CombatHeld(EKeys::RightMouseButton))))return true;
     if(bShieldShown && PC && CombatHeld(EKeys::RightMouseButton)){
+        if(ShieldGuard.broken>0)return true;
         if(ShieldBash.begin(Vitals->Vitals.Stamina)){
             HeavyShield=CombatHeld(EKeys::W);
             if(BattleLive)UE_LOG(LogTemp,Display,TEXT("ValleyLive f=%d bash heavy=%d"),BattleFrames,int(HeavyShield));
             SwordForward=FRotator(0,GetControlRotation().Yaw,0).Vector();
-            Guarding=false;GuardTime=0;SwordChain={};
+            ShieldGuard.lower();SwordChain={};
             Vitals->OnVitalsUpdated.Broadcast();
         }else Inventory->SetNotice(ShieldBash.cooldown>0?TEXT("Tarcza • odczekaj"):TEXT("Brak wytrzymałości"));
         return true;
@@ -575,7 +586,7 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
         return;
     }
     const float Facing=FVector::DotProduct(-Dir,GetControlRotation().Vector().GetSafeNormal2D());
-    if(!Human && Enemy->ReadGuard(Dt,float(Gap.Size()),Clear,Guarding,Facing)){
+    if(!Human && Enemy->ReadGuard(Dt,float(Gap.Size()),Clear,ShieldGuard.held,Facing)){
         Enemy->PoseLegs(Dt);
         return;
     }
@@ -604,12 +615,19 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
         return;
     }
     if(Human && Assault.shield && Gap.Size()>150.)return;
+    const float BeforeGuard=Vitals->Vitals.Stamina;
+    const bool UsingShield=ShieldGuard.held;
     const int32 RawLoss=BladeGuard.held?
         BladeGuard.defend(IncomingSector(Enemy),Profile,Vitals->Vitals.Stamina):
-        Enemy->Brain.defend(Facing,Guarding,GuardTime,Vitals->Vitals.Stamina);
+        ShieldGuard.defend(Facing,Profile,Vitals->Vitals.Stamina);
+    if(ShieldGuard.broken>0)Inventory->SetNotice(TEXT("Garda przełamana • za mało energii"));
+    if(UsingShield && Training && FParse::Param(FCommandLine::Get(),TEXT("DuelQA"))){
+        UE_LOG(LogTemp,Display,TEXT("ShieldQA blocked=%d raw=%d taken=%d cost=%.0f facing=%.2f"),
+            int(RawLoss<Profile.Damage),Profile.Damage,RawLoss,BeforeGuard-Vitals->Vitals.Stamina,Facing);
+    }
     const int32 Loss=Enemy->Wounds.outgoing(RawLoss);
     Enemy->Brain.recordDefense(RawLoss);
-        if(BattleLive)UE_LOG(LogTemp,Display,TEXT("ValleyLive f=%d defence blade=%d shield=%d loss=%d"),BattleFrames,int(BladeGuard.held),int(Guarding),Loss);
+        if(BattleLive)UE_LOG(LogTemp,Display,TEXT("ValleyLive f=%d defence blade=%d shield=%d loss=%d"),BattleFrames,int(BladeGuard.held),int(ShieldGuard.held),Loss);
     Enemy->GuardRead.observe(RawLoss,Profile);
     if(RawLoss<Profile.Damage) BlockConfirmed=true;
     const float Shove=Enemy->Brain.contact(RawLoss,Vitals->Vitals.Stamina);
@@ -794,7 +812,7 @@ void ASurvivalCharacter::StartEvasion(bool Roll)
     SwordChain={};
     if(BattleLive && CombatHeld(EKeys::A))Axis=FVector(0,-1,0);
     EvadeDirection=FRotator(0,GetControlRotation().Yaw,0).RotateVector(Axis.GetSafeNormal2D());
-    Guarding=false;GuardTime=0;HeldNode.Reset();
+    ShieldGuard.lower();HeldNode.Reset();
     GetCharacterMovement()->StopMovementImmediately();
     ConsumeMovementInputVector();
     Vitals->OnVitalsUpdated.Broadcast();
@@ -840,7 +858,7 @@ bool ASurvivalCharacter::FallFromShield(ASurvivalBrood* Enemy)
     if(!Camera){Body->Destroy();return false;}
     FallCamera=Camera;FallenPlayer=Body;Executioner=Enemy;PlayerFall.begin();
         if(BattleLive)UE_LOG(LogTemp,Display,TEXT("ValleyLive f=%d playerDown=%d"),BattleFrames,Enemy->Sentinel.rank);
-    Attack={};SwordSweep.open=false;SwordChain={};Guarding=false;BladeGuard={};GuardTime=0;
+    Attack={};SwordSweep.open=false;SwordChain={};ShieldGuard.lower();BladeGuard={};
     HeldNode.Reset();StopJumping();ConsumeMovementInputVector();
     GetCharacterMovement()->DisableMovement();Vitals->SetWantsSprint(false);
     SetActorHiddenInGame(true);PC->SetViewTarget(Camera);
@@ -995,7 +1013,9 @@ void ASurvivalCharacter::TickDuel(float Dt)
         Attack.Step(Dt,Attack.Equipped,false,false,Vitals->Vitals.Stamina);
         return;
     }
-    if(!DuelTarget.IsValid() && !Guarding && MissileLife<=0 && Attack.Mode==DzCombat::Phase::Idle) return;
+    if(!DuelTarget.IsValid() && MissileLife<=0 && Attack.Mode==DzCombat::Phase::Idle){
+        TickDefense(Dt);return;
+    }
     if(!DuelTarget.IsValid() && Vitals && Vitals->GetVitals().Health>0 &&
        (SurvivalInventory::IsBow(Attack.Equipped) || (MissileLife>0 && SurvivalInventory::IsBow(FiredWith)))){
         if(MissileLife>0)TickMissile(Dt);
@@ -1006,7 +1026,7 @@ void ASurvivalCharacter::TickDuel(float Dt)
        GetDistanceTo(DuelTarget.Get())>4500.f){
         LeaveWild(false);
         if(DuelTarget.IsValid()) DuelTarget->Destroy();
-        DuelTarget.Reset();Evasion={};BladeGuard={};Guarding=false;Attack={};MissileLife=0;Missile->SetVisibility(false);FlyingArrow->SetVisibility(false);return;
+        DuelTarget.Reset();Evasion={};BladeGuard={};ShieldGuard.lower();Attack={};MissileLife=0;Missile->SetVisibility(false);FlyingArrow->SetVisibility(false);return;
     }
     auto* Player=Cast<APlayerController>(Controller);
     if(!Player) return;
@@ -1067,12 +1087,13 @@ void ASurvivalCharacter::StepWeapon(float Dt,SurvivalInventory::Item W){
 /** Offset the existing hand pose and lift the off-hand shield smoothly. */
 void ASurvivalCharacter::PoseCombat(float Dt)
 {
-    const float Old=ShieldLift;
     const float Extension=bShieldShown?ShieldBash.lift():0.f;
-    if(bShieldShown)OffhandShield->AddRelativeLocation(FVector(35,7,3)*(Extension-ShieldExtension));
-    ShieldExtension=Extension;
-    ShieldLift=FMath::FInterpConstantTo(Old,(Guarding || ShieldBash.active)?1.f:0.f,Dt,8.f);
-    if(Old!=ShieldLift && bShieldShown) OffhandShield->AddRelativeLocation(FVector(-8,26,23)*(ShieldLift-Old));
+    ShieldLift=FMath::FInterpConstantTo(ShieldLift,(ShieldGuard.held || ShieldBash.active)?1.f:0.f,Dt,11.f);
+    if(bShieldShown){
+        const float Kick=ShieldGuard.recoil/.18f;
+        OffhandShield->SetRelativeLocation(ShieldRest+FVector(-8,34,25)*ShieldLift+
+            FVector(35,7,3)*Extension-FVector(7,3,4)*Kick);
+    }
     if(DuelTarget.IsValid() && CombatWeapon()==DzCombat::Item::Fists){
         const auto Phase=Attack.Equipped==DzCombat::Item::Fists?Attack.Mode:DzCombat::Phase::Idle;
         for(int Side:{1,-1}){
@@ -1142,14 +1163,20 @@ FString ASurvivalCharacter::DuelLabel() const
         if(Route==DzPlayerFall::Route::Right)return TEXT("PRZEWRÓT W PRAWO");
         return TEXT("PRZEWRÓT W TYŁ");
     }
+    if(bShieldShown && ShieldGuard.broken>0)return TEXT("GARDA PRZEŁAMANA • BRAK ENERGII");
     if(ShieldBash.active)return TEXT("UDERZENIE TARCZĄ");
     if(Evasion.remaining>0)return Evasion.roll?TEXT("PRZEWRÓT"):TEXT("UNIK");
     const auto& Brain=DuelTarget->Brain;
-    FString State=Guarding?TEXT("TARCZA"):TEXT("LPM — atak");
+    FString State=ShieldGuard.held?TEXT("TARCZA"):TEXT("LPM — atak");
     if(Attack.Mode==DzCombat::Phase::Draw) State=FString::Printf(TEXT("Naciąg %d%%"),FMath::RoundToInt(100*Attack.Power));
+    if(ShieldGuard.held){
+        const int32 Cost=Brain.profile().GuardCost;
+        if(Vitals->GetVitals().Stamina<Cost)return TEXT("TARCZA • ZA MAŁO ENERGII");
+        State=FString::Printf(TEXT("TARCZA • %d ENERGII ZA BLOK"),Cost);
+    }
     const auto Current=CombatWeapon();
     const bool Sword=Current==DzCombat::Item::WoodenSword;
-    if(!Guarding && Attack.Mode!=DzCombat::Phase::Draw && Current!=DzCombat::Item::None && !Sword){
+    if(!ShieldGuard.held && Attack.Mode!=DzCombat::Phase::Draw && Current!=DzCombat::Item::None && !Sword){
         const double Gap=FVector::Dist(GetActorLocation(),DuelTarget->StrikePoint());
         const auto Kind=DzMelee::style(Current);
         if(Current==DzCombat::Item::Fists)State=Attack.Mode==DzCombat::Phase::Idle?TEXT("PIĘŚCI • LPM"):
@@ -1162,7 +1189,7 @@ FString ASurvivalCharacter::DuelLabel() const
         }
     }
     if(BladeGuard.held)State=TEXT("GARDA MIECZEM");
-    else if(Sword && SwordChain.window>0)State=FString::Printf(TEXT("SERIA %d/3"),SwordChain.stage);
+    else if(!ShieldGuard.held && Sword && SwordChain.window>0)State=FString::Printf(TEXT("SERIA %d/3"),SwordChain.stage);
     if(Sword && DuelTarget->Prone.exposed())State=TEXT("DOBICIE • DÓŁ + LPM");
     if(Sword && Brain.RiposteTime>0)State=TEXT("KONTRA +50% • MIECZ");
     if(WildGroup.count>1){
@@ -1256,7 +1283,7 @@ void ASurvivalCharacter::DuelCheck()
     if(T==135) Key(EKeys::LeftMouseButton,false);
     if(T==165) Tap(EKeys::Seven);
     // Keep the approach visible, then use a sustained guard during the tell.
-    if(!BlockConfirmed && !Guarding && DuelTarget.IsValid() && DuelTarget->Brain.Telegraph)
+    if(!BlockConfirmed && !ShieldGuard.held && DuelTarget.IsValid() && DuelTarget->Brain.Telegraph)
         Key(EKeys::RightMouseButton,true);
     if(DuelTarget.IsValid()){
         const double Focus=T>170 && Variant>0?28.:0.;
@@ -1265,7 +1292,7 @@ void ASurvivalCharacter::DuelCheck()
     }
     const bool BowFinish=FParse::Param(FCommandLine::Get(),TEXT("DuelBowFinish"));
     if(BlockConfirmed){
-        if(Guarding) Key(EKeys::RightMouseButton,false);
+        if(ShieldGuard.held) Key(EKeys::RightMouseButton,false);
         else if(BowFinish && DuelTarget.IsValid() && DuelTarget->Brain.Health<=54.f){
             // Drive the same weapon switch, draw and release as a player.
             if(!FinalDrawFrame && Attack.Mode==DzCombat::Phase::Idle){Tap(EKeys::Eight);FinalDrawFrame=T;}

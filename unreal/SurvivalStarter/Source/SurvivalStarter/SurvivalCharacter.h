@@ -12,6 +12,7 @@
 #include "SurvivalLadderModel.h"
 #include "SurvivalCombatModel.h"
 #include "SurvivalBladeGuard.h"
+#include "SurvivalShieldGuard.h"
 #include "SurvivalEvasion.h"
 #include "SurvivalFootwork.h"
 #include "SurvivalPlayerFall.h"
@@ -598,7 +599,8 @@ private:
     DzSword::Bash ShieldBash;
     TWeakObjectPtr<class ASurvivalBrood> PushedEnemy;
     FVector PushDirection=FVector::ZeroVector;
-    float ShieldExtension=0;
+    FVector ShieldRest=FVector::ZeroVector;
+    FQuat ShieldAlignment=FQuat::Identity;
     /** Interrupt the selected attacker and start swept displacement. */
     void PushWithShield(ASurvivalBrood* Enemy);
     /** Resolve shield contact and move the victim up to blocking geometry. */
@@ -698,8 +700,8 @@ private:
     DzFinish::Cut IncomingSector(const ASurvivalBrood* Enemy) const;
     /** Format a warning for solo and group encounters. */
     FString SectorWarning(const ASurvivalBrood* Enemy) const;
-    bool Guarding=false;
-    float GuardTime=0,ShieldLift=0,MissileLife=0,MissileDamage=0;
+    DzShield::Guard ShieldGuard;
+    float ShieldLift=0,MissileLife=0,MissileDamage=0;
     FVector MissileVelocity=FVector::ZeroVector;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> BowCase;
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> DrawArrow;

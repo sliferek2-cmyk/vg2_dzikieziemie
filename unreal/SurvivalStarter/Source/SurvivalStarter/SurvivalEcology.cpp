@@ -80,7 +80,7 @@ void ASurvivalCharacter::EngageWild(int32 Index)
         if(!N){WildDuel=I;DuelTarget=Actor;}
     }
     if(!WildGroup.count)return;
-    DuelFeedback={};Attack={};Guarding=false;GuardTime=0;
+    DuelFeedback={};Attack={};ShieldGuard.lower();
 }
 
 /** Save a single combatant back into the abstract simulation. A defeated body belongs to ragdoll. */

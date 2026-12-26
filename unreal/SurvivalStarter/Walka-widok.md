@@ -37,3 +37,12 @@ Skosy miecza mają węższy łuk niż poziome cięcia. Do dobicia leżącego prz
 | Wypad do 64 cm w kierunku ruchu | Shift + WASD + LPM na ziemi | 8 dodatkowo |
 
 Wypad działa też w bok, w tył i po skosie. Przy zbyt małym zapasie na wypad nadal możesz wykonać zwykły cios, jeśli wystarczy na niego energii. Po 55% czasu powrotu broni po ciosie możesz wykonać unik lub przewrót. Poza walką lewy Alt nadal otwiera pasek.
+
+## Obrona tarczą
+
+Załóż tarczę w ekwipunku i wybierz zgodną broń, np. miecz. Przytrzymaj **PPM** i zwróć się przodem do napastnika. Tarcza chroni w łuku 120° przed postacią. Koszt zależy od przeciwnika i jest pobierany przy trafieniu.
+
+- **Blok** zmniejsza obrażenia. Możesz podnieść tarczę przed walką lub przytrzymać PPM podczas ciosu, aby wrócić do obrony po 55% czasu powrotu broni.
+- **Parada** zatrzymuje jeden cios bez utraty zdrowia, gdy podniesiesz tarczę w ostatnich 0,23 s. Następną paradę możesz rozpocząć po 0,42 s i ponownym naciśnięciu PPM.
+- **Przełamanie gardy** następuje przy braku energii na blok. Tarcza opada na 0,65 s. Trzymając PPM, podniesiesz ją ponownie.
+- **PPM + LPM** uderza tarczą. Przytrzymaj też **W**, aby spróbować powalić przeciwnika z bliska.

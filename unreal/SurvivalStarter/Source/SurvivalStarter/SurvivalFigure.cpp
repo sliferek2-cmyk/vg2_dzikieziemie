@@ -84,6 +84,7 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
             SurvivalArt::Apply(*String,TEXT("Cord"));
         }
         SurvivalArt::ApplyEquipment(*FigureShield,Item::WoodenShield,V::ZeroVector,FRotator::ZeroRotator);
+        ShieldAlignment=FigureShield->GetRelativeRotation().Quaternion();
     }
     auto Look=Appearance;
     for(int I=0;I<6;++I)Look.Worn[I]=Inventory->GetWorn(I)!=ESurvivalItem::None;
@@ -170,9 +171,13 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         R+=V(Swing.x,Swing.y,Swing.z);
         Elev+=Swing.pitch;Bearing+=Swing.yaw;
         if(BladeGuard.held){R=V(36,1,124);Elev=56.;Bearing=-68.;}
-        if(Kind==Style::Staff || W==Item::StoneSpear || W==Item::SunLance || W==Item::AzureFork)
+        if(!bShieldShown && (Kind==Style::Staff || W==Item::StoneSpear || W==Item::SunLance || W==Item::AzureFork))
             L=R+FRotator(Elev,Bearing,0).Vector()*(31.-15.*Hit);
-        else if(bShieldShown)L=V(33+20*ShieldLift,-25,111+19*ShieldLift);
+        else if(bShieldShown){
+            const double Kick=ShieldGuard.recoil/.18;
+            L=V(25+19*ShieldLift+15*ShieldBash.lift()-8*Kick,-28+23*ShieldLift,96+31*ShieldLift-4*Kick);
+            R.Y+=10.*ShieldLift;
+        }
     }
     DzFigure::Limb Arms[2],Legs[2];
     const bool Male=Look.Value[SurvivalAvatar::Body]!=0;
@@ -231,7 +236,12 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
     const auto LocalR=Arms[1].end,LocalL=Arms[0].end;
     const auto WeaponRot=FRotator(Elev,Bearing,0).Quaternion()*FRotator(-90.,0,0).Quaternion();
     FigureShield->SetVisibility(bShieldShown);
-    if(bShieldShown)FigureShield->SetRelativeLocation(LocalL+V(5,0,0));
+    if(bShieldShown && FigureShield->GetStaticMesh()){
+        const auto TiltShield=FRotator(-8.*ShieldLift,-46.*(1.-ShieldLift),0).Quaternion();
+        const auto TurnShield=TiltShield*ShieldAlignment;
+        const V Offset=FigureShield->GetStaticMesh()->GetBounds().Origin*FigureShield->GetRelativeScale3D();
+        FigureShield->SetRelativeLocationAndRotation(LocalL+TiltShield.RotateVector(V(9,0,0))-TurnShield.RotateVector(Offset),TurnShield);
+    }
     FigureWeapon->SetVisibility(Local || Forged || Flail);
     FigureTool->SetVisibility(!Empty && !Local && !Forged && !Flail && FigureTool->GetStaticMesh());
     FigureShaft->SetVisibility(Draw && !Local);
