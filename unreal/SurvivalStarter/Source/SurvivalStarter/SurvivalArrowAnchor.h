@@ -10,7 +10,7 @@ struct Anchor {
     int a=-1,b=-1,c=-1;
     double u=0,v=0,depth=1e9,dist=1e9;
     V position(V A,V B,V C)const{return A+(B-A)*u+(C-A)*v;}
-    void test(int i,int j,int k,V A,V B,V C,V origin,V unit){
+    void test(int i,int j,int k,V A,V B,V C,V origin,V unit,double minDepth=-95.){
         const auto e=B-A,f=C-A,n=cross(e,f);
         if(dot(n,n)<1e-8)return;
         if(depth==1e9){
@@ -28,7 +28,7 @@ struct Anchor {
         const double z=dot(unit,q)/det;
         if(z<0 || y+z>1)return;
         const double along=dot(f,q)/det;
-        if(along>=-95 && along<depth){
+        if(along>=minDepth && along<depth){
             a=i;b=j;c=k;depth=along;u=y;v=z;
         }
     }

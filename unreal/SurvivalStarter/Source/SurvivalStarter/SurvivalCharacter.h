@@ -17,6 +17,7 @@
 #include "SurvivalPackDuel.h"
 #include "SurvivalOrcVoice.h"
 #include "SurvivalMapSelection.h"
+#include "SurvivalArrowRecovery.h"
 #include "SurvivalCharacter.generated.h"
 
 class USceneComponent;
@@ -605,6 +606,19 @@ private:
     class ASurvivalBrood* NearbyArrowBody()const;
     FString RecoveryPrompt()const;
     bool RetrieveArrows();
+    struct FWorldPin {
+        TWeakObjectPtr<USceneComponent> Shaft;
+        DzRecovery::Batch State;
+        double Expires=0;
+        double Tail=0;
+        FString Place;
+    };
+    TArray<FWorldPin> WorldPins;
+    void PinToWorld(USceneComponent* Support,FVector Point,FString Place);
+    void PruneWorldPins();
+    int32 NearbyWorldPin()const;
+    bool TakeWorldPin(int32 Index);
+    void StepWeapon(float Dt,SurvivalInventory::Item W);
     /** Track impact changes for the combat HUD and test log. */
     void GearMessage(const FString& Text);
     TArray<FString> GearHistory;

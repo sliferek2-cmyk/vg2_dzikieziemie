@@ -1,6 +1,7 @@
 #include "SurvivalEcology.h"
 #include "SurvivalCharacter.h"
 #include "SurvivalBrood.h"
+#include "SurvivalHarvestActor.h"
 #include "SurvivalForgeView.h"
 #include "ProceduralMeshComponent.h"
 #include "SurvivalInventoryComponent.h"
@@ -192,8 +193,8 @@ FString ASurvivalCharacter::SectorWarning(const ASurvivalBrood* Enemy) const
 bool ASurvivalCharacter::TryCombat()
 {
     if(PlayerFall.active || DefeatView>0)return true;
-    if(!DuelTarget.IsValid()) return false;
     const auto W=CombatWeapon();
+    if(!DuelTarget.IsValid() && !SurvivalInventory::IsBow(W))return false;
     if(W==SurvivalInventory::Item::None) return false;
     HeldNode.Reset();
     if(MissileLife>0){Inventory->SetNotice(TEXT("Pocisk w locie"));return true;}
@@ -403,11 +404,15 @@ ASurvivalBrood* ASurvivalCharacter::NearbyArrowBody()const{
     return Best;
 }
 FString ASurvivalCharacter::RecoveryPrompt()const{
+    const int32 Index=NearbyWorldPin();
+    if(Index!=INDEX_NONE)return FString::Printf(TEXT("[E] Wyciągnij strzałę   •   %s"),*WorldPins[Index].Place);
     if(const auto* Corpse=NearbyArrowBody())
         return FString::Printf(TEXT("[E] Wyciągnij strzały   •   %d szt."),Corpse->ArrowCount());
     return {};
 }
 bool ASurvivalCharacter::RetrieveArrows(){
+    const int32 Index=NearbyWorldPin();
+    if(Index!=INDEX_NONE)return TakeWorldPin(Index);
     auto* Corpse=NearbyArrowBody();
     if(!Corpse)return false;
     const auto Result=Corpse->RecoverArrows(*Inventory);
@@ -451,9 +456,15 @@ void ASurvivalCharacter::TickMissile(float Dt)
         const FVector B=A+MissileVelocity*Step+FVector(0,0,DzCombat::Drop(Gravity.Z,Step));
         MissileVelocity+=Gravity*Step;
         FHitResult Hit;
-        if(GetWorld()->SweepSingleByChannel(Hit,A,B,FQuat::Identity,ECC_Visibility,FCollisionShape::MakeSphere(2.f),Query)){
+        const bool Block=GetWorld()->SweepSingleByChannel(Hit,A,B,FQuat::Identity,ECC_Visibility,FCollisionShape::MakeSphere(2.f),Query);
+        const bool Shaft=SurvivalInventory::IsBow(FiredWith);
+        FVector Bark;
+        if(Shaft && Valley.IsValid() && Valley->TraceTrunk(A,Block?FVector(Hit.Location):B,Bark)){
             MissileLife=0;
-            if(Hit.GetActor()==DuelTarget.Get() || FocusWild(Hit.GetActor())){
+            PinToWorld(Valley->GetRootComponent(),Bark,TEXT("Pień"));
+        }else if(Block){
+            MissileLife=0;
+            if((DuelTarget.IsValid() && Hit.GetActor()==DuelTarget.Get()) || FocusWild(Hit.GetActor())){
                 auto* Victim=DuelTarget.Get();
                 if(Victim){
                     const float PriorHP=Victim->Brain.Health;
@@ -470,7 +481,12 @@ void ASurvivalCharacter::TickMissile(float Dt)
                     }
                 }
             }
-            else Inventory->SetNotice(TEXT("Pocisk trafił w przeszkodę"));
+            else if(Shaft && Hit.GetComponent() && !Hit.bStartPenetrating && !Cast<APawn>(Hit.GetActor())){
+                const auto* Node=Cast<ASurvivalHarvestActor>(Hit.GetActor());
+                const TCHAR* Place=Node?(Node->bRock?TEXT("Skała"):TEXT("Drzewo")):
+                    Hit.ImpactNormal.Z>.7?TEXT("Podłoże"):TEXT("Przeszkoda");
+                PinToWorld(Hit.GetComponent(),Hit.ImpactPoint,Place);
+            }else Inventory->SetNotice(TEXT("Pocisk trafił w przeszkodę"));
         }else Missile->SetWorldLocationAndRotation(B,MissileVelocity.Rotation());
     }
     if(MissileLife<=0){Missile->SetVisibility(false);FlyingArrow->SetVisibility(false);}
@@ -940,6 +956,7 @@ void ASurvivalCharacter::EndPlayerFall()
 /** Drive a single encounter, with no global actor search or per-frame spawning. */
 void ASurvivalCharacter::TickDuel(float Dt)
 {
+    if(!WorldPins.IsEmpty())PruneWorldPins();
     if(PlayerFall.active || DefeatView>0){TickPlayerFall(Dt);return;}
     if(!DuelTarget.IsValid()){Evasion={};SwordChain={};ShieldBash={};BladeGuard={};PushedEnemy.Reset();}
     // Finish a lethal slash instead of snapping to idle as soon as the target dies.
@@ -949,6 +966,12 @@ void ASurvivalCharacter::TickDuel(float Dt)
         return;
     }
     if(!DuelTarget.IsValid() && !Guarding && MissileLife<=0 && Attack.Mode==DzCombat::Phase::Idle) return;
+    if(!DuelTarget.IsValid() && Vitals && Vitals->GetVitals().Health>0 &&
+       (SurvivalInventory::IsBow(Attack.Equipped) || (MissileLife>0 && SurvivalInventory::IsBow(FiredWith)))){
+        if(MissileLife>0)TickMissile(Dt);
+        StepWeapon(Dt,CombatWeapon());
+        return;
+    }
     if(!DuelTarget.IsValid() || !Vitals || Vitals->GetVitals().Health<=0 ||
        GetDistanceTo(DuelTarget.Get())>4500.f){
         LeaveWild(false);
@@ -967,9 +990,14 @@ void ASurvivalCharacter::TickDuel(float Dt)
     TickDefense(Dt);
     if(MissileLife>0) TickMissile(Dt);
     if(!DuelTarget.IsValid()) return;
+    StepWeapon(Dt,W);
+    if(DuelTarget.IsValid()) TickPack(Dt);
+}
+void ASurvivalCharacter::StepWeapon(float Dt,SurvivalInventory::Item W){
     const int32 Ammo=Attack.Mode==DzCombat::Phase::Draw && MissileLife<=0?AmmoSlot(W):INDEX_NONE;
     const auto Result=Attack.Step(Dt,W,CombatHeld(EKeys::LeftMouseButton),Ammo!=INDEX_NONE,Vitals->Vitals.Stamina);
     if(Result==DzCombat::Event::Fire){FireMissile(Ammo);Vitals->OnVitalsUpdated.Broadcast();}
+    if(!DuelTarget.IsValid())return;
     if(W!=SurvivalInventory::Item::WoodenSword || Attack.Mode==DzCombat::Phase::Idle)SwordSweep.open=false;
     for(int32 I:WildGroup.ids)if(I>=DzEco::Population){
         if(auto* Enemy=WildActors[I].Get())
@@ -985,7 +1013,6 @@ void ASurvivalCharacter::TickDuel(float Dt)
         }
         else Inventory->SetNotice(TEXT("Pudło"));
     }
-    if(DuelTarget.IsValid()) TickPack(Dt);
 }
 
 /** Offset the existing hand pose and lift the off-hand shield smoothly. */
@@ -1011,7 +1038,7 @@ void ASurvivalCharacter::PoseCombat(float Dt)
         ToolRoot->SetRelativeLocationAndRotation(Wrist-Combined.RotateVector(Pivot),Combined);
         return;
     }
-    if(!DuelTarget.IsValid()) return;
+    if(!DuelTarget.IsValid() && !SurvivalInventory::IsBow(Attack.Equipped)) return;
     const auto S=DzCombat::Stats(Attack.Equipped);
     if(Attack.Mode==DzCombat::Phase::Draw){
         ToolRoot->AddRelativeLocation(FVector(-14,-16,11)*Attack.Power);return;
