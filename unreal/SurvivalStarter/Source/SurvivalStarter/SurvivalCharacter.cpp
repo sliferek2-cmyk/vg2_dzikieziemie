@@ -2505,6 +2505,25 @@ void ASurvivalCharacter::CheckHeroProgress()
     if(Frame==42 && !Reload)Click(967,679);
     // Unreal dispatches queued button events after this tick. Save only confirmed purchases.
     if(Frame==45 && !Reload && Inventory->HeroStats().Field[3]==1)SaveWorld();
+    // Exercise the real solo checkpoint in two isolated QA processes.
+    if(Frame==44 && !Reload){
+        for(int K=0;K<DzHabitat::Count;++K){
+            for(int N=0;N<DzLoot::Nodes;++N)LocalGoods.gather(K,N,N==0?0:99);
+            for(int Roll:{0,50,75})LocalGoods.hunt(K,Roll);
+        }
+    }
+    if(Frame==50){
+        bool LootOk=true;
+        for(int K=0;K<DzHabitat::Count;++K){
+            for(int N=0;N<DzLoot::Nodes;++N){
+                const auto Spot=DzLoot::Spot(K,N);
+                LootOk=LootOk && DzHabitat::At(Spot.x,Spot.y)==K && LocalGoods.wait[K][N]>0;
+            }
+            for(int ItemIndex=0;ItemIndex<DzLoot::Columns;++ItemIndex)
+                LootOk=LootOk && LocalGoods.stock[K][ItemIndex]==(ItemIndex<2?4:1);
+        }
+        UE_LOG(LogTemp,Display,TEXT("LocalLootQA ok=%d reload=%d sites=80 goods=60"),int(LootOk),int(Reload));
+    }
     if(Frame==44)SampleTreeMouse(751,583);
     if(Frame==46 && !Reload)FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Survival.png"),false,false);
     if(Frame==47){
