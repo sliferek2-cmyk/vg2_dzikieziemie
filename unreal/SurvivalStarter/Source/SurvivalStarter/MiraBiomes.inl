@@ -28,6 +28,8 @@ FVector ASurvivalCharacter::MiraDestination() const {
     return Valley->ValleyOrigin+FVector(Spot.x,Spot.y,DzValley::SurfaceZ(Spot.x,Spot.y));
 }
 void ASurvivalCharacter::MiraHunt(int K,int EnemyLevel){
+    if(K==5&&Mira.Debt[5].Step==1&&Mira.Debt[5].Progress)MiraSay(TEXT("Sfora zwietrzyła krew. Wróć do pierwszego znaku."));
+    Mira.DebtKill(K,EnemyLevel);
     Mira.OathKill(K,EnemyLevel);
     if(K<0||K>=10||Mira.Contract[K]!=1||EnemyLevel<Mira.MinEnemy[K]||Mira.Trophies[K]>=Mira.Required[K])return;
     ++Mira.Trophies[K];

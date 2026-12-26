@@ -419,6 +419,8 @@ private:
     int OathChoice=0;
     void MiraOath(bool Accept);
     void MiraOathSecond();
+    void MiraDebtSecond();
+    void MiraDebt(bool Accept);
     FVector MiraDestination() const;
     FMiraState Mira;
     bool MiraOpen=false, MiraBuilt=false;

@@ -2,10 +2,10 @@
 Unreal Engine 5.9   •   Win64   •   baza GitHub main a685f38816e1ee9cf5baba77d56cb0950d63959d
 
 Wypakuj cały ZIP. Uruchom START-Dzikie-Ziemie.bat. Rozpocznij grę solo w dużej Dolinie.
-Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Projekt przewiduje odczyt zapisów Mira i Biomy (v12) oraz Ślady (v13). Nowy zapis ma wersję 14. Przed zapisem wykonaj kopię, jeśli planujesz wrócić do starszej wersji. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
+Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Projekt przewiduje odczyt zapisów Mira i Biomy (v12), Ślady (v13) oraz Przysięgi (v14). Nowy zapis ma wersję 15. Przed zapisem wykonaj kopię, jeśli planujesz wrócić do starszej wersji. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
 
 PIERWSZE KROKI
-G otwiera dziennik. Od pierwszej strony PgUp prowadzi kolejno do Przysiąg, Śladów, Łowów i warsztatu. PgDn wraca do następnej strony. T zmienia wybór, V zatwierdza. Zamknij panel klawiszem G, aby ruszyć dalej. Świat w tym czasie nie zatrzymuje się.
+G otwiera dziennik. Od pierwszej strony PgUp prowadzi kolejno do Długów zmarłych, Przysiąg, Śladów, Łowów i warsztatu. PgDn wraca do następnej strony. T zmienia wybór, V zatwierdza. Zamknij panel klawiszem G, aby ruszyć dalej. Świat w tym czasie nie zatrzymuje się.
 Prolog zaczyna się w Grocie Korzeni. Wejdź między podpory, podejdź do pulpitu, zabierz zwój klawiszem E. Zbieraj przy mosiężnych proporcach, przerabiaj składniki na stole przy łuku i oddawaj gotowe wyroby. Przy czerwonej chorągwi E przyjmuje zlecenie. W plecaku sprawdzisz zasoby podstawowe, na stronie 18 wyroby i surowce Miry.
 
 STRONY
@@ -23,6 +23,22 @@ STRONY
 
 21   Przysięgi. Dziesięć niezależnych wątków po cztery zadania. T zmienia biom, strzałki w lewo i w prawo przełączają odpowiedzi, drogę pomocy i zakończenie. V potwierdza wybór.
 
+22   Długi zmarłych. G i PgUp z pierwszej strony. T zmienia biom. V podejmuje trop lub potwierdza działanie. Strzałki lewo i prawo przełączają siłę uderzenia albo decyzję przy drugim znaku. Przy kucaniu trzymaj klawisz do zatwierdzenia.
+
+DŁUGI ZMARŁYCH
+W każdym biomie czekają trzy zadania i dwa wzajemnie wykluczające się zakończenia. Rozpoczęcie historii jest bezpłatne. Każde z trzech zadań ma własną nagrodę. Po pierwszej próbie idź do następnego znaku i wybierz drogę. Wybór zostanie utrwalony po spełnieniu warunku i potwierdzeniu V. Jedna droga wiedzie do groty w bieżącej krainie, druga do ostatniego znaku w biomie. Przy znaku odwróć się plecami do środka biomu i zatwierdź V. Treść zakończenia możesz przeczytać ponownie w dzienniku.
+W kniei zalicza się tylko przejście bez zabicia miejscowej bestii między znakami. Na moczarach noc trwa od 19 do 6. W Popielisku przygotuj wodę na oba etapy. W Brzezinie i Sadzie słabe uderzenie odpowiada lekkiemu, mocne ciężkiemu.
+Złota Brzezina — Szept spod kory / Trzy sęki / Cudza twarz
+Wierzbowe Moczary — Dzwon spod mułu / Bilet dla żywego / Przeprawa wstecz
+Szronowy Bór — Ludzie pod lodem / Siódmy oddech / Zimna kołyska
+Cierniowe Uroczysko — Korona pod skórą / Więzień żywopłotu / Sąd bez świadka
+Kwietne Łąki — Wesele bez gości / Posag królowej / Powrót panny młodej
+Sosnowa Knieja — Sfora bez oczu / Obroża brata / Pan ogarów
+Miedziany Step — Dzwonnica z drutu / Miedziany język / Przewód do ziemi
+Rubinowy Sad — Zegary wisielców / Sad bez nazwisk / Ostatnia apelacja
+Błękitne Iglice — Szkło po zmarłych / Cień po drugiej stronie / Ślepe okno
+Popielisko — Płuca pieca / Dwie manierki / Czarny deszcz
+
 PRZYSIĘGI
 1. Otwórz G i PgUp, wybierz biom i idź do wskazanego miejsca. Przy pędach potwierdź V. W biegu masz 45 sekund na dotarcie do drugiego znaku i potwierdzenie. Po upływie czasu zacznij od początku. Podczas czuwania zatrzymaj się na sześć sekund. W próbie orientacji obróć się według podpowiedzi. Każdą próbę kończy V.
 2. Przy kolejnym znaku rozwiąż zagadkę. Błędna odpowiedź pozwala spróbować ponownie.
@@ -35,7 +51,7 @@ Orientacja — Szronowy Bór, Sosnowa Knieja, Błękitne Iglice.
 
 ŚLADY
 Zbadaj dwa wskazane miejsca przy złotych pędach. Na miejscu wciśnij G i V, a następnie zdaj raport przy stole obok łuku. Nie musisz zbierać roślin, żeby zbadać trop. W drugim zadaniu zbierz surowiec podstawowy i rzadki składnik z pędów w tym biomie. W trzecim potrzebujesz łupu z jego patroli. W obu przypadkach wykonaj wyrób i oddaj go przy stole przez G i V na stronie 20. Można wykorzystać wcześniej zdobyte materiały. Każde z trzech zadań ma własną nagrodę. Liczba potrzebnych sztuk jest ustalana przy przyjęciu i nie rośnie przy awansie.
-Wczytanie starszego zapisu z wersji Mira i Biomy pozostawia nowe historie dostępne od początku. Ślady są wliczane do 170 zadań pobocznych.
+Wczytanie starszego zapisu z wersji Mira i Biomy pozostawia nowe historie dostępne od początku. Ślady są wliczane do 200 zadań pobocznych.
 
 ŁOWY MIRY
 Na mapie M znajdź biom. Wskaż sektor i przytrzymaj lewy Shift, aby obejrzeć sakwę. Przy złotych pędach naciśnij U. Potrzeba po jednej sztuce dwóch podstawowych dóbr z danego biomu.

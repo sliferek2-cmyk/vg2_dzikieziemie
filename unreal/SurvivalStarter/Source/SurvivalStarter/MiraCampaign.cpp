@@ -1,6 +1,8 @@
 #include "SurvivalCharacter.h"
 #include "SurvivalSceneryActor.h"
 #include "MiraLayout.h"
+#include "SurvivalClimateDirector.h"
+#include "SurvivalEcology.h"
 #include "SurvivalInventoryComponent.h"
 #include "SurvivalArt.h"
 #include "SurvivalHUD.h"
@@ -108,6 +110,7 @@ void ASurvivalCharacter::MiraReward(int Points,int Factor,const FString& Outcome
 #include "MiraBiomes.inl"
 #include "MiraTrace.inl"
 #include "MiraOath.inl"
+#include "MiraDebt.inl"
 #include "MiraWorkshop.inl"
 void ASurvivalCharacter::MiraAction(bool Accept){
     using namespace MiraBook;
@@ -129,6 +132,7 @@ void ASurvivalCharacter::MiraAction(bool Accept){
     auto Choice=[&](int Count){return PickM%Count;};
     GoalM=0; HintM.Reset();ChoiceM.Reset();ActionM.Reset();SupplyM.Reset();RecipeM=-1;BatchM=0;
     TrackBiome=TrackNode=-1;
+    if(P==21){MiraDebt(Accept);return;}
     if(P==20){MiraOath(Accept);return;}
     if(P==19){MiraTrace(Accept);return;}
     if(P==18){MiraContract(Accept);return;}
@@ -336,7 +340,7 @@ void ASurvivalCharacter::MiraTick(float Dt){
     NoteTimeM-=Dt; RaceTimeM+=Dt;
     ClockM+=Dt;
     while(ClockM>=1){
-        ClockM-=1;MiraOathSecond();M.Time=(M.Time+1)%90;
+        ClockM-=1;MiraOathSecond();MiraDebtSecond();M.Time=(M.Time+1)%90;
         for(int N=0;N<56;++N) if(M.Regrow[N]>0 && --M.Regrow[N]==0){
             M.Harvested[N]=0;MiraUpdatePile(N);
         }
@@ -359,9 +363,9 @@ void ASurvivalCharacter::MiraTick(float Dt){
     if(Key(EKeys::G)) MiraOpen=!MiraOpen;
     if(MiraOpen){
         int D=int(Key(EKeys::PageDown))-int(Key(EKeys::PageUp));
-        if(D){PageM=(PageM+21+D)%21;OathChoice=0;PickM=PageM>=18?MiraBook::BestRegion(Inventory->HeroStats().Level()):0;}
+        if(D){PageM=(PageM+22+D)%22;OathChoice=0;PickM=PageM>=18?MiraBook::BestRegion(Inventory->HeroStats().Level()):0;}
         if(Key(EKeys::T)){PickM=(PickM+1)%840;OathChoice=0;}
-        if(PageM==20&&(Key(EKeys::Left)||Key(EKeys::Right)))OathChoice=1-OathChoice;
+        if(PageM>=20&&(Key(EKeys::Left)||Key(EKeys::Right)))OathChoice=1-OathChoice;
         if(Key(EKeys::V)) MiraAction(true);
     }
     MiraAction(false);
@@ -434,15 +438,15 @@ void ASurvivalHUD::DrawMira(const ASurvivalCharacter& C){
     Box(0,0,880,568,Ink); Box(0,0,880,4,Gold);
     Line(FString(TEXT("LISTY MIRY    /    "))+Realm[R],30,19,1.65f,Gold,500);
     Line(FString::Printf(TEXT("Poz. %d      %d PD      %d złota"),C.Inventory->HeroStats().Level(),C.Inventory->HeroStats().Total(),M.Gold),575,23,1.23f,Paper,280);
-    int Total=0,Extras=M.Completed();
+    int Total=0,Extras=M.Completed()+M.DebtCount();
     for(int I=0;I<7;I++){Total+=M.Stage[I];Extras+=M.SideDone[I]+M.Cache[I]+int(M.Race[I]>0);}
     for(int I:M.Local)Extras+=I;
     for(int I:M.Trace)Extras+=int(I>=4)+int(I>=6)+int(I>=8);
     for(int I:M.Route)Extras+=int(I==3);
     int Hunts=0;for(int Done:M.Contract)Hunts+=int(Done==2);
-    Line(FString::Printf(TEXT("Główne %d/58     Poboczne %d/170    Łowy %d/10    Pieczęć %d/%d%s"),Total,Extras,Hunts,M.Stage[R],Limit(R),*Air),30,60,1.12f,Mint);
-    const TCHAR* Category=P==0?TEXT("Fabuła"):P==1?TEXT("Listy"):P<7?TEXT("Osady"):P==7?TEXT("Bieg"):P==8?TEXT("Skrytka"):P==9?TEXT("Portal"):P<16?TEXT("Wyprawy"):P==16?TEXT("Sprzęt"):P==17?TEXT("Warsztat"):P==18?TEXT("Łowy"):P==19?TEXT("Ślady"):TEXT("Przysięgi");
-    Line(FString::Printf(TEXT("%02d / 21    %s    •    %s"),P+1,Category,*C.TitleM),30,99,1.42f,Paper);
+    Line(FString::Printf(TEXT("Główne %d/58     Poboczne %d/200    Łowy %d/10    Pieczęć %d/%d%s"),Total,Extras,Hunts,M.Stage[R],Limit(R),*Air),30,60,1.12f,Mint);
+    const TCHAR* Category=P==0?TEXT("Fabuła"):P==1?TEXT("Listy"):P<7?TEXT("Osady"):P==7?TEXT("Bieg"):P==8?TEXT("Skrytka"):P==9?TEXT("Portal"):P<16?TEXT("Wyprawy"):P==16?TEXT("Sprzęt"):P==17?TEXT("Warsztat"):P==18?TEXT("Łowy"):P==19?TEXT("Ślady"):P==20?TEXT("Przysięgi"):TEXT("Długi zmarłych");
+    Line(FString::Printf(TEXT("%02d / 22    %s    •    %s"),P+1,Category,*C.TitleM),30,99,1.42f,Paper);
     Wrap(C.HintM,141,91,Paper);
     if(P==0&&R==6&&M.Stage[R]==8){
         for(int I=0;I<25;I++)Line(FString::Chr(I==C.KiteM?'@':Sky[I/5][I%5]),605+(I%5)*30,215+I/5*22,1.32f,I==C.KiteM?Gold:Mint);
@@ -467,7 +471,7 @@ void ASurvivalHUD::DrawMira(const ASurvivalCharacter& C){
     Line(Guide,30,355,1.32f,Mint,400);
     Line(C.ActionM.IsEmpty()?FString():FString(TEXT("V    "))+C.ActionM,455,355,1.32f,Gold,390);
     if(C.NoteTimeM>0)Wrap(C.NoteM,401,92,Gold);
-    Line(TEXT("1 Fabuła     2 Listy     3–7 Zlecenia    8 Bieg    9 Skrytka    10 Portal    11–16 Wyprawy    17 Sprzęt    18 Warsztat    19 Łowy    20 Ślady    21 Przysięgi"),30,487,1.04f,Mint);
+    Line(TEXT("1 Fabuła     2 Listy     3–7 Zlecenia    8 Bieg    9 Skrytka    10 Portal    11–16 Wyprawy    17 Sprzęt    18 Warsztat    19 Łowy    20 Ślady    21 Przysięgi    22 Długi"),30,487,1.04f,Mint);
     Line(TEXT("PgUp / PgDn   Strony       T   Wybór       V   Wykonaj       G   Zamknij       F5   Zapis"),30,526,1.16f,Paper);
 }
 #include "Components/CapsuleComponent.h"

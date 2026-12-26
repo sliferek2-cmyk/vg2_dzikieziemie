@@ -289,8 +289,8 @@ struct Snapshot {
         // Versions 1 and 2 retain identical layouts; v3 extends valid stage IDs only.
         // v4 persists damage per building. All earlier records are pristine.
         int Version=Goods.empty()?9:10;
-        if(WithMira)Version=14;
-        S.Field(Version,1,14);
+        if(WithMira)Version=15;
+        S.Field(Version,1,15);
         if(Version==11)return false;
         WithMira=Version>=12;
         if(WithMira)Mira.Save(S,Version);

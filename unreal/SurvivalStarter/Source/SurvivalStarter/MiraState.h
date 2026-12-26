@@ -1,5 +1,22 @@
 #pragma once
+struct FMiraDebt {
+    // 0 rumour, 1 investigation, 2 decision, 3/4 cave or seal, 5/6 remembered ending.
+    int Step=0,Progress=0,Timer=0,Floor=0;
+    int Count()const{return Step>=5?3:Step>=3?2:Step==2?1:0;}
+    bool Beat(int K,int Strong){
+        const int Pattern=K==0?1:5; // weak weak strong or strong weak strong
+        if(Progress>2||Strong!=((Pattern>>(2-Progress))&1)){Progress=0;return false;}
+        if(++Progress==3){Progress=0;return true;}
+        return false;
+    }
+};
 struct FMiraState {
+    FMiraDebt Debt[10]{};
+    int DebtCount()const{int Sum=0;for(const auto& D:Debt)Sum+=D.Count();return Sum;}
+    void DebtKill(int K,int Level){
+        if(K==3&&Debt[3].Step==1&&Level>=Debt[3].Floor)Debt[3].Progress=1;
+        if(K==5&&Debt[5].Step==1)Debt[5].Progress=0;
+    }
     // 0 ready, 1 trial, 2 riddle, 3 relief, 4 verdict, 5 alliance, 6 payout.
     int Oath[10]{}, Seconds[10]{}, Defeated[10]{}, Threshold[10]{};
     int Allies() const {int N=0;for(int V:Oath)N+=V==5;return N;}
@@ -15,6 +32,11 @@ struct FMiraState {
     int Made[8]{}, Harvested[56]{}, Regrow[56]{}, Accepted[35]{};
     template<class Stream> void Save(Stream& S,int Version){
         for(int I=0;I<10;++I){
+            auto& D=Debt[I];
+            if(Version>=15){
+                S.Field(D.Step,0,6);S.Field(D.Progress,0,I==2?5:I==5||I==7||I==0?2:1);
+                S.Field(D.Timer,0,35);S.Field(D.Floor,0,60);
+            }else D=FMiraDebt{};
             if(Version>=14){
                 S.Field(Oath[I],0,6);S.Field(Seconds[I],0,60);S.Field(Defeated[I],0,2);S.Field(Threshold[I],0,60);
             }else Oath[I]=Seconds[I]=Defeated[I]=Threshold[I]=0;
