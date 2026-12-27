@@ -289,7 +289,8 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     if(Probe && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZCreatorReview"))){ReviewCreator();return;}
     if(Probe && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZBiomeTour"))){BiomeTour(DeltaSeconds);return;}
     if(Probe && GetNetMode()==NM_Standalone){
-        if(FParse::Param(FCommandLine::Get(),TEXT("DZHeroQA"))) CheckHeroProgress();
+        if(FParse::Param(FCommandLine::Get(),TEXT("DZMotionQA"))) CheckMotion();
+        else if(FParse::Param(FCommandLine::Get(),TEXT("DZHeroQA"))) CheckHeroProgress();
         else if(FParse::Param(FCommandLine::Get(),TEXT("DuelQA"))) DuelCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("ValleyQA"))) ValleyCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("CameraQA"))) CameraCheck();
@@ -3149,4 +3150,38 @@ void ASurvivalCharacter::ReviewCreator()
     }
     if(T==27 || T==38 || T==54 || T==70 || T==84)
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Creator-%d.png"),T),false,false);
+}
+
+// Standalone review only. Use the normal input and movement path so that the
+// stride is driven by actual acceleration, ground speed and braking.
+void ASurvivalCharacter::CheckMotion()
+{
+    if(!bStyleStarted || !Controller)return;
+    const int32 T=++MotionFrame;
+    if(T==8)EnterWorld();
+    if(T==15){
+        EquipHands();
+        WalkDemo=true;
+        SideView=true;
+        Appearance.Set(SurvivalAvatar::Hair,4);
+        Appearance.Set(SurvivalAvatar::Dye,2);
+        UpdateCameraZoom(GetWorld()->GetDeltaSeconds());
+    }
+    if(T==160)StartSprint();
+    if(T==250)StopSprint();
+    if(T>=40 && T<276)MoveForward(T<125?.41f:1.f);
+    if(T==90 || T==183)TryJump();
+    if(T==94 || T==187)StopJumping();
+    if(T==309)StartCrouch();
+    if(T>=340 && T<423)MoveForward(.8f);
+    if(T==456)StopCrouch();
+    if(T>=30 && T<505){
+        if(T%3==0)UE_LOG(LogTemp,Display,TEXT("PoseQA t=%d vz=%.1f air=%d low=%d bend=%.2f land=%.2f"),
+            T,GetVelocity().Z,int(GetCharacterMovement()->IsFalling()),int(bIsCrouched),
+            FigureMotion.crouch,FigureMotion.compression());
+        if(T%15==0)UE_LOG(LogTemp,Display,TEXT("MotionQA t=%d speed=%.1f cycle=%.1f phase=%.3f"),
+            T,GetVelocity().Size2D(),FigureMotion.cycle,FigureMotion.phase);
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Motion-%04d.png"),T),false,false);
+    }
+    if(T==510)FPlatformMisc::RequestExit(false);
 }
