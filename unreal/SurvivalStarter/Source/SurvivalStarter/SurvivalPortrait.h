@@ -1,0 +1,177 @@
+#pragma once
+#include "SurvivalAvatarModel.h"
+
+namespace SurvivalAvatar {
+namespace Studio {
+constexpr double Circle=6.283185307179586;
+inline double HeightOf(const Profile& p){return p.Value[Body]?174.813:160.542;}
+inline double Sat(double u){return std::clamp(u,0.,1.);}
+inline double Smooth(double u){u=Sat(u);return u*u*(3.-2.*u);}
+inline double Sq(double x){return x*x;}
+struct Tone { double r,g,b; };
+inline Tone Mix(Tone a,Tone b,double w){
+    return {a.r+(b.r-a.r)*w,a.g+(b.g-a.g)*w,a.b+(b.b-a.b)*w};
+}
+inline Tone ScaleTone(Tone a,double k){return {a.r*k,a.g*k,a.b*k};}
+// Work in authored centimetres so that eyelids, brows and lips follow the same deformation.
+inline Point Sculpt(const Profile& p,double s,double f,double z,int m){
+    const bool male=p.Value[Body]!=0;
+    const double h=HeightOf(p),d=h-z,a=std::abs(s);
+    if(d<26 && a<14){
+        const double mask=Smooth((f-4.)/6.);
+        const double cheek=Blend((d-12.65)/3.2)*Blend((a-4.9)/3.3)*mask;
+        const double jaw=Blend((d-17.8)/5.5)*mask;
+        const double lip=Blend((d-16.75)/2.25)*Blend(s/4.5)*mask;
+        z+=lip*(.29+.56*Smooth(a/2.5))+.16*cheek;
+        f+=.26*cheek-.16*jaw+.12*lip;
+        s*=1.+.021*cheek-(male?.021:.049)*jaw;
+        if(m==7)z-=.15+.09*std::cos(a*1.1);
+        if(m==10){
+            // Break up the even line of the fringe and sweep it away from the brows.
+            const double fringe=Smooth((f-8)/5)*Smooth((d-1)/5);
+            z+=fringe*(.78+.41*std::sin(.84*s)+.17*std::sin(2.5*s));
+            s+=fringe*.65;
+            if(p.Value[Hair]>=4){
+                z+=fringe*(p.Value[Hair]==6?.65:1.55);
+                f-=fringe*.46;
+            }
+        }
+        if(m==13 && male)z-=1.5*Smooth((d-17.)/3.);
+    }
+    // Smooth deltoid, hip and calf volumes without displacing joints or feet.
+    const double t=z/h;
+    const double arm=Smooth((a-14.)/8.);
+    const double outer=Blend((t-.79)/.072)*arm;
+    const double hip=Blend((t-.515)/.077)*Blend((a-12.)/10.);
+    const double calf=Blend((t-.178)/.082)*Blend((a-10.)/10.);
+    s*=1.+.029*outer+(male?.014:.032)*hip;
+    f+=.039*outer*(f-4.)+.033*hip*(f-3.)-.54*calf;
+    return Fit(p,s,f,z);
+}
+// Relax the arms only in the fitting room. The combat rig owns the hands in play.
+inline Point Rest(Point q,double height){
+    const double a=std::abs(q.Y)/height,t=q.Z/height;
+    const double weight=Smooth((a-.102)/.052)*Smooth((.825-t)/.16)*Smooth((t-.40)/.11);
+    const double y=std::abs(q.Y)-.11*height,z=q.Z-.80*height;
+    const double angle=.39*weight;
+    const double dy=y*(std::cos(angle)-1.)+z*std::sin(angle);
+    q.Y+=std::copysign(1.,q.Y)*dy;
+    q.Z+=z*(std::cos(angle)-1.)-y*std::sin(angle);
+    q.X-=height*.034*weight;
+    return q;
+}
+inline Tone Pigment(const Profile& p,int m,double s,double f,double z,Tone base,Tone skin,Tone hair){
+    const bool male=p.Value[Body]!=0;
+    const double d=HeightOf(p)-z,a=std::abs(s);
+    const double grain=std::sin(35.6*s+13.4*d+17.1*f);
+    const double x=a-(male?2.93:2.88),y=d-(male?10.78:10.68);
+    if(m==4)return ScaleTone(base,.78-.28*Smooth(-y*2.)-.19*Smooth(std::abs(x)-.35));
+    if(m==5){
+        const double r=std::sqrt(x*x+y*y),rim=Smooth((r-.44)/.125);
+        const double ray=std::cos(18.*std::atan2(y,x)+4*r);
+        Tone iris=ScaleTone(base,(.71+.30*y+.11*ray+.05*grain)*(1.-.84*rim));
+        return Mix(iris,{.19,.095,.028},.27*Blend((r-.30)/.115));
+    }
+    if(m==6)return {.004,.005,.008};
+    if(m==7)return ScaleTone(Mix(hair,{.026,.015,.011},.49),.72+.22*grain);
+    if(m>=10 && m<=13)return ScaleTone(hair,.84+.11*grain+.14*std::sin(s*4.+f*1.7));
+    if((m!=0 && m!=8) || d>25 || f<4.)return base;
+    const double blush=Blend((a-4.5)/3.25)*Blend((d-13.25)/2.6);
+    const double socket=Blend(x/2.6)*Blend((y+.22)/1.66);
+    const double lid=Blend((y+.49-.16*x*x)/.24)*Blend(x/1.76);
+    const double shade=.20*socket+.37*lid+.10*Blend((d-15.35)/.8)*Blend(a/1.8);
+    Tone c=ScaleTone(skin,1.-shade+.015*grain);
+    c.g*=1.-.17*blush;c.b*=1.-.13*blush;
+    const double mouth=d-(male?16.99:16.87);
+    const double contour=Sq(a/2.73)+Sq((mouth+.1*std::cos(a*2.7))/.81);
+    if(m==8 || contour<1.4){
+        const double lip=Smooth((1.38-contour)*1.75);
+        c=Mix(c,{skin.r*.73,skin.g*.36,skin.b*.46},lip);
+        c=ScaleTone(c,1.-.46*Blend(mouth/.15)*lip);
+    }
+    if(p.Value[Beard]==2 || (p.Value[Beard]==1 && !male)){
+        const double line=18.45-.67*a-.48*Blend(a/2.);
+        const double beard=Smooth((d-line)*1.6)*Smooth((23.-d)*1.2)*Smooth((f-5.)/3.)*
+            (1.-Smooth((1.42-contour)*2.));
+        c=Mix(c,hair,beard*((male?.55:.49)+.16*grain));
+    }
+    return c;
+}
+inline Point Add(Point a,Point b){return {a.X+b.X,a.Y+b.Y,a.Z+b.Z};}
+inline Point Mul(Point a,double k){return {a.X*k,a.Y*k,a.Z*k};}
+inline Point Cross(Point a,Point b){return {a.Y*b.Z-a.Z*b.Y,a.Z*b.X-a.X*b.Z,a.X*b.Y-a.Y*b.X};}
+inline Point Unit(Point a){return Mul(a,1./std::sqrt(1.e-14+a.X*a.X+a.Y*a.Y+a.Z*a.Z));}
+// Sweep tapered bundles along their centreline, carrying the local ring frame.
+template<class Emit,class Connect>
+void Detail(const Profile& p,Emit emit,Connect connect){
+    const bool male=p.Value[Body]!=0;
+    const int cut=p.Value[Hair],beard=p.Value[Beard];
+    const double h=HeightOf(p);
+    auto tube=[&](auto curve,auto radius,int n,int sides,int material,double tone){
+        Point u{0,1,0};
+        int previous=0;
+        for(int i=0;i<=n;++i){
+            const double t=double(i)/n;
+            const Point q=curve(t);
+            const Point tangent=Unit(Add(curve(std::min(1.,t+.001)),Mul(curve(std::max(0.,t-.001)),-1.)));
+            if(i==0 && std::abs(tangent.Y)>.87)u={0,0,1};
+            const Point v=Unit(Cross(tangent,u));
+            u=Unit(Cross(v,tangent));
+            const double r=std::max(.005,radius(t));
+            int first=0;
+            for(int j=0;j<sides;++j){
+                const double a=Circle*j/sides;
+                const Point pt=Add(q,Add(Mul(u,r*std::cos(a)),Mul(v,r*std::sin(a))));
+                const int k=emit(Sculpt(p,pt.Y,pt.X,h+pt.Z,0),material,tone*(.91+.13*std::cos(3.*a+t*3)));
+                if(!j)first=k;
+            }
+            if(i)for(int j=0;j<sides;++j){
+                const int next=(j+1)%sides;
+                connect(previous+j,previous+next,first+j);
+                connect(first+j,previous+next,first+next);
+            }
+            previous=first;
+        }
+    };
+    for(double side:{-1.,1.}){
+        if(cut==4){
+            for(int j=0;j<3;++j)tube([&](double t){
+                const double a=Circle*(t*3.6+j/3.);
+                return Point{2.+11.8*Smooth(t*1.52)+1.04*std::sin(a),side*(7.3+3.*std::sin(3.14*t)+1.28*std::cos(a)),-10.-28*t};
+            },[](double t){return (1.41-.53*t)*Smooth((1.-t)*7);},64,8,7,.82+.12*j);
+            tube([&](double t){return Point{13.8,side*8.46,-34.-1.05*t};},
+                [](double t){return 1.94*Smooth(t*8)*Smooth((1-t)*8);},8,14,9,1.);
+        }
+        if(cut==5 || cut==4){
+            tube([&](double t){return Point{(male?12.:10.8)+.82*std::sin(6*t),side*(6.6+1.57*std::sin(3*t)),-5.-(side>0?13.:10.)*t};},
+                [](double t){return .67*(1-t);},16,7,7,.93);
+        }
+        if(beard==3 || beard==4 || (beard==1 && !male)){
+            for(int j=0;j<5;++j)tube([&](double t){
+                return Point{(male?16.58:14.81)-2.34*t*t+.06*j,side*(.04+3.46*t),-15.81-1.42*t*t-.137*j+.16*std::sin(4*t)};
+            },[](double t){return .204*(1.-t*t*t);},13,6,7,.78+.07*j);
+        }
+        if(beard==4 || (beard==1 && !male)){
+            for(int j=0;j<10;++j)tube([&](double t){
+                const double b=j*.265;
+                return Point{(male?15.57:13.58)-.12*b*b+.69*std::sin(3.9*t),side*b*(1.-.72*t),-17.91+.1*b-6.*t+.37*b*t};
+            },[](double t){return .42*std::sin(3.14159265*std::pow(t,.61));},13,6,7,.81+.02*j);
+        }
+    }
+    if(cut==5){
+        for(int j=0;j<13;++j)tube([&](double t){
+            const double a=Circle*j/13.+.66*std::sin(6.*t);
+            return Point{-4.-9.*Smooth(t*2.7)+2.*std::sin(a)*std::sin(3*t),3.7*std::cos(a)*(.34+.68*std::sin(3*t))+1.8*std::sin(t*5),
+                -4.+5.7*std::sin(t*4.2)-(22.+j%5)*t*t};
+        },[](double t){return (1.12+.6*std::sin(3*t))*Smooth((1-t)*5);},32,8,7,.82+.12*(j%3));
+    }
+    if(cut==6){
+        for(int j=0;j<18;++j)tube([&](double t){
+            const double b=j/17.;
+            return Point{(male?15.:14.)-3.1*Sq(2*b-1)-15.*t,(-6.+12*b)*(1.-.3*t)+3.6*std::sin(3.14*t),
+                -5.9+7.82*std::sin(t*2.65)-2.*Sq(2*b-1)};
+        },[](double t){return 1.27*std::pow(std::max(0.,std::sin(t*3.14159)),.46);},22,8,7,.76+.12*(j%4));
+    }
+}
+}
+}
