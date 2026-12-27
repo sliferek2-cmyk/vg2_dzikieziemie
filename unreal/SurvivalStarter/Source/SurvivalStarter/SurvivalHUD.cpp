@@ -228,7 +228,7 @@ void ASurvivalHUD::DrawHUD()
         return;
     }
 
-    if(Character->AvatarRow()>=0) {DrawStyle(*Character);LedgerText(TEXT("Esc   Menu i wyjście"),FLinearColor::White,16,12);return;}
+    if(Character->AvatarRow()>=0) {DrawStyle(*Character);return;}
     if(Character->Inventory && Character->IsInventoryOpen()){DrawInventory(*Character);DrawQuickBar(*Character);return;}
 
     if(Character->bTownPanel && Character->Inventory){DrawMarket(*Character);return;}
@@ -1058,7 +1058,9 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
     Button(856,520,121,42,TEXT("Przywróć"));
     Button(484,574,493,44,Character.IsCreatingPlayer()?TEXT("Enter    Rozpocznij grę"):TEXT("P    Zapisz wygląd"),true);
     Print(484,630,Character.IsCreatingPlayer()?TEXT("F6   Wczytaj grę       Home   Importuj"):TEXT("Tab   Anuluj zmiany"),Muted,.99f);
-    if(Character.IsCreatingPlayer() && Character.Inventory && Character.Inventory->NoticeFresh())
+    Print(853,22,TEXT("Esc   Menu"),Muted);
+    if(Character.IsCreatingPlayer() && Character.Inventory && Character.Inventory->NoticeFresh() &&
+       !Character.Inventory->GetNotice().StartsWith(TEXT("Find the mentor")))
         Print(20,649,Character.Inventory->GetNotice(),Gold,.8f);
 }
 
