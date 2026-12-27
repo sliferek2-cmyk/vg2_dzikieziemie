@@ -83,6 +83,12 @@ ASurvivalPreviewActor::ASurvivalPreviewActor()
     for(auto& C:Clothing) C->SetVisibility(false);
     auto* Light=CreateDefaultSubobject<UPointLightComponent>(TEXT("PreviewLight"));
     Light->SetupAttachment(Root); Light->SetRelativeLocation(FVector(160,70,230)); Light->SetIntensity(7500.f); Light->SetAttenuationRadius(600.f);
+    auto* Fill=CreateDefaultSubobject<UPointLightComponent>(TEXT("PreviewFill"));
+    Fill->SetupAttachment(Root);
+    Fill->SetRelativeLocation(FVector(120,-85,56));
+    Fill->SetIntensity(4700.f);
+    Fill->SetAttenuationRadius(280.f);
+    Fill->SetCastShadows(false);
     Capture=CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("PreviewCapture")); Capture->SetupAttachment(Root);
     Capture->SetRelativeLocation(FVector(300,90,110));
     Capture->SetRelativeRotation((FVector(0,0,90)-FVector(300,90,110)).Rotation());
@@ -101,6 +107,29 @@ void ASurvivalPreviewActor::BeginPlay()
     Target->InitAutoFormat(640,800);
     Target->UpdateResourceImmediate(true);
     Capture->TextureTarget=Target;
+    // A fixed studio background gives the dark trousers and hair a readable silhouette.
+    if(auto* Shader=SurvivalArt::Find(TEXT("AvatarV1"))){
+        auto* Wall=NewObject<UProceduralMeshComponent>(this);
+        Wall->SetupAttachment(Root);
+        Wall->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Wall->SetCastShadow(false);
+        Wall->RegisterComponent();
+        TArray<FVector> P,N;
+        TArray<FColor> Colors;
+        TArray<int32> Indices;
+        for(int32 I=0;I<=8;++I){
+            const int32 V=I*2;
+            const float K=1.f-FMath::Abs(I-4)*.21f;
+            for(int32 Side:{-1,1}){
+                P.Add(FVector(-108,Side*250,60*I-140));
+                N.Add(FVector(1,0,0));
+                Colors.Add(FLinearColor(.046f*K,.106f*K,.112f*K).ToFColor(false));
+            }
+            if(I>0)Indices.Append({V-2,V,V-1,V-1,V,V+1});
+        }
+        Wall->CreateMeshSection(0,P,Indices,N,TArray<FVector2D>(),Colors,TArray<FProcMeshTangent>(),false);
+        Wall->SetMaterial(0,Shader);
+    }
     Capture->ShowOnlyActorComponents(this,false);
     for(auto& C:Body) SurvivalArt::Apply(*C,TEXT("Leather"));
     for(int32 I=0;I<Clothing.Num();++I) {
