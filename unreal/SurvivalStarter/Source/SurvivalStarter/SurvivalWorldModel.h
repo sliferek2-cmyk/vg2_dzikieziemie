@@ -324,8 +324,8 @@ struct Snapshot {
         if(!S.Reading && Codec::UsesChain(Pack,Gear,Story))Version=14;
         if(!S.Reading && Codec::UsesShield(Pack,Gear))Version=15;
         if(!S.Reading && Codec::UsesHarness(Pack,Gear,Story))Version=16;
-        if(!S.Reading && WithMira)Version=43;
-        S.Field(Version,1,43);
+        if(!S.Reading && WithMira)Version=44;
+        S.Field(Version,1,44);
         // Versions 12-16 overlap native equipment slots. Only Mira 12-15 predate the chart.
         const bool OldCampaign=S.Reading&&MiraSlot&&Version>=12&&Version<=15;
         WithMira=OldCampaign||Version>=17||(Version==16&&S.Reading&&MiraSlot);

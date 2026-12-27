@@ -494,7 +494,43 @@ struct HerbGarden {
     // 0 waiting, 1 approaching the dummy, 2 following the trail, 3 failed, 4 reached.
     int Bait=0,Decoy=0,LurePhase=0,LureMs=0,LureJob=0;
     // Separate pack memories and reusable designs for scent and dummy.
-    int SeenLure[2]{},LureTier[2]{},TrickJob=0,TrickAttempt=0;
+    int SeenLure[6]{},LureTier[2]{},TrickJob=0,TrickAttempt=0;
+    int Variant[2]{},AgeFrom[6]{},ConfuseJob=0,ConfuseAttempt=0;
+    // Keep the original bait and dummy in slots 0 and 1 for v43.
+    int Pattern(int I)const{return I+2*Variant[I];}
+    // Cycle the design without losing upgrades or the memory of prior patterns.
+    bool ChangePattern(bool Fake,const Outpost& Post){
+        if(!Level||Ruined()||Siege||Post.Active())return false;
+        int& V=Variant[int(Fake)];V=(V+1)%3;return true;
+    }
+    // A switch only fools the pack when it remembers a different design better.
+    bool LessKnown(int I)const{
+        for(int N=I;N<6;N+=2)if(SeenLure[N]>SeenLure[Pattern(I)])return true;
+        return false;
+    }
+    // Use the dawn-based calendar, including days elapsed away from the hamlet.
+    void FadeLures(int Day){
+        if(Day<=0)return;
+        for(int N=0;N<6;++N){
+            if(!SeenLure[N])continue;
+            if(!AgeFrom[N]||Day<AgeFrom[N])AgeFrom[N]=Day;
+            const int Steps=(Day-AgeFrom[N])/3;
+            SeenLure[N]=std::max(0,SeenLure[N]-Steps);
+            AgeFrom[N]=SeenLure[N]?AgeFrom[N]+3*Steps:0;
+        }
+    }
+    // Award a new contract only after a hit with the less familiar pattern.
+    bool ClaimConfusion(){
+        if(ConfuseJob!=1)return false;
+        ConfuseJob=2;return true;
+    }
+    // Four extra memories, six day markers, two choices and two contract fields.
+    template<class Archive> void SavePatterns(Archive& S){
+        for(int N=2;N<6;++N)S.Field(SeenLure[N],0,3);
+        for(int& Day:AgeFrom)S.Field(Day,0,1000000001);
+        for(int& V:Variant)S.Field(V,0,2);
+        S.Field(ConfuseJob,0,2);S.Field(ConfuseAttempt,0,1);
+    }
     // Improve the placed lure and all future copies in this settlement.
     bool RefineLure(bool Fake,int K,const Outpost& Post,int& Material,int& Goods){
         int& Tier=LureTier[int(Fake)];
@@ -506,7 +542,7 @@ struct HerbGarden {
     // A repeat encounter costs fifteen points. Better designs recover ten per tier.
     int Appeal(bool Fake)const{
         const int I=int(Fake);
-        return (Fake?60:75)+10*LureTier[I]-15*SeenLure[I];
+        return (Fake?60:75)+10*LureTier[I]-15*SeenLure[Pattern(I)];
     }
     // Only a successful hit with the requested familiar lure qualifies.
     bool ClaimTrick(){
@@ -515,7 +551,7 @@ struct HerbGarden {
     }
     // Keep mid-approach eligibility across saves without learning a second time.
     template<class Archive> void SaveTrick(Archive& S){
-        for(int& Value:SeenLure)S.Field(Value,0,3);
+        for(int I=0;I<2;++I)S.Field(SeenLure[I],0,3);
         for(int& Value:LureTier)S.Field(Value,0,2);
         S.Field(TrickJob,0,2);S.Field(TrickAttempt,0,1);
     }
@@ -534,13 +570,18 @@ struct HerbGarden {
     // The two destinations correspond to the visible prop and the concealed trap.
     XY LurePoint()const{return LurePhase==1?XY{420,-65}:XY{475,125};}
     // One roll on first approach. A failed lure falls back to normal recognition.
-    bool Scent(int Roll,int K=0){
+    bool Scent(int Roll,int K=0,int Day=0){
         if(!Siege||Trap!=1||!HiddenTrap||SideStep||LurePhase||!Attraction())return false;
+        FadeLures(Day);
         const int Chance=Attraction(),Required=K%2;
-        TrickAttempt=(Required?Decoy:Bait)&&SeenLure[Required]>0&&LureTier[Required]>0;
-        if(Bait)SeenLure[0]=std::min(3,SeenLure[0]+1);
-        if(Decoy)SeenLure[1]=std::min(3,SeenLure[1]+1);
-        if(Roll>=Chance){LurePhase=3;Bait=Decoy=TrickAttempt=0;return false;}
+        TrickAttempt=(Required?Decoy:Bait)&&SeenLure[Pattern(Required)]>0&&LureTier[Required]>0;
+        ConfuseAttempt=(Required?Bait:Decoy)&&LessKnown(1-Required);
+        for(int I=0;I<2;++I)if(I?Decoy:Bait){
+            const int N=Pattern(I);
+            SeenLure[N]=std::min(3,SeenLure[N]+1);
+            AgeFrom[N]=Day;
+        }
+        if(Roll>=Chance){LurePhase=3;Bait=Decoy=TrickAttempt=ConfuseAttempt=0;return false;}
         LurePhase=Decoy?1:2;return true;
     }
     // Require physical arrival at each destination. A blocked animal resumes its attack.
@@ -548,7 +589,7 @@ struct HerbGarden {
         if(!Siege||Delta<=0||(LurePhase!=1&&LurePhase!=2))return false;
         LureMs+=Delta;
         if(LureMs>=6000){
-            Bait=Decoy=LureMs=TrickAttempt=0;LurePhase=3;return false;
+            Bait=Decoy=LureMs=TrickAttempt=ConfuseAttempt=0;LurePhase=3;return false;
         }
         if(!Reached)return true;
         if(LurePhase==1){Decoy=0;LurePhase=2;return true;}
@@ -670,8 +711,9 @@ struct HerbGarden {
             if(HiddenTrap&&LurePhase==4){
                 if(!LureJob)LureJob=1;
                 if(TrickAttempt&&!TrickJob)TrickJob=1;
+                if(ConfuseAttempt&&!ConfuseJob)ConfuseJob=1;
             }
-            TrickAttempt=0;
+            TrickAttempt=ConfuseAttempt=0;
             if(HiddenTrap&&!MaskJob)MaskJob=1;
             Bait=Decoy=0;
             HiddenTrap=0;Trap=0;DelayMs=Kind==2?10000:Kind==3?3000:6000;
@@ -700,7 +742,7 @@ struct HerbGarden {
     }
     bool BeginRaid(){
         if(!Level||Ruined()||Siege)return false;
-        Siege=1;Damage=WorkMs=DelayMs=PoisonMs=DetourMs=SideStep=BreakMs=LureMs=LurePhase=TrickAttempt=0;return true;
+        Siege=1;Damage=WorkMs=DelayMs=PoisonMs=DetourMs=SideStep=BreakMs=LureMs=LurePhase=TrickAttempt=ConfuseAttempt=0;return true;
     }
     // A defender in reach reduces trampling. Stored medicines and cuttings survive.
     bool Trample(int Delta,bool Protected){
@@ -712,7 +754,7 @@ struct HerbGarden {
     bool EndRaid(bool Killed){
         if(!Siege)return false;
         if(LurePhase)Bait=Decoy=0;
-        Siege=DelayMs=PoisonMs=DetourMs=SideStep=BreakMs=LureMs=LurePhase=TrickAttempt=0;
+        Siege=DelayMs=PoisonMs=DetourMs=SideStep=BreakMs=LureMs=LurePhase=TrickAttempt=ConfuseAttempt=0;
         if(Ruined())return false;
         Damage=0;
         if(!Killed||Defense)return false;
