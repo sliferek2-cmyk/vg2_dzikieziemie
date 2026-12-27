@@ -17,7 +17,8 @@ int main(){
                 if(a.planted && b.planted){
                     ++contacts;
                     assert(std::abs((b.offset-a.offset)*unit+dt*speed)<.02);
-                    assert(b.lift==0 && b.pitch==0);
+                    if(g.phase/g.contact>.23 && g.phase/g.contact<.68)assert(b.pitch==0);
+                    assert(b.lift==0 && b.pitch>=-31. && b.pitch<=11.);
                 }
                 if(!b.planted && !c.planted)++flight;
             }
@@ -29,5 +30,26 @@ int main(){
             g.advance(dt,0.,unit,0,0,false,true,1,1);
             assert(g.impact>0 && g.impact<1);
         }
+    }
+    for(double speed:{140.,360.,600.}){
+        Motion g;
+        g.advance(.033,speed,1,1,0,false,true,0,0);
+        assert(g.drive>0);
+        for(int i=0;i<200;++i)g.advance(.033,speed,1,1,0,false,true,0,0);
+        assert(std::abs(g.drive)<.001);
+        for(double seam:{0.,g.contact}){
+            g.phase=std::fmod(1.+seam-1.e-7,1.);
+            auto a=g.foot(false);
+            g.phase=seam+1.e-7;
+            auto b=g.foot(false);
+            assert(std::abs(a.pitch-b.pitch)<.001 && std::abs(a.offset-b.offset)<.001);
+            assert(seam==0?b.pitch>0:b.pitch<0);
+        }
+        g.advance(.033,0,1,0,0,false,true,1,1);
+        assert(g.drive<0);
+        g.advance(.033,0,1,0,0,false,true,1,0);
+        assert(g.settle>0);
+        for(int i=0;i<100;++i)g.advance(.033,0,1,0,0,false,true,1,0);
+        assert(std::abs(g.ready())<.001 && g.settle<.001 && std::abs(g.drive)<.001);
     }
 }
