@@ -216,6 +216,12 @@ namespace SurvivalEquipment
             const int hit=int(SurvivalInventory::Dent(Worn[int(Slot::Chest)],float(loss)));
             return hit<=0?hit:std::max(1,int(std::round(hit*(100-HarnessGuard())*.01)));
         }
+        // The first six slots are clothing. Neither tools nor backpack contents drive the pose.
+        int ArmourGrams() const {
+            int grams=0;
+            for(int i=0;i<6;++i)grams+=SurvivalInventory::UnitGrams(Worn[i]);
+            return grams;
+        }
         /** Total mass worn separately from backpack capacity. */
         int Weight() const {
             int Total=0; for(auto Type:Worn) Total+=SurvivalInventory::UnitGrams(Type); return Total;

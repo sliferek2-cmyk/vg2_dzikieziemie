@@ -85,6 +85,7 @@ public:
     /** Grants the original starter tools once, preserving existing key controls. */
     bool GrantStarterTools() {return Outfit.GrantStarterTools();}
     /** Returns the separate worn mass. */
+    int32 ArmourGrams()const{return Outfit.ArmourGrams();}
     int32 GetWornWeight() const {return Outfit.Weight();}
     /** Name of a equipment slot. */
     static FString EquipmentSlotName(int32 Slot);

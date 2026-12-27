@@ -384,6 +384,15 @@ void ASurvivalCharacter::UpdateCameraZoom(float DeltaSeconds)
     CameraBoom->SocketOffset=FVector::ZeroVector;
     if(Lateral){
         const auto Facing=FRotator(0,GetControlRotation().Yaw,0);
+        if(MotionFrame>=15 && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZMassQA"))){
+            const double Progress=FMath::SmoothStep(30.,79.,double(MotionFrame));
+            CameraBoom->SetWorldRotation(FRotator(-6.,Facing.Yaw+137.-47.*Progress,0));
+            CameraBoom->TargetOffset=FVector(0,0,4);
+            CameraBoom->TargetArmLength=436.f;
+            CameraBoom->bDoCollisionTest=false;
+            FollowCamera->SetFieldOfView(57.f);
+            return;
+        }
         if(MotionFrame>=15 && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZHarnessQA"))){
             const double Orbit=FMath::SmoothStep(18.,106.,double((MotionFrame-15)%120));
             CameraBoom->SetWorldRotation(FRotator(-6.,Facing.Yaw+158.-182.*Orbit,0));
@@ -3224,6 +3233,34 @@ void ASurvivalCharacter::CheckMotion()
         Appearance.Set(SurvivalAvatar::Hair,4);
         Appearance.Set(SurvivalAvatar::Dye,2);
         UpdateCameraZoom(GetWorld()->GetDeltaSeconds());
+    }
+    if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZMassQA"))){
+        int32 MassClass=0;
+        FParse::Value(FCommandLine::Get(),TEXT("DZMassClass="),MassClass);
+        if(!Inventory || MassClass<0 || MassClass>2){FPlatformMisc::RequestExit(false);return;}
+        if(T==15){
+            constexpr int32 Regions[]={1,5,9},Cuts[]={1,2,4};
+            Inventory->Outfit.ArmourCut=Cuts[MassClass];
+            for(int32 I=0;I<6;++I){
+                const auto Id=SurvivalInventory::RegionalPart(Regions[MassClass],MassClass,I);
+                if(Inventory->Model.Add(Id,1)!=1)break;
+                for(int32 N=0;N<SurvivalInventory::Slots;++N)
+                    if(Inventory->GetSlot(N).Type==Id && Inventory->EquipTo(N,I))break;
+            }
+        }
+        if(T==94)StartSprint();
+        if(T==184)StopSprint();
+        if(T>=32 && T<184)MoveForward(T<94?.41f:1.f);
+        if(T==136)TryJump();
+        if(T==141)StopJumping();
+        if(T>=25 && T<220){
+            UE_LOG(LogTemp,Display,TEXT("MassQA t=%d grams=%d speed=%.1f cycle=%.1f air=%d land=%.2f"),
+                T,Inventory->ArmourGrams(),GetVelocity().Size2D(),FigureMotion.cycle,
+                int(GetCharacterMovement()->IsFalling()),FigureMotion.landingDepth());
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Weight-%04d.png"),T),false,false);
+        }
+        if(T>=220)FPlatformMisc::RequestExit(false);
+        return;
     }
     if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZHarnessQA"))){
         if(T<15)return;
