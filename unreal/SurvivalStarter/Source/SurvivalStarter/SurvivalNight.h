@@ -22,7 +22,7 @@ inline Species rig(int id){return id<0||id>=Count?Species::Spider:id<4?Species(i
 /** Uniform body and collision scale. */
 inline float sizeOf(int id){return id>=4 && id<Count?List[id-4].Percent*.01f:1.f;}
 struct Enemy: DzCombat::Monster {
-    int Id=0,Poison=0,Level=0;
+    int Id=0,Poison=0,Level=0,HuntRank=0;
     float RiposteTime=0;
     /** Open a personal counter window only for an actual player parry. */
     void recordDefense(int loss){RiposteTime=loss==0?1.2f:0.f;}
@@ -68,6 +68,12 @@ struct Enemy: DzCombat::Monster {
             p.HP=int(p.HP*(.68f+.022f*Level)+.5f);
             p.Damage=int(p.Damage*(.72f+.016f*Level)+.5f);
             p.Chip=int(p.Chip*(.8f+.012f*Level)+.5f);
+        }
+        // Contract creatures keep their species gift and gain reach for the larger rig.
+        if(HuntRank){
+            p.HP=p.HP*(HuntRank==2?3:2);
+            p.Damage=int(p.Damage*(HuntRank==2?1.35f:1.15f)+.5f);
+            p.Reach+=18.f*HuntRank;p.Start+=18.f*HuntRank;
         }
         if(Ability==Gift::Fury && Health<p.HP*.5f){p.Speed*=1.33f;p.Recovery*=.54f;}
         // The small sickle spider reaches about 110 cm from its centre, plus player radius.

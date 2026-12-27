@@ -1119,7 +1119,7 @@ void ASurvivalHUD::DrawDuel(const ASurvivalCharacter& Hero)
         const int32 Maximum=Brain.profile().HP;
         const float Fraction=FMath::Clamp(Brain.Health/Maximum,0.f,1.f);
         LedgerBox(Dark,Left,Top,Width,42);
-        const FString HP=(Brain.Level>0?FString::Printf(TEXT("Poz. %d   "),Brain.Level):FString())+FString::Printf(TEXT("%s   %d / %d HP"),Target->EncounterName(),FMath::CeilToInt(Brain.Health),Maximum);
+        const FString HP=FString(Brain.HuntRank==2?TEXT("BOSS   "):Brain.HuntRank==1?TEXT("ALFA   "):TEXT(""))+(Brain.Level>0?FString::Printf(TEXT("Poz. %d   "),Brain.Level):FString())+FString::Printf(TEXT("%s   %d / %d HP"),Target->EncounterName(),FMath::CeilToInt(Brain.Health),Maximum);
         // A single enemy can also telegraph a long directional attack.
         const bool Alert=State.StartsWith(TEXT("ATAK")) || (Hero.WildGroup.count<=1 && Brain.Telegraph);
         const auto Tone=Alert?FLinearColor(1.f,.29f,.08f):Gold;

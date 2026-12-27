@@ -6,6 +6,7 @@
 #include "SurvivalValleyModel.h"
 #include "SurvivalArt.h"
 #include "Components/CapsuleComponent.h"
+#include "CollisionShape.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -53,6 +54,13 @@ ASurvivalBrood* ASurvivalCharacter::CreateWildActor(int32 Index)
     auto* Actor=GetWorld()->SpawnActor<ASurvivalBrood>(ASurvivalBrood::StaticClass(),Site,FRotator::ZeroRotator,Params);
     if(!Actor)return nullptr;
     if(!Actor->Configure(Animal.brain.Id)){Actor->Destroy();return nullptr;}
+    if(Animal.brain.HuntRank){
+        auto* Capsule=Actor->GetCapsuleComponent();
+        const float Height=Capsule->GetUnscaledCapsuleHalfHeight();
+        const float Scale=Animal.brain.HuntRank==2?1.90f:1.50f;
+        Actor->SetActorScale3D(FVector(Scale));
+        Actor->SetActorLocation(WildSite(Animal.pos)+FVector(0,0,Height*Scale));
+    }
     Actor->GetCharacterMovement()->DisableMovement();
     Actor->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Actor->Brain=Animal.brain;
@@ -108,6 +116,10 @@ void ASurvivalCharacter::ReleaseMember(int32 Index,bool Killed)
         if(!Killed)Actor->Destroy();
     }
     WildGroup.leave(*Wildlife,Index,Killed);
+    // Escaping a named encounter returns the quarry to its lair for a fresh attempt.
+    if(!Killed&&Index>=DzEco::Quarry(0)){
+        Animal.state=DzEco::Mode::Dead;Animal.wake=Wildlife->seconds+4.f;
+    }
     WildActors[Index].Reset();
     if(WildDuel==Index)WildDuel=INDEX_NONE;
 }
@@ -183,6 +195,27 @@ void ASurvivalCharacter::TickWildlife(float Dt)
     }
     const FVector Local=GetActorLocation()-Valley->ValleyOrigin;
     const DzEco::Point Hero{float(Local.X),float(Local.Y)};
+    // Only the accepted quarry is present. Try clear ground around its marker.
+    if(MiraBuilt)for(int K=0;K<10;++K){
+        const int Tier=Mira.Great[K].Active();
+        if(Tier<0)continue;
+        const int Id=DzEco::Quarry(K);
+        const auto& Beast=Wildlife->animals[Id];
+        if(Beast.state!=DzEco::Mode::Dead||WildActors[Id].IsValid())continue;
+        if(Beast.brain.HuntRank==Tier+1&&Beast.wake>Wildlife->seconds)continue;
+        const auto Site=FMiraGreatHunt::Lair(K,Tier);
+        if(FVector::Dist2D(Local,FVector(Site.x,Site.y,0))>3000.)continue;
+        for(int N=0;N<33;++N){
+            const float Radius=N?350.f+250.f*((N-1)/8):0.f;
+            const float Angle=N*PI*.25f;
+            const DzEco::Point Point{Site.x+Radius*FMath::Cos(Angle),Site.y+Radius*FMath::Sin(Angle)};
+            if(DzEco::distance(Hero,Point)<440.f)continue;
+            const auto Ground=WildSite(Point);
+            if(GetWorld()->OverlapBlockingTestByChannel(Ground+FVector(0,0,236),FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(108.f,224.f)))continue;
+            Wildlife->summon(K,FMiraGreatHunt::Species(K,Tier),Tier+1,Mira.Great[K].Level[Tier],Point);
+            break;
+        }
+    }
     int32 Candidate=INDEX_NONE;
     float Closest=1600;
     bool Spawned=false;
@@ -210,7 +243,7 @@ void ASurvivalCharacter::TickWildlife(float Dt)
         Actor->Brain=Animal.brain;
         Actor->PoseLegs(Dt,Animal.stride);
         const auto& PackDen=Wildlife->dens[I/DzEco::Slots];
-        const bool Hunting=PackDen.patrol>=0 || PackDen.nocturnal==DzEco::night(Hour);
+        const bool Hunting=Animal.brain.HuntRank||PackDen.patrol>=0 || PackDen.nocturnal==DzEco::night(Hour);
         if(Gap<Closest && Gap<(Hunting?1550.f:550.f) && Animal.rest<=0 &&
             Animal.state!=DzEco::Mode::Flee && Animal.prey<0){
             Candidate=I;Closest=Gap;

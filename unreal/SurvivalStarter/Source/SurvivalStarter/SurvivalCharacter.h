@@ -457,7 +457,7 @@ private:
     void MiraHunt(int Region,int EnemyLevel);
     void MiraContract(bool Accept);
     void MiraTrace(bool Accept);
-    int OathChoice=0,GuardTab=0,GuardPick=0;
+    int HuntTab=0,OathChoice=0,GuardTab=0,GuardPick=0;
     void MiraOath(bool Accept);
     void MiraOathSecond();
     void MiraDebtSecond();

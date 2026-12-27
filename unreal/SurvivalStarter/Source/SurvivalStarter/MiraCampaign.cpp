@@ -1,4 +1,5 @@
 #include "SurvivalCharacter.h"
+#include "SurvivalBrood.h"
 #include "SurvivalSceneryActor.h"
 #include "MiraLayout.h"
 #include "Engine/World.h"
@@ -375,8 +376,9 @@ void ASurvivalCharacter::MiraTick(float Dt){
     if(Key(EKeys::G)) MiraOpen=!MiraOpen;
     if(MiraOpen){
         int D=int(Key(EKeys::PageDown))-int(Key(EKeys::PageUp));
-        if(D){PageM=(PageM+27+D)%27;GuardTab=0;OathChoice=0;PickM=PageM>=18?MiraBook::BestRegion(Inventory->HeroStats().Level()):0;}
+        if(D){PageM=(PageM+27+D)%27;HuntTab=0;GuardTab=0;OathChoice=0;PickM=PageM>=18?MiraBook::BestRegion(Inventory->HeroStats().Level()):0;}
         if(Key(EKeys::T)&&PageM!=23&&PageM!=25){PickM=(PickM+1)%840;OathChoice=0;}
+        if(PageM==18)HuntTab=(HuntTab+3+int(Key(EKeys::Right))-int(Key(EKeys::Left)))%3;
         if(PageM==26)GuardTab=(GuardTab+20+int(Key(EKeys::Right))-int(Key(EKeys::Left)))%20;
         else if(PageM>=20&&(Key(EKeys::Left)||Key(EKeys::Right)))OathChoice=1-OathChoice;
         if(PageM==26&&(GuardTab==1||GuardTab==7)&&(Key(EKeys::Left)||Key(EKeys::Right)))GuardPick=0;
@@ -388,7 +390,7 @@ void ASurvivalCharacter::MiraTick(float Dt){
     MiraAction(false);
     PromptM.Reset();
     if(TrackBiome>=0){
-        if(PageM>=19){PromptM=ChoiceM;return;}
+        if(PageM>=19||(PageM==18&&HuntTab)){PromptM=ChoiceM;return;}
         PromptM=TrackNode>=0?TEXT("U   Zbieraj przy złotych pędach"):FString::Printf(TEXT("Bestie poz. %d+    %d/%d"),M.MinEnemy[TrackBiome],M.Trophies[TrackBiome],M.Required[TrackBiome]);
         return;
     }
@@ -521,8 +523,8 @@ void ASurvivalHUD::DrawMira(const ASurvivalCharacter& C){
     for(int I:M.Local)Extras+=I;
     for(int I:M.Trace)Extras+=int(I>=4)+int(I>=6)+int(I>=8);
     for(int I:M.Route)Extras+=int(I==3);
-    int Hunts=0;for(int Done:M.Contract)Hunts+=int(Done==2);
-    Line(FString::Printf(TEXT("Główne %d/58     Poboczne %d/522    Łowy %d/10    Pieczęć %d/%d%s"),Total,Extras,Hunts,M.Stage[R],Limit(R),*Air),30,60,1.12f,Mint);
+    int Hunts=M.GreatCount();for(int Done:M.Contract)Hunts+=int(Done==2);
+    Line(FString::Printf(TEXT("Główne %d/58     Poboczne %d/522    Łowy %d/30    Pieczęć %d/%d%s"),Total,Extras,Hunts,M.Stage[R],Limit(R),*Air),30,60,1.12f,Mint);
     const TCHAR* Category=P==0?TEXT("Fabuła"):P==1?TEXT("Listy"):P<7?TEXT("Osady"):P==7?TEXT("Bieg"):P==8?TEXT("Skrytka"):P==9?TEXT("Portal"):P<16?TEXT("Wyprawy"):P==16?TEXT("Sprzęt"):P==17?TEXT("Warsztat"):P==18?TEXT("Łowy"):P==19?TEXT("Ślady"):P==20?TEXT("Przysięgi"):P==21?TEXT("Długi zmarłych"):P==22?TEXT("Księga popiołu"):P==23?TEXT("Wyrok"):P==24?TEXT("Cena wyroku"):P==25?TEXT("Epilog"):TEXT("Eskorta i obrona");
     Line(FString::Printf(TEXT("%02d / 27    %s    •    %s"),P+1,Category,*C.TitleM),30,99,1.42f,Paper);
     Wrap(C.HintM,141,91,Paper);
@@ -549,6 +551,11 @@ void ASurvivalHUD::DrawMira(const ASurvivalCharacter& C){
     Line(Guide,30,355,1.32f,Mint,400);
     Line(C.ActionM.IsEmpty()?FString():FString(TEXT("V    "))+C.ActionM,455,355,1.32f,Gold,390);
     if(C.NoteTimeM>0)Wrap(C.NoteM,401,92,Gold);
+    if(P==18){
+        Line(TEXT("← →   Patrole / Alfa / Boss       T   Biom       V   Przyjmij lub odbierz nagrodę"),30,487,1.14f,Mint);
+        Line(TEXT("PgUp / PgDn   Strony       G   Zamknij       F5   Zapis"),30,526,1.14f,Paper);
+        return;
+    }
     if(P>=20){
         Line(P==26&&C.GuardTab==7?(C.GuardPick>=26?TEXT("↑ ↓  Zapach / Wygląd / Dezorientacja / Trop / Na ratunek     T  Biom     V  Potwierdź"):C.GuardPick>=22?TEXT("↑ ↓  Przynęta / Atrapa / Wabienie / Podstęp / Zapach / Wygląd / Dezorientacja"):C.GuardPick>=17?TEXT("↑ ↓  Kolce / Sidła / Ogień / Produkcja / Maskowanie / Przynęta / Atrapa / Wabienie"):C.GuardPick>=13?TEXT("↑ ↓  Ogrodzenie / Pułapki / Zabezpieczenie / Umocnienia / Zatrute kolce …"):C.GuardPick>=9?TEXT("↑ ↓  Obrona / Odbudowa / Warta I / II / Ogrodzenie / Pułapki / Zabezpieczenie"):C.GuardPick>=5?TEXT("↑ ↓  Straż I / II / Ogród / Uprawa / Obrona ogrodu / Odbudowa ogrodu / Warta I / II"):TEXT("↑ ↓  Rozbudowa / Zaopatrzenie / Zielarz / Magazyn / Wyprawa / Straż … Ogród / Uprawa")):P==26&&C.GuardTab==1?TEXT("Noś   •   ↑ ↓  Medyk / Strażnik / Mieszkaniec / Zielarz    T  Biom    V  Podnieś lub odłóż"):P==26&&C.GuardTab>=9?TEXT("← →  Medyk / Żałoba / Odwet / Buduj / Warta / Zaciąg / Trening / Broń / Pancerz / Ratunek / Ochrona   ↑ ↓"):P==26?TEXT("← → Eskorta / Noś / Bandaż / Warz / Podaj / Zemsta / Nosze / Lecznica / Odbudowa / Medyk / Żałoba … Ochrona"):TEXT("19 Łowy   20 Ślady   21 Przysięgi   22 Długi   23 Księga   24 Wyrok   25 Cena wyroku   26 Epilog   27 Eskorta"),30,487,P==26?1.f:1.14f,Mint);
         Line(TEXT("PgUp / PgDn   Strony       T   Biom       Lewo / prawo   Wybór       V   Potwierdź       G   Zamknij"),30,526,1.14f,Paper);

@@ -24,6 +24,16 @@ static FString GoodsName(int K,int I){return UTF8_TO_TCHAR(DzLoot::Goods[K][I]);
 }
 FVector ASurvivalCharacter::MiraDestination() const {
     if(TrackBiome<0)return MiraPoint(Mira.World,GoalM);
+    if(PageM==18&&TrackNode==-12){
+        const int Tier=Mira.Great[TrackBiome].Active();
+        if(Tier>=0){
+            const auto Place=FMiraGreatHunt::Lair(TrackBiome,Tier);
+            const int Id=DzEco::Quarry(TrackBiome);
+            if(WildActors.IsValidIndex(Id)&&WildActors[Id].IsValid())return WildActors[Id]->GetActorLocation();
+            if(Wildlife&&Wildlife->animals[Id].live())return WildSite(Wildlife->animals[Id].pos);
+            return Valley->ValleyOrigin+FVector(Place.x,Place.y,DzValley::SurfaceZ(Place.x,Place.y));
+        }
+    }
     if(PageM==26&&TrackNode==-11){
         const auto P=Mira.Convoy[TrackBiome].Pharmacy.Plot.Gate();
         const auto Spot=MiraRoad::At(TrackBiome,P.X,P.Y);
@@ -104,6 +114,56 @@ void ASurvivalCharacter::MiraHunt(int K,int EnemyLevel){
 void ASurvivalCharacter::MiraContract(bool Accept){
     using namespace MiraBook;
     int Rank=PickM%10,K=DzHabitat::Order[Rank],L=Inventory->HeroStats().Level();
+    if(HuntTab){
+        static const TCHAR* Tales[2][10]={
+            {
+                TEXT("Z kory brzóz ktoś wyciął sutannę. Czerwony opat nosi ją na grzbiecie. Uważaj na wysysanie życia."),
+                TEXT("W sieciach rybaków zostały same dłonie. Mątwa ciągnie za sznur nawet po wyjściu na brzeg."),
+                TEXT("Psy wróciły z lodem na językach. Zimnica poluje tam, gdzie śnieg przykrył ostatnie palenisko."),
+                TEXT("Na każdym cierniu wisi pasmo włosów. Igielnik zabrał się już za dziecięce warkocze."),
+                TEXT("W ziemi pod makami bije drugie serce. Znajdź Korzenicę, zanim jej odnóża dosięgną studni."),
+                TEXT("Pancernik przywlókł na grzbiecie płytę nagrobną. Mocne uderzenie może przełamać jego skorupę."),
+                TEXT("Wszystkie źdźbła na szlaku są ścięte na wysokości gardła. Żniwiarz uderza seriami."),
+                TEXT("Łowcę pogrzebano pod jabłonią. Po pierwszym śmiertelnym ciosie powstanie jeszcze raz."),
+                TEXT("W iglicach trzepoczą skrzydła wielkie jak żagle. Książę ćm osłania się przed pociskami."),
+                TEXT("Żużel oddycha pod popiołem. Nie pozwól, by jego pierwszy cios zepchnął cię między skały.")
+            },{
+                TEXT("Złotorożec co noc zrzuca poroże z ludzkich kości. Odzyskuje siły, gdy dasz mu odpocząć."),
+                TEXT("Wierzbowy ojciec przemawia głosami topielców. W mokrej korze zamykają się nawet głębokie rany."),
+                TEXT("Szronopysk pożarł zaprzęg wraz z dzwonkami. Słychać je tuż przed szarżą. Bestia wysysa siły."),
+                TEXT("Cierniowy kolos niesie na barkach bramę spalonej osady. Walcz z dala od urwisk."),
+                TEXT("Zarodnik wyrósł na mogile zielarzy. Jad z jego kłów działa jeszcze po ugryzieniu."),
+                TEXT("Żywa twierdza przewraca sosny jak zapałki. Przełam pancerz, zanim zamknie cię między pniami."),
+                TEXT("Pod każdym śladem Młotogłowa leży wgnieciony hełm. Nie pozwól, by zepchnął cię w wąwóz."),
+                TEXT("Ostatni zakrystian dzwoni kością o pień. Gdy padnie pierwszy raz, nie chowaj broni."),
+                TEXT("Skórnik nosi na sobie twarze poszukiwaczy kwarcu. Po pierwszym uderzeniu spodziewaj się drugiego."),
+                TEXT("Burzyciel bram nie zostawił z warowni nawet progu. Pokonaj go, zanim dotrze do ostatniego schronu.")
+            }};
+        auto& Quest=Mira.Great[K];
+        const int Tier=HuntTab-1,StatusNow=Quest.Stage[Tier];
+        const int Id=FMiraGreatHunt::Species(K,Tier);
+        const FString NameOfBeast=UTF8_TO_TCHAR(DzNight::List[Id-4].Name);
+        const int TargetLevel=StatusNow?Quest.Level[Tier]:FMiraGreatHunt::TargetLevel(K,Tier,L);
+        TitleM=FString::Printf(TEXT("%s   /   %s   •   %s"),Tier?TEXT("Boss"):TEXT("Alfa"),*NameOfBeast,*RegionName(K));
+        HintM=Tales[Tier][K];
+        SupplyM=FString::Printf(TEXT("Poziom celu %d   •   Zdrowie ×%d   •   Twój poziom %d"),TargetLevel,Tier+2,L);
+        GoalM=18;
+        if(Tier&&Quest.Stage[0]!=3){ChoiceM=TEXT("Najpierw pokonaj alfę w tym biomie i odbierz zapłatę przy stole Miry.");return;}
+        if(!StatusNow){
+            ChoiceM=TEXT("Przyjmij zlecenie. Znacznik wskaże legowisko. Odwrót pozwala bestii odzyskać siły.");
+            ActionM=TEXT("Podejmij łowy");
+            if(Accept&&Quest.Accept(K,Tier,L))MiraSay(TEXT("Trop odnaleziony. Ruszaj do legowiska."));
+        }else if(StatusNow==1){
+            TrackBiome=K;TrackNode=-12;
+            ChoiceM=FString::Printf(TEXT("Pokonaj cel osobiście — %s. Zwykłe patrole nie liczą się do łowów."),*NameOfBeast);
+        }else if(StatusNow==2){
+            ChoiceM=TEXT("Zanieś trofeum do stołu Miry. Otrzymasz złoto i losowe wyposażenie.");
+            ActionM=TEXT("Oddaj trofeum");
+            if(Accept&&!MiraNear(18))MiraSay(TEXT("Podejdź do stołu Miry."));
+            else if(Accept&&Quest.Claim(Tier)){MiraReward((Tier?150:80)+Rank*8,3,NameOfBeast);PickM=Rank;}
+        }else ChoiceM=Tier?TEXT("Boss pokonany. Nagroda odebrana."):TEXT("Trofeum oddane. Strzałką w prawo wybierz bossa.");
+        return;
+    }
     int& Status=Mira.Contract[K];
     int Min=DzHabitat::Low(K), Max=DzHabitat::High(K);
     int Count=Status?Mira.Required[K]:FMath::Clamp(1+(L-Min)/5,1,3);

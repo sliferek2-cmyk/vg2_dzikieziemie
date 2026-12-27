@@ -1,5 +1,6 @@
 #pragma once
 #include "MiraEscort.h"
+#include "MiraGreatHunt.h"
 struct FMiraDebt {
     // 0 rumour, 1 investigation, 2 decision, 3/4 cave or seal, 5/6 remembered ending.
     int Step=0,Progress=0,Timer=0,Floor=0;
@@ -23,6 +24,13 @@ struct FMiraAfter {
     int Count()const{return Step>=5?3:Step>=3?2:Step==2?1:0;}
 };
 struct FMiraState {
+    FMiraGreatHunt Great[10]{};
+    // Count trophies only after the player has collected the payment.
+    int GreatCount()const{
+        int Sum=0;
+        for(const auto& Hunt:Great)for(int Status:Hunt.Stage)Sum+=int(Status==3);
+        return Sum;
+    }
     FMiraAfter After[10]{};
     int LegacyEnd=0;
     int RoadMs[10]{};
@@ -206,6 +214,10 @@ struct FMiraState {
     int Stage[7]{}, SideDone[7]{}, Local[35]{}, Race[7]{}, Cache[7]{}, Route[6]{}, Stock[8]{}, Power[4]{}, Item[4]{}, Grade[4]{};
     int Made[8]{}, Harvested[56]{}, Regrow[56]{}, Accepted[35]{};
     template<class Stream> void Save(Stream& S,int Version){
+        for(auto& Hunt:Great){
+            if(Version>=45)Hunt.Save(S);
+            else if(S.Reading)Hunt={};
+        }
         for(auto& J:Convoy){
             if(Version>=44)J.Pharmacy.Plot.SavePatterns(S);
             else if(S.Reading)J.Pharmacy.Plot={};

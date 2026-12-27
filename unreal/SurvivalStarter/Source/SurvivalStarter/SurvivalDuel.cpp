@@ -395,7 +395,11 @@ void ASurvivalCharacter::HitMonster(float Damage,const FVector& Impulse,bool Pro
         RegionalFight=DzHabitat::At(There.X,There.Y)>=0 || DzHabitat::At(Here.X,Here.Y)>=0;
     }
     if(Wild&&MiraBuilt)MiraGuardKill(Region,DuelTarget->GetActorLocation());
-    if(Region>=0&&MiraBuilt)MiraHunt(Region,Brain.Level);
+    if(Wild&&MiraBuilt&&WildDuel>=DzEco::Quarry(0)){
+        const int K=WildDuel/DzEco::Slots-DzEco::HuntBase;
+        if(WildDuel==DzEco::Quarry(K)&&Mira.Great[K].Slay(K,Brain.HuntRank,Brain.Id))
+            MiraSay(TEXT("Wielka bestia poległa! Odbierz nagrodę przy stole Miry na stronie 19."));
+    }else if(Region>=0&&MiraBuilt)MiraHunt(Region,Brain.Level);
     LeaveWild(true);
     DuelTarget->Defeat(Impulse,Damage);
     // TickMissile attaches the killing shaft immediately after HitMonster returns.

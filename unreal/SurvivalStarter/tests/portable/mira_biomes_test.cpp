@@ -1,6 +1,7 @@
 #include "SurvivalWorldModel.h"
 #include "MiraRoad.h"
 #include "SurvivalNight.h"
+#include "SurvivalEcology.h"
 #include <cassert>
 // Recreate the v41 equipment layout before stripping older campaign blocks.
 static void StripHarness(DzWorld::Stream& Data){
@@ -25,7 +26,7 @@ int main(){
         for(int N=0;N<8;N++)assert(A.Goods.gather(K,N,15));
         for(int R:{0,51,78})assert(A.Goods.hunt(K,R)>=0);
     }
-    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==44);
+    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==45);
     Data.Reading=true;
     DzWorld::Snapshot B;assert(B.Save(Data));
     assert(B.Hero.Level()==32&&B.Mira.Made[1]==7);
@@ -348,6 +349,7 @@ int main(){
     assert(Transport.TickGuard(2,120000)&&!Town.Carrying());
     Transport.Crew[2].X=0;
     DzWorld::Stream LegacyWard;assert(FinalSave.Save(LegacyWard));
+    LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+41); // v45
     LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+141); // v44
     LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+61); // v43
     StripHarness(LegacyWard); // v42
@@ -1011,7 +1013,49 @@ int main(){
         Legacy.FadeLures(107);assert(Legacy.SeenLure[0]==1);
         Legacy.FadeLures(110);assert(!Legacy.SeenLure[0]);
     }
+    {
+        FMiraState Hunts;
+        DzEco::World Wild;Wild.seedHunts();
+        assert(Wild.used<=DzEco::HuntBase);
+        bool Seen[DzNight::Count]{};
+        for(int K=0;K<10;++K){
+            auto& H=Hunts.Great[K];
+            assert(!H.Accept(K,1,50)&&!H.Claim(0));
+            for(int Tier=0;Tier<2;++Tier){
+                const int Id=H.Species(K,Tier),Slot=DzEco::Quarry(K);
+                const auto Place=H.Lair(K,Tier);
+                assert(Id>=4&&Id<DzNight::Count&&!Seen[Id]);Seen[Id]=true;
+                assert(DzHabitat::At(Place.x,Place.y)==K);
+                assert(H.Accept(K,Tier,50)&&!H.Accept(K,Tier,50)&&H.Active()==Tier);
+                assert(H.Level[Tier]>=DzHabitat::Low(K)&&H.Level[Tier]<=DzHabitat::High(K)+5*Tier);
+                Wild.summon(K,Id,Tier+1,H.Level[Tier],{float(Place.x),float(Place.y)});
+                assert(Wild.ready(Slot)&&Wild.claim(Slot)&&!Wild.claim(Slot));
+                const auto& Beast=Wild.animals[Slot].brain;
+                auto Ordinary=Beast;Ordinary.HuntRank=0;
+                assert(Beast.profile().HP==Ordinary.profile().HP*(Tier+2));
+                assert(!H.Slay(K,0,Id)&&!H.Slay(K,Tier+1,Id+1));
+                Wild.die(Slot,{});assert(!Wild.ready(Slot));
+                if(!Tier){
+                    assert(H.Slay(K,1,Id)&&!H.Slay(K,1,Id)&&!H.Accept(K,1,50));
+                    assert(H.Claim(0)&&!H.Claim(0));
+                }
+            }
+        }
+        DzWorld::Stream Trophies;Hunts.Save(Trophies,45);Trophies.Reading=true;
+        FMiraState Back;Back.Save(Trophies,45);
+        assert(Trophies.Good&&Trophies.Offset==Trophies.Words.size()&&Back.GreatCount()==10);
+        for(int K=0;K<10;++K){
+            auto& H=Back.Great[K];
+            assert(H.Active()==1&&H.Level[1]==Hunts.Great[K].Level[1]);
+            assert(H.Slay(K,2,H.Species(K,1))&&H.Claim(1)&&!H.Claim(1)&&H.Active()==-1);
+        }
+        assert(Back.GreatCount()==20);
+    }
     auto PriorWard=Vows;
+    PriorWard.Words.erase(PriorWard.Words.begin()+1,PriorWard.Words.begin()+41); // v45
+    PriorWard.Offset=0;PriorWard.Words[0]=44;
+    assert(Restored.Save(PriorWard)&&!Restored.Mira.GreatCount());
+    for(const auto& FamilyHunt:Restored.Mira.Great)assert(FamilyHunt.Active()==-1);
     PriorWard.Words.erase(PriorWard.Words.begin()+1,PriorWard.Words.begin()+141); // v44
     PriorWard.Offset=0;PriorWard.Words[0]=43;
     assert(Restored.Save(PriorWard)&&!Restored.Mira.ConfusionCount());
@@ -1070,6 +1114,7 @@ int main(){
     assert(Victim.Site().X==-450&&Restored.Mira.VigilCount()==10);
     assert(Victim.Tick(60000)&&Victim.Vigil==5&&!Victim.Visit());
     DzWorld::Stream OldMedic;assert(Restored.Save(OldMedic));
+    OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+41); // v45
     OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+141); // v44
     OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+61); // v43
     StripHarness(OldMedic); // v42
@@ -1088,6 +1133,7 @@ int main(){
     OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+11);
     OldMedic.Words[0]=28;OldMedic.Reading=true;
     assert(Restored.Save(OldMedic)&&Victim.Vigil==1&&!Restored.Mira.VigilCount());
+    FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+41); // v45
     FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+141); // v44
     FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+61); // v43
     StripHarness(FieldSave); // v42
@@ -1108,6 +1154,7 @@ int main(){
     FieldSave.Offset=0;FieldSave.Words[0]=27;
     assert(Restored.Save(FieldSave)&&Restored.Mira.MedicCount()==10&&!Restored.Mira.ProtectionCount());
     assert(Restored.Mira.Convoy[0].Medic.Load==4&&Restored.Mira.Convoy[0].Medic.Body.Health==100);
+    Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+41); // v45
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+141); // v44
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+61); // v43
     StripHarness(Clinics); // v42
@@ -1137,6 +1184,7 @@ int main(){
     Clinics.Offset=0;Clinics.Words[0]=23;
     assert(Restored.Save(Clinics)&&!Restored.Mira.RecruitmentCount()&&Restored.Mira.DefendedCount()==10);
     for(const auto& Family:Restored.Mira.Convoy)assert(!Family.Post.Guards&&!Family.Post.Drill&&Family.Post.Fort==3);
+    Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+41); // v45
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+141); // v44
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+61); // v43
     StripHarness(Archive); // v42

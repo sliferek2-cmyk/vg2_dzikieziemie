@@ -149,7 +149,7 @@ void ASurvivalCharacter::MiraPatrol(int K,int Delta){
         }
     }
     TArray<int> Nearby;
-    for(int Id=0;Id<FMath::Min(WildActors.Num(),int(DzEco::Population));++Id){
+    for(int Id=0;Id<FMath::Min(WildActors.Num(),DzEco::Quarry(0));++Id){
         auto* Beast=WildActors[Id].Get();
         if(Beast&&Beast->Brain.Health>0&&(Wildlife->animals[Id].live()||WildGroup.find(Id)>=0)&&
            (FVector::Dist2D(PostCentre,Beast->GetActorLocation())<1450.||

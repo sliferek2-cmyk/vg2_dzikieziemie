@@ -5,7 +5,10 @@
 
 /** Deterministic two-dimensional population in valley centimetres, independent of rendering. */
 namespace DzEco {
-constexpr int Regions=25,Pairs=Regions*2,Dens=DzNight::Count-4,Slots=3,Capacity=Dens+DzHabitat::Count*DzHabitat::Groups,Population=Capacity*Slots;
+constexpr int Regions=25,Pairs=Regions*2,Dens=DzNight::Count-4,Slots=3,HuntBase=Dens+DzHabitat::Count*DzHabitat::Groups,
+    Capacity=HuntBase+DzHabitat::Count,Population=Capacity*Slots;
+// Scripted dens are outside used, so normal migration and respawn cannot replace a target.
+constexpr int Quarry(int K){return (HuntBase+K)*Slots;}
 constexpr float Step=.1f,Border=2200,Leash=4950;
 struct Point {float x=0,y=0;};
 /** Add a local displacement. */
@@ -54,6 +57,15 @@ struct World {
     std::array<Animal,Population> animals{};
     float seconds=0;
     int attacks=0,kills=0,births=0;
+    // Reserve a single isolated slot, never a roaming member of the local pack.
+    void summon(int K,int Id,int Rank,int Level,Point Home){
+        const int I=Quarry(K);
+        auto& DenInfo=dens[I/Slots];
+        DenInfo.home=Home;DenInfo.biome=K;DenInfo.species=Id;DenInfo.count=1;
+        auto& A=animals[I];A=Animal{};A.pos=Home;
+        A.brain.select(Id);A.brain.HuntRank=Rank;A.brain.Level=Level;
+        A.brain.Health=float(A.brain.profile().HP);
+    }
     /** Offset each member from its den so waking creatures do not stack. */
     Point bed(int i)const{
         return dens[i/Slots].home+Point{float(i%Slots==0?130:-115),float(i%Slots==1?-185:i%Slots==2?185:0)};
@@ -201,7 +213,7 @@ struct World {
     /** A wounded, claimed or resting member must not reserve a place in the attack. */
     bool ready(int i)const{
         const auto& a=animals[i];
-        return a.live() && a.rest<=0 && a.brain.Health>=a.brain.profile().HP*.19f;
+        return a.live() && a.rest<=0 && (a.brain.HuntRank||a.brain.Health>=a.brain.profile().HP*.19f);
     }
     /** Keep the initial approach axis fixed so both wings do not spiral after the victim. */
     Point approach(int i)const{
