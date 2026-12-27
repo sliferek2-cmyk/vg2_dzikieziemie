@@ -290,8 +290,10 @@ void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const M
             Residents[I]->SetActorLocationAndRotation(Viewer+FVector(0,0,InUse?76:59)-Body.RotateVector(FVector(0,0,90)),Body);
         }
     }
+    ShowMedic(J,Dt);
 }
 void AMiraHamlet::EndPlay(const EEndPlayReason::Type Reason){
+    if(FieldWorker.IsValid())FieldWorker->Destroy();
     for(auto& Person:Staff)if(IsValid(Person.Get()))Person->Destroy();
     for(auto& Person:Residents)if(IsValid(Person.Get()))Person->Destroy();
     Super::EndPlay(Reason);
@@ -464,12 +466,14 @@ void ASurvivalCharacter::MiraMigration(float Dt){
             }
             if(!Safe){Fort.Evac=-1;MiraSay(TEXT("Strażnik pozostał w ostatnim wolnym miejscu przy osadzie."));}
         }
+        if(H.IsValid())H->DispatchMedic(J,Step,Delta);
+        else J.Medic.Load=-1;
         if(Delta>0&&J.Inhabited()&&J.Clinic&&H.IsValid()&&H->MedicReady()){
             const auto Ward=HamletPoint(Origin,MiraRoad::At(K,MiraRoad::Infirmary.X,MiraRoad::Infirmary.Y))-HomePoint;
-            if(Fort.AttendGuard({Ward.X,Ward.Y},J.RestMs,Delta)>=0)
-                MiraSay(TEXT("Uzdrowiciel uratował strażnika. Sprawdź Ratunek przy domu."));
+            const int Saved=Fort.AttendGuard({Ward.X,Ward.Y},J.RestMs,Delta);
+            if(Saved>=0)MiraSay(J.Medic.Handover(3+Saved)?TEXT("Medyk dostarczył strażnika. Uzdrowiciel zatamował krwawienie."):TEXT("Uzdrowiciel uratował strażnika. Sprawdź Ratunek przy domu."));
         }
-        for(int I=0;I<3;++I)if(Fort.TickGuard(I,Delta)){
+        for(int I=0;I<3;++I)if(Fort.TickGuard(I,J.Medic.Elapsed(I+3,Delta))){
             MiraSay(FString::Printf(TEXT("Strażnik poległ. %s   •   Odwet na str. 27."),UTF8_TO_TCHAR(DzHabitat::Names[K])));
         }
         if(J.Carried>=0&&Delta>0){
@@ -519,7 +523,8 @@ void ASurvivalCharacter::MiraMigration(float Dt){
                     Target=I;Closest=Gap;
                 }
             }
-            if(H.IsValid()&&H->MedicReady()&&J.Attend(Delta)>=0)MiraSay(TEXT("Uzdrowiciel zatamował krwawienie. Rodzina może ruszyć, gdy wszyscy będą zdrowi."));
+            const int Saved=H.IsValid()&&H->MedicReady()?J.Attend(Delta):-1;
+            if(Saved>=0)MiraSay(J.Medic.Handover(Saved)?TEXT("Medyk dostarczył mieszkańca. Uzdrowiciel zatamował krwawienie."):TEXT("Uzdrowiciel zatamował krwawienie. Rodzina może ruszyć, gdy wszyscy będą zdrowi."));
             J.Risk(Delta,Target,Mira.Stretcher!=0);
             if(J.Lost()>Deaths){
                 if(J.Lost()==MiraRoad::People)Ms=MiraRoad::EndMs;
@@ -528,6 +533,7 @@ void ASurvivalCharacter::MiraMigration(float Dt){
                 MiraSay(TEXT("Ranny! Masz 45 s. Podejdź na 3 m, otwórz Eskortę (str. 27), wybierz biom i wciśnij V."));
             }
         }
+        if(J.Medic.Load>=0&&J.Remaining(J.Medic.Load)<=0)J.Medic.Load=-1;
         if(!H.IsValid())continue;
         if(!J.Stage&&MiraRoad::Direction(Step)&&Ms<MiraRoad::EndMs&&Delta>0&&
             FVector::Dist2D(Viewer,HamletPoint(Origin,MiraRoad::Party(K,Step,Ms)))<800.){
@@ -610,3 +616,4 @@ void ASurvivalCharacter::MiraMigration(float Dt){
 }
 
 #include "MiraPatrol.inl"
+#include "MiraFieldMedic.inl"

@@ -15,7 +15,7 @@ inline double SegmentGap(XY A,XY B,XY P){
     return Gap({A.X+T*X,A.Y+T*Y},P);
 }
 // Search from the actual position. A fresh sweep checks every edge, including the last partial step.
-template<class Passable> XY Detour(XY Start,XY Goal,Passable Clear){
+template<class Passable> XY Detour(XY Start,XY Goal,Passable Clear,bool Field=false){
     if(Clear(Start,Goal))return Goal;
     // A blocked endpoint cannot be reached by any detour. Retry when it clears.
     if(!Clear(Goal,Goal))return Start;
@@ -30,12 +30,12 @@ template<class Passable> XY Detour(XY Start,XY Goal,Passable Clear){
     while(Head<Tail){
         const int U=Queue[Head++];
         const XY A=Cell(U);
-        if(U!=Mid&&Gap(A,Goal)<95.&&Clear(A,Goal))return Cell(First[U]);
+        if(U!=Mid&&(Field||Gap(A,Goal)<95.)&&Clear(A,Goal))return Cell(First[U]);
         for(int Move:{Sign,-W,W,-Sign}){
             const int V=U+Move;
             if(V<0||V>=N||First[V]||Blocked[V]||std::abs(V%W-U%W)>1)continue;
             const XY B=Cell(V);
-            if(!InLane(B)){Blocked[V]=true;continue;}
+            if(!Field&&!InLane(B)){Blocked[V]=true;continue;}
             if(!Clear(A,B)){Blocked[V]=!Clear(B,B);continue;}
             Queue[Tail++]=V;First[V]=U==Mid?V:First[U];
         }
@@ -95,9 +95,9 @@ struct Outpost {
         if(Revenge!=3)return false;
         Revenge=4;return true;
     }
-    bool LiftGuard(){
-        if(Evac>=0||Patient()<0)return false;
-        Evac=Patient();CarryHalf=0;return true;
+    bool LiftGuard(int Skip=-1){
+        if(Evac>=0||Patient(Skip)<0)return false;
+        Evac=Patient(Skip);CarryHalf=0;return true;
     }
     bool TickGuard(int I,int Delta){
         if(!Posted(I))return false;
@@ -133,10 +133,10 @@ struct Outpost {
     bool Ready(int I)const{return Posted(I)&&Crew[I].Health>0;}
     int Living()const{return int(Posted(0)&&!Crew[0].Dead())+int(Posted(1)&&!Crew[1].Dead());}
     bool BowmanNeeded()const{return Posted(2)&&Crew[2].Dead();}
-    int Patient()const{
+    int Patient(int Skip=-1)const{
         if(Evac>=0&&Crew[Evac].Bleed>0)return Evac;
         int Id=-1;
-        for(int I=0;I<3;++I)if(Posted(I)&&Crew[I].Bleed>0&&(Id<0||Crew[I].Bleed<Crew[Id].Bleed))Id=I;
+        for(int I=0;I<3;++I)if(I!=Skip&&Posted(I)&&Crew[I].Bleed>0&&(Id<0||Crew[I].Bleed<Crew[Id].Bleed))Id=I;
         return Id;
     }
     bool Help(int I,int& Bandages,int& Potions){
@@ -229,7 +229,63 @@ struct Outpost {
         S.Field(Repelled,0,2);S.Field(Strength,0,90000);S.Field(Warning,0,9000);S.Field(Breach,0,1);
     }
 };
+struct FieldMedic {
+    // Job: absent, hired, first handover, paid. Patients 0..2 are villagers, 3..5 are guards.
+    int Job=0,Load=-1,X=7400,Y=200,Half=0;
+    XY Site()const{return {X*.1,Y*.1};}
+    void Move(XY P){X=int(std::round(P.X*10));Y=int(std::round(P.Y*10));}
+    bool Hire(bool Clinic,int& Coins,int& Bandages){
+        if(!Clinic||Job||Coins<25||Bandages<2)return false;
+        Coins-=25;Bandages-=2;Job=1;return true;
+    }
+    bool Handover(int Id){
+        if(Id<0||Id!=Load)return false;
+        Load=-1;
+        if(Job==1)Job=2;
+        return true;
+    }
+    bool Pay(){if(Job!=2)return false;Job=3;return true;}
+    int Elapsed(int Id,int Delta){
+        if(Load<0||Id!=Load)return Delta;
+        const int Sum=Half+Delta;Half=Sum%2;return Sum/2;
+    }
+    template<class Archive> void Save(Archive& S){
+        S.Field(Job,0,3);S.Field(Load,-1,5);S.Field(X,-64000,64000);S.Field(Y,-64000,64000);S.Field(Half,0,1);
+    }
+};
 struct Journey {
+    FieldMedic Medic{};
+    int Remaining(int Id)const{
+        if(Id<0||Id>=6)return 0;
+        if(Id<3)return Moving()&&Id!=Carried?Bleed[Id]:0;
+        const int I=Id-3;
+        return Inhabited()&&Post.Posted(I)&&Post.Evac!=I?Post.Crew[I].Bleed:0;
+    }
+    XY Casualty(int Id,int K,int Step)const{
+        if(Id<3)return Get(Id);
+        const auto& D=Post.Crew[Id-3];
+        const double A=Sites[K].Angle*.017453292519943295;
+        return {double(Direction(Step)*Span)+D.X*std::cos(A)+D.Y*std::sin(A),D.Y*std::cos(A)-D.X*std::sin(A)};
+    }
+    int Dispatch(int K,int Step,int Skip=-1)const{
+        if(!Clinic||!Medic.Job)return -1;
+        int First=-1;
+        for(int I=0;I<6;++I){
+            if(I==Skip||Remaining(I)<=0||Gap(Casualty(I,K,Step),Infirmary)<=365.)continue;
+            if(First<0||Remaining(I)<Remaining(First))First=I;
+        }
+        return First;
+    }
+    void Transport(int K,int Step){
+        const int Id=Medic.Load;
+        if(Id<0)return;
+        if(Remaining(Id)<=0){Medic.Load=-1;return;}
+        const XY P=Medic.Site();
+        if(Id<3){Put(Id,P);return;}
+        const auto World=At(K,P.X,P.Y),Home=Goal(K,Step);
+        auto& D=Post.Crew[Id-3];
+        D.X=int(std::round(World.X-Home.X));D.Y=int(std::round(World.Y-Home.Y));
+    }
     Outpost Post{};
     bool Inhabited()const{return (Stage>=3&&Lost()<People)||Repair==3;}
     int Clinic=0,Repair=0,RestMs=0;
@@ -278,8 +334,8 @@ struct Journey {
     int Urgent()const{
         if(Carried>=0&&Carried<People&&Bleed[Carried]>0)return Carried;
         int Id=-1;
-        for(int I=0;I<People;++I)if(Bleed[I]>0&&(Id<0||Bleed[I]<Bleed[Id]))Id=I;
-        return Id;
+        for(int I=0;I<People;++I)if(I!=Medic.Load&&Bleed[I]>0&&(Id<0||Bleed[I]<Bleed[Id]))Id=I;
+        return Id<0&&Medic.Load>=0&&Medic.Load<3&&Bleed[Medic.Load]>0?Medic.Load:Id;
     }
     int Leader()const{
         const int W=Urgent();
@@ -291,7 +347,7 @@ struct Journey {
         for(int I=0;I<People;++I){
             int& B=Bleed[I];
             if(B<=0)continue;
-            int Cost=Delta;
+            int Cost=Medic.Elapsed(I,Delta);
             if(Litter&&Carried==I){
                 Cost=(Delta+HalfTick)/2;HalfTick=(Delta+HalfTick)%2;
             }

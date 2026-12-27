@@ -16,7 +16,7 @@ int main(){
         for(int N=0;N<8;N++)assert(A.Goods.gather(K,N,15));
         for(int R:{0,51,78})assert(A.Goods.hunt(K,R)>=0);
     }
-    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==26);
+    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==27);
     Data.Reading=true;
     DzWorld::Snapshot B;assert(B.Save(Data));
     assert(B.Hero.Level()==32&&B.Mira.Made[1]==7);
@@ -338,11 +338,55 @@ int main(){
     assert(Transport.TickGuard(2,120000)&&!Town.Carrying());
     Transport.Crew[2].X=0;
     DzWorld::Stream LegacyWard;assert(FinalSave.Save(LegacyWard));
+    LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+51);
     LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+21);
     LegacyWard.Words[0]=25;LegacyWard.Reading=true;
     assert(Restored.Save(LegacyWard)&&Dropped.Fallen==4&&!Dropped.Revenge);
     int Money=20,Ration=1;
     assert(Dropped.Hire(Money,Ration)&&Dropped.Fallen==4&&Dropped.Pledge());
+    for(int K=0;K<10;++K){
+        auto& Family=Town.Convoy[K];
+        Family={};
+        auto& M=Family.Medic;
+        int Budget=25,Rolls=2;
+        assert(!M.Hire(false,Budget,Rolls)&&Budget==25&&Rolls==2);
+        Family.Clinic=1;
+        assert(M.Hire(true,Budget,Rolls)&&!M.Hire(true,Budget,Rolls)&&!Budget&&!Rolls);
+        Family.Begin(5,0);
+        Family.Bleed[0]=3000;Family.Bleed[1]=1800;Family.Bleed[2]=-1;
+        assert(Family.Dispatch(K,5)==1&&Family.Dispatch(K,5,1)==0);
+        Family.Carried=1;
+        assert(Family.Dispatch(K,5)==0);
+        M.Load=0;M.Move({-450,-110});Family.Transport(K,5);
+        Family.Risk(501,-1,true);Family.Risk(499,-1,true);
+        assert(Family.Bleed[0]==2500&&Family.Bleed[1]==1300&&Family.Get(0).X==-450);
+        Family.Carried=-1;
+        M.Move(MiraRoad::Infirmary);Family.Transport(K,5);
+        assert(!M.Handover(1)&&M.Handover(Family.Attend(1)));
+        assert(M.Pay()&&!M.Pay()&&M.Load==-1);
+        Family.Stage=3;
+        Family.Post.Guards=2;
+        assert(Family.Post.Crew[1].Hurt(100,0,0));
+        assert(Family.Dispatch(K,5)==4);
+        M.Load=4;M.Move({-880,30});Family.Transport(K,5);
+        assert(MiraRoad::Gap(Family.Casualty(4,K,5),M.Site())<1.);
+        assert(!Family.Post.LiftGuard(M.Load-3));
+    }
+    assert(Town.MedicCount()==10);
+    DzWorld::Stream FieldSave;assert(FinalSave.Save(FieldSave));FieldSave.Reading=true;
+    assert(Restored.Save(FieldSave)&&Restored.Mira.MedicCount()==10);
+    for(int K=0;K<10;++K){
+        auto& Family=Restored.Mira.Convoy[K];
+        auto& M=Family.Medic;
+        assert(M.Load==4&&M.Site().X==-880);
+        M.Move(MiraRoad::Infirmary);Family.Transport(K,5);
+        const auto Home=MiraRoad::Goal(K,5),Ward=MiraRoad::At(K,825,120);
+        const int Saved=Family.Post.AttendGuard({Ward.X-Home.X,Ward.Y-Home.Y},Family.RestMs,4000);
+        assert(Saved==1&&M.Handover(Saved+3)&&!M.Pay()&&Family.Post.Ready(1));
+    }
+    Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+51);
+    Clinics.Offset=0;Clinics.Words[0]=26;
+    assert(Restored.Save(Clinics)&&!Restored.Mira.MedicCount()&&Restored.Mira.Convoy[0].Medic.Load==-1);
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+21);
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+221);
     Clinics.Offset=0;Clinics.Words[0]=24;
@@ -352,6 +396,7 @@ int main(){
     Clinics.Offset=0;Clinics.Words[0]=23;
     assert(Restored.Save(Clinics)&&!Restored.Mira.RecruitmentCount()&&Restored.Mira.DefendedCount()==10);
     for(const auto& Family:Restored.Mira.Convoy)assert(!Family.Post.Guards&&!Family.Post.Drill&&Family.Post.Fort==3);
+    Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+51);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+21);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+221);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+31);

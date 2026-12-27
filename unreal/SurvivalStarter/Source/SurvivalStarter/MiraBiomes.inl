@@ -35,7 +35,7 @@ FVector ASurvivalCharacter::MiraDestination() const {
     }
     if(PageM==26&&TrackNode==-6){
         const auto& Unit=Mira.Convoy[TrackBiome].Post;
-        const int I=Unit.Patient();
+        const int I=Unit.Patient(GuardTab==1?Mira.Convoy[TrackBiome].Medic.Load-3:-1);
         if(I>=0){
             const auto Home=MiraRoad::Goal(TrackBiome,Mira.After[TrackBiome].Step);
             const double X=Home.X+Unit.Crew[I].X,Y=Home.Y+Unit.Crew[I].Y;

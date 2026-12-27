@@ -2,7 +2,7 @@
 Unreal Engine 5.9   •   Win64   •   baza GitHub main a685f38816e1ee9cf5baba77d56cb0950d63959d
 
 Wypakuj cały ZIP. Uruchom START-Dzikie-Ziemie.bat. Rozpocznij grę solo w dużej Dolinie.
-Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Projekt przewiduje odczyt zapisów Mira i Biomy (v12), Ślady (v13), Przysięgi (v14), Długi zmarłych (v15), Księga popiołu (v16), Cena wyroku (v17), Przesiedlenia (v18), Eskorta (v19), Rany (v20), Ratunek (v21) i Odbudowa (v22). Nowy zapis ma wersję 26. Przed zapisem wykonaj kopię, jeśli planujesz wrócić do starszej wersji. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
+Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Projekt przewiduje odczyt zapisów Mira i Biomy (v12), Ślady (v13), Przysięgi (v14), Długi zmarłych (v15), Księga popiołu (v16), Cena wyroku (v17), Przesiedlenia (v18), Eskorta (v19), Rany (v20), Ratunek (v21) i Odbudowa (v22). Nowy zapis ma wersję 27. Przed zapisem wykonaj kopię, jeśli planujesz wrócić do starszej wersji. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
 
 PIERWSZE KROKI
 G otwiera dziennik. Od pierwszej strony PgUp prowadzi kolejno do Eskorty, Epilogu, Ceny wyroku, Wyroku, Księgi popiołu, Długów zmarłych, Przysiąg, Śladów, Łowów i warsztatu. PgDn wraca do następnej strony. T zmienia wybór, V zatwierdza. Zamknij panel klawiszem G, aby ruszyć dalej. Świat w tym czasie nie zatrzymuje się.
@@ -32,6 +32,13 @@ STRONY
 26   Epilog. G i dwa razy PgUp z pierwszej strony. Tutaj odczytasz swój tytuł, bilans spraw i skutki decyzji.
 
 27   Eskorta i obrona. G i PgUp z pierwszej strony. T zmienia biom, V przy rodzinie rozpoczyna wyprawę po zapasy lub odbiera nagrodę.
+
+MEDYCY POLOWI • v27
+G, PgUp z pierwszej strony. Na stronie 27 od Eskorty dziewięć razy w lewo albo w prawo otwiera zakładkę Medyk. T zmienia biom. Przy lecznicy w promieniu 3 m naciśnij V. Rekrutacja kosztuje 25 złota Miry i 2 bandaże. Każda lecznica może zatrudnić jednego medyka z własnymi noszami, również przed rozpoczęciem eskorty.
+• Medyk wyrusza sam po krwawiących mieszkańców, włóczników i łuczników. Pomija osoby transportowane przez gracza i tych, którzy są już w zasięgu uzdrowiciela. Najpierw szuka osoby z najmniejszym zapasem czasu. Przy blokadzie ponawia próbę lub rusza do innego rannego.
+• Medyk biegnie do pacjenta i wraca z nim na noszach. Krwawienie w drodze powrotnej zwalnia o połowę. Bohater może nieść drugą osobę. Uzdrowiciel opatruje jednego rannego co 4 sekundy w promieniu 3,65 m. Medyk nie walczy. Osłaniaj drogę i trzymaj się w pobliżu. Po opuszczeniu obszaru aktywnej osady medyk odkłada pacjenta, a krwawienie trwa.
+• Pierwsza udana ewakuacja zakończona leczeniem przez uzdrowiciela pozwala odebrać nagrodę w zakładce Medyk przy lecznicy. Samodzielne leczenie bohaterem nie zalicza tej misji. Każdy z 10 biomów ma osobną historię. Po wypłacie medyk pozostaje na służbie.
+• Zapis v27 przechowuje rekrutację, pozycję medyka, niesionego pacjenta i stan misji. W starszych zapisach lecznice pozostają na miejscu, a medyka trzeba zatrudnić.
 
 EWAKUACJA I ODWET STRAŻY • v26
 G, PgUp z pierwszej strony. Na stronie 27 od Eskorty raz w prawo otwiera Noś. T zmienia biom. Przygotuj nosze i wybuduj lecznicę przed walką.
@@ -82,7 +89,7 @@ G, PgUp z pierwszej strony, T wybiera biom. Na stronie 27 strzałkami w lewo i p
 • Bandaże. Dwie sztuki pierwszego surowca wybranego biomu dają jeden bandaż.
 • Mikstury. Jedna sztuka pierwszego surowca i dwie drugiego dają jedną miksturę. U zbiera surowce w terenie. Torba mieści 99 sztuk każdego wyrobu. Zapasy są wspólne dla wszystkich biomów.
 • Podaj miksturę. V do 3 m leczy niesionego lub najpilniej potrzebującego pomocy. Pozostałym rannym w rodzinie przywraca 45 s na ratunek.
-• Zemsta. Po stracie choćby jednej osoby złóż przysięgę przy krzyżu do 3 m od znacznika. Pokonaj w tym biomie po jednej miejscowej bestii za każdą osobę zmarłą do chwili przysięgi. Wróć po nagrodę do grobu. Możesz złożyć jedną przysięgę na biom, także po utracie całej rodziny. Zemsta nie przywraca zmarłych. 10 tych historii wchodzi do 342 zadań pobocznych. Przejście bez ofiar pozostawia je zamknięte.
+• Zemsta. Po stracie choćby jednej osoby złóż przysięgę przy krzyżu do 3 m od znacznika. Pokonaj w tym biomie po jednej miejscowej bestii za każdą osobę zmarłą do chwili przysięgi. Wróć po nagrodę do grobu. Możesz złożyć jedną przysięgę na biom, także po utracie całej rodziny. Zemsta nie przywraca zmarłych. 10 tych historii wchodzi do 352 zadań pobocznych. Przejście bez ofiar pozostawia je zamknięte.
 Zapis v21 przechowuje zapasy medyczne, postęp przysiąg i położenie rannego na drodze. W starszych zapisach torba jest pusta, a dawne groby umożliwiają podjęcie zemsty.
 
 ZASADZKI I RANY • v20
@@ -163,7 +170,7 @@ Orientacja — Szronowy Bór, Sosnowa Knieja, Błękitne Iglice.
 
 ŚLADY
 Zbadaj dwa wskazane miejsca przy złotych pędach. Na miejscu wciśnij G i V, a następnie zdaj raport przy stole obok łuku. Nie musisz zbierać roślin, żeby zbadać trop. W drugim zadaniu zbierz surowiec podstawowy i rzadki składnik z pędów w tym biomie. W trzecim potrzebujesz łupu z jego patroli. W obu przypadkach wykonaj wyrób i oddaj go przy stole przez G i V na stronie 20. Można wykorzystać wcześniej zdobyte materiały. Każde z trzech zadań ma własną nagrodę. Liczba potrzebnych sztuk jest ustalana przy przyjęciu i nie rośnie przy awansie.
-Wczytanie starszego zapisu z wersji Mira i Biomy pozostawia nowe historie dostępne od początku. Ślady są wliczane do 342 zadań pobocznych.
+Wczytanie starszego zapisu z wersji Mira i Biomy pozostawia nowe historie dostępne od początku. Ślady są wliczane do 352 zadań pobocznych.
 
 ŁOWY MIRY
 Na mapie M znajdź biom. Wskaż sektor i przytrzymaj lewy Shift, aby obejrzeć sakwę. Przy złotych pędach naciśnij U. Potrzeba po jednej sztuce dwóch podstawowych dóbr z danego biomu.

@@ -35,12 +35,19 @@ public:
     void Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const MiraRoad::Journey& J,bool Afraid,bool Litter);
     bool MedicReady()const{return HasClinic&&Staff.Num()>0&&IsValid(Staff[0].Get());}
     TWeakObjectPtr<class ASurvivalBrood> Raider;
+    void DispatchMedic(MiraRoad::Journey& J,int Step,int Delta);
     int RaidRetryMs=0;
-    void ResetRoute(){for(int& T:Replan)T=0;}
+    void ResetRoute(){MedicPlan=RetryMs=0;for(int& T:Replan)T=0;}
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 private:
     int Biome=0,State=-1,Graves=0,FortState=-1;
     bool HasClinic=false,Restored=false;
+    void ShowMedic(const MiraRoad::Journey& J,float Dt);
+    TWeakObjectPtr<AMiraResident> FieldWorker;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> MedicKit;
+    MiraRoad::XY MedicWaypoint{};
+    int MedicPlan=0,RetryMs=0,Skipped=-1,MedicMode=-2;
+    bool MedicBlocked=false;
     UPROPERTY() TArray<TObjectPtr<AMiraResident>> Staff;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> StretcherParts;
     friend class ASurvivalCharacter;
