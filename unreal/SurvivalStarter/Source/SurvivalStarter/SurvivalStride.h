@@ -5,6 +5,7 @@ namespace DzSickle {
 /** Inputs in unscaled local centimetres. The character capsule owns all ballistic travel. */
 struct Stride {
     float phase=0,run=0,side=0,air=0,pitch=0,land=0,shock=0;
+    float pace=0,stretch=1,plant=.57f;
     V push{};
     int limp=-1;
     /** Latch the local direction before the opponent can rotate. */
@@ -13,7 +14,8 @@ struct Stride {
     void tick(float dt,float speed,float lateral,float vertical,bool falling){
         phase=std::fmod(phase+dt*speed/76.f,1.f);
         side=std::clamp(lateral/std::max(1.f,speed),-1.f,1.f);
-        run=std::clamp(speed/100.f,0.f,1.f);
+        const float target=Ease(speed/78.f);
+        run+=(target-run)*(1-std::exp(-dt*(target>run?23.f:14.f)));
         shock=std::max(0.f,shock-dt*2.35f);
         land=std::max(0.f,land-dt*4);
         if(!falling && air>.98f)land=1;
@@ -26,12 +28,22 @@ inline bool pounce(DzNight::Enemy& b,float gap,bool clear){
     if(b.Id!=Id || !clear || b.Health<=0 || b.Telegraph || b.Delay>0 || b.Stunned || gap<245 || gap>390)return false;
     b.Telegraph=true;b.Combo=false;b.Delay=First;return true;
 }
-/** Alternate the two diagonally opposed groups of four supports. */
+/** Contact moves backwards at ground speed. The return matches both endpoint velocities. */
+inline V track(const Stride& s,float phase,float distance,float height,float contact){
+    const float t=std::fmod(phase,1.f);
+    float x=distance*(.5f*contact-t),z=0;
+    if(t>contact){
+        const float u=(t-contact)/(1-contact);
+        const float arch=16*u*u*(1-u)*(1-u);
+        x+=distance*Ease(u);
+        z=height*arch*(1+.38f*s.pace*(1-2*u));
+    }
+    return V{x*std::sqrt(std::max(0.f,1-s.side*s.side)),x*s.side,z}*(s.run*(1-s.air));
+}
+/** Alternate opposing supports with a short wave from front to back. */
 inline V step(const Stride& s,int row,bool right){
-    float t=std::fmod(s.phase+((row+int(right))%2)*.5f,1.f);
-    float travel=t<.5f?19-76*t:38*Ease((t-.5f)*2)-19;
-    float lift=t<.5f?0:16*std::sin((t-.5f)*6.283185f);
-    return V{travel*std::sqrt(std::max(0.f,1-s.side*s.side)),travel*s.side,lift}*(s.run*(1-s.air));
+    const float t=s.phase+((row+int(right))%2)*.5f+row*(.031f-.016f*s.pace);
+    return track(s,t,76*s.stretch,14+5*s.pace,.62f-.10f*s.pace);
 }
 /** Move the torso with the grade and solve each supporting chain against a sampled floor. */
 template<class Probe> void stride(M* bones,const Stride& s,const Drive& drive,Probe floor){
@@ -49,7 +61,9 @@ template<class Probe> void stride(M* bones,const Stride& s,const Drive& drive,Pr
     }
     const float impact=std::sin(s.shock*3.141593f),bounce=std::sin(s.land*3.141593f);
     V root{0,0,26},offset=s.push*(impact*13);
-    offset.Z+=mean-6*bounce+3*s.run*std::cos(s.phase*12.56637f);
+    const float travel=s.run*(1-s.air)*(1-drive.weight);
+    offset.Z+=mean-6*bounce+(1.4f+1.6f*s.pace)*travel*std::cos(s.phase*12.56637f);
+    offset.Y+=2.8f*travel*std::sin(s.phase*6.283185f);
     if(s.limp>=0)offset.Z-=5*s.run*(1-s.air)*(.5f+.5f*std::sin(s.phase*6.283185f));
     M body=DzTarantula::Hinge(root,root+offset,1,0,std::atan(grade)+.29f*s.pitch+.19f*impact);
     body=DzFall::Compose(body,DzTarantula::Hinge(root,root,0,1,std::atan(bank)-.20f*s.side*s.run-.27f*s.push.Y*impact));
