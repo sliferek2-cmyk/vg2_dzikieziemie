@@ -84,6 +84,9 @@ inline void build(Mesh& m,double curl,int tier,Dye skin,const DzForge::Palette& 
                 p[i]=loose[i]+(hook[i]-loose[i])*close;
                 p[i].y+=pose.open*i*.35;
                 p[i].z+=(z-level)*(i==0?1.:i==1?.34:0.);
+                // The narrow arrow is pinched closer to the palm than a sword.
+                const V pinch{wrap[i].x*.76,wrap[i].y*(i==0?1.:.65),z};
+                p[i]=p[i]+(pinch-p[i])*pose.shaftGrip;
             }
         }
         finger(m,p,(j==3?.83:.96)+extra,base,cap,finish.edge,glove);
@@ -93,7 +96,7 @@ inline void build(Mesh& m,double curl,int tier,Dye skin,const DzForge::Palette& 
     for(int i=0;i<5;++i)thumb[i]=thumb[i]+(oppose[i]-thumb[i])*curl*(.86+.14*pose.pressure);
     if(pose.stringHand){
         const V tucked[]={{-5.,.66,2.1},{-4.1,.16,3.8},{-2.9,-.35,4.32},{-1.83,-.32,3.94},{-1.38,-.22,3.25}};
-        for(int i=0;i<5;++i)thumb[i]=tucked[i]+V{0.,0.,.22*i*pose.open};
+        for(int i=0;i<5;++i)thumb[i]=tucked[i]+V{0.,0.,.22*i*pose.open}+(oppose[i]-tucked[i])*pose.shaftGrip;
     }
     finger(m,thumb,1.18+extra,base,cap,finish.edge,glove);
 }

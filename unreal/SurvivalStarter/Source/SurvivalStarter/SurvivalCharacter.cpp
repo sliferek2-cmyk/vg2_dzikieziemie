@@ -1,4 +1,5 @@
 #include "SurvivalCharacter.h"
+#include "SurvivalNocking.h"
 #include "SurvivalBrood.h"
 #include "SurvivalForgeView.h"
 #include "SurvivalTreeChoice.h"
@@ -405,10 +406,29 @@ void ASurvivalCharacter::UpdateCameraZoom(float DeltaSeconds)
         if(Training && DuelFrame>0 && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZGripQA"))){
             const bool BowView=FParse::Param(FCommandLine::Get(),TEXT("DZDrawQA"));
             const bool ProfileView=FParse::Param(FCommandLine::Get(),TEXT("DZProfileQA"));
+            // Keep the entire shot in frame as the monster closes the gap.
+            if(BowView && DuelTarget.IsValid() && FParse::Param(FCommandLine::Get(),TEXT("DZBowFightQA"))){
+                const bool ImpactView=FParse::Param(FCommandLine::Get(),TEXT("DZBowImpactQA"));
+                const FVector TargetDelta=DuelTarget->GetActorLocation()-GetActorLocation();
+                CameraBoom->SetWorldRotation(FRotator(ImpactView?-10.:-7.,Facing.Yaw-(ImpactView?65.:90.),0));
+                CameraBoom->TargetOffset=TargetDelta*(ImpactView?.95:.5)+FVector(0,0,ImpactView?0.:22.);
+                CameraBoom->TargetArmLength=ImpactView?395.f:float(TargetDelta.Size2D()*.88+165.);
+                CameraBoom->bDoCollisionTest=false;
+                FollowCamera->SetFieldOfView(63.f);
+                return;
+            }
+            if(BowView && FParse::Param(FCommandLine::Get(),TEXT("DZQuiverQA"))){
+                CameraBoom->SetWorldRotation(FRotator(-14.,Facing.Yaw-43.,0));
+                CameraBoom->TargetOffset=Facing.RotateVector(FVector(-7,12,58));
+                CameraBoom->TargetArmLength=183.f;
+                CameraBoom->bDoCollisionTest=false;
+                FollowCamera->SetFieldOfView(56.f);
+                return;
+            }
             if(ProfileView){
                 CameraBoom->SetWorldRotation(FRotator(-6.,Facing.Yaw-90.,0));
-                CameraBoom->TargetOffset=Facing.RotateVector(BowView?FVector(32,0,29):FVector(64,0,9));
-                CameraBoom->TargetArmLength=BowView?343.f:396.f;
+                CameraBoom->TargetOffset=Facing.RotateVector(BowView?FVector(25,0,34):FVector(64,0,9));
+                CameraBoom->TargetArmLength=BowView?382.f:396.f;
                 CameraBoom->bDoCollisionTest=false;
                 FollowCamera->SetFieldOfView(60.f);
                 return;
@@ -637,16 +657,27 @@ void ASurvivalCharacter::UpdateHeldVisual()
     const bool Drawing=BowActive && EyeView() && Attack.Mode==DzCombat::Phase::Draw &&
         LastVisualItem==ID && bLastVisualVisible && (Regional || (DrawStave && RestBow && NockedArrow->GetStaticMesh())) &&
         AmmoSlot(SurvivalInventory::Item::HuntingBow)!=INDEX_NONE;
-    NockedArrow->SetVisibility(Drawing && !Regional);
-    DrawArrow->SetVisibility(Drawing && Regional);
+    const auto NockMotion=DzNock::sample(Attack.Mode,Attack.Time,Attack.Power,DzCombat::Stats(Item).Recovery);
+    const bool InView=Drawing && Attack.Time>.43f;
+    NockedArrow->SetVisibility(InView && !Regional);
+    DrawArrow->SetVisibility(InView && Regional);
+    // Bring the shaft into the first-person view from above the right shoulder.
+    const double Approach=1.-NockMotion.carry;
+    const auto FeedRotation=FRotator(-31.*Approach,-19.*Approach,0);
+    const FVector FeedOffset(-36.*Approach,21.*Approach,36.*Approach);
+    const auto FeedArrow=[&](FVector Point){
+        const auto Entry=Point+FeedOffset;
+        if(Regional)DrawArrow->SetRelativeLocationAndRotation(Entry,FeedRotation);
+        else NockedArrow->SetRelativeLocationAndRotation(Entry+FeedRotation.RotateVector(FVector(38.,0.,0.)),FeedRotation);
+    };
     const bool StringVisible=Drawing || (Regional && BowActive && EyeView());
     StringTop->SetVisibility(StringVisible);
     StringBottom->SetVisibility(StringVisible);
     if(Regional && StringVisible){
         const auto Upper=ForgeHeld->GetRelativeTransform().TransformPosition(DzForge::BowTip(BowTier,true));
         const auto Lower=ForgeHeld->GetRelativeTransform().TransformPosition(DzForge::BowTip(BowTier,false));
-        const FVector Tail=Drawing?FVector(62.-36.*Attack.Power,38.5,-6.):(Upper+Lower)*.5;
-        DrawArrow->SetRelativeLocation(Tail);
+        const FVector Tail=Drawing?FVector(62.-36.*NockMotion.pull,38.5,-6.):(Upper+Lower)*.5;
+        FeedArrow(Tail);
         for(auto* Line:{StringTop.Get(),StringBottom.Get()}){
             const auto Tip=Line==StringTop.Get()?Upper:Lower;
             const auto Delta=Tip-Tail;
@@ -654,8 +685,8 @@ void ASurvivalCharacter::UpdateHeldVisual()
         }
     }else if(Drawing){
         if(HeldVisual->GetStaticMesh()!=DrawStave) HeldVisual->SetStaticMesh(DrawStave);
-        const FVector Tail(64.-38.*Attack.Power,38.5,-6.);
-        NockedArrow->SetRelativeLocation(Tail+FVector(38.,0.,0.));
+        const FVector Tail(64.-38.*NockMotion.pull,38.5,-6.);
+        FeedArrow(Tail);
         for(auto* Line:{StringTop.Get(),StringBottom.Get()}){
             const auto Tip=HeldVisual->GetRelativeTransform().TransformPosition(FVector(17.85,0,Line==StringTop.Get()?63.:-63.));
             const auto Delta=Tip-Tail;

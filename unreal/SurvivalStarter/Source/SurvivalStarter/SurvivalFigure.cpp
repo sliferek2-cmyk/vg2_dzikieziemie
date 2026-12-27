@@ -1,4 +1,5 @@
 #include "SurvivalCharacter.h"
+#include "SurvivalNocking.h"
 #include "SurvivalInventoryComponent.h"
 #include "SurvivalAvatarView.h"
 #include "SurvivalForgeView.h"
@@ -190,7 +191,17 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
     const V Shoulder(13,0,148);
     const int Rank=SurvivalInventory::BowRank(W);
     const double DrawDepth=Local?-DzForge::BowTip(Rank,true).X:18.;
-    const auto ArchPose=DzWrist::bow(Active?Attack.Mode:DzCombat::Phase::Idle,Attack.Time,Attack.Power,
+    const auto BowPhase=Bow && Active?Attack.Mode:DzCombat::Phase::Idle;
+    const auto Feed=DzNock::sample(BowPhase,Attack.Time,Attack.Power,DzCombat::Stats(W).Recovery);
+    const V CaseBase=Spine(V(-22,8,115));
+    const FQuat CaseFrame=Torso*FRotator(0,-37.,39.).Quaternion();
+    const V CaseUp=CaseFrame.RotateVector(V::UpVector);
+    const V Pickup=CaseBase+CaseUp*(Local?33.:36.);
+    const V HandRest=Spine(V(29,30,110));
+    const bool Feeding=Draw && Attack.Time<DzNock::Seat;
+    const V ArrowForward=Aim.RotateVector(V::ForwardVector);
+    const V TravelAxis=FQuat::Slerp(FQuat::Identity,FQuat::FindBetweenNormals(-CaseUp,ArrowForward),Feed.turn).RotateVector(-CaseUp);
+    const auto ArchPose=DzWrist::bow(BowPhase,Attack.Time,Feed.pull,
         FMath::Max(.01f,DzCombat::Stats(W).Recovery));
     const bool LooseString=Bow && ArchPose.returning>0.;
     if(Bow){
@@ -267,13 +278,21 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         }
         Goal+=V(Shift.X*.55,Shift.Y*.7,Gait.breath());
         const V Arm(2,19*S,Male?139.:137.);
-        if(Bow && J)Goal=Arms[0].end+(R-L)-V(0,0,Bob);
+        if(Bow && J){
+            const V Anchor=Arms[0].end+(R-L);
+            const V Lifted=Pickup+CaseUp*(Local?44.:42.)*Feed.lift;
+            const V Behind=FMath::Lerp(HandRest,Lifted,Feed.reach)+V(-9,20,8)*(4.*Feed.reach*(1.-Feed.reach));
+            const V InFront=FMath::Lerp(Behind,Anchor,Feed.carry)+V(6,19,12)*(4.*Feed.carry*(1.-Feed.carry));
+            Goal=(Feeding?InFront:FMath::Lerp(Anchor,HandRest,Feed.rest))-V(0,0,Bob);
+        }
         // Elevate the advancing shoulder and let the shield elbow yield on contact.
         const double LiftArm=FMath::Max(0.,ArmDrive)*(1.6+1.9*Gait.run);
         const double YieldArm=(!J && bShieldShown)?Recoil:0.;
         // Lift the drawing elbow into the plane of the arrow. A lateral
         // pole keeps the forearm clear of the cheek at full draw.
-        const V ElbowPole=Bow && J?Aim.RotateVector(V(-1.,1.15,.12+.17*ArchPose.pull/34.)):
+        const double OverShoulder=Feeding?1.-Feed.carry:Feed.rest;
+        const V ElbowPole=Bow && J?FMath::Lerp(Aim.RotateVector(V(-1.,1.15,.12+.17*ArchPose.pull/34.)),
+            V(-.42,1.3,-.48),OverShoulder):
             V(-.5-.85*Rate*Gait.run-.4*YieldArm,S*(.76-.35*Rate*Gait.run+.3*YieldArm),-1.);
         Arms[J].solve(Arm,V(5,40*S,Male?116.:113.),V(Male?31.:27.,Male?53*S:50*S,Male?101.:99.),
             Spine(Arm)+V(-2.*YieldArm,0,LiftArm+2.*YieldArm),Goal+V(0,0,Bob),ElbowPole);
@@ -349,6 +368,11 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
                     GripPose.pressure=FMath::Clamp(.38+.45*Brace+.4*Recoil,0.,1.);
                 }else if(Bow){
                     GripPose=J?ArchPose.fingers:DzWrist::Pose{};
+                    if(J && Feeding){
+                        GripPose.hook=Feed.grasp;
+                        GripPose.shaftGrip=Feed.grasp*(1.-Feed.turn);
+                        GripPose.turn=0.;
+                    }
                     if(!J){
                         GripPose.pressure=.36+.55*ArchPose.pull/34.;
                         GripPose.turn=3.*ArchPose.pull/34.-6.*ArchPose.fingers.open;
@@ -363,6 +387,18 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
                     Z=ShieldHand?TiltShield.RotateVector(V::UpVector):Bow?Aim.RotateVector(V::UpVector):GripAxis;
                     X=ShieldHand?TiltShield.RotateVector(V::ForwardVector):Bow?Aim.RotateVector(V::ForwardVector):V::VectorPlaneProject(D,Z).GetSafeNormal();
                     if(X.IsNearlyZero())X=V::CrossProduct(V::RightVector,Z).GetSafeNormal();
+                    if(Bow && J){
+                        // Hold the shaft across the palm while drawing it out.
+                        // Turn the wrist toward the string only after clearing the case.
+                        const V Across=V::VectorPlaneProject(D,CaseUp)+V::ForwardVector*.75;
+                        const FQuat PickupFrame=FRotationMatrix::MakeFromZX(CaseUp,Across).ToQuat();
+                        const FQuat Relaxed=FQuat::FindBetweenNormals(ArrowForward,D)*Aim;
+                        const FQuat LiftFrame=FQuat::Slerp(Relaxed,PickupFrame,Feed.reach);
+                        const FQuat HandFrame=Feeding?FQuat::Slerp(LiftFrame,Aim,Feed.turn):
+                            FQuat::Slerp(Aim,Relaxed,Feed.rest);
+                        X=HandFrame.RotateVector(V::ForwardVector);
+                        Z=HandFrame.RotateVector(V::UpVector);
+                    }
                     X=X.RotateAngleAxis(GripPose.turn,Z);
                     Y=V::CrossProduct(Z,X)*HandSide;
                 }
@@ -496,26 +532,31 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
     }
     FigureWeapon->SetVisibility(Local || Forged || Flail);
     FigureTool->SetVisibility(!Empty && !Local && !Forged && !Flail && FigureTool->GetStaticMesh());
-    FigureShaft->SetVisibility(Draw && !Local);
-    FigureArrow->SetVisibility(Draw && Local);
+    const bool ShowShaft=Bow && AmmoSlot(W)!=INDEX_NONE && (Draw || BowPhase==DzCombat::Phase::Idle);
+    FigureShaft->SetVisibility(ShowShaft && !Local);
+    FigureArrow->SetVisibility(ShowShaft && Local);
     FigureUpper->SetVisibility(Bow && (Local || Draw || LooseString));
     FigureLower->SetVisibility(Bow && (Local || Draw || LooseString));
     BowCase->SetVisibility(Local);
     BackQuiver->SetVisibility(Bow && !Local);
     if(Bow){
         const auto Back=Figure->GetComponentTransform();
-        const auto Q=Back.GetRotation()*Torso*FRotator(0,0,24).Quaternion()*FRotator(0,Local?180.:90.,0).Quaternion();
+        const auto Q=Back.GetRotation()*CaseFrame*FRotator(0,Local?180.:90.,0).Quaternion();
         auto* Quiver=Local?static_cast<USceneComponent*>(BowCase.Get()):static_cast<USceneComponent*>(BackQuiver.Get());
-        Quiver->SetWorldTransform(FTransform(Q,Back.TransformPosition(Spine(V(-23,-5,119))),V(Local?.86:1.)));
+        Quiver->SetWorldTransform(FTransform(Q,Back.TransformPosition(CaseBase),V(Unit*(Local?.86:1.))));
         if(Local)FigureWeapon->SetRelativeLocationAndRotation(LocalL,Aim);
         else{
             FigureTool->SetStaticMesh((Draw || LooseString)?DrawStave.Get():RestBow.Get());
             FigureTool->SetRelativeLocationAndRotation(LocalL,Aim*FRotator(0,180,0).Quaternion());
         }
-        const auto Tail=Draw?LocalR:LocalL-Aim.RotateVector(V(DrawDepth+ArchPose.vibration,0,0));
-        const auto ShaftAim=(LocalL-Tail).Rotation().Quaternion();
-        if(Draw && Local)FigureArrow->SetRelativeLocationAndRotation(Tail,ShaftAim);
-        if(Draw && !Local)FigureShaft->SetRelativeLocationAndRotation(Tail+ShaftAim.RotateVector(V(38,0,0)),ShaftAim);
+        const auto Tail=Draw && !Feeding?LocalR:LocalL-Aim.RotateVector(V(DrawDepth+ArchPose.vibration,0,0));
+        const V FlightAxis=Feeding?TravelAxis:Draw?(LocalL-Tail).GetSafeNormal():-CaseUp;
+        // The hand slides from below the feathers to the nock before the string moves.
+        const V ShaftStart=Draw?(Feeding?FMath::Lerp(Pickup,LocalR,Feed.grasp)-FlightAxis*(16.*(1.-Feed.carry)):Tail):
+            Pickup+CaseUp*16.;
+        const auto ShaftAim=FlightAxis.Rotation().Quaternion();
+        if(ShowShaft && Local)FigureArrow->SetRelativeLocationAndRotation(ShaftStart,ShaftAim);
+        if(ShowShaft && !Local)FigureShaft->SetRelativeLocationAndRotation(ShaftStart+FlightAxis*38.,ShaftAim);
         for(auto* Line:{FigureUpper.Get(),FigureLower.Get()}){
             const bool Top=Line==FigureUpper.Get();
             const auto Tip=LocalL+Aim.RotateVector(Local?DzForge::BowTip(Rank,Top):V(-18,0,Top?63.:-63.));

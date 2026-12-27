@@ -5,6 +5,7 @@ namespace DzWrist {
 struct Pose {
     double turn=0,pressure=1,hook=0,open=0;
     bool stringHand=false;
+    double shaftGrip=0;
     double finger(int j)const{
         constexpr double slack[]={.055,.019,.042,.105};
         return 1.-slack[j]*(1.-pressure);
