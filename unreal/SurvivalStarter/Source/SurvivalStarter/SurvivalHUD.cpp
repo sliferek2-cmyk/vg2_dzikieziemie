@@ -1020,7 +1020,7 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
     for(int32 J=0;J<4;++J)Button(484+124*J,62,121,44,Tabs[J],Page==J);
     static const TCHAR* const Names[]={TEXT("Sylwetka"),TEXT("Wzrost"),TEXT("Budowa ciała"),TEXT("Barki"),
         TEXT("Talia"),TEXT("Szczęka"),TEXT("Szerokość twarzy"),TEXT("Nos"),TEXT("Skóra"),TEXT("Oczy"),
-        TEXT("Fryzura"),TEXT("Kolor włosów"),TEXT("Broda"),TEXT("Tunika"),TEXT("Skóra odzieży"),
+        TEXT("Fryzura"),TEXT("Kolor włosów"),TEXT("Zarost"),TEXT("Tunika"),TEXT("Skóra odzieży"),
         TEXT("Nogi / tułów"),TEXT("Klatka piersiowa"),TEXT("Biust"),TEXT("Kości policzkowe"),TEXT("Uda"),TEXT("Łydki")};
     static_assert(UE_ARRAY_COUNT(Names)==A::Count);
     for(int32 J=A::Starts[Page];J<A::Starts[Page+1];++J){
@@ -1046,8 +1046,10 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
                 Box(716+K*W+1,Top+(K==N?30:35),W-3,K==N?18:8,K<=N?Gold:Muted*.4f);
             }
         }else{
-            static const TCHAR* const Cuts[]={TEXT("Brak"),TEXT("Krótkie"),TEXT("Kok"),TEXT("Długie")};
-            const TCHAR* Value=I==A::Hair?Cuts[N]:I==A::Body?(N?TEXT("Mężczyzna"):TEXT("Kobieta")):(N?TEXT("Tak"):TEXT("Nie"));
+            static const TCHAR* const Cuts[]={TEXT("Brak"),TEXT("Krótkie"),TEXT("Kok"),TEXT("Długie"),TEXT("Warkocze"),TEXT("Kucyk"),TEXT("Zaczes")};
+            static const TCHAR* const Beards[]={TEXT("Brak"),TEXT("Pełna broda"),TEXT("Kilkudniowy"),TEXT("Wąsy"),TEXT("Kozia bródka")};
+            static_assert(UE_ARRAY_COUNT(Cuts)==A::Options[A::Hair] && UE_ARRAY_COUNT(Beards)==A::Options[A::Beard]);
+            const TCHAR* Value=I==A::Hair?Cuts[N]:I==A::Body?(N?TEXT("Mężczyzna"):TEXT("Kobieta")):Beards[N];
             Print(774,Top+20,Value,Gold,1.06f);
         }
     }
