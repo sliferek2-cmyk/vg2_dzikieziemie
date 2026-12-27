@@ -72,17 +72,69 @@ struct Defender {
     template<class Archive> void Save(Archive& S){
         S.Field(Health,0,100);S.Field(Bleed,0,60000);
         S.Field(Weapon,0,2);S.Field(Armour,0,2);S.Field(Rest,0,8000);
-        S.Field(X,-1500,1500);S.Field(Y,-1500,1500);
+        S.Field(X,-4200,4200);S.Field(Y,-4200,4200);
     }
 };
 struct Outpost {
     Defender Crew[3]{};
     int Rescue=0;
+    // Fallen records posts, not the current occupants. Revenge 1..3 is a two-point hunt.
+    int Fallen=0,Revenge=0,Evac=-1,CarryHalf=0;
+    void Remember(){
+        for(int I=0;I<3;++I)if(Posted(I)&&Crew[I].Dead())Fallen|=1<<I;
+    }
+    int Memorial()const{return Fallen&1?0:Fallen&2?1:2;}
+    bool Pledge(){
+        if(!Fallen||Revenge)return false;
+        Revenge=1;return true;
+    }
+    void Hunt(bool Night){
+        if(Revenge==1||Revenge==2)Revenge=std::min(3,Revenge+(Night?2:1));
+    }
+    bool Settle(){
+        if(Revenge!=3)return false;
+        Revenge=4;return true;
+    }
+    bool LiftGuard(){
+        if(Evac>=0||Patient()<0)return false;
+        Evac=Patient();CarryHalf=0;return true;
+    }
+    bool TickGuard(int I,int Delta){
+        if(!Posted(I))return false;
+        if(I==Evac){
+            const int Total=Delta+CarryHalf;
+            CarryHalf=Total%2;Delta=Total/2;
+        }
+        if(!Crew[I].Tick(Delta))return false;
+        Fallen|=1<<I;
+        if(Evac==I)Evac=-1;
+        return true;
+    }
+    void Restore(int I){
+        auto& D=Crew[I];
+        if(D.Bleed&&!Rescue)Rescue=1;
+        if(Evac==I)Evac=-1;
+        D.Health=100;D.Bleed=0;D.Rest=8000;
+    }
+    int AttendGuard(XY Ward,int& Cooldown,int Delta){
+        if(Delta<=0)return -1;
+        Cooldown=std::max(0,Cooldown-Delta);
+        if(Cooldown)return -1;
+        int Chosen=-1;
+        for(int I=0;I<3;++I){
+            const auto& D=Crew[I];
+            if(!Posted(I)||!D.Bleed||Gap({double(D.X),double(D.Y)},Ward)>365.)continue;
+            if(Chosen<0||D.Bleed<Crew[Chosen].Bleed)Chosen=I;
+        }
+        if(Chosen>=0){Restore(Chosen);Cooldown=4000;}
+        return Chosen;
+    }
     bool Posted(int I)const{return I==2?Fort==3:I>=0&&I<Guards;}
     bool Ready(int I)const{return Posted(I)&&Crew[I].Health>0;}
     int Living()const{return int(Posted(0)&&!Crew[0].Dead())+int(Posted(1)&&!Crew[1].Dead());}
     bool BowmanNeeded()const{return Posted(2)&&Crew[2].Dead();}
     int Patient()const{
+        if(Evac>=0&&Crew[Evac].Bleed>0)return Evac;
         int Id=-1;
         for(int I=0;I<3;++I)if(Posted(I)&&Crew[I].Bleed>0&&(Id<0||Crew[I].Bleed<Crew[Id].Bleed))Id=I;
         return Id;
@@ -93,8 +145,7 @@ struct Outpost {
         if(Bandages>0)--Bandages;
         else if(Potions>0)--Potions;
         else return false;
-        if(D.Bleed&&!Rescue)Rescue=1;
-        D.Health=100;D.Bleed=0;D.Rest=8000;return true;
+        Restore(I);return true;
     }
     bool PayRescue(){
         if(Rescue!=1)return false;
@@ -113,6 +164,7 @@ struct Outpost {
     int DrillPrice()const{return 10+Drill*10;}
     bool Hire(int& Coins,int& Meals){
         if(Active()||Breach||(!BowmanNeeded()&&Living()>=2)||Coins<HirePrice()||Meals<1)return false;
+        Remember();
         Coins-=HirePrice();--Meals;
         if(BowmanNeeded()){Crew[2]={};return true;}
         int Slot=0;while(Slot<Guards&&!Crew[Slot].Dead())++Slot;

@@ -16,7 +16,7 @@ int main(){
         for(int N=0;N<8;N++)assert(A.Goods.gather(K,N,15));
         for(int R:{0,51,78})assert(A.Goods.hunt(K,R)>=0);
     }
-    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==25);
+    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==26);
     Data.Reading=true;
     DzWorld::Snapshot B;assert(B.Save(Data));
     assert(B.Hero.Level()==32&&B.Mira.Made[1]==7);
@@ -305,6 +305,45 @@ int main(){
         assert(Crew[2].Bleed==54568&&Crew[2].X==42&&Crew[2].Y==-58);
         assert(Crew[0].Armour==2&&Crew[0].Weapon==2);
     }
+    for(int K=0;K<10;++K){
+        auto& Unit=Town.Convoy[K].Post;
+        assert(Unit.Fallen==6&&Unit.Pledge()&&!Unit.Pledge());
+        Unit.Hunt(K%2==0);
+        if(K%2){assert(!Unit.Settle());Unit.Hunt(false);}
+        assert(Unit.Settle()&&!Unit.Settle());
+        Unit.Rescue=0;
+        assert(Unit.LiftGuard()&&!Unit.LiftGuard()&&Unit.Evac==2);
+        Unit.TickGuard(2,501);Unit.TickGuard(2,499);
+        assert(Unit.Crew[2].Bleed==54068);
+        Unit.Crew[2].X=2310;Unit.Crew[2].Y=-1750;
+        int Wait=0;
+        assert(Unit.AttendGuard({2676,-1750},Wait,1)<0);
+        assert(Unit.AttendGuard({2675,-1750},Wait,1)==2);
+        assert(Unit.Evac<0&&Unit.Rescue==1&&Unit.Ready(2)&&Wait==4000);
+        assert(Unit.Crew[1].Hurt(100,30,-100));
+        assert(Unit.AttendGuard({30,-100},Wait,3999)<0);
+        assert(Unit.AttendGuard({30,-100},Wait,1)==1);
+    }
+    assert(Town.GuardRevengeCount()==10);
+    auto& Transport=Town.Convoy[0].Post;
+    Transport.Crew[2].Tick(8000);
+    assert(Transport.Crew[2].Hurt(100,50,50)&&Transport.LiftGuard()&&Town.Carrying());
+    Transport.Crew[2].X=-2510;
+    Transport.Revenge=2;
+    DzWorld::Stream EvacSave;assert(FinalSave.Save(EvacSave));EvacSave.Reading=true;
+    assert(Restored.Save(EvacSave)&&!Restored.Mira.Carrying());
+    auto& Dropped=Restored.Mira.Convoy[0].Post;
+    assert(Dropped.Revenge==2&&Dropped.Crew[2].X==-2510&&Dropped.Patient()==2);
+    assert(Dropped.TickGuard(2,60000)&&Dropped.Crew[2].Dead());
+    assert(Transport.TickGuard(2,120000)&&!Town.Carrying());
+    Transport.Crew[2].X=0;
+    DzWorld::Stream LegacyWard;assert(FinalSave.Save(LegacyWard));
+    LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+21);
+    LegacyWard.Words[0]=25;LegacyWard.Reading=true;
+    assert(Restored.Save(LegacyWard)&&Dropped.Fallen==4&&!Dropped.Revenge);
+    int Money=20,Ration=1;
+    assert(Dropped.Hire(Money,Ration)&&Dropped.Fallen==4&&Dropped.Pledge());
+    Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+21);
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+221);
     Clinics.Offset=0;Clinics.Words[0]=24;
     assert(Restored.Save(Clinics)&&!Restored.Mira.RescueCount()&&Restored.Mira.RecruitmentCount()==10);
@@ -313,6 +352,7 @@ int main(){
     Clinics.Offset=0;Clinics.Words[0]=23;
     assert(Restored.Save(Clinics)&&!Restored.Mira.RecruitmentCount()&&Restored.Mira.DefendedCount()==10);
     for(const auto& Family:Restored.Mira.Convoy)assert(!Family.Post.Guards&&!Family.Post.Drill&&Family.Post.Fort==3);
+    Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+21);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+221);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+31);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+71);

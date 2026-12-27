@@ -36,6 +36,8 @@ struct FMiraState {
         if(Convoy[K].Clinic||Made[3]<3||Made[7]<2||Bandages<2)return false;
         Made[3]-=3;Made[7]-=2;Bandages-=2;Convoy[K].Clinic=1;return true;
     }
+    int GuardRevengeCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Post.Revenge==4;return Sum;}
+    bool Carrying()const{for(const auto& J:Convoy)if(J.Carried>=0||J.Post.Evac>=0)return true;return false;}
     int RescueCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Post.Rescue==2;return Sum;}
     int RecruitmentCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Post.Enlist==3;return Sum;}
     int DefendedCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Post.Contract==2;return Sum;}
@@ -134,6 +136,10 @@ struct FMiraState {
     int Made[8]{}, Harvested[56]{}, Regrow[56]{}, Accepted[35]{};
     template<class Stream> void Save(Stream& S,int Version){
         for(auto& J:Convoy){
+            if(S.Reading){J.Post.Evac=-1;J.Post.CarryHalf=J.Post.Fallen=J.Post.Revenge=0;}
+            if(Version>=26){S.Field(J.Post.Fallen,0,7);S.Field(J.Post.Revenge,0,4);}
+        }
+        for(auto& J:Convoy){
             if(Version>=25)J.Post.SaveCrew(S);
             else if(S.Reading){J.Post.Rescue=0;for(auto& D:J.Post.Crew)D={};}
         }
@@ -145,6 +151,7 @@ struct FMiraState {
         for(auto& J:Convoy){
             if(Version>=23)J.Post.Save(S);
             else if(S.Reading)J.Post={};
+            if(S.Reading)J.Post.Remember();
         }
         for(auto& J:Convoy){
             if(S.Reading)J.Clinic=J.Repair=J.RestMs=J.HalfTick=0;

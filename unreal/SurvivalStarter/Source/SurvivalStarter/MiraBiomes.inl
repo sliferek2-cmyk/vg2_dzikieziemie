@@ -29,6 +29,10 @@ FVector ASurvivalCharacter::MiraDestination() const {
             MiraRoad::Goal(TrackBiome,Mira.After[TrackBiome].Step);
         return Valley->ValleyOrigin+FVector(Spot.X,Spot.Y,Spot.Z);
     }
+    if(PageM==26&&TrackNode==-7){
+        const auto Grave=MiraRoad::At(TrackBiome,-690-64*Mira.Convoy[TrackBiome].Post.Memorial(),214);
+        return Valley->ValleyOrigin+FVector(Grave.X,Grave.Y,Grave.Z);
+    }
     if(PageM==26&&TrackNode==-6){
         const auto& Unit=Mira.Convoy[TrackBiome].Post;
         const int I=Unit.Patient();
@@ -51,6 +55,12 @@ FVector ASurvivalCharacter::MiraDestination() const {
 }
 void ASurvivalCharacter::MiraHunt(int K,int EnemyLevel){
     if(K==5&&Mira.Debt[5].Step==1&&Mira.Debt[5].Progress)MiraSay(TEXT("Sfora zwietrzyła krew. Wróć do pierwszego znaku."));
+    if(K>=0&&K<10){
+        auto& Unit=Mira.Convoy[K].Post;
+        const int Before=Unit.Revenge;
+        Unit.Hunt(WildClock.IsValid()&&DzEco::night(WildClock->GetClimate().Hour));
+        if(Before!=Unit.Revenge)MiraSay(FString::Printf(TEXT("Odwet straży   •   %s   %d/2"),*MiraBook::RegionName(K),Unit.Revenge-1));
+    }
     if(K>=0&&K<10&&Mira.Convoy[K].Vow==1){
         auto& J=Mira.Convoy[K];
         J.Avenge();

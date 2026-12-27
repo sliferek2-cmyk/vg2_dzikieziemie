@@ -40,7 +40,66 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
     TitleM=FString::Printf(TEXT("%s   /   %s   •   %d/2"),Label,*RegionName(K),J.Stage>=4?2:1);
     GoalM=18;
     HintM=W.Threat;
-    if(GuardTab>=13){
+    if(GuardTab==9){
+        static const TCHAR* LastWatch[]={
+            TEXT("Grot w złotej korze"),TEXT("Latarnia pod wodą"),TEXT("Śnieg bez śladów"),TEXT("Złamany rygiel"),
+            TEXT("Wosk na powiekach"),TEXT("Ostatni sygnał rogu"),TEXT("Zardzewiała ostroga"),TEXT("Gałąź na równi z gardłem"),
+            TEXT("Sople na cięciwie"),TEXT("Proch z hełmu")};
+        static const TCHAR* LastWords[]={
+            TEXT("W pniu tkwi grot straży. Pod nim ktoś wydrapał liczbę kroków od bramy do miejsca śmierci."),
+            TEXT("Latarnia wartownika świeci pod wodą. Bestie z bagna prowadzą do niej następnych ludzi."),
+            TEXT("Zawieja zasypała ciało. Na białym szlaku pozostały tylko ślady zębów na tarczy."),
+            TEXT("Straż przytrzymywała bramę własnymi plecami. Ciernie po drugiej stronie wciąż drżą."),
+            TEXT("Pszczelarze zalali woskiem oczy poległych. Nocą z uli dochodzi chrzęst pancerza."),
+            TEXT("Ktoś odciął róg od pasa wartownika. Teraz z lasu co noc rozlega się alarm."),
+            TEXT("Na drucie znaleziono ostrogę. Wybita na niej data to dzień przyjęcia do straży."),
+            TEXT("Na jabłoni wisi rozpruty kołnierz. Owoce pod nim pokryły się czarnymi plamami."),
+            TEXT("W lodzie utkwiła strzała. W jej odbiciu widać bestię, która obeszła wieżę od tyłu."),
+            TEXT("Z hełmu wysypano popiół. Na dnie ktoś schował list do załogi następnej zmiany.")};
+        auto& Unit=J.Post;
+        TitleM=FString::Printf(TEXT("Odwet   /   %s   •   %s"),LastWatch[K],*RegionName(K));
+        if(!Unit.Fallen){HintM=TEXT("Straż nie straciła tu nikogo. Odwet wymaga śmierci włócznika lub łucznika.");return;}
+        HintM=LastWords[K];
+        TrackBiome=K;TrackNode=Unit.Revenge==1||Unit.Revenge==2?-2:-7;
+        if(Unit.Revenge==4){ChoiceM=TEXT("Dług spłacony. Na krzyżu wisi znak straży.");return;}
+        if(TrackNode==-2){
+            SupplyM=FString::Printf(TEXT("Odwet %d/2   •   dzień +1   •   noc +2"),Unit.Revenge-1);
+            ChoiceM=TEXT("Osobiście zabij bestię z tutejszego patrolu w biomie. Noc trwa od 19 do 6.");
+            return;
+        }
+        ChoiceM=TEXT("Podejdź na 3 m do krzyża ze znakiem straży przy starym domu.");
+        ActionM=Unit.Revenge?TEXT("Odbierz nagrodę"):TEXT("Przysięgnij odwet");
+        if(Accept){
+            if(FVector::Dist2D(GetActorLocation(),MiraDestination())>300.)MiraSay(TEXT("Podejdź do krzyża straży."));
+            else if(Unit.Settle()){MiraReward(50+Rank*3,3,LastWatch[K]);PickM=Rank;}
+            else if(Unit.Pledge())MiraSay(TEXT("Przysięga złożona. Odszukaj miejscowy patrol bestii."));
+        }
+        return;
+    }
+    if(GuardTab==1&&J.Post.Patient()>=0){
+        auto& Unit=J.Post;
+        const int I=Unit.Patient();
+        const bool Loaded=Unit.Evac>=0;
+        TrackBiome=K;TrackNode=Loaded&&J.Clinic?-4:-6;
+        TitleM=FString::Printf(TEXT("Nosze dla straży   /   %s"),*RegionName(K));
+        const FVector Point=MiraDestination();
+        const double Gap=FVector::Dist2D(GetActorLocation(),Point);
+        SupplyM=FString::Printf(TEXT("%s   •   %d s   •   %.1f m   •   Lecznica %d/1"),I==2?TEXT("Łucznik"):I?TEXT("Włócznik II"):TEXT("Włócznik I"),((Loaded?2:1)*Unit.Crew[I].Bleed+999)/1000,Gap/100.,J.Clinic);
+        HintM=J.Clinic?TEXT("Uzdrowiciel opatruje bez zużycia bandaży. Na noszach krwawienie zwalnia o połowę."):TEXT("Brak lecznicy. Możesz użyć bandaża lub mikstury w zakładce Ratunek.");
+        if(!Mira.Stretcher){ChoiceM=TEXT("Zbuduj nosze w zakładce Nosze albo udziel pomocy w zakładce Ratunek.");return;}
+        ChoiceM=Loaded?TEXT("G zamyka dziennik. Podejdź do uzdrowiciela lub odłóż rannego klawiszem V."):TEXT("Podejdź na 2 m. Najpierw zabierzesz osobę, której zostało najmniej czasu.");
+        ActionM=Loaded?TEXT("Odłóż strażnika"):TEXT("Połóż na noszach");
+        if(Accept){
+            if(Loaded)Unit.Evac=-1;
+            else if(Mira.Carrying())MiraSay(TEXT("Nosze są zajęte."));
+            else if(Gap>200.||FMath::Abs(GetActorLocation().Z-Point.Z)>200.||
+                GetWorld()->LineTraceTestByObjectType(GetActorLocation(),Point+FVector(0,0,85),FCollisionObjectQueryParams(ECC_WorldStatic)))
+                MiraSay(TEXT("Podejdź bliżej rannego, bez przeszkód po drodze."));
+            else if(Unit.LiftGuard())MiraSay(TEXT("Strażnik na noszach."));
+        }
+        return;
+    }
+    if(GuardTab>=14){
         static const TCHAR* RescueTitles[]={
             TEXT("Pod rozłupanym pniem"),TEXT("Nie oddawaj go wodzie"),TEXT("Śnieg pije pierwszy"),TEXT("Ostatni klucz"),
             TEXT("Cisza pod ulem"),TEXT("Urwany gwizd"),TEXT("Miedź na języku"),TEXT("Pod drzewem skazańców"),
@@ -58,7 +117,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
             TEXT("Pod sadzą widać ślad dłoni. Ktoś próbował doczołgać się do lampy.")};
         static const TCHAR* Roles[]={TEXT("Włócznik I"),TEXT("Włócznik II"),TEXT("Łucznik")};
         auto& Unit=J.Post;
-        const bool Aid=GuardTab==15,Plate=GuardTab==14;
+        const bool Aid=GuardTab==16,Plate=GuardTab==15;
         TitleM=FString::Printf(TEXT("%s   /   %s"),Aid?RescueTitles[K]:Plate?TEXT("Pancerz straży"):TEXT("Broń straży"),*RegionName(K));
         if(!J.Inhabited()){HintM=TEXT("Najpierw doprowadź rodzinę do celu lub odbuduj osadę.");return;}
         TrackBiome=K;TrackNode=-5;
@@ -70,8 +129,8 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
             HintM=RescueStories[K];
             const FVector Point=MiraDestination();
             const double Gap=FVector::Dist2D(GetActorLocation(),Point);
-            SupplyM=FString::Printf(TEXT("%s   •   %d s   •   %.1f m   •   Bandaże %d   •   Mikstury %d"),Roles[I],(D.Bleed+999)/1000,Gap/100.,Mira.Bandages,Mira.Potions);
-            ChoiceM=TEXT("Podejdź na 3 m. Najpierw zużyjesz bandaż, a jeśli go zabraknie, miksturę.");
+            SupplyM=FString::Printf(TEXT("%s   •   %d s   •   %.1f m   •   Bandaże %d   •   Mikstury %d"),Roles[I],((Unit.Evac==I?2:1)*D.Bleed+999)/1000,Gap/100.,Mira.Bandages,Mira.Potions);
+            ChoiceM=TEXT("V do 3 m zużywa bandaż lub miksturę. Zakładka Noś pozwala zabrać strażnika do lecznicy.");
             ActionM=TEXT("Zatamuj krwawienie");
             if(Accept){
                 if(Gap>300.||FMath::Abs(GetActorLocation().Z-Point.Z)>200.)MiraSay(TEXT("Podejdź bliżej rannego."));
@@ -115,7 +174,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
         }
         return;
     }
-    if(GuardTab==11||GuardTab==12){
+    if(GuardTab==12||GuardTab==13){
         static const TCHAR* Recruits[]={
             TEXT("Bractwo zdartej kory"),TEXT("Warta ostatniej łodzi"),TEXT("Ślub na odmrożone dłonie"),TEXT("Klucznicy bez cel"),
             TEXT("Dym nad pasieką"),TEXT("Ci, co nie gwiżdżą"),TEXT("Kompania pękniętej łuski"),TEXT("Straż pustych pętli"),
@@ -132,10 +191,10 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
             TEXT("Odbicie strażniczki zostało pod lodem. Ona sama czeka przy domu na rozkaz."),
             TEXT("Górnik liczy hełmy tych, którzy nie wrócili. Chce strzec rodzin z dolnego szybu.")};
         auto& Unit=J.Post;
-        TitleM=FString::Printf(TEXT("%s   /   %s"),GuardTab==11?Recruits[K]:TEXT("Szkolenie straży"),*RegionName(K));
+        TitleM=FString::Printf(TEXT("%s   /   %s"),GuardTab==12?Recruits[K]:TEXT("Szkolenie straży"),*RegionName(K));
         if(!J.Inhabited()){HintM=TEXT("Najpierw zakończ przesiedlenie lub odbuduj opustoszały dom.");return;}
         TrackBiome=K;TrackNode=-5;
-        const bool TrainingTab=GuardTab==12;
+        const bool TrainingTab=GuardTab==13;
         auto& Supplies=LocalGoods.stock[K][K%2];
         HintM=TrainingTab?TEXT("Trzy stopnie szkolenia. Każdy przyspiesza ataki i zwiększa obrażenia całej straży, w tym łucznika na wieży."):Pleas[K];
         SupplyM=FString::Printf(TEXT("Straż %d/2   •   Trening %d/3   •   Złoto %d   •   Susz %d   •   %s %d"),Unit.Living(),Unit.Drill,Mira.Gold,Mira.Made[5],*GoodsName(K,K%2),Supplies);
@@ -164,7 +223,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
         }
         return;
     }
-    if(GuardTab==9||GuardTab==10){
+    if(GuardTab==10||GuardTab==11){
         static const TCHAR* Calls[]={
             TEXT("Poroże pod bramą"),TEXT("Drugi brzeg milczy"),TEXT("Ślady w popiele pieca"),TEXT("Klucz pod językiem"),
             TEXT("Rój po zmroku"),TEXT("Nie odpowiadaj na gwizd"),TEXT("Dzwon z łusek"),TEXT("Sznury biją o dach"),
@@ -181,11 +240,11 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
             TEXT("W lodzie zniknęła osada. Zostały tylko setki oczu patrzących na bramę."),
             TEXT("Zasypany szyb znów oddycha. Psy wychodzą, gdy gaśnie ostatnia lampa.")};
         auto& Fort=J.Post;
-        TitleM=FString::Printf(TEXT("%s   /   %s"),GuardTab==9?TEXT("Rozbudowa"):Calls[K],*RegionName(K));
+        TitleM=FString::Printf(TEXT("%s   /   %s"),GuardTab==10?TEXT("Rozbudowa"):Calls[K],*RegionName(K));
         if(!J.Inhabited()){HintM=TEXT("Doprowadź rodzinę do celu lub odbuduj osadę po utracie wszystkich mieszkańców.");return;}
         TrackBiome=K;TrackNode=-5;
         const bool Here=FVector::Dist2D(GetActorLocation(),MiraDestination())<=300.;
-        if(GuardTab==9){
+        if(GuardTab==10){
             HintM=TEXT("Magazyn zwiększa zapasy. Palisada daje więcej czasu na obronę. Strażnik z wieży ostrzega wcześniej i odpiera pierwszą falę.");
             if(Fort.Active()){ChoiceM=TEXT("Trwa napad. Otwórz Wartę i obroń dom.");return;}
             if(!Fort.Breach&&Fort.Fort==3){ChoiceM=Fort.Ready(2)?TEXT("Magazyn, palisada i wieża gotowe. Straż pełni nocną wartę."):TEXT("Wieża bez obsady. Sprawdź Ratunek lub Zaciąg.");return;}
@@ -359,7 +418,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
             if(LiftTab&&J.Carried>=0)J.Carried=-1;
             else if(Range>(LiftTab?200.:300.))MiraSay(TEXT("Podejdź bliżej rannego."));
             else if(LiftTab){
-                for(const auto& Family:Mira.Convoy)if(Family.Carried>=0)return;
+                if(Mira.Carrying())return;
                 const auto Ground=MiraDestination()+FVector(0,0,85);
                 if(FMath::Abs(GetActorLocation().Z-Ground.Z)>125.||
                    GetWorld()->LineTraceTestByObjectType(GetActorLocation(),Ground,FCollisionObjectQueryParams(ECC_WorldStatic))){
