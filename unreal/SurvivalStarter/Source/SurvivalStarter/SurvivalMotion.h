@@ -46,7 +46,7 @@ struct Motion {
         // Distance per complete stride. Shorter ground contact leaves a flight interval.
         const double span=std::clamp(77.+.4*v-14.*blend,84.,310.);
         cycle=approach(cycle,span,dt,16.);
-        contact=std::clamp((74.-9.*run)/cycle,.205,.604);
+        contact=std::clamp((68.-15.*run)/cycle,.5-.33*run,.604);
         phase=std::fmod(phase+v*dt/cycle,1.);
     }
     Step foot(bool right)const{
@@ -62,9 +62,17 @@ struct Motion {
         const double u=(p-contact)/(1.-contact);
         const double arch=16.*u*u*(1.-u)*(1.-u);
         // Hermite return matches the ground speed at release and touchdown.
-        const double x=cycle*(ease(u)-u*(1.-contact)) - half;
+        // Keep ground velocity at both ends. Tuck the shin under the thigh
+        // during recovery, then bring the sole back under the body to land.
+        const double tangent=cycle*(1.-contact)*u*(1.-u)*(1.-2.*u);
+        const double retract=run*.85*ease((u-.44)/.28)*ease((1.-u)/.22);
+        const double x=half*(2.*ease(u)-1.)-tangent*(1.-retract)-6.*run*arch;
         const double lift=(10.+24.*run)*(1.-.4*crouch)*arch*(1.+.62*run*(1.-2.*u));
         return {weight*x,weight*lift,weight*(-toe+(toe+heel)*ease((u-.24)/.7)-arch*(9.+15.*run)*(1.-u)),weight*arm,false};
+    }
+    // The rear heel follows a strike while the ball of the foot stays planted.
+    double pivot(double hit,double follow)const{
+        return battle*(1.-weight)*(1.-guard)*(1.-crouch)*std::clamp(.8*hit+follow,0.,1.);
     }
     double ready()const{
         return battle*(1.-weight)*(1.-guard)*std::sin(Tau*clock*.6);
