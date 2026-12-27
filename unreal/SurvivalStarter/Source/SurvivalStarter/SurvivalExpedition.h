@@ -32,6 +32,32 @@ template<class Give> Result make(DzLoot::Bag& bag,int k,int r,Give give){
     for(int i=0;i<6;++i)bag.stock[k][i]-=Cost[r][i];
     return Result::Done;
 }
+// Workshop tab. All six columns belong to the selected habitat, never its difficulty index.
+struct Pattern {
+    Item output=Item::None;
+    int cost[6]{};
+    bool available(const DzLoot::Bag& bag,int site)const{
+        if(site<0 || site>=DzHabitat::Count || output==Item::None ||
+            SurvivalInventory::HarnessRank(output)!=DzHabitat::Rank(site))return false;
+        for(int i=0;i<6;++i)if(bag.stock[site][i]<cost[i])return false;
+        return true;
+    }
+};
+constexpr Pattern pattern(int site,int kind,int part){
+    const int rank=DzHabitat::Rank(site);
+    const auto item=SurvivalInventory::RegionalPart(rank,kind,part);
+    if(item==Item::None)return {};
+    constexpr int size[]={2,4,3,2,1,3};
+    return {item,{size[part]+rank/3,1+kind+(part==5),1+rank/4,
+        1+kind+(part==1),int(part==0 || kind==2)+rank/5,int(part==1 && rank>=4)}};
+}
+template<class Give> Result sew(DzLoot::Bag& bag,int site,int kind,int part,Give give){
+    const auto plan=pattern(site,kind,part);
+    if(!plan.available(bag,site))return Result::Missing;
+    if(!give(plan.output))return Result::Full;
+    for(int i=0;i<6;++i)bag.stock[site][i]-=plan.cost[i];
+    return Result::Done;
+}
 // World offsets in cm. North points up. Store 16 discovery flags per bounded save word.
 struct Chart {
     static constexpr int Side=256,Radius=23;

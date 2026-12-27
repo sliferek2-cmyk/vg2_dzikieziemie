@@ -29,6 +29,12 @@ struct Stream {
 };
 /** Private model adapters keep the on-disk format independent of memory layout. */
 struct Codec {
+    static bool UsesRegional(const Model& Pack,const SurvivalEquipment::Outfit& Gear){
+        if(Gear.Fabric || Gear.Trim)return true;
+        for(int i=0;i<SurvivalInventory::Slots;++i)if(SurvivalInventory::HarnessRank(Pack.Get(i).Type)>=0)return true;
+        for(int i=0;i<6;++i)if(SurvivalInventory::HarnessRank(Gear.Get(i))>=0)return true;
+        return false;
+    }
     static bool UsesHarness(const Model& Pack,const SurvivalEquipment::Outfit& Gear,const SurvivalStory::Model& Story){
         for(int i=0;i<SurvivalInventory::Slots;++i)if(SurvivalInventory::Harness(Pack.Get(i).Type))return true;
         for(int i=0;i<6;++i)if(SurvivalInventory::Harness(Gear.Get(i)))return true;
@@ -60,6 +66,8 @@ struct Codec {
             ++Index;
         }
         S.Field(Gear.StarterGranted,0,1);
+        if(MaxItem>=285){S.Field(Gear.Fabric,0,10);S.Field(Gear.Trim,0,10);}
+        else if(S.Reading){Gear.Fabric=0;Gear.Trim=0;}
         S.Field(Story.CurrentMode,1,2); S.Field(Story.Step,0,MaxStage);
         // Preserve the exact layout of old checkpoints and network profiles.
         for(int I=0;I<SurvivalEquipment::ChainRecipe;++I)S.Field(Story.Learned[I],0,1);
@@ -322,10 +330,14 @@ struct Snapshot {
         if(!S.Reading && Codec::UsesChain(Pack,Gear,Story))Version=14;
         if(!S.Reading && Codec::UsesShield(Pack,Gear))Version=15;
         if(!S.Reading && Codec::UsesHarness(Pack,Gear,Story))Version=16;
-        S.Field(Version,1,16);
+        if(!S.Reading && Codec::UsesRegional(Pack,Gear))Version=17;
+        if(!S.Reading && Gear.ArmourCut)Version=18;
+        S.Field(Version,1,18);
         if(Version>=4) S.Field(BuilderKit,0,1);
         else BuilderKit=true;
-        Codec::Player(S,Pack,Gear,Story,Look,SurvivalStory::StageLimit(Version>=4?3:Version),Version>=16?105:Version>=15?87:Version>=14?76:Version>=13?75:Version>=12?65:45);
+        Codec::Player(S,Pack,Gear,Story,Look,SurvivalStory::StageLimit(Version>=4?3:Version),Version>=17?285:Version>=16?105:Version>=15?87:Version>=14?76:Version>=13?75:Version>=12?65:45);
+        if(Version>=18)S.Field(Gear.ArmourCut,0,4);
+        else if(S.Reading)Gear.ArmourCut=0;
         Player.Save(S);
         for(int& Value:Bars) S.Field(Value,0,100000);
         S.Field(Seconds,0,1000000000);

@@ -36,6 +36,8 @@ public:
     /** Number of units in the pickup. */
     UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category="Inventory", meta=(ClampMin="1"))
     int32 Quantity = 1;
+    UPROPERTY(Replicated)
+    int32 RegionalId=0;
 
     /** Legacy food marker; used only when ItemType is None. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Survival")
