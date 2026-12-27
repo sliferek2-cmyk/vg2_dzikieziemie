@@ -16,7 +16,7 @@ int main(){
         for(int N=0;N<8;N++)assert(A.Goods.gather(K,N,15));
         for(int R:{0,51,78})assert(A.Goods.hunt(K,R)>=0);
     }
-    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==29);
+    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==30);
     Data.Reading=true;
     DzWorld::Snapshot B;assert(B.Save(Data));
     assert(B.Hero.Level()==32&&B.Mira.Made[1]==7);
@@ -338,6 +338,7 @@ int main(){
     assert(Transport.TickGuard(2,120000)&&!Town.Carrying());
     Transport.Crew[2].X=0;
     DzWorld::Stream LegacyWard;assert(FinalSave.Save(LegacyWard));
+    LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+21);
     LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+11);
     LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+101);
     LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+51);
@@ -422,22 +423,63 @@ int main(){
         assert(M.Hunt(K,!FirstNight)&&M.Visit()&&!M.Visit()&&M.Vigil==5);
     }
     assert(Restored.Mira.ProtectionCount()==10&&Restored.Mira.VigilCount()==10);
+    for(int K=0;K<10;++K){
+        auto& Ward=Restored.Mira.Convoy[K];
+        int Timber=7,Stone=5,Local=Ward.LocalCost(K),Cloth=Ward.Dressings(K),Medicine=0;
+        Ward.Clinic=0;
+        assert(!Ward.Expand(Timber,Stone)&&!Ward.Deliver(K,Local,Cloth,Medicine));
+        Ward.Clinic=1;Ward.RestMs=4000;
+        assert(Ward.Expand(Timber,Stone)&&Ward.RestMs==3000);
+        assert(Ward.Expand(Timber,Stone)&&!Timber&&!Stone&&Ward.RestMs==2000);
+        Timber=Stone=12;
+        assert(!Ward.Expand(Timber,Stone)&&Stone==12&&Timber==12);
+        --Local;
+        assert(!Ward.Deliver(K,Local,Cloth,Medicine)&&Ward.Delivery==0);
+        ++Local;
+        assert(Ward.Deliver(K,Local,Cloth,Medicine)&&!Local);
+        assert(!Ward.Deliver(K,Local,Cloth,Medicine)&&Cloth==Ward.Dressings(K));
+        Medicine=Ward.Remedies(K);
+        assert(Ward.Deliver(K,Local,Cloth,Medicine)&&!Cloth&&!Medicine&&Ward.RestMs==1500);
+        Cloth=Medicine=10;
+        assert(!Ward.Deliver(K,Local,Cloth,Medicine)&&Cloth==10&&Medicine==10);
+        auto& Worker=Ward.Medic;
+        assert(Worker.Body.Hurt(100,0,0)&&!Worker.TakeByGuard(2,Ward.Post));
+        assert(Worker.TakeByGuard(0,Ward.Post)&&!Worker.TakeByGuard(1,Ward.Post));
+        assert(!Worker.Lift(true,false)&&!Restored.Mira.Carrying());
+        assert(!Worker.Tick(2000)&&Worker.Body.Bleed==59000);
+        assert(!Worker.Transfer(true,true)&&Worker.Carrier==0);
+        assert(Worker.Transfer(true,false)&&Worker.Carrier<0&&Restored.Mira.Carrying());
+        Worker.Evacuating=false;
+        assert(Worker.TakeByGuard(1,Ward.Post));
+        Worker.Move(MiraRoad::Infirmary);Ward.RestMs=0;
+        assert(Worker.Attend(Ward.RestMs)&&!Worker.OnLitter()&&Worker.Active());
+        Worker.Tick(8000);
+    }
+    assert(Restored.Mira.DeliveryCount()==10);
     auto& Victim=Restored.Mira.Convoy[0].Medic;
     assert(Victim.Body.Hurt(100,0,0)&&Victim.Lift(true,false));
     Victim.Move({-450,-110});
     DzWorld::Stream Vows;assert(Restored.Save(Vows));Vows.Reading=true;
     assert(Restored.Save(Vows)&&!Restored.Mira.Carrying()&&Victim.Body.Bleed==60000);
+    assert(Restored.Mira.DeliveryCount()==10&&Restored.Mira.Convoy[0].TreatmentMs()==1500);
+    auto PriorWard=Vows;
+    PriorWard.Words.erase(PriorWard.Words.begin()+1,PriorWard.Words.begin()+21);
+    PriorWard.Offset=0;PriorWard.Words[0]=29;
+    assert(Restored.Save(PriorWard)&&!Restored.Mira.DeliveryCount()&&Restored.Mira.Convoy[0].TreatmentMs()==4000);
     assert(Victim.Site().X==-450&&Restored.Mira.VigilCount()==10);
     assert(Victim.Tick(60000)&&Victim.Vigil==5&&!Victim.Visit());
     DzWorld::Stream OldMedic;assert(Restored.Save(OldMedic));
+    OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+21);
     OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+11);
     OldMedic.Words[0]=28;OldMedic.Reading=true;
     assert(Restored.Save(OldMedic)&&Victim.Vigil==1&&!Restored.Mira.VigilCount());
+    FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+21);
     FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+11);
     FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+101);
     FieldSave.Offset=0;FieldSave.Words[0]=27;
     assert(Restored.Save(FieldSave)&&Restored.Mira.MedicCount()==10&&!Restored.Mira.ProtectionCount());
     assert(Restored.Mira.Convoy[0].Medic.Load==4&&Restored.Mira.Convoy[0].Medic.Body.Health==100);
+    Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+21);
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+11);
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+101);
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+51);
@@ -452,6 +494,7 @@ int main(){
     Clinics.Offset=0;Clinics.Words[0]=23;
     assert(Restored.Save(Clinics)&&!Restored.Mira.RecruitmentCount()&&Restored.Mira.DefendedCount()==10);
     for(const auto& Family:Restored.Mira.Convoy)assert(!Family.Post.Guards&&!Family.Post.Drill&&Family.Post.Fort==3);
+    Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+21);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+11);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+101);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+51);

@@ -135,6 +135,7 @@ AMiraResident* AMiraHamlet::PlaceResident(int Style,double X,double Y,double Lif
 }
 void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
     const int Losses=Family.Lost();
+    RescuePlan=0;
     for(auto& Person:Staff)if(IsValid(Person.Get()))Person->Destroy();
     Staff.Reset();
     for(auto& Person:Watchmen)Person.Reset();
@@ -161,6 +162,18 @@ void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
         Piece(Ward,169,186,95,11,45,TEXT("Leather"),0,false,true);
         Piece(Ward,161,185,55,7,9,TEXT("Brass"),0,false,true);
         Piece(Ward,160,185,9,7,34,TEXT("Brass"),0,false,true);
+        if(Family.Expansion>=1){
+            Piece(Ward-78,294,19,80,164,50,TEXT("StoneWall"),0,false,true);
+            Piece(Ward-78,294,54,76,151,23,TEXT("Cloth"),0,false,true);
+        }
+        if(Family.Expansion==2){
+            Piece(Ward,130,220,322,118,10,TEXT("Cloth"),0,false,true);
+            for(int Sign:{-1,1})Piece(Ward+128*Sign,105,201,14,14,30,TEXT("Brass"),0,false,true);
+        }
+        for(int N=0;N<Family.Delivery;++N){
+            Piece(Ward+186,241+N*70,25,56,60,54,TEXT("Timber"),0,false,true);
+            Piece(Ward+186,241+N*70,54,20,61,6,TEXT("Cloth"),0,false,true);
+        }
         PlaceResident(1,Ward,MiraRoad::Infirmary.Y);
     }
     const bool Settled=Phase==5||Phase==6;
@@ -206,6 +219,10 @@ void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
         for(int I=0;I<Outpost.Guards;++I)if(Outpost.Ready(I)){
             Watchmen[I]=Family.Inhabited()?PlaceResident(I,X-Side*(275+I*335),I?10:-114):
                 PlaceResident(I,685+I*140,-65);
+            if(Family.Medic.Carrier==I&&Watchmen[I].IsValid()){
+                const auto P=Family.Medic.Site();
+                Watchmen[I]->SetActorLocation(HamletPoint(Base,MiraRoad::At(Biome,P.X,P.Y)));
+            }
             Arm(Watchmen[I].Get(),false,Outpost.Crew[I]);
         }
         for(int I=0;I<3;++I){
@@ -255,7 +272,9 @@ void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
 void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const MiraRoad::Journey& J,bool Afraid,bool Litter){
     const int Phase=Ms==0?0:Ms<MiraRoad::EndMs?1:Step;
     const int FortView=J.Post.Fort+4*J.Post.Breach+8*J.Post.Guards+32*J.Post.Appearance();
-    if(Phase!=State||FortState!=FortView||Graves!=J.Lost()||HasClinic!=bool(J.Clinic)||Restored!=(J.Repair==3)){
+    const int WardStage=J.Expansion+3*J.Delivery;
+    if(WardView!=WardStage||Phase!=State||FortState!=FortView||Graves!=J.Lost()||HasClinic!=bool(J.Clinic)||Restored!=(J.Repair==3)){
+        WardView=WardStage;
         FortState=FortView;HasClinic=J.Clinic!=0;Restored=J.Repair==3;
         Decorate(Phase,J);
     }
@@ -483,6 +502,8 @@ void ASurvivalCharacter::MiraMigration(float Dt){
             if(!Safe&&Worker){Medic.Evacuating=false;MiraSay(TEXT("Medyk został w ostatnim bezpiecznym miejscu."));}
             else if(!Safe){Fort.Evac=-1;MiraSay(TEXT("Strażnik pozostał w ostatnim wolnym miejscu przy osadzie."));}
         }
+        if(Medic.Carrier>=0&&(!H.IsValid()||!Fort.Ready(Medic.Carrier)||!Wildlife||HomeRange>=9600.||
+            !H->Watchmen[Medic.Carrier].IsValid()))Medic.Carrier=-1;
         if(Medic.Tick(Delta)){
             MiraSay(FString::Printf(TEXT("%s   •   Medyk zmarł. Sprawdź Żałobę przy lecznicy."),UTF8_TO_TCHAR(DzHabitat::Names[K])));
         }
@@ -511,6 +532,7 @@ void ASurvivalCharacter::MiraMigration(float Dt){
             const auto Ward=HamletPoint(Origin,MiraRoad::At(K,MiraRoad::Infirmary.X,MiraRoad::Infirmary.Y))-HomePoint;
             const int Saved=Fort.AttendGuard({Ward.X,Ward.Y},J.RestMs,Delta);
             if(Medic.Attend(J.RestMs))MiraSay(TEXT("Uzdrowiciel uratował medyka. Medyk wraca do służby."));
+            J.RestMs=FMath::Min(J.RestMs,J.TreatmentMs());
             if(Saved>=0)MiraSay(J.Medic.Handover(3+Saved)?TEXT("Medyk dostarczył strażnika. Uzdrowiciel zatamował krwawienie."):TEXT("Uzdrowiciel uratował strażnika. Sprawdź Ratunek przy domu."));
         }
         for(int I=0;I<3;++I)if(Fort.TickGuard(I,J.Medic.Elapsed(I+3,Delta))){

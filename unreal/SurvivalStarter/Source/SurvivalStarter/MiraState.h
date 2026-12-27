@@ -37,6 +37,7 @@ struct FMiraState {
         Made[3]-=3;Made[7]-=2;Bandages-=2;Convoy[K].Clinic=1;return true;
     }
     // Settled medic vows are independent of replacement hires.
+    int DeliveryCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Delivery==2;return Sum;}
     int VigilCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Medic.Vigil==5;return Sum;}
     int ProtectionCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Medic.Protection==2;return Sum;}
     int MedicCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Medic.Job==3;return Sum;}
@@ -140,9 +141,13 @@ struct FMiraState {
     int Made[8]{}, Harvested[56]{}, Regrow[56]{}, Accepted[35]{};
     template<class Stream> void Save(Stream& S,int Version){
         for(auto& J:Convoy){
+            if(Version>=30){S.Field(J.Expansion,0,2);S.Field(J.Delivery,0,2);}
+            else if(S.Reading)J.Expansion=J.Delivery=0;
+        }
+        for(auto& J:Convoy){
             auto& M=J.Medic;
             // Restore at the last safe ground point, as with guards.
-            if(S.Reading){M.Evacuating=false;M.CarryHalf=M.Vigil=0;}
+            if(S.Reading){M.Carrier=-1;M.Evacuating=false;M.CarryHalf=M.Vigil=0;}
             if(Version>=29)S.Field(M.Vigil,0,5);
         }
         for(auto& J:Convoy){

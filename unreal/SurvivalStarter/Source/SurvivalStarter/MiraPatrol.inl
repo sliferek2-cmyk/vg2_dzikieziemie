@@ -100,18 +100,34 @@ void ASurvivalCharacter::MiraPatrol(int K,int Delta){
         if(H.Flight>=H.FlightEnd){H.FlightEnd=0;H.Shaft->SetVisibility(false);H.ShotTarget.Reset();}
     }
     // A non-combat animal can be represented by an actor for a frame after death.
-    const auto& Family=Mira.Convoy[K];
-    const auto& Medic=Family.Medic;
+    auto& Family=Mira.Convoy[K];
+    auto& Medic=Family.Medic;
     const FVector PostCentre=Family.Inhabited()?Centre:Place(740,20);
     const auto Point=Medic.Site();
     const FVector Rescue=Place(Point.X,Point.Y);
+    // A fallen medic takes priority over patrol. Never divert the tower archer.
+    int ResponderId=-1;
+    if(Family.Clinic&&Medic.Body.Bleed&&!Medic.Evacuating&&H.FieldWorker.IsValid()&&
+       MiraRoad::Gap(Point,MiraRoad::Infirmary)>365.){
+        if(Medic.Carrier>=0&&!H.Watchmen[Medic.Carrier].IsValid())Medic.Carrier=-1;
+        ResponderId=Medic.Carrier;
+        if(ResponderId<0){
+            double Nearest=1.e9;
+            for(int I=0;I<2;++I)if(Unit.Ready(I)&&H.Watchmen[I].IsValid()){
+                const double Range=FVector::Dist2D(H.Watchmen[I]->GetActorLocation(),Rescue);
+                if(Range<Nearest){Nearest=Range;ResponderId=I;}
+            }
+        }
+    }
+    if(H.Responder!=ResponderId){H.Responder=ResponderId;H.RescuePlan=0;}
     const bool Mission=Medic.Active()&&Medic.Cover&&(Medic.Load>=0||Family.Dispatch(K,Mira.After[K].Step)>=0);
     TArray<int> Nearby;
     for(int Id=0;Id<FMath::Min(WildActors.Num(),int(DzEco::Population));++Id){
         auto* Beast=WildActors[Id].Get();
         if(Beast&&Beast->Brain.Health>0&&(Wildlife->animals[Id].live()||WildGroup.find(Id)>=0)&&
            (FVector::Dist2D(PostCentre,Beast->GetActorLocation())<1450.||
-            (Mission&&FVector::Dist2D(Rescue,Beast->GetActorLocation())<650.)))
+            ((Mission||ResponderId>=0)&&FVector::Dist2D(Rescue,Beast->GetActorLocation())<650.)||
+            (ResponderId>=0&&FVector::Dist2D(H.Watchmen[ResponderId]->GetActorLocation(),Beast->GetActorLocation())<250.)))
             Nearby.Add(Id);
     }
     for(int I=0;I<3;++I){
@@ -139,7 +155,14 @@ void ASurvivalCharacter::MiraPatrol(int K,int Delta){
             }
             break;
         }
-        if(!D.Health)continue;
+        if(!D.Health){
+            if(Medic.Carrier==I)Medic.Carrier=-1;
+            continue;
+        }
+        if(I==ResponderId){
+            H.RescueMedic(Family,Mira.After[K].Step,I,Delta);
+            continue;
+        }
         int Target=-1;
         double Best=Bow?1950.:1100.;
         for(int Id:Nearby){

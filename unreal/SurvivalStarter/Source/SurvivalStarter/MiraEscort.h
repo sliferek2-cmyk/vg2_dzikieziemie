@@ -237,27 +237,39 @@ struct FieldMedic {
     // 0 alive, 1 loss, 2 and 3 hunts, 4 return, 5 paid. One vow per biome.
     int Vigil=0,CarryHalf=0;
     bool Evacuating=false;
+    int Carrier=-1;
+    // The guard carries the field litter, leaving the player's stretcher free.
+    bool OnLitter()const{return Evacuating||Carrier>=0;}
+    bool TakeByGuard(int I,const Outpost& Post){
+        if(!Body.Bleed||OnLitter()||I<0||I>=2||!Post.Ready(I))return false;
+        Carrier=I;return true;
+    }
     // Only the hero's free stretcher can take a bleeding medic.
     bool Lift(bool Litter,bool Busy){
-        if(!Litter||Busy||Evacuating||!Body.Bleed)return false;
+        if(!Litter||Busy||OnLitter()||!Body.Bleed)return false;
         Evacuating=true;return true;
+    }
+    // A handoff is atomic. Keep the guard carrying if the player is unavailable.
+    bool Transfer(bool Litter,bool Busy){
+        if(Carrier<0||!Litter||Busy||!Body.Bleed)return false;
+        Carrier=-1;Evacuating=true;return true;
     }
     // Preserve fractional milliseconds across repeated pickups.
     bool Tick(int Delta){
-        if(Evacuating){
+        if(OnLitter()){
             const int Total=Delta+CarryHalf;
             CarryHalf=Total%2;Delta=Total/2;
         }
         if(!Body.Tick(Delta))return false;
-        Evacuating=false;Cover=CarryHalf=0;
+        Evacuating=false;Carrier=-1;Cover=CarryHalf=0;
         if(!Vigil)Vigil=1;
         return true;
     }
     // Both first aid and the healer release the litter.
     void Recover(){
-        Body={};Body.Rest=8000;Evacuating=false;CarryHalf=0;
+        Body={};Body.Rest=8000;Evacuating=false;Carrier=-1;CarryHalf=0;
     }
-    // The clinic shares its four-second cooldown across all patients.
+    // The clinic shares its cooldown across all patients.
     bool Attend(int& Cooldown){
         if(Cooldown||!Body.Bleed||Gap(Site(),Infirmary)>365.)return false;
         Recover();Cooldown=4000;return true;
@@ -357,6 +369,29 @@ struct Journey {
     Outpost Post{};
     bool Inhabited()const{return (Stage>=3&&Lost()<People)||Repair==3;}
     int Clinic=0,Repair=0,RestMs=0;
+    int Expansion=0,Delivery=0;
+    // Improved facilities shorten the cooldown for all three patient groups.
+    int TreatmentMs()const{return 4000-Expansion*1000-(Delivery==2?500:0);}
+    bool Expand(int& Timber,int& Stone){
+        if(!Clinic||Expansion>=2||Timber<Expansion+3||Stone<Expansion+2)return false;
+        Timber-=Expansion+3;Stone-=Expansion+2;++Expansion;
+        RestMs=std::min(RestMs,TreatmentMs());return true;
+    }
+    // Local material first, then a bundle of dressings and medicine.
+    int LocalCost(int K)const{return 2+K%3;}
+    int Dressings(int K)const{return 1+K%2;}
+    int Remedies(int K)const{return 1+(K/2)%2;}
+    bool Deliver(int K,int& Local,int& Bandages,int& Potions){
+        if(!Clinic||Delivery>=2)return false;
+        if(!Delivery){
+            if(Local<LocalCost(K))return false;
+            Local-=LocalCost(K);
+        }else{
+            if(Bandages<Dressings(K)||Potions<Remedies(K))return false;
+            Bandages-=Dressings(K);Potions-=Remedies(K);
+        }
+        ++Delivery;RestMs=std::min(RestMs,TreatmentMs());return true;
+    }
     int HalfTick=0;
     // Treatment is local to the clinic. A patient on the road elsewhere cannot block it.
     int Attend(int Delta,bool Advance=true){
@@ -371,7 +406,7 @@ struct Journey {
         if(Patient>=0){
             Bleed[Patient]=0;
             if(Carried==Patient)Carried=-1;
-            Exposure=-8000;RestMs=4000;
+            Exposure=-8000;RestMs=TreatmentMs();
         }
         return Patient;
     }

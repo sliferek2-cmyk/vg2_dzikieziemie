@@ -56,6 +56,65 @@ void AMiraHamlet::DispatchMedic(MiraRoad::Journey& J,int Step,int Delta){
     M.Move(Next);J.Transport(Biome,Step);
 }
 
+// Replan on pickup and when the next swept step becomes impassable.
+void AMiraHamlet::RescueMedic(MiraRoad::Journey& J,int Step,int I,int Delta){
+    using namespace MiraRoad;
+    auto& M=J.Medic;
+    auto* Guard=Watchmen[I].Get();
+    const auto Feet=Guard->GetActorLocation();
+    const auto Origin=HamletPoint(Base,At(Biome,0,0));
+    const auto D=Feet-Origin;
+    const double Angle=Sites[Biome].Angle*UE_PI/180.;
+    const double C=FMath::Cos(Angle),S=FMath::Sin(Angle);
+    const XY From{D.X*C+D.Y*S,D.Y*C-D.X*S};
+    const auto WorldPoint=[&](XY P){return HamletPoint(Base,At(Biome,P.X,P.Y));};
+    const FVector Up(0,0,92);
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(MiraRescue),false);
+    auto Clear=[&](XY A,XY B){
+        if(Gap(B,{double(Direction(Step)*Span),0})>4180.)return false;
+        const auto Start=WorldPoint(A),End=WorldPoint(B);
+        if(FMath::Abs(Start.Z-End.Z)>30.+.4*Gap(A,B))return false;
+        return !GetWorld()->SweepTestByChannel(Start+Up,End+Up,FQuat::Identity,ECC_Pawn,
+            FCollisionShape::MakeCapsule(26.f,76.f),Query);
+    };
+    if(M.Carrier<0&&Gap(From,M.Site())<=105.&&
+       !GetWorld()->LineTraceTestByObjectType(Feet+Up,WorldPoint(M.Site())+Up,FCollisionObjectQueryParams(ECC_WorldStatic))){
+        if(M.TakeByGuard(I,J.Post)){
+            M.Move(From);RescuePlan=0;
+            if(Gap(M.Site(),Infirmary)<=365.){M.Carrier=-1;return;}
+        }
+    }
+    const bool Loaded=M.Carrier==I;
+    const XY Goal=Loaded?XY{740,20}:M.Site();
+    RescuePlan-=Delta;
+    if(RescuePlan<=0){
+        XY Approach=Goal;
+        if(!Clear(Goal,Goal)){
+            for(int N=0;N<12;++N){
+                const double A=N*UE_PI/6.;
+                const XY P{Goal.X+90.*FMath::Cos(A),Goal.Y+90.*FMath::Sin(A)};
+                if(Clear(P,P)&&!GetWorld()->LineTraceTestByObjectType(WorldPoint(P)+Up,WorldPoint(Goal)+Up,FCollisionObjectQueryParams(ECC_WorldStatic))){
+                    Approach=P;break;
+                }
+            }
+        }
+        RescueWaypoint=Detour(From,Approach,Clear,true);
+        RescuePlan=650;
+    }
+    const double Distance=Gap(From,RescueWaypoint);
+    if(Distance<.2)return;
+    const double F=FMath::Min(1.,FMath::Min(Delta,100)*(Loaded?.205:.385)/Distance);
+    const XY Next{From.X+(RescueWaypoint.X-From.X)*F,From.Y+(RescueWaypoint.Y-From.Y)*F};
+    if(!Clear(From,Next)){RescuePlan=0;return;}
+    if(F>=1.)RescuePlan=0;
+    const auto To=WorldPoint(Next);
+    Guard->StandWatch(To,(To-Feet).Rotation().Yaw,FMath::Min(Delta,100)*.001f,0.);
+    if(Loaded){
+        M.Move(Next);
+        if(Gap(M.Site(),Infirmary)<=365.)M.Carrier=-1;
+    }
+}
+
 void AMiraHamlet::ShowMedic(const MiraRoad::Journey& J,float Dt){
     const auto& M=J.Medic;
     if(!M.Job||M.Body.Dead()||!J.Clinic){
@@ -83,6 +142,16 @@ void AMiraHamlet::ShowMedic(const MiraRoad::Journey& J,float Dt){
     }
     const auto Offset=Site-FieldWorker->GetActorLocation();
     const double Yaw=Offset.Size2D()>.1?Offset.Rotation().Yaw:FieldWorker->GetActorRotation().Yaw;
+    if(M.Body.Bleed&&M.Carrier>=0&&Watchmen[M.Carrier].IsValid()){
+        const FRotator Facing(0,Watchmen[M.Carrier]->GetActorRotation().Yaw,0);
+        const FRotator Pose(0,Facing.Yaw,90);
+        FieldWorker->SetActorLocationAndRotation(Site+FVector(0,0,168)-Pose.RotateVector(FVector(0,0,90)),Pose);
+        for(int N=0;N<MedicKit.Num();++N){
+            MedicKit[N]->SetVisibility(N<3);
+            if(N<3)MedicKit[N]->SetWorldLocationAndRotation(Site+Facing.RotateVector(FVector(N==0?0:N==1?-29:29,0,149)),Facing);
+        }
+        MedicPlan=0;return;
+    }
     if(M.Body.Bleed){
         const FRotator Pose(0,Yaw,90);
         FieldWorker->SetActorLocationAndRotation(Site+FVector(0,0,23)-Pose.RotateVector(FVector(0,0,90)),Pose);
