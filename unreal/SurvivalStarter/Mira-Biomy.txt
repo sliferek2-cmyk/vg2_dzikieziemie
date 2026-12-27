@@ -2,7 +2,7 @@
 Unreal Engine 5.9   •   Win64   •   baza GitHub main a685f38816e1ee9cf5baba77d56cb0950d63959d
 
 Wypakuj cały ZIP. Uruchom START-Dzikie-Ziemie.bat. Rozpocznij grę solo w dużej Dolinie.
-Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Projekt przewiduje odczyt zapisów Mira i Biomy (v12), Ślady (v13), Przysięgi (v14), Długi zmarłych (v15), Księga popiołu (v16), Cena wyroku (v17), Przesiedlenia (v18), Eskorta (v19), Rany (v20), Ratunek (v21) i Odbudowa (v22). Nowy zapis ma wersję 27. Przed zapisem wykonaj kopię, jeśli planujesz wrócić do starszej wersji. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
+Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Projekt przewiduje odczyt zapisów Mira i Biomy (v12), Ślady (v13), Przysięgi (v14), Długi zmarłych (v15), Księga popiołu (v16), Cena wyroku (v17), Przesiedlenia (v18), Eskorta (v19), Rany (v20), Ratunek (v21) i Odbudowa (v22). Nowy zapis ma wersję 28. Przed zapisem wykonaj kopię, jeśli planujesz wrócić do starszej wersji. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
 
 PIERWSZE KROKI
 G otwiera dziennik. Od pierwszej strony PgUp prowadzi kolejno do Eskorty, Epilogu, Ceny wyroku, Wyroku, Księgi popiołu, Długów zmarłych, Przysiąg, Śladów, Łowów i warsztatu. PgDn wraca do następnej strony. T zmienia wybór, V zatwierdza. Zamknij panel klawiszem G, aby ruszyć dalej. Świat w tym czasie nie zatrzymuje się.
@@ -33,8 +33,16 @@ STRONY
 
 27   Eskorta i obrona. G i PgUp z pierwszej strony. T zmienia biom, V przy rodzinie rozpoczyna wyprawę po zapasy lub odbiera nagrodę.
 
+OCHRONA MEDYKÓW • v28
+G, PgUp z pierwszej strony, raz w lewo od Eskorty. T wybiera biom. Strzałki góra i dół wybierają włócznika I, włócznika II albo medyka.
+• Po wyroku możesz zatrudnić włóczników w zakładce Zaciąg przy lecznicy z czynnym medykiem jeszcze przed przesiedleniem. Po zasiedleniu zaciąg odbywa się przy domu.
+• W Ochronie wybierz jednego lub obu włóczników. V przydziela lub odwołuje wybranego. Podczas ewakuacji ruszają za medykiem i walczą z bestiami. Łucznik pozostaje na wieży. Ranny strażnik wraca do ochrony po leczeniu. Po śmierci przydział wygasa.
+• Każdy biom ma własne zlecenie. Podczas transportu poza zasięgiem uzdrowiciela przynajmniej jeden przydzielony włócznik musi znaleźć się w odległości do 4 m od medyka bez ściany między nimi. Uzdrowiciel musi opatrzyć tę osobę. Wybierz medyka w Ochronie i naciśnij V przy lecznicy, aby odebrać jednorazową nagrodę.
+• Poza promieniem 3,65 m od lecznicy bestia w zasięgu 2,2 m może co 2,2 s odebrać medykowi 32 ze 100 punktów zdrowia. Bliska osłona obniża obrażenia do 8. Po upadku medyk zostawia pacjenta na ziemi. Masz 60 s na ratunek. W Ochronie podejdź do medyka na 3 m i naciśnij V. Zużyjesz bandaż lub miksturę. Przy lżejszych ranach wybierz medyka ręcznie.
+• Po śmierci zatrudnij następcę w zakładce Medyk i ponownie przydziel ochronę. Wypłacone nagrody nie odnawiają się. Zapis v28 zachowuje stan zdrowia, czas krwawienia, przydziały i postęp ochrony. Medycy z v27 zaczynają z pełnym zdrowiem bez eskorty.
+
 MEDYCY POLOWI • v27
-G, PgUp z pierwszej strony. Na stronie 27 od Eskorty dziewięć razy w lewo albo w prawo otwiera zakładkę Medyk. T zmienia biom. Przy lecznicy w promieniu 3 m naciśnij V. Rekrutacja kosztuje 25 złota Miry i 2 bandaże. Każda lecznica może zatrudnić jednego medyka z własnymi noszami, również przed rozpoczęciem eskorty.
+G, PgUp z pierwszej strony. Na stronie 27 od Eskorty dziewięć razy w prawo otwiera zakładkę Medyk. T zmienia biom. Przy lecznicy w promieniu 3 m naciśnij V. Rekrutacja kosztuje 25 złota Miry i 2 bandaże. Każda lecznica może zatrudnić jednego medyka z własnymi noszami, również przed rozpoczęciem eskorty.
 • Medyk wyrusza sam po krwawiących mieszkańców, włóczników i łuczników. Pomija osoby transportowane przez gracza i tych, którzy są już w zasięgu uzdrowiciela. Najpierw szuka osoby z najmniejszym zapasem czasu. Przy blokadzie ponawia próbę lub rusza do innego rannego.
 • Medyk biegnie do pacjenta i wraca z nim na noszach. Krwawienie w drodze powrotnej zwalnia o połowę. Bohater może nieść drugą osobę. Uzdrowiciel opatruje jednego rannego co 4 sekundy w promieniu 3,65 m. Medyk nie walczy. Osłaniaj drogę i trzymaj się w pobliżu. Po opuszczeniu obszaru aktywnej osady medyk odkłada pacjenta, a krwawienie trwa.
 • Pierwsza udana ewakuacja zakończona leczeniem przez uzdrowiciela pozwala odebrać nagrodę w zakładce Medyk przy lecznicy. Samodzielne leczenie bohaterem nie zalicza tej misji. Każdy z 10 biomów ma osobną historię. Po wypłacie medyk pozostaje na służbie.
@@ -45,11 +53,11 @@ G, PgUp z pierwszej strony. Na stronie 27 od Eskorty raz w prawo otwiera Noś. T
 • Podejdź do ciężko rannego włócznika lub łucznika na 2 m. V kładzie go na noszach. G zamyka dziennik. Znacznik kieruje do lecznicy, jeśli już stoi. W zakładce Noś kolejne V odkłada strażnika. Jednocześnie można nieść jednego człowieka.
 • Na noszach krwawienie zwalnia o połowę. Nie oddalaj się od domu dalej niż 40 m. Przy braku przejścia, wspinaniu lub odczycie zapisu ranny zostaje na ziemi w ostatnim wolnym miejscu. Ratunek bandażem lub miksturą pozostaje dostępny.
 • Uzdrowiciel opatruje bez zużywania zapasów jedną osobę co 4 s w promieniu 3,65 m. Najpierw pomaga temu, komu zostało najmniej czasu wśród osób w zasięgu. Leczenie zalicza Ratunek. Nosze są znowu wolne.
-• Odwet jest osobny od Zemsty za mieszkańców. Od Eskorty osiem razy w lewo. Przy krzyżu poległej straży podejdź na 3 m i naciśnij V. Pokonaj osobiście w biomie dwie miejscowe bestie za dnia albo jedną między 19 a 6. Wróć do krzyża po jednorazową nagrodę. Dziesięć osad ma dziesięć własnych historii. Wymiana straży nie usuwa krzyża ani postępu.
+• Odwet jest osobny od Zemsty za mieszkańców. Od Eskorty dziewięć razy w lewo. Przy krzyżu poległej straży podejdź na 3 m i naciśnij V. Pokonaj osobiście w biomie dwie miejscowe bestie za dnia albo jedną między 19 a 6. Wróć do krzyża po jednorazową nagrodę. Dziesięć osad ma dziesięć własnych historii. Wymiana straży nie usuwa krzyża ani postępu.
 • Zapis v26 zachowuje miejsca pamięci, postęp odwetu i położenie rannego względem domu. W v25 można rozpoznać poległych nadal czekających na zastępstwo. Dawne straty po zatrudnieniu następcy nie były zapisywane.
 
 RANNI STRAŻNICY I ZBROJOWNIA • v25
-G, PgUp z pierwszej strony. Na stronie 27 od Eskorty naciśnij lewo raz dla Ratunku, dwa razy dla Pancerza, trzy razy dla Broni. T zmienia biom, góra i dół wybierają włócznika I, włócznika II albo łucznika. V zatwierdza.
+G, PgUp z pierwszej strony. Na stronie 27 od Eskorty naciśnij lewo dwa razy dla Ratunku, trzy razy dla Pancerza, cztery razy dla Broni. T zmienia biom, góra i dół wybierają włócznika I, włócznika II albo łucznika. V zatwierdza.
 • Broń. Przy domu wydaj żelazną włócznię albo łuk wzmocniony, potem pikę albo łuk wojenny. Koszt to kolejno 1 i 2 sztabki żelaza oraz po 1 drucie miedzianym. Każdy stopień daje dodatkowe 8 obrażeń.
 • Pancerz. Kolczuga zmniejsza obrażenia o 25%, kirys o 50%. Koszt to kolejno 2 i 3 sztabki oraz po 1 drucie. Materiały wykonasz w warsztacie na str. 18. Wyposażenie wydajesz osobno każdej osobie w promieniu 3 m od domu po zakończeniu warty i naprawie szkód.
 • Bestie w zwarciu ranią włóczników, a pod wieżą mogą zranić łucznika. Przy zerze zdrowia strażnik przestaje walczyć. Rannego łucznika znajdziesz u stóp wieży. Nieobsadzona wieża traci premię pierwszej fali i wcześniejsze ostrzeżenie.
@@ -58,7 +66,7 @@ G, PgUp z pierwszej strony. Na stronie 27 od Eskorty naciśnij lewo raz dla Ratu
 Zapis v25 przechowuje zdrowie, wyposażenie, położenie ciężko rannych, pozostały czas i rozliczenie zadania. Strażnicy ze starszych zapisów rozpoczynają z pełnym zdrowiem i podstawowym uzbrojeniem.
 
 STRAŻ OSADY • v24
-G, PgUp z pierwszej strony. Na stronie 27 od zakładki Eskorta naciśnij lewo pięć razy, aby otworzyć Zaciąg, cztery razy, aby przejść do Treningu. T zmienia biom. V zatwierdza w promieniu 3 m od domu. Najpierw zakończ przesiedlenie lub odbuduj opustoszałą osadę. Napraw szkody i zakończ trwającą wartę.
+G, PgUp z pierwszej strony. Na stronie 27 od zakładki Eskorta naciśnij lewo sześć razy, aby otworzyć Zaciąg, pięć razy, aby przejść do Treningu. T zmienia biom. V zatwierdza w promieniu 3 m od domu. Najpierw zakończ przesiedlenie lub odbuduj opustoszałą osadę. Napraw szkody i zakończ trwającą wartę.
 • Pierwszy włócznik kosztuje 12 złota Miry i 1 susz owocowy, drugi 20 złota i 1 susz. Przygotuj susz w warsztacie na str. 18. Strażnicy patrolują drogę przed domem i zbliżają się do widocznych bestii.
 • Trening obejmuje cały oddział, także kolejnych rekrutów i łucznika na wieży. Kolejne stopnie kosztują 10, 20 i 30 złota oraz odpowiednio 1, 2 i 3 sztuki miejscowego surowca wskazanego w dzienniku. Trening zwiększa siłę i częstotliwość ataków.
 • Łucznik obejmuje służbę wraz z budową wieży. Poza odparciem pierwszej fali prowadzi ostrzał widocznych potworów. Strzały lecą po łuku i mogą chybić. Straż działa przy obecności gracza w promieniu 48 m od domu. Pokonanie napastnika przez straż zalicza falę warty. Nie daje osobistego łupu ani postępu polowań bohatera.
@@ -66,7 +74,7 @@ G, PgUp z pierwszej strony. Na stronie 27 od zakładki Eskorta naciśnij lewo pi
 Zapis v24 przechowuje skład, poziom i postęp zadania dla każdej osady. Przy odczycie v23 dotychczasowe wieże zachowują łuczników, zaciąg pieszych zaczyna się od zera. Patrol wraca na trasę, strzały w locie nie są zapisywane.
 
 FORTYFIKACJE I NOCNA WARTA • v23
-G, PgUp z pierwszej strony. Na stronie 27 naciśnij lewo sześć razy, aby zobaczyć Wartę, siedem razy, aby otworzyć Buduj. T wybiera biom, V zatwierdza w promieniu 3 m od domu. Najpierw doprowadź rodzinę do celu lub odbuduj dom po utracie całej rodziny.
+G, PgUp z pierwszej strony. Na stronie 27 naciśnij lewo siedem razy, aby zobaczyć Wartę, osiem razy, aby otworzyć Buduj. T wybiera biom, V zatwierdza w promieniu 3 m od domu. Najpierw doprowadź rodzinę do celu lub odbuduj dom po utracie całej rodziny.
 W warsztacie na str. 18 przygotuj materiały. Kolejne etapy rozbudowy są osobne dla każdej osady.
 • Magazyn kosztuje 2 belki i 1 cios kamienny. Zapas obrony rośnie z 30 do 45 s.
 • Palisada kosztuje 4 belki i 1 cios. Zapas rośnie do 75 s. Wejście od strony starego domu zostaje otwarte.
@@ -89,7 +97,7 @@ G, PgUp z pierwszej strony, T wybiera biom. Na stronie 27 strzałkami w lewo i p
 • Bandaże. Dwie sztuki pierwszego surowca wybranego biomu dają jeden bandaż.
 • Mikstury. Jedna sztuka pierwszego surowca i dwie drugiego dają jedną miksturę. U zbiera surowce w terenie. Torba mieści 99 sztuk każdego wyrobu. Zapasy są wspólne dla wszystkich biomów.
 • Podaj miksturę. V do 3 m leczy niesionego lub najpilniej potrzebującego pomocy. Pozostałym rannym w rodzinie przywraca 45 s na ratunek.
-• Zemsta. Po stracie choćby jednej osoby złóż przysięgę przy krzyżu do 3 m od znacznika. Pokonaj w tym biomie po jednej miejscowej bestii za każdą osobę zmarłą do chwili przysięgi. Wróć po nagrodę do grobu. Możesz złożyć jedną przysięgę na biom, także po utracie całej rodziny. Zemsta nie przywraca zmarłych. 10 tych historii wchodzi do 352 zadań pobocznych. Przejście bez ofiar pozostawia je zamknięte.
+• Zemsta. Po stracie choćby jednej osoby złóż przysięgę przy krzyżu do 3 m od znacznika. Pokonaj w tym biomie po jednej miejscowej bestii za każdą osobę zmarłą do chwili przysięgi. Wróć po nagrodę do grobu. Możesz złożyć jedną przysięgę na biom, także po utracie całej rodziny. Zemsta nie przywraca zmarłych. 10 tych historii wchodzi do 362 zadań pobocznych. Przejście bez ofiar pozostawia je zamknięte.
 Zapis v21 przechowuje zapasy medyczne, postęp przysiąg i położenie rannego na drodze. W starszych zapisach torba jest pusta, a dawne groby umożliwiają podjęcie zemsty.
 
 ZASADZKI I RANY • v20
@@ -170,7 +178,7 @@ Orientacja — Szronowy Bór, Sosnowa Knieja, Błękitne Iglice.
 
 ŚLADY
 Zbadaj dwa wskazane miejsca przy złotych pędach. Na miejscu wciśnij G i V, a następnie zdaj raport przy stole obok łuku. Nie musisz zbierać roślin, żeby zbadać trop. W drugim zadaniu zbierz surowiec podstawowy i rzadki składnik z pędów w tym biomie. W trzecim potrzebujesz łupu z jego patroli. W obu przypadkach wykonaj wyrób i oddaj go przy stole przez G i V na stronie 20. Można wykorzystać wcześniej zdobyte materiały. Każde z trzech zadań ma własną nagrodę. Liczba potrzebnych sztuk jest ustalana przy przyjęciu i nie rośnie przy awansie.
-Wczytanie starszego zapisu z wersji Mira i Biomy pozostawia nowe historie dostępne od początku. Ślady są wliczane do 352 zadań pobocznych.
+Wczytanie starszego zapisu z wersji Mira i Biomy pozostawia nowe historie dostępne od początku. Ślady są wliczane do 362 zadań pobocznych.
 
 ŁOWY MIRY
 Na mapie M znajdź biom. Wskaż sektor i przytrzymaj lewy Shift, aby obejrzeć sakwę. Przy złotych pędach naciśnij U. Potrzeba po jednej sztuce dwóch podstawowych dóbr z danego biomu.

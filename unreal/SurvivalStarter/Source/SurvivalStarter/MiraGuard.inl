@@ -40,6 +40,65 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
     TitleM=FString::Printf(TEXT("%s   /   %s   •   %d/2"),Label,*RegionName(K),J.Stage>=4?2:1);
     GoalM=18;
     HintM=W.Threat;
+    if(GuardTab==18){
+        static const TCHAR* Shields[]={
+            TEXT("Biała kora"),TEXT("Drugi głos pod wodą"),TEXT("Ciepło spod śniegu"),TEXT("Cierń pod językiem"),
+            TEXT("Mak na powiekach"),TEXT("Żywica na ostrzu"),TEXT("Cena dzwonka"),TEXT("Owoc z mogiły"),
+            TEXT("Echo ostatnich słów"),TEXT("Popiół zamiast imion")};
+        static const TCHAR* Stories[]={
+            TEXT("Na brzozach wycięto imiona rannych. Ostatnie drzewo nosi imię medyka."),
+            TEXT("Z topieli woła o pomoc ten sam człowiek, którego już wynieśliśmy. Nie pozwól medykowi zawrócić."),
+            TEXT("Śnieg taje tylko nad ciałami. Pod ostatnią plamą błota coś jeszcze oddycha."),
+            TEXT("Ciernie wyrosły z ust martwego strażnika. Medyk słyszy w nich prośbę o wodę."),
+            TEXT("Na łące zamykają zmarłym oczy makiem. Dziś zabrakło kwiatów."),
+            TEXT("Z otwartych ran płynie żywica. W kniei ktoś nacina sosny na wysokości gardła."),
+            TEXT("Dzwonek przy noszach miał odstraszać bestie. Teraz biegną za każdym uderzeniem."),
+            TEXT("W sadzie grzebano chorych żywcem. Medyk znalazł pod korzeniem świeży opatrunek."),
+            TEXT("Iglice powtarzają ostatni krzyk każdego rannego. Dziś usłyszeliśmy go przed bitwą."),
+            TEXT("Medyk zapisuje imiona w popiele. Do świtu choć jedno musi trafić do księgi żywych.")};
+        auto& M=J.Medic;
+        TitleM=FString::Printf(TEXT("%s   /   %s"),Shields[K],*RegionName(K));
+        HintM=Stories[K];
+        TrackBiome=K;TrackNode=-4;
+        if(M.Body.Dead()&&M.Protection==1){
+            ChoiceM=TEXT("Pacjent przeżył. Odbierz należność przy lecznicy w imieniu poległego medyka.");
+            ActionM=TEXT("Odbierz nagrodę");
+            if(Accept&&FVector::Dist2D(GetActorLocation(),MiraDestination())>300.)MiraSay(TEXT("Podejdź do lecznicy."));
+            else if(Accept&&M.ClaimCover()){MiraReward(50+Rank*3,3,Shields[K]);PickM=Rank;}
+            return;
+        }
+        if(!M.Job||M.Body.Dead()){ChoiceM=TEXT("Zatrudnij medyka w zakładce Medyk przy lecznicy.");return;}
+        const int I=GuardPick;
+        if(M.Body.Bleed||(I==2&&M.Body.Health<100&&M.Protection!=1)){
+            TrackNode=-8;
+            SupplyM=FString::Printf(TEXT("Zdrowie %d/100   •   Bandaże %d   •   Mikstury %d"),M.Body.Health,Mira.Bandages,Mira.Potions);
+            ChoiceM=M.Body.Bleed?FString::Printf(TEXT("Medyk wykrwawi się za %d s! Podejdź do niego na 3 m."),(M.Body.Bleed+999)/1000):
+                TEXT("Podejdź na 3 m. Zużyjesz bandaż lub, jeśli go zabraknie, miksturę.");
+            ActionM=TEXT("Opatrz medyka");
+            if(Accept){
+                if(FVector::Dist2D(GetActorLocation(),MiraDestination())>300.)MiraSay(TEXT("Podejdź do medyka."));
+                else MiraSay(M.Treat(Mira.Bandages,Mira.Potions)?TEXT("Medyk wraca do służby."):TEXT("Brak opatrunku i mikstury."));
+            }
+            return;
+        }
+        SupplyM=FString::Printf(TEXT("Medyk %d/100   •   Osłona I %s   II %s   •   ↑ ↓  %s"),M.Body.Health,
+            M.Assigned(0)?TEXT("tak"):TEXT("nie"),M.Assigned(1)?TEXT("tak"):TEXT("nie"),
+            I==0?TEXT("Włócznik I"):I==1?TEXT("Włócznik II"):TEXT("Medyk"));
+        ChoiceM=M.Protection==1?TEXT("Pacjent żyje. Wybierz medyka strzałkami i odbierz nagrodę przy lecznicy."):
+            M.Protection==2?TEXT("Nagroda odebrana. Nadal możesz zmieniać ochronę."):
+            TEXT("Przydziel włócznika. Musi osłonić nosze w promieniu 4 m, a uzdrowiciel uratować pacjenta.");
+        if(I==2){
+            if(M.Protection!=1)return;
+            ActionM=TEXT("Odbierz nagrodę");
+            if(Accept&&FVector::Dist2D(GetActorLocation(),MiraDestination())>300.)MiraSay(TEXT("Podejdź do lecznicy."));
+            else if(Accept&&M.ClaimCover()){MiraReward(50+Rank*3,3,Shields[K]);PickM=Rank;}
+            return;
+        }
+        if(!M.Assigned(I)&&!J.Post.Ready(I)){ChoiceM=TEXT("Wybierz zdrowego włócznika lub zatrudnij go w zakładce Zaciąg.");return;}
+        ActionM=M.Assigned(I)?TEXT("Odwołaj z ochrony"):TEXT("Przydziel do ochrony");
+        if(Accept&&M.Toggle(I,J.Post))MiraSay(M.Assigned(I)?TEXT("Włócznik osłoni ewakuację."):TEXT("Włócznik zwolniony z ochrony."));
+        return;
+    }
     if(GuardTab==9){
         static const TCHAR* Rounds[]={
             TEXT("Dwoje pod brzozą"),TEXT("Nie puszczaj liny"),TEXT("Oddech na szkle"),TEXT("Przejście przez ciernie"),
@@ -62,14 +121,20 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
         TrackBiome=K;TrackNode=-4;
         if(!J.Clinic){ChoiceM=TEXT("Najpierw postaw lecznicę w tym biomie.");return;}
         SupplyM=FString::Printf(TEXT("Złoto %d/25   •   Bandaże %d/2   •   Medyk %d/1"),Mira.Gold,Mira.Bandages,int(M.Job!=0));
-        if(M.Job==1||M.Job==3){
+        if(M.Body.Dead()&&M.Job!=2){
+            SupplyM=FString::Printf(TEXT("Złoto %d/25   •   Bandaże %d/2"),Mira.Gold,Mira.Bandages);
+            ChoiceM=TEXT("Medyk zmarł. Zatrudnij następcę przy lecznicy i przydziel mu ochronę.");
+            ActionM=TEXT("Zatrudnij następcę");
+        }else if(M.Body.Bleed){
+            ChoiceM=TEXT("Medyk krwawi! Otwórz Ochronę i opatrz go na miejscu.");return;
+        }else if(M.Job==1||M.Job==3){
             SupplyM=M.Load>=3?TEXT("Na noszach strażnik"):M.Load>=0?TEXT("Na noszach mieszkaniec"):
                 J.Dispatch(K,Step)>=0?TEXT("Medyk szuka dojścia do rannego."):TEXT("Medyk czuwa przy lecznicy.");
             ChoiceM=M.Job==3?TEXT("Nagroda odebrana. Medyk nadal rusza po rannych."):TEXT("Osłaniaj medyka. Po pierwszym transporcie i leczeniu wróć po nagrodę.");
             return;
         }
-        ChoiceM=M.Job?TEXT("Pacjent przeżył. Podejdź do lecznicy na 3 m."):TEXT("Podejdź do lecznicy na 3 m. Medyk ma własne nosze i sam rusza po rannych.");
-        ActionM=M.Job?TEXT("Odbierz nagrodę"):TEXT("Zatrudnij medyka");
+        if(!M.Body.Dead()||M.Job==2)ChoiceM=M.Job?TEXT("Pacjent przeżył. Podejdź do lecznicy na 3 m."):TEXT("Podejdź do lecznicy na 3 m. Medyk ma własne nosze i sam rusza po rannych.");
+        if(!M.Body.Dead()||M.Job==2)ActionM=M.Job?TEXT("Odbierz nagrodę"):TEXT("Zatrudnij medyka");
         if(Accept){
             if(FVector::Dist2D(GetActorLocation(),MiraDestination())>300.)MiraSay(TEXT("Podejdź do lecznicy."));
             else if(M.Pay()){MiraReward(50+Rank*3,3,Rounds[K]);PickM=Rank;}
@@ -162,7 +227,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
         auto& Unit=J.Post;
         const bool Aid=GuardTab==17,Plate=GuardTab==16;
         TitleM=FString::Printf(TEXT("%s   /   %s"),Aid?RescueTitles[K]:Plate?TEXT("Pancerz straży"):TEXT("Broń straży"),*RegionName(K));
-        if(!J.Inhabited()){HintM=TEXT("Najpierw doprowadź rodzinę do celu lub odbuduj osadę.");return;}
+        if(!J.Inhabited()&&!(Aid&&Unit.Patient()>=0)){HintM=TEXT("Najpierw doprowadź rodzinę do celu lub odbuduj osadę.");return;}
         TrackBiome=K;TrackNode=-5;
         const int Wounded=Unit.Patient();
         const int I=Aid&&Wounded>=0?Wounded:GuardPick;
@@ -235,11 +300,13 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
             TEXT("Górnik liczy hełmy tych, którzy nie wrócili. Chce strzec rodzin z dolnego szybu.")};
         auto& Unit=J.Post;
         TitleM=FString::Printf(TEXT("%s   /   %s"),GuardTab==13?Recruits[K]:TEXT("Szkolenie straży"),*RegionName(K));
-        if(!J.Inhabited()){HintM=TEXT("Najpierw zakończ przesiedlenie lub odbuduj opustoszały dom.");return;}
-        TrackBiome=K;TrackNode=-5;
+        if(!J.Inhabited()&&(GuardTab!=13||!J.Medic.Active()||!MiraRoad::Direction(Step))){
+            HintM=TEXT("Zakończ przesiedlenie lub po wyroku zatrudnij medyka do wcześniejszego zaciągu.");return;
+        }
+        TrackBiome=K;TrackNode=J.Inhabited()?-5:-4;
         const bool TrainingTab=GuardTab==14;
         auto& Supplies=LocalGoods.stock[K][K%2];
-        HintM=TrainingTab?TEXT("Trzy stopnie szkolenia. Każdy przyspiesza ataki i zwiększa obrażenia całej straży, w tym łucznika na wieży."):Pleas[K];
+        HintM=!J.Inhabited()?TEXT("Podejdź do lecznicy na 3 m. Po zaciągu przydziel włócznika w zakładce Ochrona."):TrainingTab?TEXT("Trzy stopnie szkolenia. Każdy przyspiesza ataki i zwiększa obrażenia całej straży, w tym łucznika na wieży."):Pleas[K];
         SupplyM=FString::Printf(TEXT("Straż %d/2   •   Trening %d/3   •   Złoto %d   •   Susz %d   •   %s %d"),Unit.Living(),Unit.Drill,Mira.Gold,Mira.Made[5],*GoodsName(K,K%2),Supplies);
         const bool Collect=!TrainingTab&&Unit.Enlist==2;
         if(Unit.Active()||Unit.Breach){ChoiceM=TEXT("Zakończ obronę i napraw ewentualne szkody w zakładce Buduj.");return;}
@@ -259,7 +326,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
             ActionM=FString::Printf(TEXT("Zaciąg za %d złota i 1 susz"),Unit.HirePrice());
         }
         if(Accept){
-            if(FVector::Dist2D(GetActorLocation(),MiraDestination())>300.){MiraSay(TEXT("Podejdź do domu na 3 m."));return;}
+            if(FVector::Dist2D(GetActorLocation(),MiraDestination())>300.){MiraSay(J.Inhabited()?TEXT("Podejdź do domu na 3 m."):TEXT("Podejdź do lecznicy na 3 m."));return;}
             if(Collect){if(Unit.PayRecruit()){MiraReward(40+Rank*3,3,Recruits[K]);PickM=Rank;}}
             else if(TrainingTab)MiraSay(Unit.Train(Mira.Gold,Supplies)?TEXT("Straż zakończyła ćwiczenia."):TEXT("Brak złota lub miejscowych zapasów."));
             else MiraSay(Unit.Hire(Mira.Gold,Mira.Made[5])?TEXT("Strażnik wyrusza na patrol."):TEXT("Brak złota lub suszu."));

@@ -16,7 +16,7 @@ int main(){
         for(int N=0;N<8;N++)assert(A.Goods.gather(K,N,15));
         for(int R:{0,51,78})assert(A.Goods.hunt(K,R)>=0);
     }
-    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==27);
+    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==28);
     Data.Reading=true;
     DzWorld::Snapshot B;assert(B.Save(Data));
     assert(B.Hero.Level()==32&&B.Mira.Made[1]==7);
@@ -338,6 +338,7 @@ int main(){
     assert(Transport.TickGuard(2,120000)&&!Town.Carrying());
     Transport.Crew[2].X=0;
     DzWorld::Stream LegacyWard;assert(FinalSave.Save(LegacyWard));
+    LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+101);
     LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+51);
     LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+21);
     LegacyWard.Words[0]=25;LegacyWard.Reading=true;
@@ -371,6 +372,11 @@ int main(){
         M.Load=4;M.Move({-880,30});Family.Transport(K,5);
         assert(MiraRoad::Gap(Family.Casualty(4,K,5),M.Site())<1.);
         assert(!Family.Post.LiftGuard(M.Load-3));
+        assert(!M.ClaimCover()&&!M.Toggle(2,Family.Post)&&!M.Toggle(1,Family.Post));
+        assert(M.Toggle(0,Family.Post)&&M.Assigned(0));
+        assert(M.Toggle(0,Family.Post)&&!M.Assigned(0)&&M.Toggle(0,Family.Post));
+        assert(!M.Hit(true)&&M.Body.Health==92);
+        M.Covered=1;
     }
     assert(Town.MedicCount()==10);
     DzWorld::Stream FieldSave;assert(FinalSave.Save(FieldSave));FieldSave.Reading=true;
@@ -379,11 +385,33 @@ int main(){
         auto& Family=Restored.Mira.Convoy[K];
         auto& M=Family.Medic;
         assert(M.Load==4&&M.Site().X==-880);
+        assert(M.Assigned(0)&&M.Covered&&M.Body.Health==92&&M.Body.Rest==2200);
         M.Move(MiraRoad::Infirmary);Family.Transport(K,5);
         const auto Home=MiraRoad::Goal(K,5),Ward=MiraRoad::At(K,825,120);
         const int Saved=Family.Post.AttendGuard({Ward.X-Home.X,Ward.Y-Home.Y},Family.RestMs,4000);
         assert(Saved==1&&M.Handover(Saved+3)&&!M.Pay()&&Family.Post.Ready(1));
+        assert(M.ClaimCover()&&!M.ClaimCover());
+        int Coins=25,Bandages=2,Potions=1;
+        M.Load=0;M.Covered=1;
+        for(int N=0;N<3;++N){
+            M.Body.Tick(2200);
+            assert(M.Hit(false)==(N==2));
+        }
+        assert(M.Body.Bleed==60000&&M.Load==-1&&!M.Covered&&Family.Dispatch(K,5)<0);
+        assert(!M.Body.Tick(59999)&&M.Treat(Bandages,Potions)&&Bandages==1&&M.Active());
+        assert(!M.Hit(false)&&M.Body.Health==100);
+        for(int N=0;N<4;++N){M.Body.Tick(8000);M.Hit(false);}
+        assert(M.Body.Tick(60000)&&!M.Treat(Bandages,Potions));
+        assert(!M.Hire(true,Coins,Bandages));
+        ++Bandages;
+        assert(M.Hire(true,Coins,Bandages)&&!M.Cover&&M.Active()&&!M.Pay()&&!M.ClaimCover());
     }
+    assert(Restored.Mira.ProtectionCount()==10);
+    FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+101);
+    FieldSave.Offset=0;FieldSave.Words[0]=27;
+    assert(Restored.Save(FieldSave)&&Restored.Mira.MedicCount()==10&&!Restored.Mira.ProtectionCount());
+    assert(Restored.Mira.Convoy[0].Medic.Load==4&&Restored.Mira.Convoy[0].Medic.Body.Health==100);
+    Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+101);
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+51);
     Clinics.Offset=0;Clinics.Words[0]=26;
     assert(Restored.Save(Clinics)&&!Restored.Mira.MedicCount()&&Restored.Mira.Convoy[0].Medic.Load==-1);
@@ -396,6 +424,7 @@ int main(){
     Clinics.Offset=0;Clinics.Words[0]=23;
     assert(Restored.Save(Clinics)&&!Restored.Mira.RecruitmentCount()&&Restored.Mira.DefendedCount()==10);
     for(const auto& Family:Restored.Mira.Convoy)assert(!Family.Post.Guards&&!Family.Post.Drill&&Family.Post.Fort==3);
+    Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+101);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+51);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+21);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+221);

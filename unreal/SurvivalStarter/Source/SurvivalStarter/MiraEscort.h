@@ -60,7 +60,7 @@ struct Defender {
         Health=std::max(0,Health-std::max(1,Damage*(100-25*Armour)/100));
         Rest=2200;
         if(Health)return false;
-        X=std::clamp(Dx,-1500,1500);Y=std::clamp(Dy,-1500,1500);
+        X=std::clamp(Dx,-4200,4200);Y=std::clamp(Dy,-4200,4200);
         Bleed=60000;return true;
     }
     bool Fit(bool Plate,int& Iron,int& Wire){
@@ -232,16 +232,45 @@ struct Outpost {
 struct FieldMedic {
     // Job: absent, hired, first handover, paid. Patients 0..2 are villagers, 3..5 are guards.
     int Job=0,Load=-1,X=7400,Y=200,Half=0;
+    Defender Body{};
+    int Cover=0,Protection=0,Covered=0;
+    bool Active()const{return Job&&Body.Health>0;}
+    bool Assigned(int I)const{return I>=0&&I<2&&(Cover&(1<<I));}
+    bool Toggle(int I,const Outpost& Post){
+        if(I<0||I>=2||(!Assigned(I)&&(!Active()||!Post.Ready(I))))return false;
+        Cover^=1<<I;return true;
+    }
+    bool Hit(bool Protected){
+        if(!Active()||!Body.Hurt(Protected?8:32,0,0))return false;
+        Load=-1;Covered=0;return true;
+    }
+    bool Treat(int& Bandages,int& Potions){
+        if(!Job||Body.Dead()||Body.Health==100)return false;
+        if(Bandages>0)--Bandages;
+        else if(Potions>0)--Potions;
+        else return false;
+        Body={};Body.Rest=8000;return true;
+    }
+    bool ClaimCover(){
+        if(Protection!=1)return false;
+        Protection=2;return true;
+    }
+    template<class Archive> void SaveCover(Archive& S){
+        Body.Save(S);S.Field(Cover,0,3);S.Field(Protection,0,2);S.Field(Covered,0,1);
+    }
     XY Site()const{return {X*.1,Y*.1};}
     void Move(XY P){X=int(std::round(P.X*10));Y=int(std::round(P.Y*10));}
     bool Hire(bool Clinic,int& Coins,int& Bandages){
-        if(!Clinic||Job||Coins<25||Bandages<2)return false;
-        Coins-=25;Bandages-=2;Job=1;return true;
+        if(!Clinic||(Job&&!Body.Dead())||Coins<25||Bandages<2)return false;
+        Coins-=25;Bandages-=2;Job=std::max(Job,1);
+        Body={};Move({740,20});Load=-1;Half=Covered=Cover=0;return true;
     }
     bool Handover(int Id){
         if(Id<0||Id!=Load)return false;
         Load=-1;
         if(Job==1)Job=2;
+        if(Covered&&!Protection)Protection=1;
+        Covered=0;
         return true;
     }
     bool Pay(){if(Job!=2)return false;Job=3;return true;}
@@ -259,7 +288,7 @@ struct Journey {
         if(Id<0||Id>=6)return 0;
         if(Id<3)return Moving()&&Id!=Carried?Bleed[Id]:0;
         const int I=Id-3;
-        return Inhabited()&&Post.Posted(I)&&Post.Evac!=I?Post.Crew[I].Bleed:0;
+        return Post.Posted(I)&&Post.Evac!=I?Post.Crew[I].Bleed:0;
     }
     XY Casualty(int Id,int K,int Step)const{
         if(Id<3)return Get(Id);
@@ -268,7 +297,7 @@ struct Journey {
         return {double(Direction(Step)*Span)+D.X*std::cos(A)+D.Y*std::sin(A),D.Y*std::cos(A)-D.X*std::sin(A)};
     }
     int Dispatch(int K,int Step,int Skip=-1)const{
-        if(!Clinic||!Medic.Job)return -1;
+        if(!Clinic||!Medic.Active())return -1;
         int First=-1;
         for(int I=0;I<6;++I){
             if(I==Skip||Remaining(I)<=0||Gap(Casualty(I,K,Step),Infirmary)<=365.)continue;
@@ -291,9 +320,9 @@ struct Journey {
     int Clinic=0,Repair=0,RestMs=0;
     int HalfTick=0;
     // Treatment is local to the clinic. A patient on the road elsewhere cannot block it.
-    int Attend(int Delta){
+    int Attend(int Delta,bool Advance=true){
         if(!Clinic||Delta<=0||!Moving())return -1;
-        RestMs=std::max(0,RestMs-Delta);
+        if(Advance)RestMs=std::max(0,RestMs-Delta);
         if(RestMs)return -1;
         int Patient=-1;
         for(int I=0;I<People;++I){

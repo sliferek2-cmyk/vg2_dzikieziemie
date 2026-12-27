@@ -100,17 +100,25 @@ void ASurvivalCharacter::MiraPatrol(int K,int Delta){
         if(H.Flight>=H.FlightEnd){H.FlightEnd=0;H.Shaft->SetVisibility(false);H.ShotTarget.Reset();}
     }
     // A non-combat animal can be represented by an actor for a frame after death.
+    const auto& Family=Mira.Convoy[K];
+    const auto& Medic=Family.Medic;
+    const FVector PostCentre=Family.Inhabited()?Centre:Place(740,20);
+    const auto Point=Medic.Site();
+    const FVector Rescue=Place(Point.X,Point.Y);
+    const bool Mission=Medic.Active()&&Medic.Cover&&(Medic.Load>=0||Family.Dispatch(K,Mira.After[K].Step)>=0);
     TArray<int> Nearby;
     for(int Id=0;Id<FMath::Min(WildActors.Num(),int(DzEco::Population));++Id){
         auto* Beast=WildActors[Id].Get();
         if(Beast&&Beast->Brain.Health>0&&(Wildlife->animals[Id].live()||WildGroup.find(Id)>=0)&&
-           FVector::Dist2D(Centre,Beast->GetActorLocation())<1450.)
+           (FVector::Dist2D(PostCentre,Beast->GetActorLocation())<1450.||
+            (Mission&&FVector::Dist2D(Rescue,Beast->GetActorLocation())<650.)))
             Nearby.Add(Id);
     }
     for(int I=0;I<3;++I){
         auto* Guard=H.Watchmen[I].Get();
         if(!Guard||!Unit.Ready(I))continue;
         const bool Bow=I==2;
+        const bool Escort=Mission&&Medic.Assigned(I);
         H.Recovery[I]=FMath::Max(0,H.Recovery[I]-Delta);
         const FVector Feet=Guard->GetActorLocation();
         const FVector Hand=Feet+FVector(0,0,Bow?146:100);
@@ -138,6 +146,8 @@ void ASurvivalCharacter::MiraPatrol(int K,int Delta){
             auto* Beast=WildActors[Id].Get();
             if(!Beast)continue;
             const auto Aim=Beast->GetActorLocation();
+            if(Escort?FVector::Dist2D(Aim,Rescue)>480.:
+               FVector::Dist2D(Aim,PostCentre)>1450.)continue;
             const double Gap=FVector::Dist(Hand,Aim);
             if(Gap>Best||!Clear(Hand,Aim))continue;
             Target=Id;Best=Gap;
@@ -145,6 +155,8 @@ void ASurvivalCharacter::MiraPatrol(int K,int Delta){
         }
         FVector Dest=Feet;
         if(Target>=0)Dest=WildActors[Target]->GetActorLocation();
+        else if(Escort)Dest=Place(Point.X+(I?88:-88),Point.Y-48);
+        else if(!Family.Inhabited())Dest=Place(685+140*I,-65);
         else if(!Bow){
             static constexpr double Path[][2]={{260,-115},{845,-115},{845,28},{260,28}};
             int& N=H.Route[I];
@@ -154,13 +166,15 @@ void ASurvivalCharacter::MiraPatrol(int K,int Delta){
         const FVector Forward=(Dest-Feet).GetSafeNormal2D();
         FVector Next=Feet;
         if(!Bow&&(Target<0||Best>145.)){
-            const double Speed=Target<0?108.:240.+Unit.Drill*25.;
+            const double Speed=Escort?425.:Target<0?108.:240.+Unit.Drill*25.;
+            const double Stride=FMath::Min(Speed*Dt,FVector::Dist2D(Feet,Dest));
+            const double Limit=Escort||!Family.Inhabited()?4180.:FMath::Max(1350.,FVector::Dist2D(Feet,Centre)+1.);
             const FVector Up(0,0,92);
             const FCollisionQueryParams Query(SCENE_QUERY_STAT(MiraPatrol),false);
             for(int Turn:{0,55,-55,90,-90}){
-                const FVector Local=Feet+Forward.RotateAngleAxis(Turn,FVector::UpVector)*Speed*Dt-Origin;
+                const FVector Local=Feet+Forward.RotateAngleAxis(Turn,FVector::UpVector)*Stride-Origin;
                 const FVector Trial=Origin+FVector(Local.X,Local.Y,DzValley::SurfaceZ(Local.X,Local.Y));
-                if(FVector::Dist2D(Trial,Centre)>1350.||FMath::Abs(Trial.Z-Feet.Z)>28.)continue;
+                if(FVector::Dist2D(Trial,Centre)>Limit||FMath::Abs(Trial.Z-Feet.Z)>28.)continue;
                 const auto* Partner=H.Watchmen[1-I].Get();
                 if(Partner&&FVector::Dist2D(Trial,Partner->GetActorLocation())<62.&&
                    FVector::Dist2D(Trial,Partner->GetActorLocation())<=FVector::Dist2D(Feet,Partner->GetActorLocation()))continue;

@@ -2,7 +2,7 @@
 void AMiraHamlet::DispatchMedic(MiraRoad::Journey& J,int Step,int Delta){
     using namespace MiraRoad;
     auto& M=J.Medic;
-    if(!M.Job||!J.Clinic||!MedicReady()||!FieldWorker.IsValid()||Delta<=0)return;
+    if(!M.Active()||!J.Clinic||!MedicReady()||!FieldWorker.IsValid()||Delta<=0)return;
     if(M.Load>=0&&J.Remaining(M.Load)<=0)M.Load=-1;
     const auto WorldPoint=[&](XY P){return HamletPoint(Base,At(Biome,P.X,P.Y));};
     const XY From=M.Site();
@@ -27,7 +27,7 @@ void AMiraHamlet::DispatchMedic(MiraRoad::Journey& J,int Step,int Delta){
         return !GetWorld()->LineTraceTestByObjectType(WorldPoint(A)+Up,WorldPoint(Goal)+Up,FCollisionObjectQueryParams(ECC_WorldStatic));
     };
     if(M.Load<0&&Id>=0&&Gap(From,Goal)<=110.&&Reach(From)){
-        M.Load=Id;M.Half=0;MedicPlan=0;
+        M.Load=Id;M.Covered=M.Half=0;MedicPlan=0;
         J.Transport(Biome,Step);return;
     }
     if(Gap(From,Goal)<1.)return;
@@ -58,7 +58,7 @@ void AMiraHamlet::DispatchMedic(MiraRoad::Journey& J,int Step,int Delta){
 
 void AMiraHamlet::ShowMedic(const MiraRoad::Journey& J,float Dt){
     const auto& M=J.Medic;
-    if(!M.Job||!J.Clinic){
+    if(!M.Job||M.Body.Dead()||!J.Clinic){
         if(FieldWorker.IsValid())FieldWorker->Destroy();
         FieldWorker.Reset();
         for(auto& Part:MedicKit)if(IsValid(Part.Get()))Part->DestroyComponent();
@@ -83,6 +83,12 @@ void AMiraHamlet::ShowMedic(const MiraRoad::Journey& J,float Dt){
     }
     const auto Offset=Site-FieldWorker->GetActorLocation();
     const double Yaw=Offset.Size2D()>.1?Offset.Rotation().Yaw:FieldWorker->GetActorRotation().Yaw;
+    if(M.Body.Bleed){
+        const FRotator Pose(0,Yaw,90);
+        FieldWorker->SetActorLocationAndRotation(Site+FVector(0,0,23)-Pose.RotateVector(FVector(0,0,90)),Pose);
+        for(auto& Part:MedicKit)Part->SetVisibility(false);
+        MedicPlan=0;return;
+    }
     FieldWorker->StandWatch(Site,Yaw,Dt,0.);
     const FRotator Facing(0,Yaw,0);
     for(int N=0;N<MedicKit.Num();++N){

@@ -202,9 +202,10 @@ void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
             Arm(Watchmen[2].Get(),true,Outpost.Crew[2]);
         }
     }
-    if(Settled&&Family.Inhabited()){
+    if(Outpost.Guards||(Settled&&Family.Inhabited())){
         for(int I=0;I<Outpost.Guards;++I)if(Outpost.Ready(I)){
-            Watchmen[I]=PlaceResident(I,X-Side*(275+I*335),I?10:-114);
+            Watchmen[I]=Family.Inhabited()?PlaceResident(I,X-Side*(275+I*335),I?10:-114):
+                PlaceResident(I,685+I*140,-65);
             Arm(Watchmen[I].Get(),false,Outpost.Crew[I]);
         }
         for(int I=0;I<3;++I){
@@ -466,14 +467,39 @@ void ASurvivalCharacter::MiraMigration(float Dt){
             }
             if(!Safe){Fort.Evac=-1;MiraSay(TEXT("Strażnik pozostał w ostatnim wolnym miejscu przy osadzie."));}
         }
+        auto& Medic=J.Medic;
+        if(Medic.Body.Tick(Delta)){
+            Medic.Cover=0;
+            MiraSay(FString::Printf(TEXT("%s   •   Medyk zmarł. Zatrudnij następcę przy lecznicy."),UTF8_TO_TCHAR(DzHabitat::Names[K])));
+        }
         if(H.IsValid())H->DispatchMedic(J,Step,Delta);
         else J.Medic.Load=-1;
-        if(Delta>0&&J.Inhabited()&&J.Clinic&&H.IsValid()&&H->MedicReady()){
+        if(Delta>0&&H.IsValid()&&Medic.Active()&&H->FieldWorker.IsValid()){
+            const auto P=Medic.Site();
+            const auto Chest=HamletPoint(Origin,MiraRoad::At(K,P.X,P.Y))+FVector(0,0,90);
+            const auto Visible=[&](FVector Point){
+                return !GetWorld()->LineTraceTestByObjectType(Chest,Point,FCollisionObjectQueryParams(ECC_WorldStatic));
+            };
+            bool Shield=false;
+            for(int I=0;I<2;++I)if(Medic.Assigned(I)&&Fort.Ready(I)&&H->Watchmen[I].IsValid()){
+                const auto GuardPoint=H->Watchmen[I]->GetActorLocation()+FVector(0,0,90);
+                if(FVector::Dist(Chest,GuardPoint)<=400.&&Visible(GuardPoint))Shield=true;
+            }
+            if(Shield&&Medic.Load>=0&&MiraRoad::Gap(J.Casualty(Medic.Load,K,Step),MiraRoad::Infirmary)>365.)Medic.Covered=1;
+            if(!Medic.Body.Rest&&MiraRoad::Gap(P,MiraRoad::Infirmary)>365.){
+                for(const auto& Enemy:Threats)if(FVector::Dist(Chest,Enemy)<220.&&Visible(Enemy)){
+                    if(Medic.Hit(Shield))MiraSay(TEXT("Medyk upadł! Masz 60 s na opatrunek. Sprawdź Ochronę na str. 27."));
+                    break;
+                }
+            }
+        }
+        if(Delta>0&&J.Clinic&&H.IsValid()&&H->MedicReady()){
             const auto Ward=HamletPoint(Origin,MiraRoad::At(K,MiraRoad::Infirmary.X,MiraRoad::Infirmary.Y))-HomePoint;
             const int Saved=Fort.AttendGuard({Ward.X,Ward.Y},J.RestMs,Delta);
             if(Saved>=0)MiraSay(J.Medic.Handover(3+Saved)?TEXT("Medyk dostarczył strażnika. Uzdrowiciel zatamował krwawienie."):TEXT("Uzdrowiciel uratował strażnika. Sprawdź Ratunek przy domu."));
         }
         for(int I=0;I<3;++I)if(Fort.TickGuard(I,J.Medic.Elapsed(I+3,Delta))){
+            Medic.Cover&=~(1<<I);
             MiraSay(FString::Printf(TEXT("Strażnik poległ. %s   •   Odwet na str. 27."),UTF8_TO_TCHAR(DzHabitat::Names[K])));
         }
         if(J.Carried>=0&&Delta>0){
@@ -523,7 +549,7 @@ void ASurvivalCharacter::MiraMigration(float Dt){
                     Target=I;Closest=Gap;
                 }
             }
-            const int Saved=H.IsValid()&&H->MedicReady()?J.Attend(Delta):-1;
+            const int Saved=H.IsValid()&&H->MedicReady()?J.Attend(Delta,false):-1;
             if(Saved>=0)MiraSay(J.Medic.Handover(Saved)?TEXT("Medyk dostarczył mieszkańca. Uzdrowiciel zatamował krwawienie."):TEXT("Uzdrowiciel zatamował krwawienie. Rodzina może ruszyć, gdy wszyscy będą zdrowi."));
             J.Risk(Delta,Target,Mira.Stretcher!=0);
             if(J.Lost()>Deaths){
@@ -610,7 +636,7 @@ void ASurvivalCharacter::MiraMigration(float Dt){
             if(ConvoyAlert[K]==1)MiraSay(TEXT("Rodzina czeka. Wróć na odległość 12 m."));
         }
         H->Refresh(Step,Ms,Viewer,Dt,J,ConvoyAlert[K]==2,Mira.Stretcher!=0);
-        if(Delta>0&&J.Inhabited()&&HomeRange<4800.&&Wildlife&&(Fort.Guards||Fort.Fort==3))
+        if(Delta>0&&(J.Inhabited()||Fort.Guards)&&HomeRange<9600.&&Wildlife&&(Fort.Guards||Fort.Fort==3))
             MiraPatrol(K,Delta);
     }
 }
