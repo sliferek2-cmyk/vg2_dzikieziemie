@@ -1,5 +1,6 @@
 #include "SurvivalWorldModel.h"
 #include "MiraRoad.h"
+#include "SurvivalNight.h"
 #include <cassert>
 int main(){
     DzWorld::Snapshot A;
@@ -16,7 +17,7 @@ int main(){
         for(int N=0;N<8;N++)assert(A.Goods.gather(K,N,15));
         for(int R:{0,51,78})assert(A.Goods.hunt(K,R)>=0);
     }
-    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==37);
+    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==38);
     Data.Reading=true;
     DzWorld::Snapshot B;assert(B.Save(Data));
     assert(B.Hero.Level()==32&&B.Mira.Made[1]==7);
@@ -339,6 +340,7 @@ int main(){
     assert(Transport.TickGuard(2,120000)&&!Town.Carrying());
     Transport.Crew[2].X=0;
     DzWorld::Stream LegacyWard;assert(FinalSave.Save(LegacyWard));
+    LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+31); // v38
     LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+51); // v37
     LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+51);
     LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+71);
@@ -766,7 +768,49 @@ int main(){
             assert(!G.EndRaid(false)&&!G.NeedsWork(Family.Post));
         }
     }
+    {
+        FMiraState Fortified;
+        for(int K=0;K<10;++K){
+            auto& Family=Fortified.Convoy[K];
+            auto& G=Family.Pharmacy.Plot;
+            G.Level=1;
+            int W=10,S=6,L=2*(2*G.RepairCost(K)+1);
+            assert(!G.Upgrade(true,K,Family.Post,W,S,L));
+            G.Fence=12000;G.Trap=1;
+            int Empty=0;
+            assert(!G.Upgrade(false,K,Family.Post,W,S,Empty)&&W==10&&S==6);
+            assert(G.Upgrade(false,K,Family.Post,W,S,L)&&G.Fence==18000);
+            assert(G.Upgrade(true,K,Family.Post,W,S,L)&&G.SpikeDamage()==46&&!G.ClaimUpgrade(K));
+            assert(G.Upgrade(K%2==0,K,Family.Post,W,S,L)&&G.ClaimUpgrade(K)&&!G.ClaimUpgrade(K));
+            assert(G.Upgrade(K%2!=0,K,Family.Post,W,S,L)&&!W&&!S&&!L);
+            assert(G.Fence==24000&&G.SpikeDamage()==70);
+            int Spare=20;
+            assert(!G.Upgrade(false,K,Family.Post,Spare,Spare,Spare)&&Spare==20);
+            assert(G.BeginRaid()&&!G.AttackBeds(6500,false)&&G.Fence==23500&&!G.Trap);
+        }
+        DzWorld::Stream Iron;Fortified.Save(Iron,38);Iron.Reading=true;
+        FMiraState Loaded;Loaded.Save(Iron,38);
+        assert(Iron.Good&&Iron.Offset==Iron.Words.size()&&Loaded.UpgradeCount()==10);
+        for(auto& Family:Loaded.Convoy){
+            auto& G=Family.Pharmacy.Plot;
+            assert(G.Fence==23500&&!G.Trap&&G.SpikeDamage()==70&&G.EndRaid(true));
+            assert(G.Mend(8000,Family.Post)&&G.Fence==24000);
+            assert(G.Mend(8000,Family.Post)&&G.Trap==1&&G.SpikeDamage()==70);
+        }
+        DzNight::Enemy Beast;
+        Beast.Health=80;
+        const float Hit=float(Loaded.Convoy[0].Pharmacy.Plot.SpikeDamage());
+        assert(!Beast.wound(Hit,false)&&Beast.Health==10);
+        assert(Beast.wound(Hit,false)&&!Beast.Health);
+        DzNight::Enemy Revenant;
+        Revenant.Health=1;Revenant.Ability=DzNight::Gift::Revive;
+        assert(!Revenant.wound(Hit,false)&&Revenant.Returned&&Revenant.Health>0);
+    }
     auto PriorWard=Vows;
+    PriorWard.Words.erase(PriorWard.Words.begin()+1,PriorWard.Words.begin()+31); // v38
+    PriorWard.Offset=0;PriorWard.Words[0]=37;
+    assert(Restored.Save(PriorWard)&&!Restored.Mira.UpgradeCount());
+    for(const auto& Family:Restored.Mira.Convoy)assert(!Family.Pharmacy.Plot.Rails&&!Family.Pharmacy.Plot.Spikes);
     PriorWard.Words.erase(PriorWard.Words.begin()+1,PriorWard.Words.begin()+51); // v37
     PriorWard.Offset=0;PriorWard.Words[0]=36;
     assert(Restored.Save(PriorWard)&&!Restored.Mira.SecurityCount());
@@ -800,6 +844,7 @@ int main(){
     assert(Victim.Site().X==-450&&Restored.Mira.VigilCount()==10);
     assert(Victim.Tick(60000)&&Victim.Vigil==5&&!Victim.Visit());
     DzWorld::Stream OldMedic;assert(Restored.Save(OldMedic));
+    OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+31); // v38
     OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+51); // v37
     OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+51);
     OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+71);
@@ -811,6 +856,7 @@ int main(){
     OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+11);
     OldMedic.Words[0]=28;OldMedic.Reading=true;
     assert(Restored.Save(OldMedic)&&Victim.Vigil==1&&!Restored.Mira.VigilCount());
+    FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+31); // v38
     FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+51); // v37
     FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+51);
     FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+71);
@@ -824,6 +870,7 @@ int main(){
     FieldSave.Offset=0;FieldSave.Words[0]=27;
     assert(Restored.Save(FieldSave)&&Restored.Mira.MedicCount()==10&&!Restored.Mira.ProtectionCount());
     assert(Restored.Mira.Convoy[0].Medic.Load==4&&Restored.Mira.Convoy[0].Medic.Body.Health==100);
+    Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+31); // v38
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+51); // v37
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+51);
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+71);
@@ -846,6 +893,7 @@ int main(){
     Clinics.Offset=0;Clinics.Words[0]=23;
     assert(Restored.Save(Clinics)&&!Restored.Mira.RecruitmentCount()&&Restored.Mira.DefendedCount()==10);
     for(const auto& Family:Restored.Mira.Convoy)assert(!Family.Post.Guards&&!Family.Post.Drill&&Family.Post.Fort==3);
+    Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+31); // v38
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+51); // v37
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+51);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+71);

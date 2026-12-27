@@ -41,6 +41,35 @@ void AMiraHamlet::Arm(AMiraResident* Person,bool Bow,const MiraRoad::Defender& G
     }
 }
 
+bool ASurvivalCharacter::MiraSettlementHit(int K,int Id,FVector From,int Index){
+    if(!Wildlife)return false;
+    auto& Unit=Mira.Convoy[K].Post;
+    const bool Bow=Index==2;
+    if(!WildActors.IsValidIndex(Id)||Id>=DzEco::Population)return false;
+    auto* Enemy=WildActors[Id].Get();
+    if(!Enemy||Enemy->Brain.Health<=0)return false;
+    const bool Fighting=WildGroup.find(Id)>=0;
+    auto& Animal=Wildlife->animals[Id];
+    if(!Fighting&&!Animal.live())return false;
+    const float Damage=Index<0?float(Mira.Convoy[K].Pharmacy.Plot.SpikeDamage()):float(Unit.Power(Bow)+8*Unit.Crew[Index].Weapon+Enemy->Brain.Level/3);
+    const FVector Push=(Enemy->GetActorLocation()-From).GetSafeNormal();
+    const bool Dead=Enemy->Brain.wound(Damage,Bow);
+    if(!Fighting)Animal.brain=Enemy->Brain;
+    if(Index>=0&&Unit.Prove())MiraSay(TEXT("Straż przeszła próbę. Odbierz nagrodę w zakładce Zaciąg."));
+    if(!Dead){Enemy->ReactToImpact(Push);return false;}
+    MiraNightKill(Id);
+    if(Fighting){
+        const bool Focused=DuelTarget.Get()==Enemy;
+        ReleaseMember(Id,true);
+        if(Focused)DuelTarget.Reset();
+        RefreshPack();
+    }else{
+        Wildlife->die(Id,{float(Push.X),float(Push.Y)});
+        WildActors[Id].Reset();
+    }
+    Enemy->Defeat(Push,Damage);
+    return true;
+}
 void ASurvivalCharacter::MiraPatrol(int K,int Delta){
     auto& H=*Hamlets[K].Get();
     auto& Unit=Mira.Convoy[K].Post;
@@ -54,32 +83,7 @@ void ASurvivalCharacter::MiraPatrol(int K,int Delta){
     const auto Clear=[&](FVector A,FVector B){
         return !GetWorld()->LineTraceTestByObjectType(A,B,Walls);
     };
-    auto Strike=[&](int Id,FVector From,int Index){
-        const bool Bow=Index==2;
-        if(!WildActors.IsValidIndex(Id)||Id>=DzEco::Population)return;
-        auto* Enemy=WildActors[Id].Get();
-        if(!Enemy||Enemy->Brain.Health<=0)return;
-        const bool Fighting=WildGroup.find(Id)>=0;
-        auto& Animal=Wildlife->animals[Id];
-        if(!Fighting&&!Animal.live())return;
-        const float Damage=float(Unit.Power(Bow)+8*Unit.Crew[Index].Weapon+Enemy->Brain.Level/3);
-        const FVector Push=(Enemy->GetActorLocation()-From).GetSafeNormal();
-        const bool Dead=Enemy->Brain.wound(Damage,Bow);
-        if(!Fighting)Animal.brain=Enemy->Brain;
-        if(Unit.Prove())MiraSay(TEXT("Straż przeszła próbę. Odbierz nagrodę w zakładce Zaciąg."));
-        if(!Dead){Enemy->ReactToImpact(Push);return;}
-        MiraNightKill(Id);
-        if(Fighting){
-            const bool Focused=DuelTarget.Get()==Enemy;
-            ReleaseMember(Id,true);
-            if(Focused)DuelTarget.Reset();
-            RefreshPack();
-        }else{
-            Wildlife->die(Id,{float(Push.X),float(Push.Y)});
-            WildActors[Id].Reset();
-        }
-        Enemy->Defeat(Push,Damage);
-    };
+    auto Strike=[&](int Id,FVector From,int Index){MiraSettlementHit(K,Id,From,Index);};
     // Trace short segments of the ballistic arc. The aim point is fixed when the bow fires.
     if(H.FlightEnd>0&&H.Shaft.IsValid()){
         auto At=[&](double T){return H.ShotStart+H.ShotVelocity*T-FVector(0,0,490*T*T);};

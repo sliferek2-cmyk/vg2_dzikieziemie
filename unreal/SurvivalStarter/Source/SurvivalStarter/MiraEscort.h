@@ -443,7 +443,34 @@ struct HerbGarden {
     // Siege lasts until the garden raider dies, the settlement falls or dawn breaks.
     int Siege=0,Damage=0,Cover=0,Defense=0,Rebuild=0;
     // -1 means never installed. A spent snare and broken rails are repairable.
-    static constexpr int FenceMax=12000;
+    // Extra ranks start at zero so existing v37 installations stay at tier I.
+    int Rails=0,Spikes=0,UpgradePaid=0;
+    // Reinforced rails absorb 12, 18 or 24 seconds of attack.
+    int FenceMax()const{return 12000+6000*Rails;}
+    // Non-projectile damage, before the creature's armour and survival gifts.
+    int SpikeDamage()const{return 22+24*Spikes;}
+    // Higher tiers use local material from the same biome as the base trap.
+    int UpgradeCost(int K,bool Snare)const{return RepairCost(K)+(Snare?Spikes:Rails);}
+    // Require a repaired, armed installation. No spending on failed upgrades.
+    bool Upgrade(bool Snare,int K,const Outpost& Post,int& Wood,int& Rock,int& Local){
+        int& Rank=Snare?Spikes:Rails;
+        if(!Level||Ruined()||Siege||Post.Active()||Rank>=2||(Snare?Trap!=1:Fence!=FenceMax()))return false;
+        const int Goods=UpgradeCost(K,Snare);
+        if(Wood<2+Rank||Rock<1+Rank||Local<Goods)return false;
+        Wood-=2+Rank;Rock-=1+Rank;Local-=Goods;
+        ++Rank;
+        if(!Snare)Fence=FenceMax();
+        return true;
+    }
+    // Alternate the specialist tier between settlements.
+    bool ClaimUpgrade(int K){
+        if(UpgradePaid||Rails<1+K%2||Spikes<2-K%2)return false;
+        UpgradePaid=1;return true;
+    }
+    // Three extra words per biome precede the v37 works block.
+    template<class Archive> void SaveRanks(Archive& S){
+        S.Field(Rails,0,2);S.Field(Spikes,0,2);S.Field(UpgradePaid,0,1);
+    }
     int Fence=-1,Trap=-1,DelayMs=0,WorkMs=0,Secured=0;
 
     // Local fibre or stone anchors the snare. Only charge for a completed action.
@@ -452,9 +479,9 @@ struct HerbGarden {
         const int Planks=Snare?1:Fence<0?3:1;
         const int Blocks=Snare||Fence<0?1:0;
         const int Goods=Snare?RepairCost(K):0;
-        if((Snare?Trap>0:Fence==FenceMax)||Wood<Planks||Rock<Blocks||Local<Goods)return false;
+        if((Snare?Trap>0:Fence==FenceMax())||Wood<Planks||Rock<Blocks||Local<Goods)return false;
         Wood-=Planks;Rock-=Blocks;Local-=Goods;
-        if(Snare)Trap=1;else Fence=FenceMax;
+        if(Snare)Trap=1;else Fence=FenceMax();
         WorkMs=0;
         if(Fence>0&&Trap>0&&!Secured)Secured=1;
         return true;
@@ -466,7 +493,7 @@ struct HerbGarden {
     }
     // A watchman can restore existing installations only, outside combat.
     bool NeedsWork(const Outpost& Post)const{
-        return Level&&!Ruined()&&!Siege&&!Post.Active()&&((Fence>=0&&Fence<FenceMax)||Trap==0);
+        return Level&&!Ruined()&&!Siege&&!Post.Active()&&((Fence>=0&&Fence<FenceMax())||Trap==0);
     }
     // One worker per garden. Fix rails before resetting the snare.
     bool Mend(int Delta,const Outpost& Post){
@@ -474,7 +501,7 @@ struct HerbGarden {
         WorkMs+=Delta;
         if(WorkMs<8000)return false;
         WorkMs=0;
-        if(Fence>=0&&Fence<FenceMax)Fence=FenceMax;else Trap=1;
+        if(Fence>=0&&Fence<FenceMax())Fence=FenceMax();else Trap=1;
         if(Fence>0&&Trap>0&&!Secured)Secured=1;
         return true;
     }
@@ -492,7 +519,7 @@ struct HerbGarden {
     }
     // Five words per biome precede the v36 raid block.
     template<class Archive> void SaveWorks(Archive& S){
-        S.Field(Fence,-1,FenceMax);S.Field(Trap,-1,1);S.Field(DelayMs,0,6000);
+        S.Field(Fence,-1,FenceMax());S.Field(Trap,-1,1);S.Field(DelayMs,0,6000);
         S.Field(WorkMs,0,7999);S.Field(Secured,0,2);
     }
     XY Gate()const{return {575,200};}
