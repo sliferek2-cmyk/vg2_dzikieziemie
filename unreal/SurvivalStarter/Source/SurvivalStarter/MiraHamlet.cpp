@@ -344,7 +344,7 @@ void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const M
     TrapLight->SetVisibility(TrapFlash>0.f);
     if(TrapFlash>0.f)TrapLight->SetIntensity(TrapFlash*6800.f);
     // A sprung trap must not respawn the staff or cancel an arrow in flight.
-    const int WorksStage=int(Plot.Fence>=0)+int(Plot.Fence>0)+3*(Plot.Trap+1)+9*Plot.Rails+27*Plot.Spikes+81*Plot.Kind+324*Plot.HiddenTrap+648*Plot.BrokenTrap;
+    const int WorksStage=int(Plot.Fence>=0)+int(Plot.Fence>0)+3*(Plot.Trap+1)+9*Plot.Rails+27*Plot.Spikes+81*Plot.Kind+324*Plot.HiddenTrap+648*Plot.BrokenTrap+1296*Plot.Bait+2592*Plot.Decoy;
     if(WorksStage!=WorksView){
         WorksView=WorksStage;
         for(auto& Part:GardenWorks)if(IsValid(Part.Get()))Part->DestroyComponent();
@@ -362,6 +362,15 @@ void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const M
                 for(int Z:{32,74})Piece(X,431,Standing?Z:7,7,265,9,TEXT("Timber"),Standing?0:3,Standing,true);
             }
             Piece(615,560,Standing?50:9,168,10,Standing?72:10,TEXT("Timber"),0,Standing,true);
+        }
+        if(Plot.Decoy){
+            Piece(420,-65,7,60,45,12,TEXT("Timber"),0,false,true);
+            for(int N=-1;N<=1;++N)Piece(420+N*19,-65,24,7,9,38,TEXT("Timber"),N*14,false,true);
+            Piece(420,-65,30,58,4,7,TEXT("Brass"),0,false,true);
+        }
+        if(Plot.Bait){
+            Piece(475,125,17,29,25,17,TEXT("Cloth"),0,false,true);
+            Piece(475,125,27,15,12,8,TEXT("Leather"),0,false,true);
         }
         if(Plot.Trap>=0)for(int X:{475,690}){
             if(Plot.BrokenTrap){
@@ -576,10 +585,12 @@ bool ASurvivalCharacter::MiraTrapMove(ASurvivalBrood* Enemy,float Dt){
             Enemy->Brain.decide(Dt,0.f,0.f,false);
             Enemy->PoseLegs(Dt);return true;
         }
+        const bool Following=G.LurePhase==1||G.LurePhase==2;
         const bool Smashing=G.SideStep==4;
-        if(G.Trap!=1||(!Smashing&&FMath::Abs(G.SideStep)!=1)||Enemy->Brain.Telegraph||Enemy->Brain.Stunned)return false;
+        if(G.Trap!=1||(!Following&&!Smashing&&FMath::Abs(G.SideStep)!=1)||Enemy->Brain.Telegraph||Enemy->Brain.Stunned)return false;
         const auto Gate=G.Gate();
-        const auto Goal=HamletPoint(Valley->ValleyOrigin,Smashing?MiraRoad::At(K,475,125):MiraRoad::At(K,Gate.X+510*G.SideStep,Gate.Y-100));
+        const auto TrailPoint=G.LurePoint();
+        const auto Goal=HamletPoint(Valley->ValleyOrigin,Following?MiraRoad::At(K,TrailPoint.X,TrailPoint.Y):Smashing?MiraRoad::At(K,475,125):MiraRoad::At(K,Gate.X+510*G.SideStep,Gate.Y-100));
         const auto Dir=(Goal-Enemy->GetActorLocation()).GetSafeNormal2D();
         Enemy->SetActorRotation(Dir.Rotation());
         if(Smashing&&FVector::Dist2D(Goal,Enemy->GetActorLocation())<=120.){
@@ -803,7 +814,22 @@ void ASurvivalCharacter::MiraMigration(float Dt){
                 const auto Beast=Enemy->GetActorLocation();
                 const bool CloseToBeds=FVector::Dist2D(Beast,GardenPoint)<=700.;
                 bool Circling=false;
-                if(Garden.Siege&&Garden.Trap==1&&(CloseToBeds||FMath::Abs(Garden.SideStep)==1||Garden.SideStep==4)){
+                if(Garden.Siege&&Garden.Trap==1&&Enemy->Brain.Health>0){
+                    if(CloseToBeds&&!Garden.LurePhase&&Garden.Attraction()){
+                        const int Roll=((Fort.Night%100)*53+K*29+Enemy->Brain.Id*7)%100;
+                        if(Garden.Scent(Roll))MiraSay(Garden.Decoy?TEXT("Bestia ruszyła na atrapę!"):TEXT("Bestia poczuła przynętę!"));
+                        else if(Garden.LurePhase==3)MiraSay(TEXT("Bestia zignorowała wabik."));
+                    }
+                    if(Garden.LurePhase==1||Garden.LurePhase==2){
+                        const auto P=Garden.LurePoint();
+                        const auto TargetPoint=HamletPoint(Origin,MiraRoad::At(K,P.X,P.Y));
+                        const bool Arrived=FVector::Dist2D(Beast,TargetPoint)<105.&&
+                            !GetWorld()->LineTraceTestByObjectType(Beast,TargetPoint+FVector(0,0,45),FCollisionObjectQueryParams(ECC_WorldStatic));
+                        Circling=Garden.FollowLure(Delta,Arrived);
+                        if(Garden.LurePhase==3)MiraSay(TEXT("Bestia zgubiła trop. Broń grządek!"));
+                    }
+                }
+                if(!Circling&&Garden.Siege&&Garden.Trap==1&&(CloseToBeds||FMath::Abs(Garden.SideStep)==1||Garden.SideStep==4)){
                     const int BeforeTurn=Garden.SideStep;
                     const int Seed=(Fort.Night%100)*37+K*17+Enemy->Brain.Id*13;
                     const int Flank=BeforeTurn?BeforeTurn:(Seed%2?1:-1);

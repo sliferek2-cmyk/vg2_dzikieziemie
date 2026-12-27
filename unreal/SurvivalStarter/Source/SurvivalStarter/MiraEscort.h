@@ -491,6 +491,47 @@ struct HerbGarden {
     }
     // Knowledge belongs to the local pack, separately for each mounted trap.
     int Familiar[4]{},HiddenTrap=0,MaskJob=0,BrokenTrap=0,BreakMs=0;
+    // 0 waiting, 1 approaching the dummy, 2 following the trail, 3 failed, 4 reached.
+    int Bait=0,Decoy=0,LurePhase=0,LureMs=0,LureJob=0;
+    // Craft and place a single-use lure without charging twice for an occupied spot.
+    bool PrepareLure(bool Fake,int K,const Outpost& Post,int& Material,int& Goods){
+        int& Placed=Fake?Decoy:Bait;
+        if(!Level||Ruined()||Trap!=1||!HiddenTrap||Siege||Post.Active()||Placed||Material<1||Goods<RepairCost(K))return false;
+        --Material;Goods-=RepairCost(K);Placed=1;return true;
+    }
+    // A visible dummy draws attention away from the hidden pressure plate.
+    int Attraction()const{return Bait?(Decoy?100:75):(Decoy?60:0);}
+    // The two destinations correspond to the visible prop and the concealed trap.
+    XY LurePoint()const{return LurePhase==1?XY{420,-65}:XY{475,125};}
+    // One roll on first approach. A failed lure falls back to normal recognition.
+    bool Scent(int Roll){
+        if(!Siege||Trap!=1||!HiddenTrap||SideStep||LurePhase||!Attraction())return false;
+        if(Roll>=Attraction()){LurePhase=3;Bait=Decoy=0;return false;}
+        LurePhase=Decoy?1:2;return true;
+    }
+    // Require physical arrival at each destination. A blocked animal resumes its attack.
+    bool FollowLure(int Delta,bool Reached){
+        if(!Siege||Delta<=0||(LurePhase!=1&&LurePhase!=2))return false;
+        LureMs+=Delta;
+        if(LureMs>=6000){
+            Bait=Decoy=LureMs=0;LurePhase=3;return false;
+        }
+        if(!Reached)return true;
+        if(LurePhase==1){Decoy=0;LurePhase=2;return true;}
+        LurePhase=4;Bait=0;SideStep=3;
+        Familiar[Kind]=std::min(3,Familiar[Kind]+1);
+        return false;
+    }
+    // A reward requires an actual concealed hit after the approach.
+    bool ClaimLure(){
+        if(LureJob!=1)return false;
+        LureJob=2;return true;
+    }
+    // Five words per settlement before the v40 block.
+    template<class Archive> void SaveLure(Archive& S){
+        S.Field(Bait,0,1);S.Field(Decoy,0,1);S.Field(LurePhase,0,4);
+        S.Field(LureMs,0,5999);S.Field(LureJob,0,2);
+    }
     // Cover an armed trap once outside combat. Changing the insert preserves the cover.
     bool Conceal(int K,const Outpost& Post,int& Goods){
         if(!Level||Ruined()||Trap!=1||HiddenTrap||Siege||Post.Active()||Goods<RepairCost(K))return false;
@@ -592,7 +633,9 @@ struct HerbGarden {
     bool AttackBeds(int Delta,bool Protected){
         if(!Siege||Ruined()||Delta<=0)return false;
         if(Trap==1&&SideStep!=2){
+            if(HiddenTrap&&LurePhase==4&&!LureJob)LureJob=1;
             if(HiddenTrap&&!MaskJob)MaskJob=1;
+            Bait=Decoy=0;
             HiddenTrap=0;Trap=0;DelayMs=Kind==2?10000:Kind==3?3000:6000;
             if(Kind==1)PoisonMs=5000;
         }
@@ -619,7 +662,7 @@ struct HerbGarden {
     }
     bool BeginRaid(){
         if(!Level||Ruined()||Siege)return false;
-        Siege=1;Damage=WorkMs=DelayMs=PoisonMs=DetourMs=SideStep=BreakMs=0;return true;
+        Siege=1;Damage=WorkMs=DelayMs=PoisonMs=DetourMs=SideStep=BreakMs=LureMs=LurePhase=0;return true;
     }
     // A defender in reach reduces trampling. Stored medicines and cuttings survive.
     bool Trample(int Delta,bool Protected){
@@ -630,7 +673,8 @@ struct HerbGarden {
     }
     bool EndRaid(bool Killed){
         if(!Siege)return false;
-        Siege=DelayMs=PoisonMs=DetourMs=SideStep=BreakMs=0;
+        if(LurePhase)Bait=Decoy=0;
+        Siege=DelayMs=PoisonMs=DetourMs=SideStep=BreakMs=LureMs=LurePhase=0;
         if(Ruined())return false;
         Damage=0;
         if(!Killed||Defense)return false;

@@ -17,7 +17,7 @@ int main(){
         for(int N=0;N<8;N++)assert(A.Goods.gather(K,N,15));
         for(int R:{0,51,78})assert(A.Goods.hunt(K,R)>=0);
     }
-    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==40);
+    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==41);
     Data.Reading=true;
     DzWorld::Snapshot B;assert(B.Save(Data));
     assert(B.Hero.Level()==32&&B.Mira.Made[1]==7);
@@ -340,6 +340,7 @@ int main(){
     assert(Transport.TickGuard(2,120000)&&!Town.Carrying());
     Transport.Crew[2].X=0;
     DzWorld::Stream LegacyWard;assert(FinalSave.Save(LegacyWard));
+    LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+51); // v41
     LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+81); // v40
     LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+61); // v39
     LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+31); // v38
@@ -884,7 +885,46 @@ int main(){
         }
         assert(Loaded.MaskCount()==10);
     }
+    {
+        FMiraState Ambushes;
+        for(int K=0;K<10;++K){
+            auto& Family=Ambushes.Convoy[K];
+            auto& G=Family.Pharmacy.Plot;
+            G.Level=1;G.Trap=1;G.Kind=K%4;
+            int Food=2,Wood=1,Local=3*G.RepairCost(K);
+            assert(!G.PrepareLure(false,K,Family.Post,Food,Local)&&Food==2);
+            assert(G.Conceal(K,Family.Post,Local));
+            assert(G.PrepareLure(false,K,Family.Post,Food,Local)&&G.Attraction()==75);
+            assert(!G.PrepareLure(false,K,Family.Post,Food,Local)&&Food==1);
+            assert(G.PrepareLure(true,K,Family.Post,Wood,Local)&&G.Attraction()==100&&!Local&&!Wood);
+            assert(G.BeginRaid()&&G.Scent(99)&&G.LurePoint().X==420);
+            assert(!G.Scent(0)&&G.FollowLure(700,true)&&!G.Decoy&&G.LurePoint().X==475);
+        }
+        DzWorld::Stream TrailSave;Ambushes.Save(TrailSave,41);TrailSave.Reading=true;
+        FMiraState Loaded;Loaded.Save(TrailSave,41);
+        assert(TrailSave.Good&&TrailSave.Offset==TrailSave.Words.size());
+        for(auto& Family:Loaded.Convoy){
+            auto& G=Family.Pharmacy.Plot;
+            assert(G.LureMs==700&&G.LurePhase==2&&G.Bait);
+            assert(!G.FollowLure(1500,true)&&G.SideStep==3&&!G.Bait&&!G.ClaimLure());
+            assert(!G.AttackBeds(50,false)&&!G.Trap&&G.MaskJob==1);
+            assert(G.ClaimLure()&&!G.ClaimLure()&&G.Familiar[G.Kind]==1);
+        }
+        assert(Loaded.LureCount()==10);
+        MiraRoad::HerbGarden Blank;
+        Blank.Level=Blank.Trap=Blank.HiddenTrap=Blank.Decoy=1;
+        assert(Blank.BeginRaid()&&Blank.Attraction()==60&&!Blank.Scent(60)&&!Blank.Scent(0));
+        Blank.EndRaid(false);
+        Blank.Bait=1;
+        assert(Blank.BeginRaid()&&Blank.Scent(74)&&Blank.FollowLure(5999,false));
+        assert(!Blank.FollowLure(1,false)&&Blank.LurePhase==3);
+        assert(!Blank.AttackBeds(100,false)&&!Blank.ClaimLure());
+    }
     auto PriorWard=Vows;
+    PriorWard.Words.erase(PriorWard.Words.begin()+1,PriorWard.Words.begin()+51); // v41
+    PriorWard.Offset=0;PriorWard.Words[0]=40;
+    assert(Restored.Save(PriorWard)&&!Restored.Mira.LureCount());
+    for(const auto& Family:Restored.Mira.Convoy)assert(!Family.Pharmacy.Plot.Attraction());
     PriorWard.Words.erase(PriorWard.Words.begin()+1,PriorWard.Words.begin()+81); // v40
     PriorWard.Offset=0;PriorWard.Words[0]=39;
     assert(Restored.Save(PriorWard)&&!Restored.Mira.MaskCount());
@@ -930,6 +970,7 @@ int main(){
     assert(Victim.Site().X==-450&&Restored.Mira.VigilCount()==10);
     assert(Victim.Tick(60000)&&Victim.Vigil==5&&!Victim.Visit());
     DzWorld::Stream OldMedic;assert(Restored.Save(OldMedic));
+    OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+51); // v41
     OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+81); // v40
     OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+61); // v39
     OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+31); // v38
@@ -944,6 +985,7 @@ int main(){
     OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+11);
     OldMedic.Words[0]=28;OldMedic.Reading=true;
     assert(Restored.Save(OldMedic)&&Victim.Vigil==1&&!Restored.Mira.VigilCount());
+    FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+51); // v41
     FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+81); // v40
     FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+61); // v39
     FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+31); // v38
@@ -960,6 +1002,7 @@ int main(){
     FieldSave.Offset=0;FieldSave.Words[0]=27;
     assert(Restored.Save(FieldSave)&&Restored.Mira.MedicCount()==10&&!Restored.Mira.ProtectionCount());
     assert(Restored.Mira.Convoy[0].Medic.Load==4&&Restored.Mira.Convoy[0].Medic.Body.Health==100);
+    Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+51); // v41
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+81); // v40
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+61); // v39
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+31); // v38
@@ -985,6 +1028,7 @@ int main(){
     Clinics.Offset=0;Clinics.Words[0]=23;
     assert(Restored.Save(Clinics)&&!Restored.Mira.RecruitmentCount()&&Restored.Mira.DefendedCount()==10);
     for(const auto& Family:Restored.Mira.Convoy)assert(!Family.Post.Guards&&!Family.Post.Drill&&Family.Post.Fort==3);
+    Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+51); // v41
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+81); // v40
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+61); // v39
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+31); // v38
