@@ -1082,6 +1082,8 @@ void ASurvivalCharacter::StepWeapon(float Dt,SurvivalInventory::Item W){
         const float Aim=float(FVector::DotProduct(Delta.GetSafeNormal2D(),Forward));
         const float Damage=DzMelee::damage(W,float(Delta.Size()),Aim,FMath::Abs(Delta.Z)<120. && MonsterVisible());
         if(Damage>0){
+            if(DuelFrame>0 && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZWristQA")))
+                UE_LOG(LogTemp,Display,TEXT("WristQA contact=%d at=%d"),int(W),DuelFrame);
             HitMonster(Damage,Forward+Right*(.3*StrikeAim.side)+FVector::UpVector*(.45*StrikeAim.up));
         }
         else Inventory->SetNotice(TEXT("Pudło"));
@@ -1367,12 +1369,15 @@ void ASurvivalCharacter::DuelCheck()
         UE_LOG(LogTemp,Display,TEXT("BeastQA t=%d form=%d speed=%.1f warning=%d"),
             T,Variant,DuelTarget->GetVelocity().Size2D(),int(DuelTarget->Brain.Telegraph));
     }
-    if(FilmShield && T==(BeastFilm?50:170) && FParse::Param(FCommandLine::Get(),TEXT("ShieldSide"))){
+    const bool WristFilm=FilmShield && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZWristQA"));
+    const bool DrawFilm=WristFilm && FParse::Param(FCommandLine::Get(),TEXT("DZDrawQA"));
+    if(FilmShield && T==((BeastFilm || DrawFilm)?50:170) && FParse::Param(FCommandLine::Get(),TEXT("ShieldSide"))){
         WalkDemo=true;
         SideView=true;
         UpdateCameraZoom(GetWorld()->GetDeltaSeconds());
     }
-    if(FilmShield && T>=(BeastFilm?54:180) && T%2==0 && (!KillFrame || (CastFilm && T<KillFrame+44))){
+    const bool CaptureWrist=DrawFilm?(T>=50 && T<=164):T>=228;
+    if(FilmShield && (WristFilm?CaptureWrist:(T>=(BeastFilm?54:180) && T%2==0)) && (!KillFrame || (CastFilm && T<KillFrame+44))){
         const FString File=FString::Printf(TEXT("shield-%d-%04d.png"),FilmRank,T);
         FScreenshotRequest::RequestScreenshot(FPaths::Combine(FPaths::ProjectSavedDir(),File),false,false);
         if(ShieldGuard.held && ShieldGuard.gear==SurvivalInventory::ShieldAt(FilmRank))
@@ -1389,6 +1394,17 @@ void ASurvivalCharacter::DuelCheck()
     const bool BowFinish=FParse::Param(FCommandLine::Get(),TEXT("DuelBowFinish"));
     if(BlockConfirmed){
         if(ShieldGuard.held) Key(EKeys::RightMouseButton,false);
+        else if(WristFilm && !DrawFilm && DuelTarget.IsValid() && CombatWeapon()==DzCombat::Item::WoodenSword &&
+            (FParse::Param(FCommandLine::Get(),TEXT("DZAxeQA")) || FParse::Param(FCommandLine::Get(),TEXT("DZSpearQA")))){
+            const auto RequestedGear=FParse::Param(FCommandLine::Get(),TEXT("DZAxeQA"))?DzCombat::Item::BattleAxe:DzCombat::Item::StoneSpear;
+            for(int32 I=0;I<SurvivalInventory::Slots;++I){
+                if(Inventory->GetSlot(I).Type==RequestedGear && Inventory->EquipTo(I,int32(SurvivalEquipment::Slot::Weapon))){
+                    Tap(EKeys::Seven);
+                    UE_LOG(LogTemp,Display,TEXT("WristQA equipped=%d at=%d"),int(CombatWeapon()),T);
+                    break;
+                }
+            }
+        }
         else if(BowFinish && DuelTarget.IsValid() && DuelTarget->Brain.Health<=54.f){
             // Drive the same weapon switch, draw and release as a player.
             if(!FinalDrawFrame && Attack.Mode==DzCombat::Phase::Idle){Tap(EKeys::Eight);FinalDrawFrame=T;}

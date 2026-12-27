@@ -403,6 +403,25 @@ void ASurvivalCharacter::UpdateCameraZoom(float DeltaSeconds)
             return;
         }
         if(Training && DuelFrame>0 && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZGripQA"))){
+            const bool BowView=FParse::Param(FCommandLine::Get(),TEXT("DZDrawQA"));
+            const bool ProfileView=FParse::Param(FCommandLine::Get(),TEXT("DZProfileQA"));
+            if(ProfileView){
+                CameraBoom->SetWorldRotation(FRotator(-6.,Facing.Yaw-90.,0));
+                CameraBoom->TargetOffset=Facing.RotateVector(BowView?FVector(32,0,29):FVector(64,0,9));
+                CameraBoom->TargetArmLength=BowView?343.f:396.f;
+                CameraBoom->bDoCollisionTest=false;
+                FollowCamera->SetFieldOfView(60.f);
+                return;
+            }
+            if(BowView){
+                const bool WideDraw=FParse::Param(FCommandLine::Get(),TEXT("DZDrawWide"));
+                CameraBoom->SetWorldRotation(FRotator(WideDraw?-6.:-12.,Facing.Yaw-(WideDraw?104.:125.),0));
+                CameraBoom->TargetOffset=WideDraw?Facing.RotateVector(FVector(36,0,55)):GripFocus;
+                CameraBoom->TargetArmLength=WideDraw?149.f:58.f;
+                CameraBoom->bDoCollisionTest=false;
+                FollowCamera->SetFieldOfView(WideDraw?46.f:42.f);
+                return;
+            }
             const bool LeftView=FParse::Param(FCommandLine::Get(),TEXT("DZLeftGrip"));
             const double Orbit=FMath::SmoothStep(185.,340.,double(DuelFrame));
             CameraBoom->SetWorldRotation(FRotator(LeftView?-21.:-17.,LeftView?GripShieldYaw-53.-24.*Orbit:Facing.Yaw-66.-71.*Orbit,0));
