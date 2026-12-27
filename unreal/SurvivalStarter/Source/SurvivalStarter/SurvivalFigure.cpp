@@ -18,7 +18,7 @@ using Item=SurvivalInventory::Item;
 // Rest and posed joints share the creator's 175 cm reference space.
 struct Limb {
     V a,b,c,start,joint,end;
-    FQuat upper,lower;
+    FQuat upper,lower,sole=FQuat::Identity;
     void solve(V A,V B,V C,V Root,V Goal,V Pole){
         a=A;b=B;c=C;start=Root;
         const V axis=(Goal-Root).GetSafeNormal();
@@ -35,8 +35,8 @@ struct Limb {
         V rotated=FMath::Lerp(upper.RotateVector(n),lower.RotateVector(n),t);
         if(leg){
             const double boot=DzMelee::smooth((14.-p.Z)/9.);
-            moved=FMath::Lerp(moved,end+p-c,boot);
-            rotated=FMath::Lerp(rotated,n,boot);
+            moved=FMath::Lerp(moved,end+sole.RotateVector(p-c),boot);
+            rotated=FMath::Lerp(rotated,sole.RotateVector(n),boot);
         }
         point=FMath::Lerp(point,moved,amount);
         normal=FMath::Lerp(normal,rotated,amount).GetSafeNormal();
@@ -117,10 +117,15 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
     const bool Active=Attack.Equipped==W && Attack.Mode!=DzCombat::Phase::Idle;
     const auto Kind=DzMelee::style(W);
     const double Travel=GetCharacterMovement()->IsMovingOnGround()?GetVelocity().Size2D():0.;
-    const double Rate=FMath::Min(Travel/165.,1.);
-    DemoPhase=SurvivalLegIK::Advance(DemoPhase,Travel*Dt/Unit,23.);
     const auto Facing=FRotator(0,GetControlRotation().Yaw,0);
-    const auto Vel=Facing.UnrotateVector(GetVelocity()).GetSafeNormal2D();
+    const auto Direction=Facing.UnrotateVector(GetVelocity()).GetSafeNormal2D();
+    auto& Gait=FigureMotion;
+    Gait.advance(Dt,Travel,Unit,Direction.X,Direction.Y,bIsCrouched,DuelTarget.IsValid(),
+        bShieldShown?ShieldLift:0.,ShieldGuard.recoil/.18);
+    const double Rate=Gait.weight;
+    const V Vel(Gait.forward,Gait.side,0);
+    const double Counter=Gait.foot(false).arm*Vel.X;
+    const double Sway=Gait.sway();
     const auto Yaw=Facing.Quaternion();
     const double GroundZ=GetActorLocation().Z-GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
     const auto Feet=V(GetActorLocation().X,GetActorLocation().Y,GroundZ);
@@ -129,7 +134,6 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
     const auto RollAxis=V::CrossProduct(V::UpVector,EvadeDirection).GetSafeNormal();
     const auto Tumble=RollAxis.IsNearlyZero()?FQuat::Identity:FQuat(RollAxis,Tilt);
     const V Pivot(0,0,85.*Unit);
-    const double Bob=Rate*(2.*FMath::Cos(12.56637*DemoPhase)-3.)-(bIsCrouched?32.:0.)-18.*Dodge;
     Figure->SetWorldTransform(FTransform(Tumble*Yaw,Feet+Pivot-Tumble.RotateVector(Pivot),V(Unit)));
     const double Sign=W==Item::Fists?PunchSide:W==Item::WoodenSword?DzFinish::direction(SwordCut,SwordChain):1.;
     auto Swing=DzFoot::pose(W,Active?Attack.Mode:DzCombat::Phase::Idle,Attack.Time,Sign,StrikeAim);
@@ -141,10 +145,26 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
     const double Hit=Swing.hit;
     const auto Stride=Facing.UnrotateVector(StepAxis)*(AttackStep.active && Active?Swing.load*15.:0.);
     const double TurnSide=Active && StrikeAim.side?-StrikeAim.side:Sign;
-    const double Twist=Bow?37.:TurnSide*(Swing.load*29.-Hit*17.-Swing.follow*27.);
-    const FQuat Torso=FRotator(-5.*Hit-10.*Dodge-6.*Rate*Vel.X,Twist,Rate*Vel.Y*9.+(Active?StrikeAim.side*Hit*6.:0.)).Quaternion();
+    const double Load=Swing.load,Follow=Swing.follow;
+    const double Reach=Hit+.34*Follow;
+    const double Brace=Gait.guard,Recoil=Gait.impact;
+    const double Bob=Gait.bounce()-32.*Gait.crouch-18.*Dodge-2.*Gait.battle
+        -3.*Load-2.6*Hit-2.*Brace-3.1*Recoil;
+    const double Freedom=(1.-.75*Brace)*(1.-.8*FMath::Min(1.,Hit+Load+Follow));
+    const double Twist=Bow?37.:TurnSide*(Load*29.-Hit*17.-Follow*27.)+
+        Counter*Freedom*(6.+5.*Gait.run)-9.*Brace+7.*Recoil;
+    const double Lean=-6.*Hit-10.*Dodge-Rate*Vel.X*(4.+9.*Gait.run)-3.*Brace+6.*Recoil;
+    const double Bank=Rate*Vel.Y*8.+(Active?StrikeAim.side*Hit*6.:0.)-.68*Sway;
+    const FQuat Torso=FRotator(Lean,Twist,Bank).Quaternion();
+    const FQuat Pelvis=FRotator(0,-5.*Counter+TurnSide*(10.*Load-8.*Reach),.86*Sway).Quaternion();
     const V Hip(1,0,89);
-    const auto Spine=[&](V P){return Hip+V(5.*Hit,0,Bob)+Torso.RotateVector(P-Hip);};
+    const V Shift(5.*Reach-3.*Load-4.*Recoil+3.*ShieldBash.lift(),
+        Sway+TurnSide*(2.8*Load-2.4*Reach)-1.9*Brace,Bob);
+    const auto BasePose=[&](V P){return Hip+Shift+Pelvis.RotateVector(P-Hip);};
+    const auto Spine=[&](V P){return Hip+Shift+Torso.RotateVector(P-Hip)+V(0,0,Gait.breath());};
+    const V Neck(3,0,148);
+    const FQuat Gaze=FRotator(Lean*.42,Twist*.21,Bank*.22).Quaternion();
+    const V NeckAt=Spine(Neck);
     V R(32,23,111),L(19,-28,111);
     double Elev=65.,Bearing=-8.;
     const auto Aim=FRotator(FMath::Clamp(FRotator::NormalizeAxis(GetControlRotation().Pitch),-62.,62.),0,0).Quaternion();
@@ -156,8 +176,9 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         R=L-Aim.RotateVector(V(DrawDepth+34.*(Draw?Attack.Power:0.),-3.,-2.));
         if(!Draw)R=V(18,28,102);
     }else if(Empty){
-        if(DuelTarget.IsValid()){
-            L=V(32,-15,137);R=V(32,15,137);
+        if(DuelTarget.IsValid() || Gait.battle>.005){
+            L=FMath::Lerp(V(4,-26,81),V(32,-15,137),Gait.battle);
+            R=FMath::Lerp(V(4,26,81),V(32,15,137),Gait.battle);
             (PunchSide>0?R:L)+=V(Swing.x,Swing.y,Swing.z);
         }else{
             R=V(4,26,81);L=V(4,-26,81);
@@ -175,24 +196,32 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         if(!bShieldShown && (Kind==Style::Staff || W==Item::StoneSpear || W==Item::SunLance || W==Item::AzureFork))
             L=R+FRotator(Elev,Bearing,0).Vector()*(31.-15.*Hit);
         else if(bShieldShown){
-            const double Kick=ShieldGuard.recoil/.18;
-            L=V(25+19*ShieldLift+15*ShieldBash.lift()-8*Kick,-28+23*ShieldLift,96+31*ShieldLift-4*Kick);
-            R.Y+=10.*ShieldLift;
+            L=V(25+19*Brace+15*ShieldBash.lift()-8*Recoil,-28+23*Brace,96+31*Brace-4*Recoil);
+            R.Y+=10.*Brace;
         }
     }
     DzFigure::Limb Arms[2],Legs[2];
     const bool Male=Look.Value[SurvivalAvatar::Body]!=0;
     for(int J=0;J<2;++J){
         const double S=J?1.:-1.;
-        const auto Step=SurvivalLegIK::Sample(DemoPhase,J==1,23.,15.);
+        const auto Step=Gait.foot(J==1);
         const V Ankle(2,10*S,8);
         const V Joint(1,10*S,88);
-        V Foot=Ankle+Rate*(Step.Offset*Vel+V(0,0,Step.Lift));
-        Foot+=V(10.*S,4.*S,0)*(1.-Rate)*(DuelTarget.IsValid()?1.:0.);
+        V Foot=Ankle+Step.offset*Vel+V(0,0,Step.lift);
+        Foot+=V(10.*S,4.*S,0)*(1.-Rate)*Gait.battle;
         Foot+=Stride*(S*(Stride.Y+.5*Stride.X)>=0?1.:-.45);
-        Legs[J].solve(Joint,V(4,10*S,46),Ankle,Joint+V(0,0,Bob),Foot,V(1,S*.12,0));
+        Legs[J].solve(Joint,V(4,10*S,46),Ankle,BasePose(Joint),Foot,V(1,S*.12,0));
+        Legs[J].sole=FRotator(Step.pitch*Vel.X,0,-Step.pitch*Vel.Y*.45).Quaternion();
         V Goal=J?R:L;
-        if(Empty && !DuelTarget.IsValid())Goal.X-=Step.Offset*Rate*.75;
+        const double ArmDrive=Step.arm*Freedom;
+        if(Empty){
+            const double Free=1.-Gait.battle;
+            Goal+=V(ArmDrive*(23.+11.*Gait.run)+10.*Rate*Gait.run,
+                -S*3.*ArmDrive,Rate*(6.+17.*Gait.run)+ArmDrive*7.)*Free;
+        }else if(!Bow && Kind!=Style::Staff && Kind!=Style::Thrust){
+            Goal+=V(ArmDrive*(J?8.:12.),-2.*S*ArmDrive,ArmDrive*4.+Rate*Gait.run*4.);
+        }
+        Goal+=V(Shift.X*.55,Shift.Y*.7,Gait.breath());
         const V Arm(2,19*S,Male?139.:137.);
         Arms[J].solve(Arm,V(5,40*S,Male?116.:113.),V(Male?31.:27.,Male?53*S:50*S,Male?101.:99.),
             Spine(Arm),Goal+V(0,0,Bob),V(-.5,S*.76,-1.));
@@ -201,8 +230,13 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         const V P=FigureRest[I],N=FigureNormals[I];
         const int J=P.Y>0?1:0;
         const double Chest=DzMelee::smooth((P.Z-83.)/39.);
-        V Pos=FMath::Lerp(P+V(0,0,Bob),Spine(P),Chest);
-        V Normal=FMath::Lerp(N,Torso.RotateVector(N),Chest);
+        V Pos=FMath::Lerp(BasePose(P),Spine(P),Chest);
+        V Normal=FMath::Lerp(Pelvis.RotateVector(N),Torso.RotateVector(N),Chest);
+        if(P.Z>143. && FMath::Abs(P.Y)<15.){
+            const double AimWeight=DzMelee::smooth((P.Z-143.)/11.)*DzMelee::smooth((15.-FMath::Abs(P.Y))/5.);
+            Pos=FMath::Lerp(Pos,NeckAt+Gaze.RotateVector(P-Neck),AimWeight);
+            Normal=FMath::Lerp(Normal,Gaze.RotateVector(N),AimWeight);
+        }
         if(P.Z<94.)Legs[J].skin(P,N,DzMelee::smooth((94.-P.Z)/16.),Pos,Normal,true);
         // Keep the belt and robe out of the sleeves at waist height.
         const double ArmEdge=23.-8.*DzMelee::smooth((P.Z-113.)/17.);
@@ -244,10 +278,10 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
             FigureShieldId=int32(ShieldGuard.gear);
             DzForge::Shield(*FigureBuckler,0,ShieldGuard.gear);
         }
-        const auto TiltShield=FRotator(-8.*ShieldLift,-46.*(1.-ShieldLift),0).Quaternion();
+        const auto TiltShield=FRotator(-8.*Brace,-46.*(1.-Brace),0).Quaternion();
         FigureBuckler->SetRelativeLocationAndRotation(LocalL+TiltShield.RotateVector(V(9,0,0)),TiltShield);
     }else if(bShieldShown && FigureShield->GetStaticMesh()){
-        const auto TiltShield=FRotator(-8.*ShieldLift,-46.*(1.-ShieldLift),0).Quaternion();
+        const auto TiltShield=FRotator(-8.*Brace,-46.*(1.-Brace),0).Quaternion();
         const auto TurnShield=TiltShield*ShieldAlignment;
         const V Offset=FigureShield->GetStaticMesh()->GetBounds().Origin*FigureShield->GetRelativeScale3D();
         FigureShield->SetRelativeLocationAndRotation(LocalL+TiltShield.RotateVector(V(9,0,0))-TurnShield.RotateVector(Offset),TurnShield);
