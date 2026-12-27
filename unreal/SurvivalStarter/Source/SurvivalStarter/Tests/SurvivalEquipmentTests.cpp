@@ -62,8 +62,9 @@ bool FSurvivalEquipmentTransaction::RunTest(const FString& Parameters)
         }
     }
     TestFalse(TEXT("Tool is not combat weapon"),SurvivalEquipment::CanEquipInSlot(SurvivalInventory::Item::StoneAxe,SurvivalEquipment::Slot::Weapon));
-    TestEqual(TEXT("Last page rows"),SurvivalEquipment::PageRows(3),2);
-    TestEqual(TEXT("Hidden recipe not clickable"),SurvivalEquipment::RecipeAtRow(3,2),-1);
+    TestEqual(TEXT("Last page rows"),SurvivalEquipment::PageRows(3),3);
+    TestEqual(TEXT("Chain recipe visible"),SurvivalEquipment::RecipeAtRow(3,2),SurvivalEquipment::ChainRecipe);
+    TestEqual(TEXT("Hidden recipe not clickable"),SurvivalEquipment::RecipeAtRow(3,3),-1);
     TestFalse(TEXT("Crouch prevents sprint"),SurvivalMovement::CanSprint(true,true,false,false,true,true));
     return true;
 }
