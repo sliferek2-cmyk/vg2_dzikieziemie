@@ -17,7 +17,8 @@ namespace SurvivalEquipment
     }
     constexpr int Slots=static_cast<int>(Slot::Count);
     constexpr int ChainRecipe=26;
-    constexpr int Recipes=ChainRecipe+1;
+    constexpr int HarnessRecipe=ChainRecipe+1;
+    constexpr int Recipes=HarnessRecipe+18;
     /** Keep both weapon slots adjacent in the HUD without renumbering persisted item slots. */
     inline Slot SlotAtRow(int Row) {
         constexpr std::array<Slot,Slots> Order={Slot::Head,Slot::Chest,Slot::Legs,Slot::Feet,Slot::Hands,Slot::Cloak,
@@ -32,6 +33,7 @@ namespace SurvivalEquipment
     /** Item to equipment slot; non-equippable items return Count (invalid). */
     inline Slot EquipmentSlot(Item Type)
     {
+        if(SurvivalInventory::Harness(Type))return Slot(SurvivalInventory::HarnessPart(Type));
         if(SurvivalInventory::LocalMail(Type) || SurvivalInventory::OrcGear(Type))return Slot::Chest;
         if(SurvivalInventory::LocalShield(Type))return Slot::Shield;
         if(SurvivalInventory::IsWeapon(Type)) return Slot::Weapon;
@@ -77,6 +79,13 @@ namespace SurvivalEquipment
     /** Early-game recipes use currently harvestable materials, not yet textile stations. */
     inline Recipe Definition(int Index)
     {
+        if(Index>=HarnessRecipe && Index<Recipes){
+            const int k=(Index-HarnessRecipe)/6,p=(Index-HarnessRecipe)%6;
+            constexpr int bulk[]={2,4,3,2,1,2};
+            const Item shell=k==0?Item::Bark:k==1?Item::CopperOre:Item::IronOre;
+            return {SurvivalInventory::HarnessAt(k,p),1,{{{shell,bulk[p]},{Item::Rope,1+(p==1 || p==5)},
+                {k==0?Item::Branch:Item::Bark,1+k}}}};
+        }
         switch(Index) {
             case 0:return {Item::Rope,1,{{{Item::Bark,2},{},{}}}};
             case 1:return {Item::Torch,1,{{{Item::Wood,1},{Item::Bark,1},{}}}};
@@ -190,7 +199,15 @@ namespace SurvivalEquipment
             return Missing;
         }
         /** Wear the equipped cuirass only after guard and evasion have resolved. */
-        int Absorb(int loss){return int(SurvivalInventory::Dent(Worn[int(Slot::Chest)],float(loss)));}
+        int HarnessGuard()const{
+            int total=0;
+            for(int i=0;i<6;++i)total+=SurvivalInventory::Protection(Worn[i]);
+            return total;
+        }
+        int Absorb(int loss){
+            const int hit=int(SurvivalInventory::Dent(Worn[int(Slot::Chest)],float(loss)));
+            return hit<=0?hit:std::max(1,int(std::round(hit*(100-HarnessGuard())*.01)));
+        }
         /** Total mass worn separately from backpack capacity. */
         int Weight() const {
             int Total=0; for(auto Type:Worn) Total+=SurvivalInventory::UnitGrams(Type); return Total;
