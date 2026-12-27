@@ -958,56 +958,108 @@ void ASurvivalHUD::DrawRecipes(const ASurvivalCharacter& Character,float Scale)
 }
 
 /** The row bounds exactly match the canvas layout. */
-int32 ASurvivalHUD::StyleAt(float X,float Y) const
+int32 ASurvivalHUD::StyleAt(float X,float Y,int32 Field,int32& Choice) const
 {
-    if(StyleH<=0 || X<StyleX || X>=StyleX+StyleW || Y<StyleY) return -1;
-    const int32 Index=FMath::FloorToInt((Y-StyleY)/StyleH);
-    return Index<SurvivalAvatar::Count?Index:-1;
+    namespace A=SurvivalAvatar;
+    Choice=-1;
+    if(StyleH<=0 || Field<0 || Field>=A::Count)return -1;
+    const float S=StyleH/65.f;
+    const float U=(X-StyleX)/S,V=(Y-StyleY)/S;
+    if(V>=492 && V<530 && U>=-464 && U< -24)
+        return A::Count+(U< -244?6:5);
+    if(U<0 || U>=496)return -1;
+    const int32 Col=int32(U/124);
+    if(V>=-54 && V< -10)return A::Order[A::Starts[Col]];
+    if(V>=404 && V<446)return A::Count+Col;
+    if(V>=458 && V<502)return A::Count+4;
+    const int32 Page=A::Page(Field);
+    if(V<0 || V>=65*(A::Starts[Page+1]-A::Starts[Page]))return -1;
+    const int32 I=A::Order[A::Starts[Page]+int32(V/65)];
+    if(U>=192 && U<232)Choice=-2;
+    if(U>=456)Choice=-3;
+    if(U>=232 && U<456){
+        if(A::PaletteIndex(I)>=0 || A::Slider(I))Choice=int32((U-232)*A::Options[I]/224);
+        else Choice=-3;
+    }
+    return I;
 }
 
-/** Scale a two-column profile editor to the available viewport. */
 void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
 {
-    if(Character.IsCreatingPlayer()) LedgerBox(FLinearColor(.015f,.021f,.02f,1.f),0,0,Canvas->SizeX,Canvas->SizeY);
-    const float S=FMath::Min3(1.3f,Canvas->SizeX/950.f,Canvas->SizeY/690.f);
-    const float X=(Canvas->SizeX-904*S)*.5f,Y=(Canvas->SizeY-650*S)*.5f;
-    const FLinearColor Gold(.98f,.77f,.41f);
-    LedgerBox(FLinearColor(.018f,.014f,.012f,.98f),X,Y,904*S,650*S);
-    LedgerBox(Gold,X,Y,904*S,2*S);
-    LedgerText(TEXT("Oblicze ocalałego"),Gold,X+22*S,Y+17*S,nullptr,1.35f*S);
-    PreviewX=X+20*S; PreviewY=Y+60*S; PreviewW=420*S; PreviewH=525*S;
+    namespace A=SurvivalAvatar;
+    const float S=FMath::Min3(1.6f,Canvas->SizeX/1032.f,Canvas->SizeY/700.f);
+    const float X=(Canvas->SizeX-1000*S)*.5f,Y=(Canvas->SizeY-670*S)*.5f;
+    const FLinearColor Gold(.96f,.71f,.36f),Paper(.92f,.9f,.79f),Muted(.54f,.65f,.61f);
+    const FLinearColor Dark(.012f,.026f,.03f),Panel(.028f,.055f,.059f),Active(.046f,.178f,.154f);
+    const auto Box=[&](float L,float T,float W,float H,FLinearColor Color){
+        DrawRect(Color,X+L*S,Y+T*S,W*S,H*S);
+    };
+    const auto Print=[&](float L,float T,const FString& Caption,FLinearColor Color,float Size=1.f){
+        LedgerText(Caption,Color,X+L*S,Y+T*S,nullptr,Size*S);
+    };
+    const auto Button=[&](float L,float T,float W,float H,const FString& Caption,bool Selected=false,bool Enabled=true){
+        const bool Over=Enabled && OverCell(X+L*S,Y+T*S,W*S,H*S);
+        Box(L,T,W,H,Over?FLinearColor(.09f,.24f,.20f):Selected?Active:Panel);
+        if(Selected)Box(L,T+H-2,W,2,Gold);
+        Print(L+13,T+(H-18)*.5f,Caption,!Enabled?Muted:Selected?Gold:Paper,1.02f);
+    };
+    const auto& Profile=Character.AvatarStyle();
+    const int32 Current=Character.AvatarRow(),Page=A::Page(Current);
+    DrawRect(FLinearColor(.006f,.012f,.014f,Character.IsCreatingPlayer()?1.f:.89f),0,0,Canvas->SizeX,Canvas->SizeY);
+    Box(0,0,1000,670,Dark);Box(0,0,1000,2,Gold);
+    Print(20,18,TEXT("Kreator postaci"),Gold,1.55f);
+    Print(321,23,FString::Printf(TEXT("%d cm"),Profile.Cm()),Paper,1.1f);
+    Print(484,22,TEXT("Strzałki zmieniają cechę i wartość"),Muted);
+    PreviewX=X+20*S; PreviewY=Y+56*S; PreviewW=440*S; PreviewH=550*S;
     if(auto* Image=Character.GetPreviewTexture())
         DrawTexture(Image,PreviewX,PreviewY,PreviewW,PreviewH,0,0,1,1,FLinearColor::White);
-    StyleX=X+460*S;StyleY=Y+60*S;StyleW=424*S;StyleH=525.f*S/float(SurvivalAvatar::Count);
-    static const TCHAR* const FieldNames[]={TEXT("Sylwetka"),TEXT("Wzrost"),TEXT("Budowa ciała"),TEXT("Barki"),
+    Button(20,608,218,38,TEXT("V    Obróć postać"));
+    Button(240,608,220,38,Character.FaceView()?TEXT("Z    Cała postać"):TEXT("Z    Zbliżenie twarzy"));
+    StyleX=X+484*S;StyleY=Y+116*S;StyleW=496*S;StyleH=65*S;
+    static const TCHAR* const Tabs[]={TEXT("Sylwetka"),TEXT("Proporcje"),TEXT("Twarz"),TEXT("Styl")};
+    for(int32 J=0;J<4;++J)Button(484+124*J,62,121,44,Tabs[J],Page==J);
+    static const TCHAR* const Names[]={TEXT("Sylwetka"),TEXT("Wzrost"),TEXT("Budowa ciała"),TEXT("Barki"),
         TEXT("Talia"),TEXT("Szczęka"),TEXT("Szerokość twarzy"),TEXT("Nos"),TEXT("Skóra"),TEXT("Oczy"),
-        TEXT("Włosy"),TEXT("Kolor włosów"),TEXT("Broda"),TEXT("Tunika"),TEXT("Skóra odzieży"),
+        TEXT("Fryzura"),TEXT("Kolor włosów"),TEXT("Broda"),TEXT("Tunika"),TEXT("Skóra odzieży"),
         TEXT("Nogi / tułów"),TEXT("Klatka piersiowa"),TEXT("Biust"),TEXT("Kości policzkowe"),TEXT("Uda"),TEXT("Łydki")};
-    static_assert(UE_ARRAY_COUNT(FieldNames)==SurvivalAvatar::Count,"Missing appearance field");
-    const auto& A=Character.AvatarStyle();
-    for(int32 I=0;I<SurvivalAvatar::Count;++I) {
-        const float Top=StyleY+I*StyleH;
-        const int32 N=A.Value[I];
-        FString Choice=FString::Printf(TEXT("%d / %d"),N+1,SurvivalAvatar::Options[I]);
-        if(I>=SurvivalAvatar::Proportion) Choice=FString::Printf(TEXT("%+d"),N-4);
-        if(I==SurvivalAvatar::Body) Choice=N?TEXT("Mężczyzna"):TEXT("Kobieta");
-        if(I==SurvivalAvatar::Height) Choice=FString::Printf(TEXT("%d cm"),A.Cm());
-        if(I==SurvivalAvatar::Beard) Choice=N?TEXT("Tak"):TEXT("Nie");
-        if(I==SurvivalAvatar::Hair) {
-            const TCHAR* Cuts[]={TEXT("Brak"),TEXT("Krótkie"),TEXT("Kok"),TEXT("Długie")};
-            Choice=Cuts[N];
+    static_assert(UE_ARRAY_COUNT(Names)==A::Count);
+    for(int32 J=A::Starts[Page];J<A::Starts[Page+1];++J){
+        const int32 I=A::Order[J],N=Profile.Value[I],Count=A::Options[I],Palette=A::PaletteIndex(I);
+        const float Top=116+(J-A::Starts[Page])*65;
+        const bool Hover=OverCell(StyleX,Y+Top*S,StyleW,StyleH);
+        Box(484,Top,496,61,I==Current?Active:Hover?FLinearColor(.055f,.11f,.106f):Panel);
+        if(I==Current)Box(484,Top,3,61,Gold);
+        Print(498,Top+20,Names[I],Paper,1.04f);
+        Print(689,Top+19,TEXT("<"),Gold,1.14f);
+        Print(954,Top+19,TEXT(">"),Gold,1.14f);
+        if(Palette>=0){
+            for(int32 K=0;K<Count;++K){
+                const unsigned C=A::Shades[Palette][K];
+                const float L=716+224.f*K/Count;
+                if(K==N)Box(L+1,Top+12,35,37,Gold);
+                Box(L+4,Top+15,29,31,FLinearColor::FromSRGBColor(FColor((C>>16)&255,(C>>8)&255,C&255)));
+            }
+        }else if(A::Slider(I)){
+            Print(796,Top+7,I==A::Height?FString::Printf(TEXT("%d cm"),Profile.Cm()):FString::Printf(TEXT("%+d"),N-4),Gold);
+            for(int32 K=0;K<Count;++K){
+                const float W=224.f/Count;
+                Box(716+K*W+1,Top+(K==N?30:35),W-3,K==N?18:8,K<=N?Gold:Muted*.4f);
+            }
+        }else{
+            static const TCHAR* const Cuts[]={TEXT("Brak"),TEXT("Krótkie"),TEXT("Kok"),TEXT("Długie")};
+            const TCHAR* Value=I==A::Hair?Cuts[N]:I==A::Body?(N?TEXT("Mężczyzna"):TEXT("Kobieta")):(N?TEXT("Tak"):TEXT("Nie"));
+            Print(774,Top+20,Value,Gold,1.06f);
         }
-        DrawRect(OverCell(StyleX,Top,StyleW,StyleH)?FLinearColor(.052f,.201f,.148f):Character.AvatarRow()==I?FLinearColor(.3f,.18f,.066f):FLinearColor(.022f,.041f,.043f,.84f),StyleX,Top,StyleW,StyleH-2*S);
-        LedgerText(TEXT("<"),Gold,StyleX+10*S,Top+4*S,nullptr,1.12f*S);
-        LedgerText(FieldNames[I],FLinearColor::White,StyleX+40*S,Top+4*S,nullptr,1.08f*S);
-        LedgerText(Choice,Gold,StyleX+275*S,Top+4*S,nullptr,1.08f*S);
-        LedgerText(TEXT(">"),Gold,StyleX+399*S,Top+4*S,nullptr,1.12f*S);
     }
+    if(Page==3)Print(495,465,TEXT("Podgląd stroju bez pancerza i broni"),Muted);
+    Button(484,520,121,42,TEXT("Cofnij"),false,Character.CanUndoStyle());
+    Button(608,520,121,42,TEXT("Ponów"),false,Character.CanRedoStyle());
+    Button(732,520,121,42,TEXT("Losuj"));
+    Button(856,520,121,42,TEXT("Przywróć"));
+    Button(484,574,493,44,Character.IsCreatingPlayer()?TEXT("Enter    Rozpocznij grę"):TEXT("P    Zapisz wygląd"),true);
+    Print(484,630,Character.IsCreatingPlayer()?TEXT("F6   Wczytaj grę       Home   Importuj"):TEXT("Tab   Anuluj zmiany"),Muted,.99f);
     if(Character.IsCreatingPlayer() && Character.Inventory && Character.Inventory->NoticeFresh())
-        LedgerText(Character.Inventory->GetNotice(),Gold,X+22*S,Y+628*S,nullptr,.82f*S);
-    if(Character.IsCreatingPlayer()) LedgerText(TEXT("F2 Osada    F5 Zapis w świecie"),Gold,X+470*S,Y+18*S,nullptr,.94f*S);
-    LedgerText(TEXT("V  Obrót     Z  Twarz / sylwetka"),Gold,X+22*S,Y+600*S,nullptr,1.05f*S);
-    LedgerText(Character.IsCreatingPlayer()?TEXT("Enter Nowa gra    F6 Wczytaj    Home Import"):TEXT("Strzałki  Zmień     P  Zapisz     Tab  Anuluj"),Gold,StyleX,Y+600*S,nullptr,1.02f*S);
+        Print(20,649,Character.Inventory->GetNotice(),Gold,.8f);
 }
 
 /** Text stays readable against both the sky and a dark monster silhouette. */
