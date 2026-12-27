@@ -380,8 +380,9 @@ void ASurvivalCharacter::MiraTick(float Dt){
         if(PageM==26)GuardTab=(GuardTab+20+int(Key(EKeys::Right))-int(Key(EKeys::Left)))%20;
         else if(PageM>=20&&(Key(EKeys::Left)||Key(EKeys::Right)))OathChoice=1-OathChoice;
         if(PageM==26&&(GuardTab==1||GuardTab==7)&&(Key(EKeys::Left)||Key(EKeys::Right)))GuardPick=0;
-        if(PageM==26&&GuardTab==7)GuardPick=(GuardPick+8+int(Key(EKeys::Down))-int(Key(EKeys::Up)))%8;
-        if(PageM==26&&(GuardTab>=16||GuardTab==1))GuardPick=(GuardPick+3+int(Key(EKeys::Down))-int(Key(EKeys::Up)))%3;
+        if(PageM==26&&GuardTab==7)GuardPick=(GuardPick+9+int(Key(EKeys::Down))-int(Key(EKeys::Up)))%9;
+        if(PageM==26&&GuardTab==1)GuardPick=(GuardPick+4+int(Key(EKeys::Down))-int(Key(EKeys::Up)))%4;
+        if(PageM==26&&GuardTab>=16)GuardPick=(GuardPick+3+int(Key(EKeys::Down))-int(Key(EKeys::Up)))%3;
         if(Key(EKeys::V)) MiraAction(true);
     }
     MiraAction(false);
@@ -487,7 +488,7 @@ void ASurvivalHUD::DrawMira(const ASurvivalCharacter& C){
                 Gap>1200.?TEXT("Wróć pod dom"):TEXT("Broń wejścia");
             Line(FString::Printf(TEXT("%s   •   Wytrzymałość %d/%d s"),*Alert,(Watch.Strength+999)/1000,Watch.Capacity()/1000),9,30,1.1f,Paper,410);
             Box(0,57,430.f*Watch.Strength/Watch.Capacity(),3,Mint);
-            if((Watch.Evac>=0||M.Convoy[K].Medic.Evacuating)&&C.PageM==26&&C.GuardTab==1&&C.TrackBiome==K&&M.Convoy[K].Clinic){
+            if((Watch.Evac>=0||M.Convoy[K].Medic.Evacuating||M.Convoy[K].Pharmacy.Trail.Hero)&&C.PageM==26&&C.GuardTab==1&&C.TrackBiome==K&&M.Convoy[K].Clinic){
                 Box(0,123,430,29,Ink);
                 Line(FString(TEXT("Lecznica   •   "))+Guide,9,128,1.1f,Mint,410);
             }
@@ -504,13 +505,13 @@ void ASurvivalHUD::DrawMira(const ASurvivalCharacter& C){
     Box(0,0,880,568,Ink); Box(0,0,880,4,Gold);
     Line(FString(TEXT("LISTY MIRY    /    "))+Realm[R],30,19,1.65f,Gold,500);
     Line(FString::Printf(TEXT("Poz. %d      %d PD      %d złota"),C.Inventory->HeroStats().Level(),C.Inventory->HeroStats().Total(),M.Gold),575,23,1.23f,Paper,280);
-    int Total=0,Extras=M.Completed()+M.DebtCount()+M.AshCount()+M.AfterCount()+M.GuardCount()+M.VowsDone()+M.RestoredCount()+M.DefendedCount()+M.RecruitmentCount()+M.RescueCount()+M.GuardRevengeCount()+M.MedicCount()+M.ProtectionCount()+M.VigilCount()+M.DeliveryCount()+M.HerbalistCount()+M.HerbEscortCount()+M.HerbRescueCount();
+    int Total=0,Extras=M.Completed()+M.DebtCount()+M.AshCount()+M.AfterCount()+M.GuardCount()+M.VowsDone()+M.RestoredCount()+M.DefendedCount()+M.RecruitmentCount()+M.RescueCount()+M.GuardRevengeCount()+M.MedicCount()+M.ProtectionCount()+M.VigilCount()+M.DeliveryCount()+M.HerbalistCount()+M.HerbEscortCount()+M.HerbRescueCount()+M.HerbVengeanceCount();
     for(int I=0;I<7;I++){Total+=M.Stage[I];Extras+=M.SideDone[I]+M.Cache[I]+int(M.Race[I]>0);}
     for(int I:M.Local)Extras+=I;
     for(int I:M.Trace)Extras+=int(I>=4)+int(I>=6)+int(I>=8);
     for(int I:M.Route)Extras+=int(I==3);
     int Hunts=0;for(int Done:M.Contract)Hunts+=int(Done==2);
-    Line(FString::Printf(TEXT("Główne %d/58     Poboczne %d/412    Łowy %d/10    Pieczęć %d/%d%s"),Total,Extras,Hunts,M.Stage[R],Limit(R),*Air),30,60,1.12f,Mint);
+    Line(FString::Printf(TEXT("Główne %d/58     Poboczne %d/422    Łowy %d/10    Pieczęć %d/%d%s"),Total,Extras,Hunts,M.Stage[R],Limit(R),*Air),30,60,1.12f,Mint);
     const TCHAR* Category=P==0?TEXT("Fabuła"):P==1?TEXT("Listy"):P<7?TEXT("Osady"):P==7?TEXT("Bieg"):P==8?TEXT("Skrytka"):P==9?TEXT("Portal"):P<16?TEXT("Wyprawy"):P==16?TEXT("Sprzęt"):P==17?TEXT("Warsztat"):P==18?TEXT("Łowy"):P==19?TEXT("Ślady"):P==20?TEXT("Przysięgi"):P==21?TEXT("Długi zmarłych"):P==22?TEXT("Księga popiołu"):P==23?TEXT("Wyrok"):P==24?TEXT("Cena wyroku"):P==25?TEXT("Epilog"):TEXT("Eskorta i obrona");
     Line(FString::Printf(TEXT("%02d / 27    %s    •    %s"),P+1,Category,*C.TitleM),30,99,1.42f,Paper);
     Wrap(C.HintM,141,91,Paper);
@@ -538,7 +539,7 @@ void ASurvivalHUD::DrawMira(const ASurvivalCharacter& C){
     Line(C.ActionM.IsEmpty()?FString():FString(TEXT("V    "))+C.ActionM,455,355,1.32f,Gold,390);
     if(C.NoteTimeM>0)Wrap(C.NoteM,401,92,Gold);
     if(P>=20){
-        Line(P==26&&C.GuardTab==7?TEXT("Lecznica   •   ↑ ↓  Rozbudowa / Zaopatrzenie / Zielarz / Magazyn / Wyprawa / Straż I / II / Na ratunek"):P==26&&C.GuardTab==1?TEXT("Noś   •   ↑ ↓  Medyk / Strażnik / Mieszkaniec     ← →  Zakładki     T  Biom     V  Podnieś lub odłóż"):P==26&&C.GuardTab>=9?TEXT("← →  Medyk / Żałoba / Odwet / Buduj / Warta / Zaciąg / Trening / Broń / Pancerz / Ratunek / Ochrona   ↑ ↓"):P==26?TEXT("← → Eskorta / Noś / Bandaż / Warz / Podaj / Zemsta / Nosze / Lecznica / Odbudowa / Medyk / Żałoba … Ochrona"):TEXT("19 Łowy   20 Ślady   21 Przysięgi   22 Długi   23 Księga   24 Wyrok   25 Cena wyroku   26 Epilog   27 Eskorta"),30,487,P==26?1.f:1.14f,Mint);
+        Line(P==26&&C.GuardTab==7?TEXT("Lecznica   •   ↑ ↓  Rozbudowa / Zaopatrzenie / Zielarz / Magazyn / Wyprawa / Straż I / II / Trop / Na ratunek"):P==26&&C.GuardTab==1?TEXT("Noś   •   ↑ ↓  Medyk / Strażnik / Mieszkaniec / Zielarz    T  Biom    V  Podnieś lub odłóż"):P==26&&C.GuardTab>=9?TEXT("← →  Medyk / Żałoba / Odwet / Buduj / Warta / Zaciąg / Trening / Broń / Pancerz / Ratunek / Ochrona   ↑ ↓"):P==26?TEXT("← → Eskorta / Noś / Bandaż / Warz / Podaj / Zemsta / Nosze / Lecznica / Odbudowa / Medyk / Żałoba … Ochrona"):TEXT("19 Łowy   20 Ślady   21 Przysięgi   22 Długi   23 Księga   24 Wyrok   25 Cena wyroku   26 Epilog   27 Eskorta"),30,487,P==26?1.f:1.14f,Mint);
         Line(TEXT("PgUp / PgDn   Strony       T   Biom       Lewo / prawo   Wybór       V   Potwierdź       G   Zamknij"),30,526,1.14f,Paper);
         return;
     }

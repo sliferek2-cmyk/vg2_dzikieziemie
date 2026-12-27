@@ -337,6 +337,24 @@ struct FieldMedic {
 struct HerbTrail {
     Defender Body{};
     int Carrier=-1,Half=0,Dressed=0,Rescue=0;
+    bool Hero=false;
+    // One grave per biome survives replacement hires. Keep the first loss fixed.
+    int Vengeance=0,GraveX=0,GraveY=0;
+    XY Grave()const{return {GraveX*.1,GraveY*.1};}
+    void MarkLoss(){
+        if(Vengeance)return;
+        GraveX=X;GraveY=Y;Vengeance=1;
+    }
+    bool Swear(){if(Vengeance!=1)return false;Vengeance=2;return true;}
+    // First kill reveals the trail. The second must be made after dark.
+    bool TrackKill(bool Night){
+        if(Vengeance!=2&&!(Vengeance==3&&Night))return false;
+        ++Vengeance;return true;
+    }
+    bool PayVengeance(){if(Vengeance!=4)return false;Vengeance=5;return true;}
+    template<class Archive> void SaveGrave(Archive& S){
+        S.Field(Vengeance,0,5);S.Field(GraveX,-64000,64000);S.Field(GraveY,-64000,64000);
+    }
     // A fallen herbalist loses the bundle, never the paid contract.
     bool Hit(bool Protected){
         if(!Phase||!Body.Hurt(Protected?12:34,0,0))return false;
@@ -344,7 +362,7 @@ struct HerbTrail {
     }
     // A field dressing buys time, but the clinic still needs a dose.
     int Seconds(bool MedicCarry)const{
-        return (Body.Bleed*(Carrier>=0||MedicCarry?2:1)*(Dressed?2:1)+999)/1000;
+        return (Body.Bleed*(Hero||Carrier>=0||MedicCarry?2:1)*(Dressed?2:1)+999)/1000;
     }
     bool Dress(int& Rolls){
         if(!Body.Bleed||Dressed||Rolls<=0)return false;
@@ -352,15 +370,15 @@ struct HerbTrail {
     }
     bool TickWound(int Delta,bool MedicCarry){
         if(Body.Bleed){
-            const int Rate=(Carrier>=0||MedicCarry?1:2)*(Dressed?1:2);
+            const int Rate=(Hero||Carrier>=0||MedicCarry?1:2)*(Dressed?1:2);
             const int Sum=Half+Delta*Rate;Half=Sum%4;Delta=Sum/4;
         }
         if(!Body.Tick(Delta))return false;
-        Carrier=-1;Cover=Phase=Harvest=Dressed=Half=0;return true;
+        MarkLoss();Hero=false;Carrier=-1;Cover=Phase=Harvest=Dressed=Half=0;return true;
     }
     bool Admit(){
         if(!Body.Bleed||Gap(Site(),Infirmary)>365.)return false;
-        Body={};Carrier=-1;Phase=Dressed=Half=Harvest=0;
+        Body={};Hero=false;Carrier=-1;Phase=Dressed=Half=Harvest=0;
         Rest=Task==2?90000:0;
         if(!Rescue)Rescue=1;
         return true;
@@ -368,7 +386,7 @@ struct HerbTrail {
     bool ClaimRescue(){if(Rescue!=1)return false;Rescue=2;return true;}
     // Save the last safe position with the outing. Reassign ground responders on load.
     template<class Archive> void SaveWound(Archive& S){
-        if(S.Reading)Carrier=-1;
+        if(S.Reading){Hero=false;Carrier=-1;}
         Body.Save(S);S.Field(Half,0,3);S.Field(Dressed,0,1);S.Field(Rescue,0,2);
     }
     // Phase: home, outbound, gathering, returning with herbs, recalled.
@@ -416,7 +434,7 @@ struct HerbTrail {
     template<class Archive> void Save(Archive& S){
         if(S.Reading)Halt=0;
         S.Field(Phase,0,4);S.Field(Task,0,2);S.Field(Cover,0,3);
-        S.Field(X,-42000,42000);S.Field(Y,-42000,42000);
+        S.Field(X,-64000,64000);S.Field(Y,-64000,64000);
         S.Field(Harvest,0,6000);S.Field(Rest,0,90000);S.Field(Patch,0,2);
     }
 };
@@ -474,7 +492,7 @@ struct Journey {
     Dispensary Pharmacy{};
     FieldMedic Medic{};
     int Remaining(int Id)const{
-        if(Id==6)return Pharmacy.Trail.Carrier<0?Pharmacy.Trail.Body.Bleed:0;
+        if(Id==6)return !Pharmacy.Trail.Hero&&Pharmacy.Trail.Carrier<0?Pharmacy.Trail.Body.Bleed:0;
         if(Id<0||Id>=6)return 0;
         if(Id<3)return Moving()&&Id!=Carried?Bleed[Id]:0;
         const int I=Id-3;

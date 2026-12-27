@@ -217,6 +217,30 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
     }
     const bool PickResident=GuardTab==1&&GuardPick==2&&J.Moving()&&J.Urgent()>=0&&J.Post.Evac<0;
     const bool PickGuard=GuardTab==1&&GuardPick==1&&J.Post.Patient()>=0;
+    if(GuardTab==1&&J.Pharmacy.Trail.Body.Bleed&&J.Carried<0&&J.Post.Evac<0&&!J.Medic.Evacuating&&
+       (J.Pharmacy.Trail.Hero||GuardPick==3||(!PickGuard&&!PickResident&&!J.Medic.Body.Bleed))){
+        auto& T=J.Pharmacy.Trail;
+        TrackBiome=K;TrackNode=T.Hero?-4:-9;
+        TitleM=FString::Printf(TEXT("Nosze dla zielarza   /   %s"),*RegionName(K));
+        const auto Point=MiraDestination();
+        const double Gap=FVector::Dist2D(GetActorLocation(),Point);
+        const bool Transfer=T.Carrier>=0||J.Medic.Load==6;
+        HintM=TEXT("Nosze spowalniają krwawienie o połowę. W lecznicy wybierz Na ratunek, żeby dodatkowo założyć bandaż.");
+        SupplyM=FString::Printf(TEXT("Zielarz   •   %d s   •   Do celu %.1f m   •   Porcje %d"),T.Seconds(J.Medic.Load==6),Gap/100.,J.Pharmacy.Doses);
+        if(!Mira.Stretcher){ChoiceM=TEXT("Wykonaj nosze w zakładce Nosze. Możesz też osłaniać ratowników.");return;}
+        ChoiceM=T.Hero?(J.Pharmacy.Doses?TEXT("Podejdź do uzdrowiciela i zaczekaj na leczenie. V odkłada zielarza."):
+            TEXT("Brak leków. Przynieś zielarza do lecznicy i uzupełnij Magazyn.")):
+            Transfer?TEXT("Podejdź do noszy ratownika na 2 m. V przejmuje transport."):TEXT("Podejdź do rannego na 2 m i naciśnij V.");
+        ActionM=T.Hero?TEXT("Odłóż zielarza"):Transfer?TEXT("Przejmij zielarza"):TEXT("Podnieś zielarza");
+        if(Accept){
+            if(T.Hero){T.Hero=false;MiraSay(TEXT("Zielarz odłożony. Ratownicy mogą znów po niego ruszyć."));}
+            else if(Gap>200.||FMath::Abs(GetActorLocation().Z-Point.Z)>200.||
+                GetWorld()->LineTraceTestByObjectType(GetActorLocation(),Point+FVector(0,0,85),FCollisionObjectQueryParams(ECC_WorldStatic)))
+                MiraSay(TEXT("Podejdź bliżej zielarza bez przeszkód po drodze."));
+            else MiraSay(Mira.LiftHerbalist(K)?TEXT("Zielarz na noszach. Wróć do lecznicy."):TEXT("Nosze są zajęte."));
+        }
+        return;
+    }
     if(GuardTab==1&&J.Medic.Body.Bleed&&J.Carried<0&&J.Post.Evac<0&&
        (J.Medic.Evacuating||(!PickGuard&&!PickResident))){
         auto& M=J.Medic;
@@ -474,6 +498,45 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
             const bool Here=FVector::Dist2D(GetActorLocation(),MiraDestination())<=300.;
             auto& Store=J.Pharmacy;
             if(GuardPick==7){
+                static const TCHAR* HuntNames[]={
+                    TEXT("Nóż pod korą"),TEXT("Dzwon w torfie"),TEXT("Ciepły ślad"),TEXT("Zęby w koronie"),
+                    TEXT("Wianek dla grabarza"),TEXT("Siedem nacięć"),TEXT("Rdza na języku"),TEXT("Pestka pod powieką"),
+                    TEXT("Odłamek ciszy"),TEXT("Sadza w płucach")};
+                static const TCHAR* HuntClues[]={
+                    TEXT("Zielarz wsunął nóż pod korę. W rękojeści tkwią dwa kły. Jeden jest jeszcze mokry."),
+                    TEXT("W torfie leży dzwonek z torby zielarza. Drugi pobrzękuje nocą w pysku bestii."),
+                    TEXT("Dwa tropy topią śnieg. Pierwszy biegnie do boru. Drugi każdej nocy wraca pod krzyż."),
+                    TEXT("Z cierni wokół znaku zwisa pasek torby. Zostały na nim ślady dwóch różnych szczęk."),
+                    TEXT("Grabarz przyniósł wianek z maków. Pod osłoną nocy coś zjada z niego po jednym kwiecie."),
+                    TEXT("Sześć nacięć oznaczało bezpieczną drogę. Siódme kończy się głęboko w kości."),
+                    TEXT("Pośród ostnicy leży miedziana łyżka zielarza. W kurzu obok widać ślady dwóch bestii."),
+                    TEXT("Zielarz chował pestki w sakwie. Ktoś położył mu jedną na oku. Drugiej pilnuje nocny łowca."),
+                    TEXT("W iglicach odbił się ostatni krzyk. Teraz odpowiadają mu dwa skowyty, jeden dopiero po zmroku."),
+                    TEXT("Popiół zachował odcisk dłoni zielarza. Przecinają go łapy dwóch stworzeń.")};
+                auto& T=Store.Trail;
+                TitleM=FString::Printf(TEXT("Trop   /   %s   •   %s"),HuntNames[K],*RegionName(K));
+                if(!T.Vengeance){HintM=TEXT("Zemsta staje się dostępna po śmierci zielarza w tym biomie.");return;}
+                HintM=HuntClues[K];
+                if(T.Vengeance==5){ChoiceM=TEXT("Zemsta dokonana. Znak zielarza pozostaje na miejscu.");return;}
+                if(T.Vengeance==2||T.Vengeance==3){
+                    TrackNode=-2;
+                    SupplyM=FString::Printf(TEXT("Bestie %d/2   •   %s"),T.Vengeance-2,T.Vengeance==2?TEXT("Dowolna pora"):TEXT("Noc 19–6"));
+                    ChoiceM=TEXT("Osobiście zabij bestię z miejscowego patrolu. Drugą upoluj nocą. Wróć do lecznicy po nagrodę.");
+                    return;
+                }
+                const bool Start=T.Vengeance==1;
+                TrackNode=Start?-10:-4;
+                ChoiceM=Start?TEXT("Podejdź na 3 m do krzyża z mosiężną tabliczką w miejscu śmierci zielarza."):
+                    TEXT("Obie bestie pokonane. Wróć na 3 m do lecznicy.");
+                ActionM=Start?TEXT("Przysięgnij zemstę"):TEXT("Odbierz nagrodę");
+                if(Accept){
+                    if(FVector::Dist2D(GetActorLocation(),MiraDestination())>300.)MiraSay(Start?TEXT("Podejdź do znaku zielarza."):TEXT("Podejdź do lecznicy."));
+                    else if(T.Swear())MiraSay(TEXT("Przysięga złożona. Odszukaj miejscowe bestie."));
+                    else if(T.PayVengeance()){MiraReward(60+Rank*3,3,HuntNames[K]);PickM=Rank;}
+                }
+                return;
+            }
+            if(GuardPick==8){
                 static const TCHAR* AidNames[]={
                     TEXT("Podcięte korzenie"),TEXT("Ostatni pęcherzyk"),TEXT("Śnieg nad tętnicą"),TEXT("Żywa przynęta"),
                     TEXT("Cisza w makach"),TEXT("Ślad na żywicy"),TEXT("Tam, gdzie milknie trawa"),TEXT("Kołyska z gałęzi"),
@@ -497,10 +560,10 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                     const auto Point=MiraDestination();
                     const double Gap=FVector::Dist2D(GetActorLocation(),Point);
                     const bool Loaded=J.Medic.Load==6;
-                    const TCHAR* State=Loaded?TEXT("Niesie medyk"):Trip.Carrier>=0?TEXT("Niesie włócznik"):TEXT("Czeka na pomoc");
+                    const TCHAR* State=Trip.Hero?TEXT("Twoje nosze"):Loaded?TEXT("Niesie medyk"):Trip.Carrier>=0?TEXT("Niesie włócznik"):TEXT("Czeka na pomoc");
                     SupplyM=FString::Printf(TEXT("%s   •   %d s   •   %.1f m   •   Bandaże %d   •   Porcje %d"),State,Trip.Seconds(Loaded),Gap/100.,Mira.Bandages,Store.Doses);
                     ChoiceM=!Store.Doses?TEXT("Brak leków! Uzupełnij Magazyn przy lecznicy. Bandaż na miejscu spowolni krwawienie."):
-                        !J.Medic.Active()&&!J.Post.Ready(0)&&!J.Post.Ready(1)?TEXT("Brak ratownika. Zatrudnij medyka lub włócznika. Opatrz zielarza, aby zyskać czas."):
+                        !Trip.Hero&&!J.Medic.Active()&&!J.Post.Ready(0)&&!J.Post.Ready(1)?TEXT("Brak ratownika. Wybierz Noś i zabierz zielarza na własnych noszach."):
                         Trip.Dressed?TEXT("Opatrunek założony. Osłaniaj nosze do czasu leczenia."):TEXT("Podejdź na 3 m. Bandaż dwukrotnie spowolni krwawienie. Osłaniaj ratowników.");
                     if(Trip.Dressed)return;
                     ActionM=TEXT("Opatrz zielarza");

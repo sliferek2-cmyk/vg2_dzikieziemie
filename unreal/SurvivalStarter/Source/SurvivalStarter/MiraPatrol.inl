@@ -111,7 +111,7 @@ void ASurvivalCharacter::MiraPatrol(int K,int Delta){
     const FVector Botanist=Place(HerbPoint.X,HerbPoint.Y);
     const bool NeedMedic=Medic.Body.Bleed&&!Medic.Evacuating&&H.FieldWorker.IsValid()&&
         MiraRoad::Gap(Point,MiraRoad::Infirmary)>365.;
-    const bool NeedHerb=Trail.Body.Bleed&&Medic.Load!=6&&H.Herbalist.IsValid()&&
+    const bool NeedHerb=Trail.Body.Bleed&&!Trail.Hero&&Medic.Load!=6&&H.Herbalist.IsValid()&&
         MiraRoad::Gap(HerbPoint,MiraRoad::Infirmary)>365.;
     const bool HerbPickup=NeedHerb&&(!NeedMedic||Trail.Carrier>=0);
     const auto Pickup=HerbPickup?Botanist:Rescue;

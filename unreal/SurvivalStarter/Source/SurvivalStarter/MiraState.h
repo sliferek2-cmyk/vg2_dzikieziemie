@@ -38,6 +38,7 @@ struct FMiraState {
     }
     // Each biome awards its herbalist contract once.
     // A repeat outing restocks the ward without paying the contract twice.
+    int HerbVengeanceCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Pharmacy.Trail.Vengeance==5;return Sum;}
     int HerbRescueCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Pharmacy.Trail.Rescue==2;return Sum;}
     int HerbEscortCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Pharmacy.Trail.Task==2;return Sum;}
     int HerbalistCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Pharmacy.Paid;return Sum;}
@@ -46,7 +47,16 @@ struct FMiraState {
     int ProtectionCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Medic.Protection==2;return Sum;}
     int MedicCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Medic.Job==3;return Sum;}
     int GuardRevengeCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Post.Revenge==4;return Sum;}
-    bool Carrying()const{for(const auto& J:Convoy)if(J.Medic.Evacuating||J.Carried>=0||J.Post.Evac>=0)return true;return false;}
+    // Check the shared litter before detaching either NPC. Preserve wound and dressing.
+    bool LiftHerbalist(int K){
+        if(K<0||K>=10||!Stretcher||Carrying())return false;
+        auto& J=Convoy[K];
+        auto& T=J.Pharmacy.Trail;
+        if(!T.Body.Bleed)return false;
+        if(J.Medic.Load==6){J.Medic.Load=-1;J.Medic.Half=J.Medic.Covered=0;}
+        T.Carrier=-1;T.Hero=true;return true;
+    }
+    bool Carrying()const{for(const auto& J:Convoy)if(J.Pharmacy.Trail.Hero||J.Medic.Evacuating||J.Carried>=0||J.Post.Evac>=0)return true;return false;}
     int RescueCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Post.Rescue==2;return Sum;}
     int RecruitmentCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Post.Enlist==3;return Sum;}
     int DefendedCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Post.Contract==2;return Sum;}
@@ -144,6 +154,7 @@ struct FMiraState {
     int Stage[7]{}, SideDone[7]{}, Local[35]{}, Race[7]{}, Cache[7]{}, Route[6]{}, Stock[8]{}, Power[4]{}, Item[4]{}, Grade[4]{};
     int Made[8]{}, Harvested[56]{}, Regrow[56]{}, Accepted[35]{};
     template<class Stream> void Save(Stream& S,int Version){
+        if(Version>=34)for(auto& J:Convoy)J.Pharmacy.Trail.SaveGrave(S);
         for(auto& J:Convoy){
             if(Version>=33)J.Pharmacy.Trail.SaveWound(S);
             else if(S.Reading)J.Pharmacy.Trail={};
@@ -151,6 +162,11 @@ struct FMiraState {
         for(auto& J:Convoy){
             if(Version>=32)J.Pharmacy.Trail.Save(S);
             else if(S.Reading)J.Pharmacy.Trail={};
+            if(S.Reading&&Version==33){
+                auto& T=J.Pharmacy.Trail;
+                T.Vengeance=T.GraveX=T.GraveY=0;
+                if(T.Body.Dead())T.MarkLoss();
+            }
         }
         if(Version>=31)for(auto& J:Convoy)J.Pharmacy.Save(S);
         for(auto& J:Convoy){

@@ -24,6 +24,11 @@ static FString GoodsName(int K,int I){return UTF8_TO_TCHAR(DzLoot::Goods[K][I]);
 }
 FVector ASurvivalCharacter::MiraDestination() const {
     if(TrackBiome<0)return MiraPoint(Mira.World,GoalM);
+    if(PageM==26&&TrackNode==-10){
+        const auto P=Mira.Convoy[TrackBiome].Pharmacy.Trail.Grave();
+        const auto Spot=MiraRoad::At(TrackBiome,P.X,P.Y);
+        return Valley->ValleyOrigin+FVector(Spot.X,Spot.Y,Spot.Z);
+    }
     if(PageM==26&&TrackNode==-9){
         const auto P=Mira.Convoy[TrackBiome].Pharmacy.Position();
         const auto Spot=MiraRoad::At(TrackBiome,P.X,P.Y);
@@ -70,6 +75,9 @@ void ASurvivalCharacter::MiraHunt(int K,int EnemyLevel){
         const int Before=Unit.Revenge;
         const bool Night=WildClock.IsValid()&&DzEco::night(WildClock->GetClimate().Hour);
         Unit.Hunt(Night);
+        auto& Trail=Mira.Convoy[K].Pharmacy.Trail;
+        if(WildClock.IsValid()&&Trail.TrackKill(Night))
+            MiraSay(Trail.Vengeance==3?TEXT("Trop zielarza. Dopadnij drugą bestię nocą."):TEXT("Zemsta za zielarza. Wróć do lecznicy."));
         auto& Medic=Mira.Convoy[K].Medic;
         if(WildClock.IsValid()&&Medic.Hunt(K,Night))
             MiraSay(FString::Printf(TEXT("Żałoba   •   %s   %d/2"),*MiraBook::RegionName(K),Medic.Vigil-2));
