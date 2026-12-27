@@ -16,7 +16,7 @@ int main(){
         for(int N=0;N<8;N++)assert(A.Goods.gather(K,N,15));
         for(int R:{0,51,78})assert(A.Goods.hunt(K,R)>=0);
     }
-    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==30);
+    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==31);
     Data.Reading=true;
     DzWorld::Snapshot B;assert(B.Save(Data));
     assert(B.Hero.Level()==32&&B.Mira.Made[1]==7);
@@ -205,6 +205,7 @@ int main(){
         Town.Made[3]=3;Town.Made[7]=2;Town.Bandages=1;
         assert(!Town.BuildClinic(K)&&Town.Made[3]==3);
         Town.Bandages=2;assert(Town.BuildClinic(K)&&!Town.BuildClinic(K));
+        assert(Town.Convoy[K].Pharmacy.Doses==2);
         assert(J.Attend(1)==0&&J.Carried<0&&J.Bleed[2]==-1);
         assert(J.Attend(3999)<0&&J.Attend(1)<0);
         J.Put(1,MiraRoad::Infirmary);assert(J.Attend(1)==1);
@@ -338,6 +339,7 @@ int main(){
     assert(Transport.TickGuard(2,120000)&&!Town.Carrying());
     Transport.Crew[2].X=0;
     DzWorld::Stream LegacyWard;assert(FinalSave.Save(LegacyWard));
+    LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+61);
     LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+21);
     LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+11);
     LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+101);
@@ -455,6 +457,44 @@ int main(){
         assert(Worker.Attend(Ward.RestMs)&&!Worker.OnLitter()&&Worker.Active());
         Worker.Tick(8000);
     }
+    for(int K=0;K<10;++K){
+        auto& Shop=Restored.Mira.Convoy[K].Pharmacy;
+        assert(Shop.Doses==2+K%2+(K/2)%2);
+        int Fee=19,Meal=1,Sample=Shop.Samples(K);
+        assert(!Shop.Hire(Fee,Meal)&&Meal==1);
+        ++Fee;assert(Shop.Hire(Fee,Meal)&&!Fee&&!Meal);
+        Fee=20;Meal=1;assert(!Shop.Hire(Fee,Meal)&&Fee==20&&Meal==1);
+        assert(!Shop.Complete(K,Sample)&&Sample==Shop.Samples(K));
+        Shop.Tick(5999);assert(!Shop.Herbs&&Shop.Position().Y>155.);
+        Shop.Tick(1);assert(Shop.Herbs==1);
+        Shop.Tick(6000);assert(Shop.Herbs==2&&!Shop.Brewed&&Shop.SecondsLeft()==6);
+        Shop.Tick(6000);assert(!Shop.Herbs&&Shop.Brewed==1);
+        Shop.Tick((Shop.Goal(K)-1)*18000);
+        --Sample;assert(!Shop.Complete(K,Sample));
+        ++Sample;assert(Shop.Complete(K,Sample)&&!Sample);
+        Sample=3;assert(!Shop.Complete(K,Sample)&&Sample==3);
+        Shop.Tick(7177);
+    }
+    assert(Restored.Mira.HerbalistCount()==10);
+    {
+        MiraRoad::Journey J;
+        J.Clinic=1;J.Post.Guards=1;J.Begin(5,0);
+        J.Put(0,MiraRoad::Infirmary);J.Bleed[0]=45000;
+        J.Medic.Job=1;J.Medic.Move(MiraRoad::Infirmary);
+        assert(J.Medic.Body.Hurt(100,0,0)&&J.Post.Crew[0].Hurt(100,0,0));
+        assert(J.TreatAtWard({0,0},1)<0&&J.Post.Crew[0].Bleed&&J.Medic.Body.Bleed&&J.Bleed[0]);
+        int Wrap=1,Flask=2;
+        assert(J.Pharmacy.Deposit(Wrap,Flask)&&!Wrap&&Flask==2);
+        assert(J.TreatAtWard({0,0},1)==3&&J.Pharmacy.Doses==0);
+        assert(J.Pharmacy.Deposit(Wrap,Flask)&&J.Pharmacy.Deposit(Wrap,Flask)&&!Flask);
+        assert(J.TreatAtWard({0,0},3999)<0&&J.Pharmacy.Doses==2);
+        assert(J.TreatAtWard({0,0},1)==6&&J.Pharmacy.Doses==1);
+        assert(J.TreatAtWard({0,0},4000)==0&&!J.Pharmacy.Doses);
+        J.Pharmacy.Hired=1;J.Pharmacy.Tick(360000);
+        assert(J.Pharmacy.Doses==16&&J.TreatAtWard({0,0},4000)<0&&J.Pharmacy.Doses==16);
+        Wrap=1;assert(!J.Pharmacy.Deposit(Wrap,Flask)&&Wrap==1);
+        J.Pharmacy.Doses=15;J.Pharmacy.Tick(18000);assert(J.Pharmacy.Doses==16);
+    }
     assert(Restored.Mira.DeliveryCount()==10);
     auto& Victim=Restored.Mira.Convoy[0].Medic;
     assert(Victim.Body.Hurt(100,0,0)&&Victim.Lift(true,false));
@@ -462,23 +502,32 @@ int main(){
     DzWorld::Stream Vows;assert(Restored.Save(Vows));Vows.Reading=true;
     assert(Restored.Save(Vows)&&!Restored.Mira.Carrying()&&Victim.Body.Bleed==60000);
     assert(Restored.Mira.DeliveryCount()==10&&Restored.Mira.Convoy[0].TreatmentMs()==1500);
+    assert(Restored.Mira.HerbalistCount()==10&&Restored.Mira.Convoy[0].Pharmacy.Work==1177);
+    assert(Restored.Mira.Convoy[0].Pharmacy.Herbs==1&&Restored.Mira.Convoy[0].Pharmacy.Hired);
     auto PriorWard=Vows;
+    PriorWard.Words.erase(PriorWard.Words.begin()+1,PriorWard.Words.begin()+61);
+    PriorWard.Offset=0;PriorWard.Words[0]=30;
+    assert(Restored.Save(PriorWard)&&!Restored.Mira.HerbalistCount());
+    assert(Restored.Mira.Convoy[0].Pharmacy.Doses==2&&!Restored.Mira.Convoy[0].Pharmacy.Hired);
     PriorWard.Words.erase(PriorWard.Words.begin()+1,PriorWard.Words.begin()+21);
     PriorWard.Offset=0;PriorWard.Words[0]=29;
     assert(Restored.Save(PriorWard)&&!Restored.Mira.DeliveryCount()&&Restored.Mira.Convoy[0].TreatmentMs()==4000);
     assert(Victim.Site().X==-450&&Restored.Mira.VigilCount()==10);
     assert(Victim.Tick(60000)&&Victim.Vigil==5&&!Victim.Visit());
     DzWorld::Stream OldMedic;assert(Restored.Save(OldMedic));
+    OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+61);
     OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+21);
     OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+11);
     OldMedic.Words[0]=28;OldMedic.Reading=true;
     assert(Restored.Save(OldMedic)&&Victim.Vigil==1&&!Restored.Mira.VigilCount());
+    FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+61);
     FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+21);
     FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+11);
     FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+101);
     FieldSave.Offset=0;FieldSave.Words[0]=27;
     assert(Restored.Save(FieldSave)&&Restored.Mira.MedicCount()==10&&!Restored.Mira.ProtectionCount());
     assert(Restored.Mira.Convoy[0].Medic.Load==4&&Restored.Mira.Convoy[0].Medic.Body.Health==100);
+    Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+61);
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+21);
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+11);
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+101);
@@ -494,6 +543,7 @@ int main(){
     Clinics.Offset=0;Clinics.Words[0]=23;
     assert(Restored.Save(Clinics)&&!Restored.Mira.RecruitmentCount()&&Restored.Mira.DefendedCount()==10);
     for(const auto& Family:Restored.Mira.Convoy)assert(!Family.Post.Guards&&!Family.Post.Drill&&Family.Post.Fort==3);
+    Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+61);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+21);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+11);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+101);

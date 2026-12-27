@@ -40,6 +40,7 @@ public:
     void ResetRoute(){MedicPlan=RetryMs=0;for(int& T:Replan)T=0;}
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 private:
+    TWeakObjectPtr<AMiraResident> Herbalist;
     int WardView=0;
     int RescuePlan=0,Responder=-1;
     MiraRoad::XY RescueWaypoint{};

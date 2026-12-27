@@ -224,7 +224,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
         TitleM=FString::Printf(TEXT("Nosze dla medyka   /   %s"),*RegionName(K));
         const FVector Point=MiraDestination();
         const double Gap=FVector::Dist2D(GetActorLocation(),Point);
-        HintM=TEXT("Na noszach medyk krwawi dwa razy wolniej. W lecznicy uzdrowiciel opatrzy go bez zużywania zapasów.");
+        HintM=TEXT("Na noszach medyk krwawi dwa razy wolniej. Zabieg wymaga jednej porcji z magazynu lecznicy.");
         SupplyM=FString::Printf(TEXT("Medyk   •   %d s   •   %.1f m do celu"),((M.OnLitter()?2:1)*M.Body.Bleed+999)/1000,Gap/100.);
         if(M.Carrier>=0){
             ChoiceM=TEXT("Włócznik niesie medyka. Możesz przejąć transport z odległości 2 m lub opatrzyć go w Ochronie.");
@@ -265,7 +265,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
         const FVector Point=MiraDestination();
         const double Gap=FVector::Dist2D(GetActorLocation(),Point);
         SupplyM=FString::Printf(TEXT("%s   •   %d s   •   %.1f m   •   Lecznica %d/1"),I==2?TEXT("Łucznik"):I?TEXT("Włócznik II"):TEXT("Włócznik I"),((Loaded?2:1)*Unit.Crew[I].Bleed+999)/1000,Gap/100.,J.Clinic);
-        HintM=J.Clinic?TEXT("Uzdrowiciel opatruje bez zużycia bandaży. Na noszach krwawienie zwalnia o połowę."):TEXT("Brak lecznicy. Możesz użyć bandaża lub mikstury w zakładce Ratunek.");
+        HintM=J.Clinic?TEXT("Uzdrowiciel zużyje jedną porcję z magazynu. Na noszach krwawienie zwalnia o połowę."):TEXT("Brak lecznicy. Możesz użyć bandaża lub mikstury w zakładce Ratunek.");
         if(!Mira.Stretcher){ChoiceM=TEXT("Zbuduj nosze w zakładce Nosze albo udziel pomocy w zakładce Ratunek.");return;}
         ChoiceM=Loaded?TEXT("G zamyka dziennik. Podejdź do uzdrowiciela lub odłóż rannego klawiszem V."):TEXT("Podejdź na 2 m. Najpierw zabierzesz osobę, której zostało najmniej czasu.");
         ActionM=Loaded?TEXT("Odłóż strażnika"):TEXT("Połóż na noszach");
@@ -472,7 +472,64 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
         HintM=TEXT("Możesz zbudować lecznicę przed przesiedleniem. Belki i ciosy kamienne wykonasz na str. 18.");
         if(J.Clinic){
             const bool Here=FVector::Dist2D(GetActorLocation(),MiraDestination())<=300.;
-            if(GuardPick){
+            auto& Store=J.Pharmacy;
+            if(GuardPick==3){
+                TitleM=FString::Printf(TEXT("Magazyn lecznicy   /   %s"),*RegionName(K));
+                HintM=TEXT("Każdy zabieg zużywa jedną porcję. Gdy zabraknie zapasów, uzdrowiciel czeka. Nadal możesz opatrywać rannych ręcznie.");
+                SupplyM=FString::Printf(TEXT("Porcje %d   •   Twoje bandaże %d   •   Mikstury %d"),Store.Doses,Mira.Bandages,Mira.Potions);
+                if(Store.Doses>=8){ChoiceM=TEXT("Zapas wystarczy na co najmniej 8 zabiegów. Reszta miejsca jest dla zielarza i dostaw.");return;}
+                ChoiceM=TEXT("Podejdź na 3 m. V przekazuje jeden bandaż, a gdy ich zabraknie, jedną miksturę.");
+                ActionM=TEXT("Dodaj porcję");
+                if(Accept){
+                    if(!Here)MiraSay(TEXT("Podejdź do lecznicy na 3 m."));
+                    else MiraSay(Store.Deposit(Mira.Bandages,Mira.Potions)?TEXT("Zapasy uzupełnione."):TEXT("Brak bandaży i mikstur."));
+                }
+                return;
+            }
+            if(GuardPick==2){
+                static const TCHAR* HerbNames[]={
+                    TEXT("Sok spod szubienicy"),TEXT("Korzeń topielca"),TEXT("Mech na sine usta"),TEXT("Oset z mogiły"),
+                    TEXT("Kaszel żniwiarzy"),TEXT("Dym bez ognia"),TEXT("Szelest pod skórą"),TEXT("Ostatnia jabłoń"),
+                    TEXT("Światło pod lodem"),TEXT("Ogród pogorzelców")};
+                static const TCHAR* Requests[]={
+                    TEXT("Na brzozie wisi pusta pętla. Zielarz chce sprawdzić, czemu jej cień pada na każdą misę ze złotym sokiem."),
+                    TEXT("Po powodzi tatarak wypuścił korzenie w ustach zmarłych. Przynieś próbkę z brzegu."),
+                    TEXT("W śnieżnym mchu zamarzł cudzy szept. Zielarz rozpoznał w nim głos swojej córki."),
+                    TEXT("Na każdym grobie wyrósł fioletowy oset. Tylko pod jednym kopcem wciąż coś się rusza."),
+                    TEXT("Żniwiarze kaszlą płatkami kwiatów. Zielarz potrzebuje miodunki, zanim zakwitnie cała izba."),
+                    TEXT("Smolne szyszki pachną spalenizną od nocy, kiedy zniknęli węglarze. Zbierz je do badań."),
+                    TEXT("Pod skórą rannych szeleści sucha trawa. Przynieś ostnicę z miejsca, gdzie padł pierwszy jeździec."),
+                    TEXT("Z ostatniej jabłoni złuszcza się karminowa kora. Pod nią widać ślady ludzkich paznokci."),
+                    TEXT("Lazurowy porost świeci przy łóżkach tych, którzy nie dożyją świtu. Zielarz prosi o próbkę."),
+                    TEXT("Na popiele po spalonym domu wyrósł wrzos. Zielarz znalazł między łodygami dziecięcy grzebień.")};
+                static constexpr int SampleId[]={1,0,1,1,1,1,0,1,1,0};
+                const int Sample=SampleId[K];
+                int& Local=LocalGoods.stock[K][Sample];
+                TitleM=FString::Printf(TEXT("Zielarz   /   %s   •   %s"),HerbNames[K],*RegionName(K));
+                HintM=Requests[K];
+                if(!Store.Hired){
+                    SupplyM=FString::Printf(TEXT("Złoto %d/20   •   Susz %d/1   •   Porcje %d"),Mira.Gold,Mira.Made[5],Store.Doses);
+                    ChoiceM=TEXT("Przy lecznicy zatrudnij zielarza. Sam zbierze zioła z dwóch grządek i uwarzy mikstury do magazynu.");
+                    ActionM=TEXT("Zatrudnij zielarza");
+                    if(Accept){
+                        if(!Here)MiraSay(TEXT("Podejdź do lecznicy na 3 m."));
+                        else MiraSay(Store.Hire(Mira.Gold,Mira.Made[5])?TEXT("Zielarz założył ogród."):TEXT("Brakuje złota lub suszu."));
+                    }
+                    return;
+                }
+                const TCHAR* Activity=Store.Doses>=16?TEXT("Magazyn pełny"):Store.Herbs==2?TEXT("Warzenie"):TEXT("Zbiór ziół");
+                SupplyM=FString::Printf(TEXT("%s   •   Zioła %d/2   •   Porcje %d   •   Uwarzone %d/%d"),Activity,Store.Herbs,Store.Doses,FMath::Min(Store.Brewed,Store.Goal(K)),Store.Goal(K));
+                if(Store.Paid){ChoiceM=TEXT("Próbki zbadane. Zielarz wznawia pracę, gdy zapas spadnie poniżej 16 porcji.");return;}
+                ChoiceM=FString::Printf(TEXT("Przynieś próbki do lecznicy po uwarzeniu wymaganych mikstur. %s %d/%d"),*GoodsName(K,Sample),Local,Store.Samples(K));
+                ActionM=TEXT("Oddaj próbki");
+                if(Accept){
+                    if(!Here)MiraSay(TEXT("Podejdź do lecznicy na 3 m."));
+                    else if(Store.Complete(K,Local)){MiraReward(55+Rank*3,3,HerbNames[K]);PickM=Rank;}
+                    else MiraSay(TEXT("Sprawdź liczbę próbek i uwarzonych mikstur."));
+                }
+                return;
+            }
+            if(GuardPick==1){
                 static const TCHAR* Orders[]={
                     TEXT("Kora na szyny"),TEXT("Ogień dla topielców"),TEXT("Mech spod szronu"),TEXT("Oset dla milczących"),
                     TEXT("Len na ostatnią noc"),TEXT("Smolne światło"),TEXT("Słoma pod rannymi"),TEXT("Kora bez imienia"),
@@ -509,8 +566,8 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 }
                 return;
             }
-            HintM=TEXT("Uzdrowiciel leczy w promieniu 3,65 m. Każda rozbudowa skraca przerwę o sekundę. ↑ ↓ otwiera Zaopatrzenie.");
-            SupplyM=FString::Printf(TEXT("Poziom %d/3   •   Zabieg co %.1f s   •   Gotowość za %.1f s   •   Dostawy %d/2"),1+J.Expansion,J.TreatmentMs()/1000.,J.RestMs/1000.,J.Delivery);
+            HintM=TEXT("Uzdrowiciel leczy w promieniu 3,65 m. Każda rozbudowa skraca przerwę o sekundę. ↑ ↓ zmienia zakładkę.");
+            SupplyM=FString::Printf(TEXT("Poziom %d/3   •   Zabieg co %.1f s   •   Gotowość za %.1f s   •   Porcje %d"),1+J.Expansion,J.TreatmentMs()/1000.,J.RestMs/1000.,Store.Doses);
             if(J.Expansion==2){ChoiceM=TEXT("Drugie łóżko i zadaszenie gotowe. Straż samodzielnie przynosi rannych medyków.");return;}
             ChoiceM=FString::Printf(TEXT("Belki %d/%d   •   Ciosy kamienne %d/%d   •   Podejdź do lecznicy na 3 m."),Mira.Made[3],3+J.Expansion,Mira.Made[7],2+J.Expansion);
             ActionM=J.Expansion?TEXT("Zbuduj zadaszenie"):TEXT("Dostaw łóżko");

@@ -333,7 +333,52 @@ struct FieldMedic {
         S.Field(Job,0,3);S.Field(Load,-1,5);S.Field(X,-64000,64000);S.Field(Y,-64000,64000);S.Field(Half,0,1);
     }
 };
+// One unit pays for one completed treatment. The final four slots are reserved for quest deliveries.
+struct Dispensary {
+    int Doses=0,Hired=0,Herbs=0,Work=0,Brewed=0,Paid=0;
+    // Manual deposits stop at eight to reserve capacity for brewing and deliveries.
+    bool Deposit(int& Bandages,int& Potions){
+        if(Doses>=8)return false;
+        if(Bandages>0)--Bandages;
+        else if(Potions>0)--Potions;
+        else return false;
+        ++Doses;return true;
+    }
+    bool Hire(int& Gold,int& Meals){
+        if(Hired||Gold<20||Meals<1)return false;
+        Gold-=20;--Meals;Hired=1;return true;
+    }
+    // Two six-second rounds in the garden, then one six-second brewing stage.
+    void Tick(int Delta){
+        if(!Hired||Doses>=16||Delta<=0)return;
+        Work+=Delta;
+        while(Work>=6000){
+            Work-=6000;
+            if(++Herbs<3)continue;
+            Herbs=0;Brewed=std::min(4,Brewed+1);
+            if(++Doses==16){Work=0;break;}
+        }
+    }
+    // Wall-clock estimate in unpaused gameplay, rounded up.
+    int SecondsLeft()const{return ((3-Herbs)*6000-Work+999)/1000;}
+    // Walk from the still to each bed and back before the next stage.
+    XY Position()const{
+        const double T=Herbs==2||Doses>=16?0.:std::min(1.,std::min(Work,6000-Work)/1800.);
+        return {573.,155.+T*(Herbs==0?130.:245.)};
+    }
+    int Goal(int K)const{return 2+K%3;}
+    int Samples(int K)const{return 1+K%2;}
+    bool Complete(int K,int& Local){
+        if(!Hired||Paid||Brewed<Goal(K)||Local<Samples(K))return false;
+        Local-=Samples(K);Paid=1;return true;
+    }
+    template<class Archive> void Save(Archive& S){
+        S.Field(Doses,0,20);S.Field(Hired,0,1);S.Field(Herbs,0,2);
+        S.Field(Work,0,5999);S.Field(Brewed,0,4);S.Field(Paid,0,1);
+    }
+};
 struct Journey {
+    Dispensary Pharmacy{};
     FieldMedic Medic{};
     int Remaining(int Id)const{
         if(Id<0||Id>=6)return 0;
@@ -387,10 +432,21 @@ struct Journey {
             if(Local<LocalCost(K))return false;
             Local-=LocalCost(K);
         }else{
+            if(Pharmacy.Doses+Dressings(K)+Remedies(K)>20)return false;
             if(Bandages<Dressings(K)||Potions<Remedies(K))return false;
             Bandages-=Dressings(K);Potions-=Remedies(K);
+            Pharmacy.Doses+=Dressings(K)+Remedies(K);
         }
         ++Delivery;RestMs=std::min(RestMs,TreatmentMs());return true;
+    }
+    // A single shared queue. IDs 0..2 are villagers, 3..5 guards, 6 the field medic.
+    int TreatAtWard(XY Ward,int Delta){
+        if(!Clinic||Delta<=0)return -1;
+        if(!Pharmacy.Doses){RestMs=std::max(0,RestMs-Delta);return -1;}
+        const int Guard=Post.AttendGuard(Ward,RestMs,Delta);
+        const int Patient=Guard>=0?Guard+3:Medic.Attend(RestMs)?6:Attend(Delta,false);
+        if(Patient>=0){--Pharmacy.Doses;RestMs=TreatmentMs();}
+        return Patient;
     }
     int HalfTick=0;
     // Treatment is local to the clinic. A patient on the road elsewhere cannot block it.

@@ -137,7 +137,7 @@ void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
     const int Losses=Family.Lost();
     RescuePlan=0;
     for(auto& Person:Staff)if(IsValid(Person.Get()))Person->Destroy();
-    Staff.Reset();
+    Staff.Reset();Herbalist.Reset();
     for(auto& Person:Watchmen)Person.Reset();
     for(auto& Person:Patients)Person.Reset();
     ShotTarget.Reset();Shaft.Reset();FlightEnd=0;
@@ -175,6 +175,16 @@ void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
             Piece(Ward+186,241+N*70,54,20,61,6,TEXT("Cloth"),0,false,true);
         }
         PlaceResident(1,Ward,MiraRoad::Infirmary.Y);
+        if(Family.Pharmacy.Hired){
+            const auto P=Family.Pharmacy.Position();
+            Herbalist=PlaceResident(0,P.X,P.Y);
+            Piece(518,155,32,55,55,65,TEXT("Timber"),0,false,true);
+            Piece(518,155,76,39,39,25,TEXT("Brass"),0,false,true);
+            for(int Row:{285,400}){
+                Piece(514,Row,14,54,93,26,TEXT("Timber"),0,false,true);
+                for(int N=-1;N<=1;++N)Piece(514,Row+N*25,39,14,16,30,TEXT("Cloth"),N*22,false,true);
+            }
+        }
     }
     const bool Settled=Phase==5||Phase==6;
     const double X=Settled?MiraRoad::Direction(Phase)*MiraRoad::Span:0.;
@@ -272,11 +282,17 @@ void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
 void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const MiraRoad::Journey& J,bool Afraid,bool Litter){
     const int Phase=Ms==0?0:Ms<MiraRoad::EndMs?1:Step;
     const int FortView=J.Post.Fort+4*J.Post.Breach+8*J.Post.Guards+32*J.Post.Appearance();
-    const int WardStage=J.Expansion+3*J.Delivery;
+    const int WardStage=J.Expansion+3*J.Delivery+9*J.Pharmacy.Hired;
     if(WardView!=WardStage||Phase!=State||FortState!=FortView||Graves!=J.Lost()||HasClinic!=bool(J.Clinic)||Restored!=(J.Repair==3)){
         WardView=WardStage;
         FortState=FortView;HasClinic=J.Clinic!=0;Restored=J.Repair==3;
         Decorate(Phase,J);
+    }
+    if(Herbalist.IsValid()){
+        const auto P=J.Pharmacy.Position();
+        const auto Spot=HamletPoint(Base,MiraRoad::At(Biome,P.X,P.Y));
+        const auto Travel=Spot-Herbalist->GetActorLocation();
+        Herbalist->StandWatch(Spot,Travel.Size2D()>.01?Travel.Rotation().Yaw:MiraRoad::Sites[Biome].Angle+180.,Dt,0.);
     }
     const bool InUse=Litter&&(J.Medic.Evacuating||J.Carried>=0||J.Post.Evac>=0)&&GetOwner();
     for(int I=0;I<3;++I)if(auto* Patient=Patients[I].Get()){
@@ -449,6 +465,7 @@ void ASurvivalCharacter::MiraMigration(float Dt){
         auto& Ms=Mira.RoadMs[K];
         auto& J=Mira.Convoy[K];
         const int Step=Mira.After[K].Step;
+        if(J.Clinic)J.Pharmacy.Tick(Delta);
         const int Prior=ConvoyAlert[K];
         ConvoyAlert[K]=J.Moving()?1:0;
         auto& Fort=J.Post;
@@ -530,10 +547,11 @@ void ASurvivalCharacter::MiraMigration(float Dt){
         }
         if(Delta>0&&J.Clinic&&H.IsValid()&&H->MedicReady()){
             const auto Ward=HamletPoint(Origin,MiraRoad::At(K,MiraRoad::Infirmary.X,MiraRoad::Infirmary.Y))-HomePoint;
-            const int Saved=Fort.AttendGuard({Ward.X,Ward.Y},J.RestMs,Delta);
-            if(Medic.Attend(J.RestMs))MiraSay(TEXT("Uzdrowiciel uratował medyka. Medyk wraca do służby."));
-            J.RestMs=FMath::Min(J.RestMs,J.TreatmentMs());
-            if(Saved>=0)MiraSay(J.Medic.Handover(3+Saved)?TEXT("Medyk dostarczył strażnika. Uzdrowiciel zatamował krwawienie."):TEXT("Uzdrowiciel uratował strażnika. Sprawdź Ratunek przy domu."));
+            const int Saved=J.TreatAtWard({Ward.X,Ward.Y},Delta);
+            if(Saved==6)MiraSay(TEXT("Uzdrowiciel uratował medyka. Medyk wraca do służby."));
+            else if(Saved>=3)MiraSay(Medic.Handover(Saved)?TEXT("Medyk dostarczył strażnika. Uzdrowiciel zatamował krwawienie."):TEXT("Uzdrowiciel uratował strażnika. Sprawdź Ratunek przy domu."));
+            else if(Saved>=0)MiraSay(J.Medic.Handover(Saved)?TEXT("Medyk dostarczył mieszkańca. Uzdrowiciel zatamował krwawienie."):TEXT("Uzdrowiciel zatamował krwawienie. Rodzina może ruszyć, gdy wszyscy będą zdrowi."));
+            if(Saved>=0&&!J.Pharmacy.Doses)MiraSay(TEXT("Zużyto ostatnią porcję. Uzupełnij zapasy lecznicy na str. 27."));
         }
         for(int I=0;I<3;++I)if(Fort.TickGuard(I,J.Medic.Elapsed(I+3,Delta))){
             Medic.Cover&=~(1<<I);
@@ -586,8 +604,6 @@ void ASurvivalCharacter::MiraMigration(float Dt){
                     Target=I;Closest=Gap;
                 }
             }
-            const int Saved=H.IsValid()&&H->MedicReady()?J.Attend(Delta,false):-1;
-            if(Saved>=0)MiraSay(J.Medic.Handover(Saved)?TEXT("Medyk dostarczył mieszkańca. Uzdrowiciel zatamował krwawienie."):TEXT("Uzdrowiciel zatamował krwawienie. Rodzina może ruszyć, gdy wszyscy będą zdrowi."));
             J.Risk(Delta,Target,Mira.Stretcher!=0);
             if(J.Lost()>Deaths){
                 if(J.Lost()==MiraRoad::People)Ms=MiraRoad::EndMs;

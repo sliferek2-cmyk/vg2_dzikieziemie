@@ -34,9 +34,10 @@ struct FMiraState {
     }
     bool BuildClinic(int K){
         if(Convoy[K].Clinic||Made[3]<3||Made[7]<2||Bandages<2)return false;
-        Made[3]-=3;Made[7]-=2;Bandages-=2;Convoy[K].Clinic=1;return true;
+        Made[3]-=3;Made[7]-=2;Bandages-=2;Convoy[K].Clinic=1;Convoy[K].Pharmacy.Doses=2;return true;
     }
-    // Settled medic vows are independent of replacement hires.
+    // Each biome awards its herbalist contract once.
+    int HerbalistCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Pharmacy.Paid;return Sum;}
     int DeliveryCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Delivery==2;return Sum;}
     int VigilCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Medic.Vigil==5;return Sum;}
     int ProtectionCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Medic.Protection==2;return Sum;}
@@ -140,6 +141,7 @@ struct FMiraState {
     int Stage[7]{}, SideDone[7]{}, Local[35]{}, Race[7]{}, Cache[7]{}, Route[6]{}, Stock[8]{}, Power[4]{}, Item[4]{}, Grade[4]{};
     int Made[8]{}, Harvested[56]{}, Regrow[56]{}, Accepted[35]{};
     template<class Stream> void Save(Stream& S,int Version){
+        if(Version>=31)for(auto& J:Convoy)J.Pharmacy.Save(S);
         for(auto& J:Convoy){
             if(Version>=30){S.Field(J.Expansion,0,2);S.Field(J.Delivery,0,2);}
             else if(S.Reading)J.Expansion=J.Delivery=0;
@@ -179,6 +181,7 @@ struct FMiraState {
         for(auto& J:Convoy){
             if(S.Reading)J.Clinic=J.Repair=J.RestMs=J.HalfTick=0;
             if(Version>=22){S.Field(J.Clinic,0,1);S.Field(J.Repair,0,3);S.Field(J.RestMs,0,4000);}
+            if(S.Reading&&Version<31){J.Pharmacy={};J.Pharmacy.Doses=J.Clinic?2:0;}
         }
         if(Version>=22)S.Field(Stretcher,0,1);
         else if(S.Reading)Stretcher=0;
