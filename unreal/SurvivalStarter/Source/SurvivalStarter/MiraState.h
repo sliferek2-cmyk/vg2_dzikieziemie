@@ -16,7 +16,38 @@ struct FMiraAsh {
     int Count()const{return Step>=4?3:Step>=2?Step-1:0;}
     bool Safe()const{return Step>=4&&Shelter==1;}
 };
+struct FMiraAfter {
+    // 0 offer, 1 investigation, 2 choice, 3 rescue, 4 warrant, 5 refuge, 6 seized.
+    int Step=0,Floor=0,Kills=0;
+    int Count()const{return Step>=5?3:Step>=3?2:Step==2?1:0;}
+};
 struct FMiraState {
+    FMiraAfter After[10]{};
+    int LegacyEnd=0;
+    int Havens()const{int N=0;for(const auto& D:After)N+=D.Step==5;return N;}
+    int AfterClosed()const{int N=0;for(const auto& D:After)N+=D.Step>=5;return N;}
+    int AfterCount()const{int N=LegacyEnd!=0;for(const auto& D:After)N+=D.Count();return N;}
+    int HeroEnding(int Office)const{
+        if(!Verdict||LegacyEnd||AfterClosed()!=10)return 0;
+        return (Office?3:1)+int(Havens()<6);
+    }
+    int RescuePrice(int K)const{
+        return 2+int(Verdict==1||Verdict==4)-int(Ash[K].Safe())-int(Oath[K]==5);
+    }
+    int FoodPrice()const{
+        if(LegacyEnd>=3)return 5;
+        if(LegacyEnd==1)return 1;
+        return 5-(Havens()+2)/3;
+    }
+    int Bounty()const{
+        if(LegacyEnd==1||LegacyEnd==2)return 0;
+        return AfterClosed()-Havens()+(LegacyEnd>=3?5:0);
+    }
+    void AfterKill(int K,int Level){
+        if(K<0||K>=10||Ash[K].Step!=4)return;
+        auto& D=After[K];
+        if(D.Step==3&&Level>=D.Floor&&D.Kills<(Ash[K].Safe()?1:2))++D.Kills;
+    }
     FMiraAsh Ash[10]{};
     int Verdict=0;
     int AshClosed()const{int N=0;for(const auto& A:Ash)N+=A.Step>=4;return N;}
@@ -52,6 +83,14 @@ struct FMiraState {
     int Stage[7]{}, SideDone[7]{}, Local[35]{}, Race[7]{}, Cache[7]{}, Route[6]{}, Stock[8]{}, Power[4]{}, Item[4]{}, Grade[4]{};
     int Made[8]{}, Harvested[56]{}, Regrow[56]{}, Accepted[35]{};
     template<class Stream> void Save(Stream& S,int Version){
+        if(Version>=17){
+            S.Field(LegacyEnd,0,4);
+            for(auto& D:After){
+                S.Field(D.Step,0,6);S.Field(D.Floor,0,60);S.Field(D.Kills,0,2);
+            }
+        }else{
+            LegacyEnd=0;for(auto& D:After)D=FMiraAfter{};
+        }
         if(Version>=16){
             S.Field(Verdict,0,6);
             for(auto& A:Ash){

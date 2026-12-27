@@ -31,6 +31,7 @@ void ASurvivalCharacter::MiraHunt(int K,int EnemyLevel){
     if(K==5&&Mira.Debt[5].Step==1&&Mira.Debt[5].Progress)MiraSay(TEXT("Sfora zwietrzyła krew. Wróć do pierwszego znaku."));
     Mira.DebtKill(K,EnemyLevel);
     Mira.AshKill(K,EnemyLevel);
+    Mira.AfterKill(K,EnemyLevel);
     Mira.OathKill(K,EnemyLevel);
     if(K<0||K>=10||Mira.Contract[K]!=1||EnemyLevel<Mira.MinEnemy[K]||Mira.Trophies[K]>=Mira.Required[K])return;
     ++Mira.Trophies[K];

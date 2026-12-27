@@ -452,6 +452,8 @@ private:
     void MiraDebt(bool Accept);
     void MiraAsh(bool Accept);
     void MiraVerdict(bool Accept);
+    void MiraAfter(bool Accept);
+    void MiraLegacyEnd(bool Accept);
     FVector MiraDestination() const;
     FMiraState Mira;
     bool MiraOpen=false, MiraBuilt=false;

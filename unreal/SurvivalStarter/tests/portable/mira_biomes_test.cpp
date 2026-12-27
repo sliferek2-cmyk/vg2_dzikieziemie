@@ -15,7 +15,7 @@ int main(){
         for(int N=0;N<8;N++)assert(A.Goods.gather(K,N,15));
         for(int R:{0,51,78})assert(A.Goods.hunt(K,R)>=0);
     }
-    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==16);
+    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==17);
     Data.Reading=true;
     DzWorld::Snapshot B;assert(B.Save(Data));
     assert(B.Hero.Level()==32&&B.Mira.Made[1]==7);
@@ -56,6 +56,35 @@ int main(){
     DzWorld::Stream Archive;assert(FinalSave.Save(Archive));Archive.Reading=true;
     DzWorld::Snapshot Restored;assert(Restored.Save(Archive));
     assert(Restored.Mira.Verdict==1&&Restored.Mira.AshCount()==31&&!Restored.Mira.AshEnding(1));
+    for(int Verdict=1;Verdict<=6;++Verdict)for(int Saved=0;Saved<=10;++Saved){
+        FMiraState Fate;
+        Fate.Verdict=Verdict;
+        assert(!Fate.HeroEnding(0)&&!Fate.HeroEnding(1));
+        for(int K=0;K<10;++K)Fate.After[K].Step=K<Saved?5:6;
+        assert(Fate.AfterCount()==30&&Fate.Havens()==Saved&&Fate.Bounty()==10-Saved);
+        assert(Fate.FoodPrice()==5-(Saved+2)/3);
+        assert(Fate.HeroEnding(0)==(Saved>=6?1:2));
+        assert(Fate.HeroEnding(1)==(Saved>=6?3:4));
+        for(int Office=0;Office<2;++Office){
+            auto Result=Fate;
+            Result.LegacyEnd=Result.HeroEnding(Office);
+            assert(!Result.HeroEnding(0)&&!Result.HeroEnding(1)&&Result.AfterCount()==31);
+            assert(Result.Bounty()==(Office?15-Saved:0));
+            assert(Result.FoodPrice()==(Office?5:Saved>=6?1:Fate.FoodPrice()));
+        }
+    }
+    FMiraState Chase;Chase.Ash[4].Step=4;Chase.After[4].Step=3;Chase.After[4].Floor=12;
+    Chase.AfterKill(4,11);Chase.AfterKill(3,60);assert(!Chase.After[4].Kills);
+    for(int I=0;I<3;++I)Chase.AfterKill(4,12);
+    assert(Chase.After[4].Kills==2);
+    Chase.Ash[4].Step=5;Chase.After[4].Kills=0;Chase.AfterKill(4,60);assert(!Chase.After[4].Kills);
+    for(auto& D:FinalSave.Mira.After)D.Step=5;
+    FinalSave.Mira.LegacyEnd=FinalSave.Mira.HeroEnding(0);
+    DzWorld::Stream Later;assert(FinalSave.Save(Later));Later.Reading=true;
+    assert(Restored.Save(Later)&&Restored.Mira.LegacyEnd==1&&Restored.Mira.AfterCount()==31);
+    Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+32);
+    Archive.Offset=0;Archive.Words[0]=16;
+    assert(Restored.Save(Archive)&&Restored.Mira.Verdict==1&&!Restored.Mira.AfterCount());
     // Build an old campaign fixture using the original v10 body and the v15 story.
     DzWorld::Stream OldBody,OldStory;
     A.WithMira=false;

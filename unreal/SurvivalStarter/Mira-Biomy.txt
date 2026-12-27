@@ -2,10 +2,10 @@
 Unreal Engine 5.9   •   Win64   •   baza GitHub main a685f38816e1ee9cf5baba77d56cb0950d63959d
 
 Wypakuj cały ZIP. Uruchom START-Dzikie-Ziemie.bat. Rozpocznij grę solo w dużej Dolinie.
-Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Projekt przewiduje odczyt zapisów Mira i Biomy (v12), Ślady (v13), Przysięgi (v14) i Długi zmarłych (v15). Nowy zapis ma wersję 16. Przed zapisem wykonaj kopię, jeśli planujesz wrócić do starszej wersji. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
+Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Projekt przewiduje odczyt zapisów Mira i Biomy (v12), Ślady (v13), Przysięgi (v14), Długi zmarłych (v15) i Księga popiołu (v16). Nowy zapis ma wersję 17. Przed zapisem wykonaj kopię, jeśli planujesz wrócić do starszej wersji. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
 
 PIERWSZE KROKI
-G otwiera dziennik. Od pierwszej strony PgUp prowadzi kolejno do Wyroku, Księgi popiołu, Długów zmarłych, Przysiąg, Śladów, Łowów i warsztatu. PgDn wraca do następnej strony. T zmienia wybór, V zatwierdza. Zamknij panel klawiszem G, aby ruszyć dalej. Świat w tym czasie nie zatrzymuje się.
+G otwiera dziennik. Od pierwszej strony PgUp prowadzi kolejno do Epilogu, Ceny wyroku, Wyroku, Księgi popiołu, Długów zmarłych, Przysiąg, Śladów, Łowów i warsztatu. PgDn wraca do następnej strony. T zmienia wybór, V zatwierdza. Zamknij panel klawiszem G, aby ruszyć dalej. Świat w tym czasie nie zatrzymuje się.
 Prolog zaczyna się w Grocie Korzeni. Wejdź między podpory, podejdź do pulpitu, zabierz zwój klawiszem E. Zbieraj przy mosiężnych proporcach, przerabiaj składniki na stole przy łuku i oddawaj gotowe wyroby. Przy czerwonej chorągwi E przyjmuje zlecenie. W plecaku sprawdzisz zasoby podstawowe, na stronie 18 wyroby i surowce Miry.
 
 STRONY
@@ -23,10 +23,28 @@ STRONY
 
 21   Przysięgi. Dziesięć niezależnych wątków po cztery zadania. T zmienia biom, strzałki w lewo i w prawo przełączają odpowiedzi, drogę pomocy i zakończenie. V potwierdza wybór.
 
-22   Długi zmarłych. G i PgUp z pierwszej strony. T zmienia biom. V podejmuje trop lub potwierdza działanie. Strzałki lewo i prawo przełączają siłę uderzenia albo decyzję przy drugim znaku. Przy kucaniu trzymaj klawisz do zatwierdzenia.
+22   Długi zmarłych. G i pięć razy PgUp z pierwszej strony. T zmienia biom. V podejmuje trop lub potwierdza działanie. Strzałki lewo i prawo przełączają siłę uderzenia albo decyzję przy drugim znaku. Przy kucaniu trzymaj klawisz do zatwierdzenia.
 
-23   Księga popiołu. G i dwa razy PgUp z pierwszej strony. T zmienia biom, strzałki lewo i prawo przełączają wybór, V zatwierdza.
-24   Wyrok. G i PgUp z pierwszej strony. Widać tu postęp śledztwa. Po dziesięciu sprawach przy stole obok łuku podejmij ostateczną decyzję.
+23   Księga popiołu. G i cztery razy PgUp z pierwszej strony. T zmienia biom, strzałki lewo i prawo przełączają wybór, V zatwierdza.
+24   Wyrok. G i trzy razy PgUp z pierwszej strony. Widać tu postęp śledztwa. Po dziesięciu sprawach przy stole obok łuku podejmij ostateczną decyzję.
+
+25   Cena wyroku. G i dwa razy PgUp z pierwszej strony. T zmienia biom, strzałki zmieniają decyzję, V zatwierdza.
+26   Epilog. G i PgUp z pierwszej strony. Tutaj odczytasz swój tytuł, bilans spraw i skutki decyzji.
+
+CENA WYROKU
+Wydaj wyrok na stronie 24. W każdym biomie podejmij sprawę przez V. Ocalony świadek spotka cię w terenie, po wydanym pozostały ślady w grocie. Wyrok wpływa na sposób zdobycia informacji. Otrzymasz zadanie z pieczęcią, skradaniem albo nocnym spotkaniem z możliwością przekupienia straży.
+W drugim etapie przy znaku zdecyduj, czy opłacasz ratunek drugim surowcem biomu, czy wydajesz rodziny. Sojusz i ocalony świadek obniżają koszt po jednej sztuce. Decyzja jest ostateczna. Po jawnych zeznaniach ratunek wymaga pokonania jednej lub dwóch miejscowych bestii od wskazanego poziomu. Po ukryciu karty odtwórz wpis z pierwszego surowca biomu. Jeśli wydano rodziny, zanieś nakaz do stołu obok łuku. Zakończenie przeczytasz ponownie po wybraniu biomu.
+Pierwsze schronienie obniża cenę racji o 1 złota. Następne zniżki pojawiają się przy 4, 7 i 10 schronieniach. Każda wydana wspólnota daje 1 dodatkową monetę do wypłat Miry od zakończenia sprawy. Po dziesięciu sprawach przy stole na stronie 26 zdecyduj o swojej przyszłości. Przyznanie się usuwa premię poborcy. Sześć ocalonych wspólnot zapewnia wtedy azyl i racje po 1 złota. Przyjęcie urzędu przywraca pełną cenę 5 złota i daje dodatkowe 5 złota do wypłat.
+Złota Brzezina — Deski na trumnę / Biała lista / Las bez imion
+Wierzbowe Moczary — Łódź pod progiem / Prawo do brzegu / Wiosła z kości
+Szronowy Bór — Sanie z dzwonkiem / Biały pobór / Odwilż
+Cierniowe Uroczysko — Dziesiąta cela / Wrota od środka / Klucz w ustach
+Kwietne Łąki — Puste kołyski / Drugie całuny / Miód na języku
+Sosnowa Knieja — Bez trzeciego sygnału / Nagonka / Osada na smyczy
+Miedziany Step — Rdza na bębnie / Drugi werbunek / Kompania głuchych
+Rubinowy Sad — Kartka bez drzewa / Atrament wdów / Cisza w sadzie
+Błękitne Iglice — Okno w śniegu / Cena odbicia / Światło na sprzedaż
+Popielisko — Szyb bez numeru / Ostatnia dniówka / Piec pod szkołą
 
 KSIĘGA POPIOŁU
 Każdy biom ma trzy zadania. Zakończ w nim Długi zmarłych. Na stronie 23 podejmij sprawę przez V. To, jak zamknięto dawny dług, zmienia pierwszy cel i położenie znaku. Przy polowaniu liczy się miejscowy przeciwnik pokonany od chwili otwarcia sprawy, a próg poziomu pozostaje stały.
@@ -58,7 +76,7 @@ Błękitne Iglice — Szkło po zmarłych / Cień po drugiej stronie / Ślepe ok
 Popielisko — Płuca pieca / Dwie manierki / Czarny deszcz
 
 PRZYSIĘGI
-1. Otwórz G i PgUp, wybierz biom i idź do wskazanego miejsca. Przy pędach potwierdź V. W biegu masz 45 sekund na dotarcie do drugiego znaku i potwierdzenie. Po upływie czasu zacznij od początku. Podczas czuwania zatrzymaj się na sześć sekund. W próbie orientacji obróć się według podpowiedzi. Każdą próbę kończy V.
+1. Otwórz G i przejdź na stronę 21, wybierz biom i idź do wskazanego miejsca. Przy pędach potwierdź V. W biegu masz 45 sekund na dotarcie do drugiego znaku i potwierdzenie. Po upływie czasu zacznij od początku. Podczas czuwania zatrzymaj się na sześć sekund. W próbie orientacji obróć się według podpowiedzi. Każdą próbę kończy V.
 2. Przy kolejnym znaku rozwiąż zagadkę. Błędna odpowiedź pozwala spróbować ponownie.
 3. Oddaj po dwie sztuki obu podstawowych surowców albo pokonaj dwie bestie spełniające próg poziomu w ich rodzimym biomie. Liczą się zwycięstwa od rozwiązania zagadki. Przy znaku wybierz metodę strzałkami i zatwierdź V. Wariant bojowy nie zużywa surowców.
 4. Wróć do stołu obok łuku. Sojusz zwiększa na stałe szansę na sprzęt w zwykłych zadaniach Miry o 2 punkty procentowe. Przy dziesięciu sojuszach rośnie ona z 75% do 95%. Zamiast tego możesz przyjąć jednorazową premię w wysokości 50 sztuk złota plus 5 za każdy poziom bohatera. Decyzja jest ostateczna.
@@ -69,7 +87,7 @@ Orientacja — Szronowy Bór, Sosnowa Knieja, Błękitne Iglice.
 
 ŚLADY
 Zbadaj dwa wskazane miejsca przy złotych pędach. Na miejscu wciśnij G i V, a następnie zdaj raport przy stole obok łuku. Nie musisz zbierać roślin, żeby zbadać trop. W drugim zadaniu zbierz surowiec podstawowy i rzadki składnik z pędów w tym biomie. W trzecim potrzebujesz łupu z jego patroli. W obu przypadkach wykonaj wyrób i oddaj go przy stole przez G i V na stronie 20. Można wykorzystać wcześniej zdobyte materiały. Każde z trzech zadań ma własną nagrodę. Liczba potrzebnych sztuk jest ustalana przy przyjęciu i nie rośnie przy awansie.
-Wczytanie starszego zapisu z wersji Mira i Biomy pozostawia nowe historie dostępne od początku. Ślady są wliczane do 231 zadań pobocznych.
+Wczytanie starszego zapisu z wersji Mira i Biomy pozostawia nowe historie dostępne od początku. Ślady są wliczane do 262 zadań pobocznych.
 
 ŁOWY MIRY
 Na mapie M znajdź biom. Wskaż sektor i przytrzymaj lewy Shift, aby obejrzeć sakwę. Przy złotych pędach naciśnij U. Potrzeba po jednej sztuce dwóch podstawowych dóbr z danego biomu.
