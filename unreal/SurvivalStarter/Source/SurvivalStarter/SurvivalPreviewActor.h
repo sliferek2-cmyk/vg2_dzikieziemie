@@ -25,6 +25,7 @@ public:
     void UpdatePreview(const ASurvivalCharacter& Character,const USurvivalInventoryComponent& Inventory);
     /** Turns the model in 45-degree increments for viewing. */
     void RotatePreview();
+    void SetReviewAngle(double Degrees);
     /** Returns the live preview texture for Canvas HUD. */
     UTextureRenderTarget2D* GetTexture() const;
 protected:

@@ -5,6 +5,7 @@
 #include "SurvivalArt.h"
 #include "ProceduralMeshComponent.h"
 #include "SurvivalAvatarView.h"
+#include "SurvivalPortrait.h"
 #include "SurvivalArmourFinish.h"
 #include "SurvivalCharacter.h"
 #include "SurvivalInventoryComponent.h"
@@ -83,6 +84,12 @@ ASurvivalPreviewActor::ASurvivalPreviewActor()
     for(auto& C:Clothing) C->SetVisibility(false);
     auto* Light=CreateDefaultSubobject<UPointLightComponent>(TEXT("PreviewLight"));
     Light->SetupAttachment(Root); Light->SetRelativeLocation(FVector(160,70,230)); Light->SetIntensity(7500.f); Light->SetAttenuationRadius(600.f);
+    auto* Fill=CreateDefaultSubobject<UPointLightComponent>(TEXT("PreviewFill"));
+    Fill->SetupAttachment(Root);
+    Fill->SetRelativeLocation(FVector(120,-85,56));
+    Fill->SetIntensity(4700.f);
+    Fill->SetAttenuationRadius(280.f);
+    Fill->SetCastShadows(false);
     Capture=CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("PreviewCapture")); Capture->SetupAttachment(Root);
     Capture->SetRelativeLocation(FVector(300,90,110));
     Capture->SetRelativeRotation((FVector(0,0,90)-FVector(300,90,110)).Rotation());
@@ -101,6 +108,29 @@ void ASurvivalPreviewActor::BeginPlay()
     Target->InitAutoFormat(640,800);
     Target->UpdateResourceImmediate(true);
     Capture->TextureTarget=Target;
+    // A fixed studio background gives the dark trousers and hair a readable silhouette.
+    if(auto* Shader=SurvivalArt::Find(TEXT("AvatarV1"))){
+        auto* Wall=NewObject<UProceduralMeshComponent>(this);
+        Wall->SetupAttachment(Root);
+        Wall->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Wall->SetCastShadow(false);
+        Wall->RegisterComponent();
+        TArray<FVector> P,N;
+        TArray<FColor> Colors;
+        TArray<int32> Indices;
+        for(int32 I=0;I<=8;++I){
+            const int32 V=I*2;
+            const float K=1.f-FMath::Abs(I-4)*.21f;
+            for(int32 Side:{-1,1}){
+                P.Add(FVector(-108,Side*250,60*I-140));
+                N.Add(FVector(1,0,0));
+                Colors.Add(FLinearColor(.046f*K,.106f*K,.112f*K).ToFColor(false));
+            }
+            if(I>0)Indices.Append({V-2,V,V-1,V-1,V,V+1});
+        }
+        Wall->CreateMeshSection(0,P,Indices,N,TArray<FVector2D>(),Colors,TArray<FProcMeshTangent>(),false);
+        Wall->SetMaterial(0,Shader);
+    }
     Capture->ShowOnlyActorComponents(this,false);
     for(auto& C:Body) SurvivalArt::Apply(*C,TEXT("Leather"));
     for(int32 I=0;I<Clothing.Num();++I) {
@@ -214,7 +244,11 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
     // Both views prefer the same profile. Keep the skeletal mesh as a material fallback.
     auto Style=Character.AvatarStyle();
     for(int32 Slot=0;Slot<6;++Slot) Style.Worn[Slot]=Inventory.GetWorn(Slot)!=ESurvivalItem::None;
-    const bool Custom=SurvivalAvatar::Rebuild(*Avatar,Style);
+    const bool Editing=Character.AvatarRow()>=0;
+    if(Editing)Style.Worn[1]=Style.Worn[2]=Style.Worn[3]=true;
+    const bool Custom=Editing?SurvivalAvatar::Rebuild(*Avatar,Style,[&](SurvivalAvatar::Point Q){
+        return SurvivalAvatar::Studio::Rest(Q,Style.Cm());
+    }):SurvivalAvatar::Rebuild(*Avatar,Style);
     if(!Custom && !bProxy) {
         Skeletal->SetSkeletalMeshAsset(Source->GetSkeletalMeshAsset());
         Skeletal->SetRelativeTransform(Source->GetRelativeTransform());
@@ -226,8 +260,9 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
     for(auto& C:Body) C->SetVisibility(bProxy && !Custom);
     SetClothes(Inventory,(bProxy || Custom) && Character.AvatarRow()<0);
     if(Custom) {
-        FitPlayerKit(*Avatar,Style,static_cast<SurvivalInventory::Item>(Inventory.GetWorn(int32(SurvivalEquipment::Slot::Chest))));
-        DzForge::Armour(*Avatar,4,static_cast<SurvivalInventory::Item>(Inventory.GetWorn(1)),Style);
+        const auto ChestGear=Editing?SurvivalInventory::Item::None:static_cast<SurvivalInventory::Item>(Inventory.GetWorn(1));
+        FitPlayerKit(*Avatar,Style,ChestGear);
+        DzForge::Armour(*Avatar,4,ChestGear,Style);
         const auto GuardItem=Character.AvatarRow()<0?static_cast<SurvivalInventory::Item>(Inventory.GetWorn(7)):SurvivalInventory::Item::None;
         DzForge::Shield(*Avatar,7,GuardItem,FVector(30,-39,98),.76);
         if(SurvivalInventory::LocalShield(GuardItem)){
@@ -235,7 +270,7 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
             ImportedEquipment[4]->SetVisibility(false);
         }
         for(int32 Side=0;Side<2;++Side){
-            const auto Gear=static_cast<SurvivalInventory::Item>(Inventory.GetWorn(Side?11:6));
+            const auto Gear=Editing?SurvivalInventory::Item::None:static_cast<SurvivalInventory::Item>(Inventory.GetWorn(Side?11:6));
             DzForge::Weapon(*Avatar,5+Side,Gear,FVector(15,Side?-55.:55.,72),.76);
             if(SurvivalInventory::LocalWeapon(Gear) || SurvivalInventory::LocalBow(Gear) || Gear==SurvivalInventory::Item::WarChain){
                 for(int32 Index:{Side?16:9,Side?19:17,Side?20:18})Clothing[Index]->SetVisibility(false);
@@ -252,7 +287,7 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
     const double Focus=Close?Character.AvatarStyle().Cm()*.93:(Custom?Character.AvatarStyle().Cm()*.5:94.);
     Capture->SetRelativeLocation(FVector(Close?91.:340.,0,Focus));
     Capture->SetRelativeRotation(FRotator(0,180,0));
-    Capture->FOVAngle=Close?27.f:35.f;
+    Capture->FOVAngle=Close?28.f:32.f;
     Capture->ShowFlags.SetAtmosphere(false);
     Capture->ShowFlags.SetFog(false);
     if(FParse::Param(FCommandLine::Get(),TEXT("DZKitReview"))){
@@ -273,4 +308,10 @@ void ASurvivalPreviewActor::RotatePreview()
 UTextureRenderTarget2D* ASurvivalPreviewActor::GetTexture() const
 {
     return Target.Get();
+}
+
+void ASurvivalPreviewActor::SetReviewAngle(double Degrees)
+{
+    ModelRoot->SetRelativeRotation(FRotator(0,Degrees,0));
+    if(Target)Capture->CaptureScene();
 }

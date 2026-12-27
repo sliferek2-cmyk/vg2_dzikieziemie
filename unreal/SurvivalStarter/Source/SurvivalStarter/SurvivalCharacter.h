@@ -166,6 +166,8 @@ public:
     /** Selected slider, or -1 outside the editor. */
     int32 AvatarRow() const {return StyleRow;}
     /** Camera zoom is deliberately excluded from the saved profile. */
+    bool CanUndoStyle() const {return StyleHistory.pos>0;}
+    bool CanRedoStyle() const {return StyleHistory.pos<StyleHistory.last;}
     bool FaceView() const {return bPortrait;}
     /** Settlement overlay text is derived from the authoritative clock actor. */
     FString TownText() const;
@@ -306,7 +308,11 @@ private:
     int32 HeroSelection=0;
     bool bStartingStyle=false;
     bool bStylePaused=false;
+    SurvivalAvatar::History StyleHistory;
+    int32 CreatorFrame=0;
     int32 StyleRow=-1;
+    void ChooseStyle(int32 Field,int32 Choice);
+    void ReviewCreator();
     bool bPortrait=false;
     /** Open the editor or commit a local profile. */
     void ToggleStyle();
