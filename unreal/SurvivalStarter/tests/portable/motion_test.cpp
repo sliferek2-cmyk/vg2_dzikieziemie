@@ -96,4 +96,32 @@ int main(){
         for(int i=0;i<120;++i)g.turn(dt,0.);
         assert(std::abs(g.shoulder)<.001);
     }
+    for(double dt:{1./30,1./60,1./120}){
+        Motion g;
+        for(int i=0;i<200;++i)g.advance(dt,135,1,1,0,false,false,0,0);
+        const double full=g.cycle;
+        for(int i=0;i<200;++i){
+            g.advance(dt,135,1,1,0,true,false,0,0);
+            assert(g.foot(true).planted || g.foot(false).planted);
+        }
+        assert(g.cycle<full-25 && g.crouch>.99 && g.run<.001);
+        for(int i=0;i<150;++i)g.advance(dt,0,1,0,0,false,false,0,0);
+        assert(g.crouch<.001);
+        for(double v=420;v>=-420;v-=980*dt){
+            g.flight(dt,true,v);
+            g.advance(dt,0,1,0,0,false,false,0,0,false);
+            if(std::abs(v)<45)assert(g.air>.98 && g.tuck>.9);
+            assert(g.compression()==0 && g.braking()==0);
+        }
+        assert(g.tuck<.35);
+        double peak=0;
+        for(double time=0;time<.5;time+=dt){
+            g.flight(dt,false,0);
+            peak=std::max(peak,g.compression());
+        }
+        assert(peak>.72 && g.compression()==0 && g.air<.001);
+        g.flight(dt,true,-42);
+        g.flight(dt,false,0);
+        assert(g.compression()==0);
+    }
 }
