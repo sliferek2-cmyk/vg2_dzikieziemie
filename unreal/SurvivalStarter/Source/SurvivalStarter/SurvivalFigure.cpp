@@ -194,7 +194,7 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         FMath::Max(.01f,DzCombat::Stats(W).Recovery));
     const bool LooseString=Bow && ArchPose.returning>0.;
     if(Bow){
-        L=Shoulder+Aim.RotateVector(V(58,4,0));
+        L=Shoulder+Aim.RotateVector(V(58,11,2));
         R=L+Aim.RotateVector(V(-DrawDepth-ArchPose.pull-ArchPose.back,3.*ArchPose.fingers.open,-1.6*ArchPose.fingers.open));
     }else if(Empty){
         if(DuelTarget.IsValid() || Gait.battle>.005){
@@ -271,9 +271,12 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         // Elevate the advancing shoulder and let the shield elbow yield on contact.
         const double LiftArm=FMath::Max(0.,ArmDrive)*(1.6+1.9*Gait.run);
         const double YieldArm=(!J && bShieldShown)?Recoil:0.;
+        // Lift the drawing elbow into the plane of the arrow. A lateral
+        // pole keeps the forearm clear of the cheek at full draw.
+        const V ElbowPole=Bow && J?Aim.RotateVector(V(-1.,1.15,.12+.17*ArchPose.pull/34.)):
+            V(-.5-.85*Rate*Gait.run-.4*YieldArm,S*(.76-.35*Rate*Gait.run+.3*YieldArm),-1.);
         Arms[J].solve(Arm,V(5,40*S,Male?116.:113.),V(Male?31.:27.,Male?53*S:50*S,Male?101.:99.),
-            Spine(Arm)+V(-2.*YieldArm,0,LiftArm+2.*YieldArm),Goal+V(0,0,Bob),
-            V(-.5-.85*Rate*Gait.run-.4*YieldArm,S*(.76-.35*Rate*Gait.run+.3*YieldArm),-1.));
+            Spine(Arm)+V(-2.*YieldArm,0,LiftArm+2.*YieldArm),Goal+V(0,0,Bob),ElbowPole);
     }
     const auto TiltShield=FRotator(-8.*Brace+9.*Recoil-4.*Absorb,-46.*(1.-Brace)+12.*(Brace-Gait.shield),-5.*Recoil).Quaternion();
     const V GripAxis=FRotator(Elev,Bearing,0).Vector();
@@ -366,10 +369,14 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
                 const auto First=Digits.vertices.size();
                 const auto SkinTone=SurvivalAvatar::Shades[0][Look.Value[SurvivalAvatar::Skin]];
                 DzHands::build(Digits,Curl,Tier,SkinTone,Pigments,GripPose);
+                // Rotate cross sections into the forearm instead of flattening
+                // them onto its normal plane at a bent wrist.
+                const FQuat WristTurn=FQuat::FindBetweenNormals(X,D);
+                const V WristY=WristTurn.RotateVector(Y),WristZ=WristTurn.RotateVector(Z);
                 for(auto K=First;K<Digits.vertices.size();++K){
                     auto& Q=Digits.vertices[K].pos;
                     const V Offset=X*Q.x+Y*Q.y+Z*Q.z;
-                    const V Wrist=FMath::Lerp(Offset,D*Q.x+V::VectorPlaneProject(Y*Q.y+Z*Q.z,D),DzMelee::smooth((-Q.x-2.5)/6.));
+                    const V Wrist=FMath::Lerp(Offset,D*Q.x+WristY*Q.y+WristZ*Q.z,DzMelee::smooth((-Q.x-2.5)/6.));
                     const V Point=LimbPose.end+Wrist;
                     Q={Point.X,Point.Y,Point.Z};
                 }
