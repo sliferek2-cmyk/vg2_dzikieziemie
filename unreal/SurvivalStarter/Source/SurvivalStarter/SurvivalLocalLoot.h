@@ -21,6 +21,8 @@ constexpr DzHabitat::Site Spot(int k,int n){
     const auto c=DzHabitat::Centre(k);
     constexpr int dx[]={3200,2370,380,-2120,-3230,-2290,-370,2130,1500,1000,0,-1000,-1500,-1000,0,1000};
     constexpr int dy[]={370,2140,3240,2390,-350,-2210,-3260,-2310,0,1000,1500,1000,0,-1000,-1500,-1000};
+    // Keep the thirteenth thorn-grove bed clear of the blocked western patch.
+    if(k==3 && n==12)return {c.x-980,c.y+180};
     return {c.x+dx[n],c.y+dy[n]};
 }
 inline int Territory(int home,double px,double py,double tx,double ty){
