@@ -1,4 +1,5 @@
 #include "SurvivalCharacter.h"
+#include "SurvivalBrood.h"
 #include "SurvivalForgeView.h"
 #include "SurvivalTreeChoice.h"
 #include "SurvivalFieldUI.h"
@@ -383,6 +384,23 @@ void ASurvivalCharacter::UpdateCameraZoom(float DeltaSeconds)
     CameraBoom->SocketOffset=FVector::ZeroVector;
     if(Lateral){
         const auto Facing=FRotator(0,GetControlRotation().Yaw,0);
+        // Frame the approach from the flank, then widen to include the player.
+        if(Training && DuelFrame>0 && GetNetMode()==NM_Standalone &&
+            FParse::Param(FCommandLine::Get(),TEXT("DZBeastFilm"))){
+            if(DuelTarget.IsValid()){
+                const FVector ToEnemy=DuelTarget->GetActorLocation()-GetActorLocation();
+                const double Close=1.-FMath::SmoothStep(230.,540.,ToEnemy.Size2D());
+                const double Turn=FMath::SmoothStep(145.,218.,double(DuelFrame));
+                const double Angle=SelectedMonster==1?-90.:(SelectedMonster==0?-63.:-116.);
+                CameraBoom->SetWorldRotation(FRotator(SelectedMonster==0?-15.:-6.,
+                    Facing.Yaw+FMath::Lerp(-90.,Angle,Turn),0));
+                CameraBoom->TargetOffset=ToEnemy*(1.-.5*Close)+FVector(0,0,SelectedMonster==0?-12.+18.*Close:14.);
+                CameraBoom->TargetArmLength=float((SelectedMonster==0?345.:465.)+105.*Close);
+                CameraBoom->bDoCollisionTest=false;
+                FollowCamera->SetFieldOfView(62.f);
+            }
+            return;
+        }
         // Optional reverse angle for standalone shield footage only.
         const bool ReverseShield=Training && GetNetMode()==NM_Standalone &&
             FParse::Param(FCommandLine::Get(),TEXT("DuelQA")) &&
