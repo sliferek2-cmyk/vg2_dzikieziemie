@@ -16,8 +16,17 @@ int main(){
             assert(!game.Gear.EquipTo(game.Pack,0,E::Slot((p+1)%6)));
             assert(game.Gear.EquipTo(game.Pack,0,E::Slot(p)));
             const auto& mesh=DzHarness::model(k,p);
-            assert(mesh.faces.size()>40);
-            for(auto f:mesh.faces)assert(std::isfinite(DzForge::length(DzForge::cross(f.b-f.a,f.c-f.a))));
+            assert(mesh.indices.size()>120 && mesh.indices.size()%3==0);
+            assert(mesh.vertices.size()<mesh.indices.size());
+            std::vector<DzForge::V> normals(mesh.vertices.size());
+            for(size_t i=0;i<mesh.indices.size();i+=3){
+                int a=mesh.indices[i],b=mesh.indices[i+1],c=mesh.indices[i+2];
+                auto n=DzForge::cross(mesh.vertices.at(b).pos-mesh.vertices.at(a).pos,
+                                      mesh.vertices.at(c).pos-mesh.vertices.at(a).pos);
+                assert(std::isfinite(DzForge::length(n)) && DzForge::length(n)>1.e-9);
+                for(int j:{a,b,c})normals[j]=normals[j]+n;
+            }
+            for(auto n:normals)assert(std::isfinite(DzForge::length(n)) && DzForge::length(n)>1.e-9);
         }
         assert(game.Gear.Weight()==4000*(k+1));
         assert(game.Gear.Absorb(100)==(k==0?82:k==1?72:60));
