@@ -40,7 +40,10 @@ inline Mesh make(int kind,int slot){
         }
         m.gem({19.5,0,167},2.3,3,p.stone,p.edge);
         if(kind)m.rod({19,0,166},{20,0,156},1.6,1,p.edge);
-        if(kind==2)for(double z:{151.,154.,157.})m.rod({14,-10,z},{14,10,z},1.1,1.1,p.base);
+        if(kind==2){
+            for(double s:{-1.,1.})m.quad({20,0,148},{20,0,158},{14,s*11,158},{12,s*11,148},p.base);
+            for(double z:{151.,154.,157.})for(double s:{-1.,1.})m.rod({20.4,0,z},{14.5,s*10,z},.5,.5,p.edge);
+        }
     }else if(slot==1){
         band({3,0,89},{3,0,133},17,20,20,24,p.cloth);
         const int rows=kind==1?7:kind==2?4:2;
@@ -52,6 +55,8 @@ inline Mesh make(int kind,int slot){
         band({3,0,134},{3,0,144},23,26,13,16,p.base);
         band({3,0,143},{3,0,147},14,17,13,15,p.edge);
         band({3,0,91},{3,0,99},19,22,18,21,0x462e23);
+        band({3,0,74},{3,0,94},20,26,18,22,p.cloth,3);
+        band({3,0,73},{3,0,75},20.4,26.4,20.2,26.2,p.edge,3);
         m.gem({23,0,95},5,4,p.edge,p.base);
         for(double s:{-1.,1.}){
             m.rod({26,0,119},{19,s*16,136},1,1.2,p.edge);
@@ -77,21 +82,22 @@ inline Mesh make(int kind,int slot){
                 (i==0 || i==15 || j==20 || crest)?p.edge:(j==21 || mid<1?p.base:p.cloth));
         }
     }else for(double s:{-1.,1.}){
-        const double y=10*s;
+        const double y=(slot==2?14.5:slot==3?17.:10.)*s;
         if(slot==2){
-            band({2,y,53},{1,y,86},9,8,13,10,p.cloth);
+            band({5,y,48},{3,y,85},11,9,15,11,p.cloth);
             for(int i=0;i<=kind;++i){
                 const double z=80-9*i;
-                band({2,y,z-6},{1,y,z+5},13.-i,10,12.-i,10,p.base,3);
-                band({2,y,z-7},{2,y,z-5},13.5-i,10.4,13.-i,10,p.edge,3);
+                band({5,y,z-6},{4,y,z+5},15.-i,11,14.-i,11,p.base,3);
+                band({5,y,z-7},{5,y,z-5},15.5-i,11.4,15.-i,11,p.edge,3);
             }
-            m.gem({14,y,48},7,9,p.base,p.edge);
+            m.gem({15,y,48},7,8,p.base,p.edge);
         }else if(slot==3){
-            band({2,y,8},{2,y,37},7,6,9,8,p.base);
-            for(int i=0;i<=kind;++i)band({2,y,34.-i*8},{2,y,36.-i*8},9.5,8.5,9.5,8.5,p.edge);
-            band({7,y,1},{5,y,11},14,7,11,7,p.cloth);
-            band({7,y,1},{7,y,3},14.4,7.4,14.4,7.4,p.edge);
-            m.rod({7,y,7},{18,y,6},6,4,p.base);
+            band({4,y,8},{3,y,42},10,8,12,10,p.base);
+            for(int i=0;i<=kind;++i)band({3,y,37.-i*8},{3,y,39.-i*8},12,10.3,12,10.3,p.edge);
+            band({10,y,.6},{10,y,10},20,9,19,8.8,p.cloth);
+            band({10,y,.5},{10,y,2.2},20.4,9.4,20.4,9.4,p.edge);
+            m.rod({8,y,8},{27,y,6.6},8,6.2,p.base,12);
+            m.rod({25,y,6.6},{30,y,6.},6.6,4.2,p.edge,12);
         }else if(slot==4){
             band({0,y,-4},{0,y,18},5,5,7,7,p.base);
             for(int i=0;i<=kind+1;++i)band({0,y,16.-i*6},{0,y,18.-i*6},7.3-i*.5,7.3-i*.5,7.3-i*.5,7.3-i*.5,p.edge);
