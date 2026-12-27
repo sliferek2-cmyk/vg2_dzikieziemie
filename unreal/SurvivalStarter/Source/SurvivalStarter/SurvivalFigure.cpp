@@ -120,8 +120,11 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
     const auto Facing=FRotator(0,GetControlRotation().Yaw,0);
     const auto Direction=Facing.UnrotateVector(GetVelocity()).GetSafeNormal2D();
     auto& Gait=FigureMotion;
+    Gait.flight(Dt,GetCharacterMovement()->IsFalling(),GetVelocity().Z);
+    const double Air=Gait.air,Tuck=Gait.tuck*Air,Land=Gait.compression();
     Gait.advance(Dt,Travel,Unit,Direction.X,Direction.Y,bIsCrouched,DuelTarget.IsValid(),
         bShieldShown?ShieldLift:0.,ShieldGuard.recoil/.18,GetCharacterMovement()->IsMovingOnGround());
+    const double Low=Gait.crouch;
     const double Rate=Gait.weight;
     const V Vel(Gait.forward,Gait.side,0);
     const double Counter=Gait.foot(false).arm*Vel.X;
@@ -151,19 +154,19 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
     const double Ready=Gait.ready();
     const double Absorb=Gait.settle;
     const double Push=Bow?0.:Gait.pivot(Hit,Follow)*(1.-Dodge);
-    const double Bob=Gait.bounce()-5.*Gait.braking()*(1.-Rate)-2.5*Push-2.5*FMath::Abs(Gait.drive)-2.*Absorb-.75*Ready*Ready-32.*Gait.crouch-18.*Dodge-2.*Gait.battle
+    const double Bob=Gait.bounce()-14.*Land-3.*Tuck-5.*Gait.braking()*(1.-Rate)-2.5*Push-2.5*FMath::Abs(Gait.drive)-2.*Absorb-.75*Ready*Ready-37.*Low-18.*Dodge-2.*Gait.battle
         -3.*Load-2.6*Hit-2.*Brace-3.1*Recoil;
     const double Freedom=(1.-.75*Brace)*(1.-.8*FMath::Min(1.,Hit+Load+Follow));
     const double StrikeTurn=TurnSide*(Load*29.-Hit*17.-Follow*27.);
     Gait.turn(Dt,Bow?0.:StrikeTurn);
-    const double Twist=Bow?37.:.68*StrikeTurn+.32*Gait.shoulder+
+    const double Twist=Bow?37.:-8.*Gait.lead*Tuck+.68*StrikeTurn+.32*Gait.shoulder+
         Counter*Freedom*(6.+5.*Gait.run)-9.*Brace+7.*Recoil;
-    const double Lean=-5.5*Gait.drive-2.5*Absorb-2.*Follow-6.*Hit-10.*Dodge-Rate*Vel.X*(4.+9.*Gait.run)-3.*Brace+6.*Recoil;
-    const double Bank=Rate*Vel.Y*8.+(Active?StrikeAim.side*Hit*6.:0.)-.68*Sway;
+    const double Lean=-21.*Low-11.*Land-9.*Tuck-5.5*Gait.drive*(1.-Air)-2.5*Absorb-2.*Follow-6.*Hit-10.*Dodge-Rate*Vel.X*(4.+9.*Gait.run)-3.*Brace+6.*Recoil;
+    const double Bank=-3.*Recoil+2.*Absorb+Rate*Vel.Y*8.+(Active?StrikeAim.side*Hit*6.:0.)-.68*Sway;
     const FQuat Torso=FRotator(Lean,Twist,Bank).Quaternion();
     const FQuat Pelvis=FRotator(0,-5.*Counter+TurnSide*(12.*Load-8.*Reach-7.*Push),.86*Sway).Quaternion();
     const V Hip(1,0,89);
-    const V Shift(4.*Push+7.*Reach-4.*Load-4.*Recoil-2.*Absorb+1.6*Ready+3.*ShieldBash.lift(),
+    const V Shift(-11.*Low-5.*Land+4.*Push+7.*Reach-4.*Load-4.*Recoil-2.*Absorb+1.6*Ready+3.*ShieldBash.lift(),
         Sway+1.6*Ready+TurnSide*(3.8*Load-3.4*Reach)-2.5*Brace+2.*Absorb,Bob);
     const auto BasePose=[&](V P){return Hip+Shift+Pelvis.RotateVector(P-Hip);};
     const auto Spine=[&](V P){return Hip+Shift+Torso.RotateVector(P-Hip)+V(0,0,Gait.breath());};
@@ -215,38 +218,48 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         const auto Step=Gait.foot(J==1);
         const V Ankle(2,10*S,8);
         const V Joint(1,10*S,88);
-        V Foot=Ankle+Step.offset*Vel+V(0,0,Step.lift);
+        const double Front=S*Gait.lead;
+        V Foot=Ankle+(Step.offset*Vel+V(0,0,Step.lift))*(1.-Air);
+        Foot+=V(Front*(8.*Air+14.*Tuck)-6.*Tuck, S*(5.*Low+2.*Land),
+            (19.+5.*Front)*Tuck+3.*Air);
         Foot+=V(14.*S,5.*S,0)*(1.-Rate)*Gait.battle;
         // Narrow the running track and bring each knee closer to the midline.
         Foot.Y-=S*Rate*(2.5+3.*Gait.run)*Vel.X*Vel.X;
         Foot+=Stride*(S*(Stride.Y+.5*Stride.X)>=0?1.:-.45);
         // Roll the shoe around the heel or toe instead of rotating through the floor.
         const double Rear=J?0.:Push;
-        const double Pitch=Step.pitch*Vel.X-23.*Rear;
+        const double Pitch=Step.pitch*Vel.X*(1.-Air)-23.*Rear-(19.-12.*Front)*Tuck;
         Legs[J].sole=FRotator(Pitch,-TurnSide*17.*Rear,-Step.pitch*Vel.Y*.35).Quaternion();
         const V Fulcrum(Pitch<0?14.:-7.,0,-8.);
         Foot+=Fulcrum-Legs[J].sole.RotateVector(Fulcrum);
-        Legs[J].solve(Joint,V(4,10*S,46),Ankle,BasePose(Joint),Foot,V(1,S*(.12-.10*Gait.run)+.21*TurnSide*Rear,0));
+        Legs[J].solve(Joint,V(4,10*S,46),Ankle,BasePose(Joint),Foot,V(1,S*(.12+.32*Low-.10*Gait.run)+.21*TurnSide*Rear,0));
         V Goal=J?R:L;
         // Let the forearm trail the shoulder, especially through a reversal.
-        const double ArmDrive=(.42*Step.arm-.58*S*Gait.hand)*Freedom;
+        const double ArmDrive=(.42*Step.arm-.58*S*Gait.hand)*Freedom*(1.-.45*Low)*(1.-Air);
         const double CrossBody=FMath::Max(0.,ArmDrive)*Gait.run;
         if(Empty){
             const double Free=1.-Gait.battle;
             const double Pump=Rate*Gait.run;
+            Goal+=V(25.*Low+14.*Land+15.*Air-Front*21.*Tuck,
+                S*(4.*Low+13.*Air+7.*Land),16.*Low+12.*Land+23.*Air+(9.-11.*Front)*Tuck)*Free;
             Goal+=V(ArmDrive*23.+16.*Pump,
-                -S*(3.*ArmDrive+4.*Pump+6.*CrossBody),Rate*5.+26.*Pump+ArmDrive*(6.+9.*Gait.run))*Free;
+                -S*(3.*ArmDrive+4.*Pump+6.*CrossBody),Rate*3.+24.*Pump+ArmDrive*(4.+9.*Gait.run)+6.*ArmDrive*ArmDrive)*Free;
         }else if(!Bow && Kind!=Style::Staff && Kind!=Style::Thrust){
             Goal+=V(ArmDrive*(J?8.:12.),-2.*S*ArmDrive,ArmDrive*4.+Rate*Gait.run*4.);
         }
         if(!Bow && Kind!=Style::Staff && Kind!=Style::Thrust){
             if(J)Goal+=V(-3.*Brace-3.*Absorb,3.*Absorb,4.*Brace+2.*Ready+3.*Recoil);
-            else if(bShieldShown)Goal+=V(-4.*Follow,4.*Load,-3.*Absorb+2.*Ready);
+            else if(bShieldShown)Goal+=V(-4.*Follow-5.*Hit,4.*Load-5.*Hit,-3.*Absorb+2.*Ready);
+            if(!Empty)Goal+=V(8.*Low+4.*Land,S*4.*Air,5.*Air+6.*Low)*Freedom;
         }
         Goal+=V(Shift.X*.55,Shift.Y*.7,Gait.breath());
         const V Arm(2,19*S,Male?139.:137.);
+        // Elevate the advancing shoulder and let the shield elbow yield on contact.
+        const double LiftArm=FMath::Max(0.,ArmDrive)*(1.6+1.9*Gait.run);
+        const double YieldArm=(!J && bShieldShown)?Recoil:0.;
         Arms[J].solve(Arm,V(5,40*S,Male?116.:113.),V(Male?31.:27.,Male?53*S:50*S,Male?101.:99.),
-            Spine(Arm),Goal+V(0,0,Bob),V(-.5-.85*Rate*Gait.run,S*(.76-.35*Rate*Gait.run),-1.));
+            Spine(Arm)+V(-2.*YieldArm,0,LiftArm+2.*YieldArm),Goal+V(0,0,Bob),
+            V(-.5-.85*Rate*Gait.run-.4*YieldArm,S*(.76-.35*Rate*Gait.run+.3*YieldArm),-1.));
     }
     for(int I=0;I<FigureRest.Num();++I){
         const V P=FigureRest[I],N=FigureNormals[I];
