@@ -30,12 +30,17 @@ public:
     AMiraHamlet();
     void Open(int K,const FVector& Origin);
     void Guide(MiraRoad::Journey& J,int Step,int& Ms,int Delta,const FVector& Viewer,const TArray<FVector>& Threats,int& Alert);
-    void Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const MiraRoad::Journey& J,bool Afraid);
+    void Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const MiraRoad::Journey& J,bool Afraid,bool Litter);
+    bool MedicReady()const{return HasClinic&&Staff.Num()>0&&IsValid(Staff[0].Get());}
     int RaidRetryMs=0;
     void ResetRoute(){for(int& T:Replan)T=0;}
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 private:
     int Biome=0,State=-1,Graves=0;
+    bool HasClinic=false,Restored=false;
+    UPROPERTY() TArray<TObjectPtr<AMiraResident>> Staff;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> StretcherParts;
+    void PlaceResident(int Style,double X,double Y);
     MiraRoad::XY Waypoint[3]{};
     int Replan[3]{};
     bool Stalled[3]{};
@@ -45,5 +50,5 @@ private:
     UPROPERTY() TObjectPtr<class UPointLightComponent> Hearth;
     UPROPERTY() TObjectPtr<class UStaticMesh> Cube;
     void Piece(double X,double Y,double Z,double W,double D,double H,const TCHAR* Mat,double Roll=0,bool Solid=false,bool Change=false);
-    void Decorate(int Phase,int Losses);
+    void Decorate(int Phase,const MiraRoad::Journey& J);
 };

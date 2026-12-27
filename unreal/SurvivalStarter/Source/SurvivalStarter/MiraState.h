@@ -27,7 +27,27 @@ struct FMiraState {
     int LegacyEnd=0;
     int RoadMs[10]{};
     MiraRoad::Journey Convoy[10]{};
-    int Bandages=0,Potions=0;
+    int Bandages=0,Potions=0,Stretcher=0;
+    bool MakeStretcher(){
+        if(Stretcher||Made[3]<2||Bandages<2)return false;
+        Made[3]-=2;Bandages-=2;Stretcher=1;return true;
+    }
+    bool BuildClinic(int K){
+        if(Convoy[K].Clinic||Made[3]<3||Made[7]<2||Bandages<2)return false;
+        Made[3]-=3;Made[7]-=2;Bandages-=2;Convoy[K].Clinic=1;return true;
+    }
+    int RestoredCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Repair==3;return Sum;}
+    bool Rebuild(int K,int* StockRow){
+        auto& J=Convoy[K];
+        if(!J.Lost()||J.Moving()||J.Repair==3)return false;
+        if(!J.Repair){J.Repair=1;return true;}
+        if(J.Repair==1){
+            if(!J.Clinic||StockRow[K%2]<2)return false;
+            StockRow[K%2]-=2;J.Repair=2;return true;
+        }
+        if(Made[3]<J.Lost()||Made[7]<1)return false;
+        Made[3]-=J.Lost();--Made[7];J.Repair=3;return true;
+    }
     bool Produce(int* Row,bool Potion){
         int& Qty=Potion?Potions:Bandages;
         const int A=Potion?1:2,B=Potion?2:0;
@@ -110,6 +130,12 @@ struct FMiraState {
     int Stage[7]{}, SideDone[7]{}, Local[35]{}, Race[7]{}, Cache[7]{}, Route[6]{}, Stock[8]{}, Power[4]{}, Item[4]{}, Grade[4]{};
     int Made[8]{}, Harvested[56]{}, Regrow[56]{}, Accepted[35]{};
     template<class Stream> void Save(Stream& S,int Version){
+        for(auto& J:Convoy){
+            if(S.Reading)J.Clinic=J.Repair=J.RestMs=J.HalfTick=0;
+            if(Version>=22){S.Field(J.Clinic,0,1);S.Field(J.Repair,0,3);S.Field(J.RestMs,0,4000);}
+        }
+        if(Version>=22)S.Field(Stretcher,0,1);
+        else if(S.Reading)Stretcher=0;
         for(auto& J:Convoy){
             if(S.Reading){J.Carried=-1;J.Vow=J.Slain=J.Quota=0;}
             if(Version>=21){S.Field(J.Vow,0,3);S.Field(J.Slain,0,3);S.Field(J.Quota,0,3);}

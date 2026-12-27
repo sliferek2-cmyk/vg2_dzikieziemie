@@ -2,7 +2,7 @@
 Unreal Engine 5.9   •   Win64   •   baza GitHub main a685f38816e1ee9cf5baba77d56cb0950d63959d
 
 Wypakuj cały ZIP. Uruchom START-Dzikie-Ziemie.bat. Rozpocznij grę solo w dużej Dolinie.
-Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Projekt przewiduje odczyt zapisów Mira i Biomy (v12), Ślady (v13), Przysięgi (v14), Długi zmarłych (v15), Księga popiołu (v16), Cena wyroku (v17), Przesiedlenia (v18), Eskorta (v19) i Rany (v20). Nowy zapis ma wersję 21. Przed zapisem wykonaj kopię, jeśli planujesz wrócić do starszej wersji. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
+Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Projekt przewiduje odczyt zapisów Mira i Biomy (v12), Ślady (v13), Przysięgi (v14), Długi zmarłych (v15), Księga popiołu (v16), Cena wyroku (v17), Przesiedlenia (v18), Eskorta (v19), Rany (v20) i Ratunek (v21). Nowy zapis ma wersję 22. Przed zapisem wykonaj kopię, jeśli planujesz wrócić do starszej wersji. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
 
 PIERWSZE KROKI
 G otwiera dziennik. Od pierwszej strony PgUp prowadzi kolejno do Eskorty, Epilogu, Ceny wyroku, Wyroku, Księgi popiołu, Długów zmarłych, Przysiąg, Śladów, Łowów i warsztatu. PgDn wraca do następnej strony. T zmienia wybór, V zatwierdza. Zamknij panel klawiszem G, aby ruszyć dalej. Świat w tym czasie nie zatrzymuje się.
@@ -33,6 +33,13 @@ STRONY
 
 27   Eskorta i obrona. G i PgUp z pierwszej strony. T zmienia biom, V przy rodzinie rozpoczyna wyprawę po zapasy lub odbiera nagrodę.
 
+NOSZE, LECZNICE I ODBUDOWA • v22
+Strona 27. Strzałki wybierają zakładkę, T zmienia biom, V zatwierdza. Belki i ciosy kamienne wykonasz w warsztacie na stronie 18, bandaże na stronie 27.
+• Nosze. Zmontuj wielorazowy komplet z 2 belek i 2 bandaży. W zakładce Noś podnieś rannego jak dotąd. Nosze włączają się automatycznie i spowalniają krwawienie niesionej osoby o połowę. Po odłożeniu lub wczytaniu czas znów płynie normalnie.
+• Lecznica. Wybierz biom i podejdź na 3 m do znacznika. Budowa kosztuje 3 belki, 2 ciosy kamienne i 2 bandaże. Możesz postawić lecznicę przed eskortą. W zakładce Noś po podniesieniu rannego znacznik prowadzi do miejscowego uzdrowiciela. W promieniu 3,65 m opatruje on automatycznie jedną osobę co 4 sekundy, zaczynając od tej z najmniejszym zapasem krwi. Nie pobiera dodatkowych zapasów.
+• Odbudowa. Po zakończeniu marszu ze stratami lub śmierci całej rodziny przyjmij zadanie przy krzyżu. Dostarcz dwie sztuki wskazanego surowca do lecznicy. Przy docelowym domu zużyj po jednej belce na każde utracone miejsce i jeden cios kamienny. Przybysze zajmą nowe posłania. Groby, losy pierwotnej rodziny, wynik eskorty i wcześniejsze decyzje zostają zachowane.
+Każdy biom ma własne zadanie odbudowy, niezależne od zemsty. Nagrodę otrzymasz raz. Zapis v22 dodaje nosze, lecznice, czas odpoczynku uzdrowicieli i postęp odbudowy. W v21 i starszych zaczynasz bez tych ulepszeń.
+
 RATUNEK I ZEMSTA • v21
 G, PgUp z pierwszej strony, T wybiera biom. Na stronie 27 strzałkami w lewo i prawo zmieniasz zakładkę, V zatwierdza.
 • Eskorta. V przy rannym zużywa rodzinny opatrunek, potem bandaż, w ostateczności lokalny surowiec.
@@ -40,7 +47,7 @@ G, PgUp z pierwszej strony, T wybiera biom. Na stronie 27 strzałkami w lewo i p
 • Bandaże. Dwie sztuki pierwszego surowca wybranego biomu dają jeden bandaż.
 • Mikstury. Jedna sztuka pierwszego surowca i dwie drugiego dają jedną miksturę. U zbiera surowce w terenie. Torba mieści 99 sztuk każdego wyrobu. Zapasy są wspólne dla wszystkich biomów.
 • Podaj miksturę. V do 3 m leczy niesionego lub najpilniej potrzebującego pomocy. Pozostałym rannym w rodzinie przywraca 45 s na ratunek.
-• Zemsta. Po stracie choćby jednej osoby złóż przysięgę przy krzyżu do 3 m od znacznika. Pokonaj w tym biomie po jednej miejscowej bestii za każdą osobę zmarłą do chwili przysięgi. Wróć po nagrodę do grobu. Możesz złożyć jedną przysięgę na biom, także po utracie całej rodziny. Zemsta nie przywraca zmarłych. 10 tych historii wchodzi do 292 zadań pobocznych. Przejście bez ofiar pozostawia je zamknięte.
+• Zemsta. Po stracie choćby jednej osoby złóż przysięgę przy krzyżu do 3 m od znacznika. Pokonaj w tym biomie po jednej miejscowej bestii za każdą osobę zmarłą do chwili przysięgi. Wróć po nagrodę do grobu. Możesz złożyć jedną przysięgę na biom, także po utracie całej rodziny. Zemsta nie przywraca zmarłych. 10 tych historii wchodzi do 302 zadań pobocznych. Przejście bez ofiar pozostawia je zamknięte.
 Zapis v21 przechowuje zapasy medyczne, postęp przysiąg i położenie rannego na drodze. W starszych zapisach torba jest pusta, a dawne groby umożliwiają podjęcie zemsty.
 
 ZASADZKI I RANY • v20
@@ -121,7 +128,7 @@ Orientacja — Szronowy Bór, Sosnowa Knieja, Błękitne Iglice.
 
 ŚLADY
 Zbadaj dwa wskazane miejsca przy złotych pędach. Na miejscu wciśnij G i V, a następnie zdaj raport przy stole obok łuku. Nie musisz zbierać roślin, żeby zbadać trop. W drugim zadaniu zbierz surowiec podstawowy i rzadki składnik z pędów w tym biomie. W trzecim potrzebujesz łupu z jego patroli. W obu przypadkach wykonaj wyrób i oddaj go przy stole przez G i V na stronie 20. Można wykorzystać wcześniej zdobyte materiały. Każde z trzech zadań ma własną nagrodę. Liczba potrzebnych sztuk jest ustalana przy przyjęciu i nie rośnie przy awansie.
-Wczytanie starszego zapisu z wersji Mira i Biomy pozostawia nowe historie dostępne od początku. Ślady są wliczane do 292 zadań pobocznych.
+Wczytanie starszego zapisu z wersji Mira i Biomy pozostawia nowe historie dostępne od początku. Ślady są wliczane do 302 zadań pobocznych.
 
 ŁOWY MIRY
 Na mapie M znajdź biom. Wskaż sektor i przytrzymaj lewy Shift, aby obejrzeć sakwę. Przy złotych pędach naciśnij U. Potrzeba po jednej sztuce dwóch podstawowych dóbr z danego biomu.

@@ -16,7 +16,7 @@ int main(){
         for(int N=0;N<8;N++)assert(A.Goods.gather(K,N,15));
         for(int R:{0,51,78})assert(A.Goods.hunt(K,R)>=0);
     }
-    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==21);
+    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==22);
     Data.Reading=true;
     DzWorld::Snapshot B;assert(B.Save(Data));
     assert(B.Hero.Level()==32&&B.Mira.Made[1]==7);
@@ -187,6 +187,40 @@ int main(){
     assert(Restored.Save(Carried)&&Restored.Mira.Convoy[0].Carried<0);
     assert(Restored.Mira.Convoy[0].Bleed[1]==9000&&Restored.Mira.VowsDone()==10);
     assert(Restored.Mira.Bandages==3&&Restored.Mira.Potions==7);
+    auto& Town=FinalSave.Mira;
+    Town.Made[3]=2;Town.Bandages=1;
+    assert(!Town.MakeStretcher()&&Town.Made[3]==2);
+    Town.Bandages=2;assert(Town.MakeStretcher()&&!Town.MakeStretcher());
+    for(int K=0;K<10;++K){
+        auto& J=Town.Convoy[K];
+        J=MiraRoad::Journey{};J.Begin(5,0);
+        int Goods[]={2,2};
+        assert(!Town.Rebuild(K,Goods));
+        J.Bleed[0]=10000;J.Bleed[1]=10000;J.Bleed[2]=-1;
+        assert(!Town.Rebuild(K,Goods)&&J.Lift());
+        J.Risk(501,-1,true);J.Risk(499,-1,true);
+        assert(J.Bleed[0]==9500&&J.Bleed[1]==9000);
+        J.Put(0,MiraRoad::Infirmary);J.Put(1,{0,0});
+        assert(J.Attend(1)<0);
+        Town.Made[3]=3;Town.Made[7]=2;Town.Bandages=1;
+        assert(!Town.BuildClinic(K)&&Town.Made[3]==3);
+        Town.Bandages=2;assert(Town.BuildClinic(K)&&!Town.BuildClinic(K));
+        assert(J.Attend(1)==0&&J.Carried<0&&J.Bleed[2]==-1);
+        assert(J.Attend(3999)<0&&J.Attend(1)<0);
+        J.Put(1,MiraRoad::Infirmary);assert(J.Attend(1)==1);
+        J.Stage=3;
+        for(int I=0;I<K%3;++I)J.Bleed[I]=-1;
+        assert(Town.Rebuild(K,Goods)&&Town.Rebuild(K,Goods)&&Goods[K%2]==0);
+        assert(!Town.Rebuild(K,Goods));
+        Town.Made[3]=J.Lost();Town.Made[7]=1;
+        assert(Town.Rebuild(K,Goods)&&!Town.Rebuild(K,Goods)&&J.Lost()==1+K%3);
+    }
+    DzWorld::Stream Clinics;assert(FinalSave.Save(Clinics));Clinics.Reading=true;
+    assert(Restored.Save(Clinics)&&Restored.Mira.RestoredCount()==10&&Restored.Mira.Stretcher);
+    for(const auto& Family:Restored.Mira.Convoy)assert(Family.Clinic&&Family.RestMs==4000);
+    Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+32);
+    Archive.Offset=0;Archive.Words[0]=21;
+    assert(Restored.Save(Archive)&&!Restored.Mira.Stretcher&&!Restored.Mira.RestoredCount());
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+33);
     Archive.Offset=0;Archive.Words[0]=20;
     assert(Restored.Save(Archive)&&!Restored.Mira.VowsDone()&&!Restored.Mira.Potions&&!Restored.Mira.Bandages);

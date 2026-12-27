@@ -42,7 +42,27 @@ template<class Passable> XY Detour(XY Start,XY Goal,Passable Clear){
     }
     return Start;
 }
+constexpr XY Infirmary{825,120};
 struct Journey {
+    int Clinic=0,Repair=0,RestMs=0;
+    int HalfTick=0;
+    // Treatment is local to the clinic. A patient on the road elsewhere cannot block it.
+    int Attend(int Delta){
+        if(!Clinic||Delta<=0||!Moving())return -1;
+        RestMs=std::max(0,RestMs-Delta);
+        if(RestMs)return -1;
+        int Patient=-1;
+        for(int I=0;I<People;++I){
+            if(Bleed[I]<=0||Gap(Get(I),Infirmary)>365.)continue;
+            if(Patient<0||Bleed[I]<Bleed[Patient])Patient=I;
+        }
+        if(Patient>=0){
+            Bleed[Patient]=0;
+            if(Carried==Patient)Carried=-1;
+            Exposure=-8000;RestMs=4000;
+        }
+        return Patient;
+    }
     // 0 not started, 1 to shelter/camp, 2 return for supplies, 3 arrived, 4 escort paid, 5 both paid.
     int Stage=0,Score=0;
     int X[People]{},Y[People]{};
@@ -78,9 +98,17 @@ struct Journey {
         return W>=0?W:Bleed[1]>=0?1:Bleed[0]>=0?0:2;
     }
     bool Moving()const{return Lost()<People&&(Stage==1||Stage==2);}
-    void Risk(int Delta,int Target){
+    void Risk(int Delta,int Target,bool Litter=false){
         if(!Moving()||Delta<=0)return;
-        for(int& B:Bleed)if(B>0)B=B<=Delta?-1:B-Delta;
+        for(int I=0;I<People;++I){
+            int& B=Bleed[I];
+            if(B<=0)continue;
+            int Cost=Delta;
+            if(Litter&&Carried==I){
+                Cost=(Delta+HalfTick)/2;HalfTick=(Delta+HalfTick)%2;
+            }
+            B=B<=Cost?-1:B-Cost;
+        }
         if(Carried>=0&&Bleed[Carried]<=0)Carried=-1;
         if(Target<0||Target>=People||Bleed[Target]!=0){Exposure=std::min(0,Exposure+Delta);return;}
         if((Exposure+=Delta)>=4000){Bleed[Target]=45000;Exposure=-8000;}

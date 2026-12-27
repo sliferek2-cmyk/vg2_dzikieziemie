@@ -39,6 +39,75 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
     TitleM=FString::Printf(TEXT("%s   /   %s   •   %d/2"),Label,*RegionName(K),J.Stage>=4?2:1);
     GoalM=18;
     HintM=W.Threat;
+    if(GuardTab==6){
+        TitleM=TEXT("Nosze ratunkowe");
+        HintM=TEXT("Belki wykonasz w warsztacie na str. 18. Bandaże zrobisz w zakładce Bandaż na tej stronie.");
+        SupplyM=FString::Printf(TEXT("Belki %d/2   •   Bandaże %d/2"),Mira.Made[3],Mira.Bandages);
+        if(Mira.Stretcher){ChoiceM=TEXT("Gotowe. W zakładce Noś podnieś rannego. Na noszach krwawi dwa razy wolniej.");return;}
+        ChoiceM=TEXT("Jeden komplet wystarczy na wszystkie wyprawy.");
+        ActionM=TEXT("Zmontuj nosze");
+        if(Accept)MiraSay(Mira.MakeStretcher()?TEXT("Nosze gotowe do drogi."):TEXT("Brakuje belek lub bandaży."));
+        return;
+    }
+    if(GuardTab==7){
+        TrackBiome=K;TrackNode=-4;
+        TitleM=FString::Printf(TEXT("Lecznica   /   %s"),*RegionName(K));
+        HintM=TEXT("Możesz zbudować lecznicę przed przesiedleniem. Belki i ciosy kamienne wykonasz na str. 18.");
+        if(J.Clinic){
+            SupplyM=FString::Printf(TEXT("Uzdrowiciel   •   gotowość za %d s   •   zasięg 3,65 m"),(J.RestMs+999)/1000);
+            ChoiceM=TEXT("Przynieś rannego pod biały dach. Uzdrowiciel sam opatruje jedną osobę co 4 sekundy.");
+            return;
+        }
+        SupplyM=FString::Printf(TEXT("Belki %d/3   •   Ciosy kamienne %d/2   •   Bandaże %d/2"),Mira.Made[3],Mira.Made[7],Mira.Bandages);
+        ChoiceM=TEXT("Podejdź do placu budowy na 3 m. Po otwarciu uzdrowiciel zamieszka w osadzie.");
+        ActionM=TEXT("Postaw lecznicę");
+        if(Accept){
+            if(FVector::Dist2D(GetActorLocation(),MiraDestination())>300.)MiraSay(TEXT("Podejdź do placu budowy."));
+            else MiraSay(Mira.BuildClinic(K)?TEXT("Uzdrowiciel otworzył lecznicę."):TEXT("Brakuje materiałów na lecznicę."));
+        }
+        return;
+    }
+    if(GuardTab==8){
+        static const TCHAR* RebuildNames[]={
+            TEXT("Kołyski z białej kory"),TEXT("Przystań bez przewoźnika"),TEXT("Ciepło po zmarłych"),TEXT("Dom bez krat"),
+            TEXT("Ule pod całunem"),TEXT("Dach dla zbłąkanych"),TEXT("Wiatr w pustych łóżkach"),TEXT("Sad pod nowym imieniem"),
+            TEXT("Światło pod lodem"),TEXT("Barak ostatniej zmiany")};
+        static const TCHAR* Memories[]={
+            TEXT("Wdowa prosi, by z desek po trumnach zrobić łóżka dla przybyszów."),
+            TEXT("Na przystani nocują bezdomni. Puste izby za rzeką nadal pachną torfem."),
+            TEXT("W kominie zamarzł popiół. Zanim wróci mróz, przygotuj dom dla rozbitków."),
+            TEXT("Ocaleni śpią pod murem. Boją się, że za drzwiami znów usłyszą szczęk klucza."),
+            TEXT("Ktoś zaszył w siennikach imiona zmarłych. Zostaw je tam, gdy wrócą pszczelarze."),
+            TEXT("Z lasu wyszli ludzie bez cieni. Proszą o dach na jedną noc."),
+            TEXT("Przez wybite okna słychać płacz. Na stepie czeka rodzina bez dachu."),
+            TEXT("Na framudze wyryto wzrost dzieci. Nowi sadownicy proszą, żeby nie ścinać tych kresek."),
+            TEXT("W szybach widać dawnych lokatorów. Ktoś musi pierwszy zapalić lampę."),
+            TEXT("Ci, którzy wyszli z szybu, śpią na hałdzie. W baraku wciąż stoją puste buty.")};
+        TitleM=FString::Printf(TEXT("%s   /   %s"),RebuildNames[K],*RegionName(K));
+        if(!J.Lost()||J.Moving()){HintM=TEXT("Odbudowa jest dostępna po zakończeniu wyprawy, jeśli ktoś zginął.");return;}
+        HintM=Memories[K];
+        TrackBiome=K;TrackNode=!J.Repair?-3:J.Repair==1?-4:-5;
+        if(J.Repair==3){ChoiceM=TEXT("Nowi mieszkańcy zajęli wolne łóżka. Na krzyżach pozostały dawne imiona.");return;}
+        auto& Row=LocalGoods.stock[K];
+        if(!J.Repair){
+            ChoiceM=TEXT("Podejdź do krzyża przy starym domu na 3 m.");
+            ActionM=TEXT("Przyjmij odbudowę");
+        }else if(J.Repair==1){
+            SupplyM=FString::Printf(TEXT("Lecznica %d/1   •   %s %d/2"),J.Clinic,*GoodsName(K,K%2),Row[K%2]);
+            ChoiceM=TEXT("Postaw lecznicę lub skorzystaj z istniejącej. Dostarcz do niej miejscowe zapasy.");
+            ActionM=TEXT("Przekaż zapasy");
+        }else{
+            SupplyM=FString::Printf(TEXT("Belki %d/%d   •   Cios kamienny %d/1"),Mira.Made[3],J.Lost(),Mira.Made[7]);
+            ChoiceM=TEXT("Wróć do miejsca przesiedlenia i przygotuj posłania dla nowych mieszkańców.");
+            ActionM=TEXT("Odbuduj dom");
+        }
+        if(Accept){
+            if(FVector::Dist2D(GetActorLocation(),MiraDestination())>300.)MiraSay(TEXT("Podejdź na 3 m do zaznaczonego miejsca."));
+            else if(!Mira.Rebuild(K,Row))MiraSay(TEXT("Sprawdź wymagane materiały i stan lecznicy."));
+            else if(J.Repair==3){MiraReward(40+Rank*3,3,RebuildNames[K]);PickM=Rank;}
+        }
+        return;
+    }
     if(GuardTab==2||GuardTab==3){
         const bool Potion=GuardTab==3;
         auto& Row=LocalGoods.stock[K];
@@ -87,7 +156,8 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
         return;
     }
     if(Step<5){ChoiceM=TEXT("Zakończ Cenę wyroku w tym biomie na str. 25. T zmienia biom.");return;}
-    if(J.Lost()==3){HintM=TEXT("Wybierz Zemstę strzałką w lewo i podejdź do grobu.");ChoiceM=TEXT("Eskorta i obrona nieudane. Trzy krzyże przy starym domu. Nikt nie rozpalił ognia.");return;}
+    if(J.Lost()==3&&J.Repair==3){HintM=TEXT("Dom znów jest zamieszkany.");ChoiceM=TEXT("Odbudowa nie zmienia wyniku eskorty. Przy starym domu stoją trzy krzyże.");return;}
+    if(J.Lost()==3){HintM=TEXT("Wybierz Zemstę lub Odbudowę i podejdź do grobu.");ChoiceM=TEXT("Eskorta i obrona nieudane. Trzy krzyże przy starym domu. Nikt nie rozpalił ognia.");return;}
     TrackBiome=K;
     const double Range=FVector::Dist2D(GetActorLocation(),MiraDestination());
     SupplyM=FString::Printf(TEXT("%s   •   Eskorta %d/1   •   Obrona %d/2"),Step==5?TEXT("Schronienie"):TEXT("Obóz poborcy"),int(J.Stage>=4),J.Score);
@@ -97,10 +167,17 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
         TitleM=FString::Printf(TEXT("%s   /   %s"),LiftTab?TEXT("Noszenie rannych"):TEXT("Podaj miksturę"),*RegionName(K));
         HintM=LiftTab?TEXT("Podejdź na 2 m. Po podniesieniu zamknij dziennik i idź traktem. V odkłada rannego. Krwawienie trwa."):
             TEXT("Podejdź na 3 m. Mikstura leczy jedną osobę i przedłuża czas pozostałym rannym.");
+        if(LiftTab&&Mira.Stretcher)HintM=TEXT("Nosze spowalniają krwawienie o połowę. V podnosi lub odkłada. Przy lecznicy uzdrowiciel przejmie rannego.");
         const int Wounded=J.Urgent();
         if(Wounded<0){ChoiceM=TEXT("Nie ma rannych w tej rodzinie.");return;}
         SupplyM=FString::Printf(TEXT("Ranny %d   •   %d s   •   %.1f m   •   Mikstury %d"),Wounded+1,(J.Bleed[Wounded]+999)/1000,Range/100.,Mira.Potions);
         ChoiceM=J.Carried>=0?TEXT("Niesiesz rannego. Nie opuszczaj traktu."):TEXT("Znacznik wskazuje osobę wymagającą pomocy.");
+        if(J.Carried>=0&&Mira.Stretcher)
+            SupplyM=FString::Printf(TEXT("Na noszach   •   Ranny %d   •   do %d s   •   Mikstury %d"),Wounded+1,(2*J.Bleed[Wounded]+999)/1000,Mira.Potions);
+        if(LiftTab&&J.Carried>=0&&J.Clinic){
+            TrackNode=-4;
+            ChoiceM=TEXT("Kieruj się do uzdrowiciela. V odkłada rannego.");
+        }
         ActionM=!LiftTab?TEXT("Podaj miksturę"):J.Carried>=0?TEXT("Odłóż rannego"):TEXT("Podnieś rannego");
         if(Accept){
             if(LiftTab&&J.Carried>=0)J.Carried=-1;

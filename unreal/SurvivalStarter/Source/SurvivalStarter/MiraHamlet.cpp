@@ -125,7 +125,16 @@ void AMiraHamlet::Open(int K,const FVector& Origin){
         if(Person)Person->Dress(K,J);
     }
 }
-void AMiraHamlet::Decorate(int Phase,int Losses){
+void AMiraHamlet::PlaceResident(int Style,double X,double Y){
+    FActorSpawnParameters Args;Args.Owner=this;Args.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    const auto Site=HamletPoint(Base,MiraRoad::At(Biome,X,Y));
+    auto* Person=GetWorld()->SpawnActor<AMiraResident>(Site,FRotator(0,MiraRoad::Sites[Biome].Angle-90,0),Args);
+    if(Person){Person->Dress((Biome+4)%10,Style);Staff.Add(Person);}
+}
+void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
+    const int Losses=Family.Lost();
+    for(auto& Person:Staff)if(IsValid(Person.Get()))Person->Destroy();
+    Staff.Reset();
     for(auto& Prop:Details)if(IsValid(Prop.Get()))Prop->DestroyComponent();
     Details.Reset();State=Phase;Graves=Losses;
     for(int I=0;I<Losses;++I){
@@ -134,14 +143,37 @@ void AMiraHamlet::Decorate(int Phase,int Losses){
         Piece(Memorial,245,80,11,14,113,TEXT("Timber"),0,false,true);
         Piece(Memorial,245,106,52,15,10,TEXT("Timber"),0,false,true);
     }
+    if(HasClinic){
+        const double Ward=MiraRoad::Infirmary.X;
+        for(int Sign:{-1,1}){
+            Piece(Ward+150*Sign,190,103,15,15,255,TEXT("Timber"),0,true,true);
+            Piece(Ward+150*Sign,400,103,15,15,255,TEXT("Timber"),0,true,true);
+            Piece(Ward,295+Sign*76,231,369,187,14,TEXT("Cloth"),Sign*25,false,true);
+        }
+        Piece(Ward,413,87,315,20,230,TEXT("Timber"),0,true,true);
+        Piece(Ward+76,294,19,80,164,50,TEXT("StoneWall"),0,true,true);
+        Piece(Ward+76,294,54,76,151,23,TEXT("Cloth"),0,false,true);
+        Piece(Ward,169,186,95,11,45,TEXT("Leather"),0,false,true);
+        Piece(Ward,161,185,55,7,9,TEXT("Brass"),0,false,true);
+        Piece(Ward,160,185,9,7,34,TEXT("Brass"),0,false,true);
+        PlaceResident(1,Ward,MiraRoad::Infirmary.Y);
+    }
     const bool Settled=Phase==5||Phase==6;
     const double X=Settled?MiraRoad::Direction(Phase)*MiraRoad::Span:0.;
     if(Phase!=0){
         for(int J=0;J<3;++J)Piece(0,145,46+J*48,139,14,22,TEXT("Timber"),0,false,true);
         Piece(-140,-255,23,105,66,34,TEXT("Timber"),57,false,true);
     }
+    if(Restored&&Settled){
+        for(int I=0;I<MiraRoad::People;++I)if(Family.Bleed[I]<0){
+            const auto Place=MiraRoad::Stop(MiraRoad::Direction(Phase),I);
+            PlaceResident(I,Place.X,Place.Y);
+        }
+        Piece(X+248,85,87,16,14,195,TEXT("Timber"),0,false,true);
+        Piece(X+248,85,160,86,20,50,TEXT("Brass"),0,false,true);
+    }
     if(Phase==0||Settled){
-        for(int J=-1;J<=1-Losses;++J){
+        for(int J=-1;J<=1-(Restored?0:Losses);++J){
             Piece(X+J*139,-294,16,110,174,38,TEXT("Timber"),0,false,true);
             Piece(X+J*139,-294,46,95,162,20,Phase==6?TEXT("Leather"):TEXT("Cloth"),0,false,true);
         }
@@ -155,23 +187,42 @@ void AMiraHamlet::Decorate(int Phase,int Losses){
         for(int J=-5;J<=5;++J)Piece(X+J*54,-398,61,24,25,178,TEXT("Timber"),0,false,true);
         Piece(X,-399,120,604,24,22,TEXT("Timber"),0,false,true);
     }
-    Hearth->SetVisibility(Losses<3&&(Phase==0||Settled));
+    Hearth->SetVisibility((Restored||Losses<3)&&(Phase==0||Settled));
     Hearth->SetIntensity(Phase==6?550.f:3300.f);
     Hearth->SetWorldLocation(HamletPoint(Base,MiraRoad::At(Biome,X,83))+FVector(0,0,148));
 }
-void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const MiraRoad::Journey& J,bool Afraid){
+void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const MiraRoad::Journey& J,bool Afraid,bool Litter){
     const int Phase=Ms==0?0:Ms<MiraRoad::EndMs?1:Step;
-    if(Phase!=State||Graves!=J.Lost())Decorate(Phase,J.Lost());
+    if(Phase!=State||Graves!=J.Lost()||HasClinic!=bool(J.Clinic)||Restored!=(J.Repair==3)){
+        HasClinic=J.Clinic!=0;Restored=J.Repair==3;
+        Decorate(Phase,J);
+    }
+    const bool InUse=Litter&&J.Carried>=0&&GetOwner();
+    if(InUse&&Cube&&StretcherParts.IsEmpty()){
+        for(int N=0;N<3;++N){
+            Piece(0,0,0,N?6:54,N?232:191,N?7:4,N?TEXT("Timber"):TEXT("Cloth"),0,false,true);
+            StretcherParts.Add(Details.Pop());
+        }
+    }
+    for(int N=0;N<StretcherParts.Num();++N){
+        auto* Part=StretcherParts[N].Get();
+        Part->SetVisibility(InUse);
+        if(InUse){
+            const FRotator Facing(0,GetOwner()->GetActorRotation().Yaw,0);
+            Part->SetWorldLocationAndRotation(Viewer+Facing.RotateVector(FVector(N==0?0:N==1?-29:29,0,57)),Facing);
+        }
+    }
     for(int I=0;I<Residents.Num();++I)if(IsValid(Residents[I].Get())){
         Residents[I]->Follow(Biome,Step,Ms,I,Base,Viewer,Dt,J,Afraid);
         if(I==J.Carried&&GetOwner()){
             // Rotate the feet-rooted body across the shoulders with its waist over the carrier.
             const FRotator Body(0,GetOwner()->GetActorRotation().Yaw,90);
-            Residents[I]->SetActorLocationAndRotation(Viewer+FVector(0,0,59)-Body.RotateVector(FVector(0,0,90)),Body);
+            Residents[I]->SetActorLocationAndRotation(Viewer+FVector(0,0,InUse?76:59)-Body.RotateVector(FVector(0,0,90)),Body);
         }
     }
 }
 void AMiraHamlet::EndPlay(const EEndPlayReason::Type Reason){
+    for(auto& Person:Staff)if(IsValid(Person.Get()))Person->Destroy();
     for(auto& Person:Residents)if(IsValid(Person.Get()))Person->Destroy();
     Super::EndPlay(Reason);
 }
@@ -340,7 +391,8 @@ void ASurvivalCharacter::MiraMigration(float Dt){
                     Target=I;Closest=Gap;
                 }
             }
-            J.Risk(Delta,Target);
+            if(H.IsValid()&&H->MedicReady()&&J.Attend(Delta)>=0)MiraSay(TEXT("Uzdrowiciel zatamował krwawienie. Rodzina może ruszyć, gdy wszyscy będą zdrowi."));
+            J.Risk(Delta,Target,Mira.Stretcher!=0);
             if(J.Lost()>Deaths){
                 if(J.Lost()==MiraRoad::People)Ms=MiraRoad::EndMs;
                 MiraSay(J.Lost()==3?TEXT("Nikt nie przeżył. Eskorta i obrona przepadły."):TEXT("Ktoś z rodziny zmarł. Przy starym domu stanie krzyż."));
@@ -401,6 +453,6 @@ void ASurvivalCharacter::MiraMigration(float Dt){
             if(ConvoyAlert[K]==2&&AlreadyRaided==bool(J.Raid)&&J.Urgent()<0)MiraSay(TEXT("Bestia przy mieszkańcach! Odciągnij ją lub pokonaj."));
             if(ConvoyAlert[K]==1)MiraSay(TEXT("Rodzina czeka. Wróć na odległość 12 m."));
         }
-        H->Refresh(Step,Ms,Viewer,Dt,J,ConvoyAlert[K]==2);
+        H->Refresh(Step,Ms,Viewer,Dt,J,ConvoyAlert[K]==2,Mira.Stretcher!=0);
     }
 }

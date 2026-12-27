@@ -24,6 +24,11 @@ static FString GoodsName(int K,int I){return UTF8_TO_TCHAR(DzLoot::Goods[K][I]);
 }
 FVector ASurvivalCharacter::MiraDestination() const {
     if(TrackBiome<0)return MiraPoint(Mira.World,GoalM);
+    if((PageM==26||PageM==24)&&(TrackNode==-4||TrackNode==-5)){
+        const auto Spot=TrackNode==-4?MiraRoad::At(TrackBiome,MiraRoad::Infirmary.X,MiraRoad::Infirmary.Y):
+            MiraRoad::Goal(TrackBiome,Mira.After[TrackBiome].Step);
+        return Valley->ValleyOrigin+FVector(Spot.X,Spot.Y,Spot.Z);
+    }
     if(PageM==26&&TrackNode==-3){
         const auto Grave=MiraRoad::At(TrackBiome,-390,245);
         return Valley->ValleyOrigin+FVector(Grave.X,Grave.Y,Grave.Z);

@@ -121,6 +121,11 @@ void ASurvivalCharacter::MiraAfter(bool Accept){
         SupplyM=FString::Printf(TEXT("Ocalone wspólnoty %d/10     Racja %d złota     Premia do wypłat +%d"),Mira.Havens(),Mira.FoodPrice(),Mira.Bounty());
         TrackBiome=K;
         const auto& Family=Mira.Convoy[K];
+        if(Family.Repair==3){
+            TrackNode=-5;
+            ChoiceM=FString::Printf(TEXT("Odbudowano dom. Ocaleni %d   •   Przybysze %d. Przy ogniu czytają imiona zmarłych."),3-Family.Lost(),Family.Lost());
+            return;
+        }
         if(Family.Lost()==3){TrackBiome=-1;ChoiceM=TEXT("Dom wygasł. Trzy krzyże przy drodze. Nikt nie odpowiada.");return;}
         const int TimeMs=Mira.RoadMs[K];
         if(Family.Urgent()>=0){ChoiceM=TEXT("Ktoś krwawi! Strona 27, podejdź na 3 m i użyj V.");return;}
