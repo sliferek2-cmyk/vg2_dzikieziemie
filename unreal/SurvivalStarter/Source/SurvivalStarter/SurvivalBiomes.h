@@ -5,6 +5,7 @@
 namespace DzHabitat {
 struct Site {int x,y;};
 constexpr int FirstDen=60,FirstSpecies=64,Count=10,Groups=9;
+constexpr int NativeSpecies[]={64,65,66,67,5,9,23,34,26,19};
 constexpr int Order[]={4,5,0,6,1,7,2,8,3,9};
 constexpr Site Locations[]={{22500,44200},{40500,38000},{-31500,-27800},{-13500,-34000},
     {5100,5100},{-13500,5100},{22500,5100},{-13500,23100},{22500,-12900},{40500,-30900}};

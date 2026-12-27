@@ -311,7 +311,8 @@ struct Snapshot {
         }
         if(!S.Reading && Codec::UsesChain(Pack,Gear,Story))Version=14;
         if(!S.Reading && Codec::UsesShield(Pack,Gear))Version=15;
-        S.Field(Version,1,15);
+        if(!S.Reading && Goods.extended())Version=16;
+        S.Field(Version,1,16);
         if(Version>=4) S.Field(BuilderKit,0,1);
         else BuilderKit=true;
         Codec::Player(S,Pack,Gear,Story,Look,SurvivalStory::StageLimit(Version>=4?3:Version),Version>=15?87:Version>=14?76:Version>=13?75:Version>=12?65:45);
@@ -330,7 +331,7 @@ struct Snapshot {
         // Older versions have no training data. Reset even when reusing the destination.
         if(Version>=6) Hero.Transfer(S,Version);
         else Hero=DzHero::Progress{};
-        if(Version>=10)Goods.transfer(S);
+        if(Version>=10)Goods.transfer(S,Version>=16);
         else Goods=DzLoot::Bag{};
         if(Version>=11)Exploration.transfer(S);
         else Exploration=DzExpedition::Chart{};

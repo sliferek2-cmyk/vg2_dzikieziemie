@@ -124,14 +124,14 @@ struct World {
                 if(pick>=0)patrols[k][pick]=d;
             }
         }
-        constexpr int species[]={64,65,66,67,5,9,23,34,26,19};
         for(int k=0;k<DzHabitat::Count;++k)for(int g=0;g<DzHabitat::Groups;++g){
             int& id=patrols[k][g];
             if(id<0){
                 id=used++;
-                dens[id].species=g==4?species[k]:4+((13*k+7*g)%60);
+                dens[id].species=4+((13*k+7*g)%60);
             }
             auto& den=dens[id];
+            if(g==4)den.species=DzHabitat::NativeSpecies[k];
             auto site=DzHabitat::Anchor(k,g);
             den.home={float(site.x),float(site.y)};
             den.biome=k;den.patrol=g;den.count=DzHabitat::PackSize(k,g);

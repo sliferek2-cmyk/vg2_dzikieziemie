@@ -2753,9 +2753,9 @@ void ASurvivalCharacter::CheckHeroProgress()
                 LootOk=LootOk && DzHabitat::At(Spot.x,Spot.y)==K && LocalGoods.wait[K][N]>0;
             }
             for(int ItemIndex=0;ItemIndex<DzLoot::Columns;++ItemIndex)
-                LootOk=LootOk && LocalGoods.stock[K][ItemIndex]==(ItemIndex<2?4:1);
+                LootOk=LootOk && LocalGoods.stock[K][ItemIndex]==(ItemIndex<2?DzLoot::Nodes/2:1);
         }
-        UE_LOG(LogTemp,Display,TEXT("LocalLootQA ok=%d reload=%d sites=80 goods=60"),int(LootOk),int(Reload));
+        UE_LOG(LogTemp,Display,TEXT("LocalLootQA ok=%d reload=%d sites=160 goods=60"),int(LootOk),int(Reload));
     }
     if(Frame==44)SampleTreeMouse(751,583);
     if(Frame==46 && !Reload)FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Survival.png"),false,false);

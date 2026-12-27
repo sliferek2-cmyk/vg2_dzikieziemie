@@ -26,15 +26,31 @@ Test hunting_test.cpp sprawdza gęstość, pełny zakres poziomów, działanie p
 
 Kamera rejestruje po 80 klatek każdego środkowego patrolu. Każde ujęcie zaczyna się od nowej symulacji o tej samej porze dnia i renderuje tylko obserwowaną grupę. Ruch i poziomy pochodzą z symulacji gry. Zapis klatek w Saved/Biomes.
 
+## Zasoby regionalne • 160 stanowisk
+
+W Dolinie w trybie solo działa 16 stanowisk na biom. Pierwsze osiem zachowuje poprzednie współrzędne, osiem dodatkowych tworzy wewnętrzny pierścień. U zbiera surowiec w odległości do 2,5 m przy wolnej linii widzenia. Stanowisko wraca po 120 sekundach. Szansa na bonus wynosi 25% przy każdym zbiorze.
+
+Po pokonaniu gatunku wymienionego w tabeli środkowych patroli w jego własnym biomie zdobędziesz 1–2 sztuki podstawowego materiału. Dodatkowo masz 25% szans na 1–2 sztuki rzadkiego składnika i niezależnie 5% na jedną ozdobę. Gracz i stworzenie muszą być na właściwym terytorium w chwili śmierci. Pozostałe gatunki zachowują poprzednie losowanie regionalne. Materiały trafiają do sakwy, a wytworzona broń do plecaka. M otwiera mapę, F warsztat, strzałki wybierają recepturę i biom, Enter tworzy przedmiot.
+
+Zapisy z czasem odnowy dodatkowych stanowisk korzystają z wersji 16. Przed powrotem do starszej gry zachowaj osobną kopię zapisu. Starsze zapisy zachowują poprzednie liczniki. Wariant solo.
+
+### Powtarzanie testu w Win64
+
+Na oddzielnym profilu testowym uruchom SurvivalStarter.exe z parametrami:
+
+`/Game/Maps/SurvivalMap -Dolina1000 -DZCheck -DZBiomeTour -DZSupplyQA -dx11 -UseFixedTimeStep -fps=30 -benchmark -benchmarkseconds=55`
+
+Test przenosi kapsułę postaci do bezpiecznego miejsca w pobliżu stanowiska, sprawdza grunt i kolizje, wywołuje GatherLocal i sprawdza wzrost stanu sakwy. W razie potrzeby przyspiesza licznik odnowy. Tworzy aktorów z centralnego patrolu, wywołuje HitMonster ze zwiększonymi obrażeniami i zapisuje zmianę stanu materiałów. Wywołuje MakeRegional i potwierdza w plecaku każdą broń i łuk, po czym usuwa produkt testowy, aby zwolnić miejsce. Nie sprawdza trasy pieszej pomiędzy biomami, pełnej walki ani rozgrywki LAN.
+
 ## Sakwa biomu i szanse na łup
 
 Na mapie **M** wskaż odkryte miejsce i przytrzymaj **lewy Shift**. Sakwa pokazuje stan zbiorów, szanse i punkty zbioru wybranego biomu. Poza granicą lasu lub polany mapa podpowiada najbliższy biom, ale łupy regionalne wymagają wejścia na jego teren.
 
-W każdym biomie znajdziesz osiem stanowisk z dwoma złotymi pędami. Cztery dają pierwszy surowiec, cztery drugi. Podejdź na 2,5 m i naciśnij **U**. Otrzymasz jedną sztukę surowca danego stanowiska i masz 25% szans na dodatkową sztukę bonusu. Odrost trwa 120 sekund gry.
+W każdym biomie znajdziesz 16 stanowisk z dwoma złotymi pędami. Osiem daje pierwszy surowiec, osiem drugi. Podejdź na 2,5 m i naciśnij **U**. Otrzymasz jedną sztukę surowca danego stanowiska i masz 25% szans na dodatkową sztukę bonusu. Odrost trwa 120 sekund gry.
 
-Za pokonanie dzikiego potwora przysługuje jedno losowanie. Gracz, potwór i biom macierzysty jego watahy muszą się zgadzać. Możesz otrzymać jeden materiał (50% lub 25%), jeden rzadki przedmiot (5%) albo nic (20%). Poza biomami pozostają dotychczasowe nagrody. Podstawowe zasoby budowlane i zapasy na mapie są odrębne od tych pul.
+Gatunek środkowego patrolu daje zawsze 1–2 sztuki materiału A, niezależnie 25% szans na 1–2 sztuki materiału B oraz 5% na przedmiot. Za inne gatunki przysługuje jedno losowanie. Gracz, potwór i biom macierzysty jego watahy muszą się zgadzać. Z pozostałych gatunków możesz otrzymać jeden materiał (50% lub 25%), jeden rzadki przedmiot (5%) albo nic (20%). Poza biomami pozostają dotychczasowe nagrody. Podstawowe zasoby budowlane i zapasy na mapie są odrębne od tych pul.
 
-| Biom | Stanowisko A | Stanowisko B | Bonus 25% | Materiał 50% | Materiał 25% | Przedmiot 5% |
+| Biom | Stanowisko A | Stanowisko B | Bonus 25% | Materiał A | Materiał B | Przedmiot 5% |
 |---|---|---|---|---|---|---|
 | Kwietne Łąki | Łąkowy len | Miodunka polna | Pyłek świtu | Skóra bagnika | Mleczny pazur | Wisiorek rosy |
 | Sosnowa Knieja | Sosnowe łyko | Szyszka smolna | Balsam kniei | Skóra ogara | Krwawy kieł | Gwizdek tropiciela |
@@ -55,8 +71,8 @@ Wciśnij M, potem F. Lewo i prawo wybierają biom. Góra i dół lub kliknięcie
 
 W poniższych przepisach A i B, bonus oraz materiały 50% i 25% pochodzą z tabeli powyżej. Procent określa źródło składnika. Sam wyrób jest pewny.
 
-* Broń zużywa 2 A, 1 B i 1 materiał 50%.
-* Pancerz zużywa 1 A, 2 B i po 1 materiale 50% i 25%.
+* Broń zużywa 2 A, 1 B i 1 materiał A.
+* Pancerz zużywa 1 A, 2 B i po 1 materiale A i B.
 * Przedmiot zużywa po 1 A, B i bonusie.
 * Receptura reliktowa zużywa po 2 A i B oraz po 1 bonusie, materiale 25% i przedmiocie 5%.
 
@@ -75,7 +91,7 @@ W poniższych przepisach A i B, bonus oraz materiały 50% i 25% pochodzą z tabe
 
 ## Zestawy biomów
 
-W warsztacie wybierz piąty lub szósty przepis. Broń zużywa 3 sztuki A, 2 B, 1 bonus, 2 materiały z puli 50% i 1 z puli 25%. Na zbroję potrzeba odpowiednio 2, 3, 2, 3 i 1 sztuki. Wszystkie składniki muszą pochodzić z wybranego biomu.
+W warsztacie wybierz piąty lub szósty przepis. Broń zużywa 3 sztuki A, 2 B, 1 bonus, 2 materiały z puli A i 1 z puli B. Na zbroję potrzeba odpowiednio 2, 3, 2, 3 i 1 sztuki. Wszystkie składniki muszą pochodzić z wybranego biomu.
 
 Premia zwiększa obrażenia ciosu przed obroną potwora, kiedy aktywna broń i założona zbroja pochodzą z tego samego biomu. Mieszane zestawy zachowują bazowe statystyki. Zbroja redukuje obrażenia od trafień potworów bez zużywania płyt. Koszt ciosu spada o 0,5 pkt energii na każdy stopień, od 17 do 12,5.
 
@@ -94,7 +110,7 @@ Premia zwiększa obrażenia ciosu przed obroną potwora, kiedy aktywna broń i z
 
 ## Zestawy łucznicze
 
-Siódma receptura w każdym biomie daje jeden komplet. Potrzeba 3 sztuk surowca A, 3 B, 2 bonusów ze zbioru, 2 materiałów z puli 50% i 1 z puli 25%. Wybierz łuk w jednym z dwóch miejsc na broń. Kołczan i strzały dopasują się automatycznie. Kołczan widać w widoku zza pleców (F10), a każdy strzał zużywa jedną gałąź.
+Siódma receptura w każdym biomie daje jeden komplet. Potrzeba 3 sztuk surowca A, 3 B, 2 bonusów ze zbioru, 2 materiałów z puli A i 1 z puli B. Wybierz łuk w jednym z dwóch miejsc na broń. Kołczan i strzały dopasują się automatycznie. Kołczan widać w widoku zza pleców (F10), a każdy strzał zużywa jedną gałąź.
 
 | Biom | Łuk | Obrażenia bazowe | Pełny naciąg | Prędkość przy pełnym naciągu | Przerwa po strzale | Energia |
 |---|---|---:|---:|---:|---:|---:|

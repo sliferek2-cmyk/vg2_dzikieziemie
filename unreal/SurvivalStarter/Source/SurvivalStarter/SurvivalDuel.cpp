@@ -394,6 +394,7 @@ void ASurvivalCharacter::HitMonster(float Damage,const FVector& Impulse,bool Pro
         Region=DzLoot::Territory(Wildlife->dens[WildDuel/DzEco::Slots].biome,Here.X,Here.Y,There.X,There.Y);
         RegionalFight=DzHabitat::At(There.X,There.Y)>=0 || DzHabitat::At(Here.X,Here.Y)>=0;
     }
+    const int SpeciesId=Brain.Id;
     LeaveWild(true);
     DuelTarget->Defeat(Impulse,Damage);
     // TickMissile attaches the killing shaft immediately after HitMonster returns.
@@ -404,6 +405,17 @@ void ASurvivalCharacter::HitMonster(float Damage,const FVector& Impulse,bool Pro
     }
     if(RegionalFight){
         DuelTarget.Reset();RefreshPack();
+        if(Region>=0 && SpeciesId==DzHabitat::NativeSpecies[Region]){
+            auto& Row=LocalGoods.stock[Region];
+            const int Old[]={Row[3],Row[4],Row[5]};
+            LocalGoods.carcass(Region,FMath::RandRange(1,2),FMath::RandRange(0,99)<DzLoot::Chance[4]?FMath::RandRange(1,2):0,
+                FMath::RandRange(0,99)<DzLoot::Chance[5]?1:0);
+            FString Loot;
+            for(int J=0;J<3;++J)if(Row[J+3]>Old[J])
+                Loot+=FString::Printf(TEXT("+%d %s  "),Row[J+3]-Old[J],UTF8_TO_TCHAR(DzLoot::Goods[Region][J+3]));
+            Inventory->SetNotice(Loot.IsEmpty()?FString(TEXT("Pełna sakwa")):Loot);
+            return;
+        }
         const int Prize=LocalGoods.hunt(Region,FMath::RandRange(0,99));
         FString Note=Region<0?TEXT("Poza granicą biomu"):TEXT("Brak łupu");
         if(Prize>=0)Note=FString(TEXT("+1 "))+UTF8_TO_TCHAR(DzLoot::Goods[Region][Prize]);

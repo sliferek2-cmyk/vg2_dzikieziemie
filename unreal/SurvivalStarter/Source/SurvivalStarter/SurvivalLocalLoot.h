@@ -3,7 +3,7 @@
 
 namespace DzLoot {
 // Stable site ID and column are the saved inventory key. Never index by difficulty.
-constexpr int Columns=6, Nodes=8, Delay=120, Limit=999999;
+constexpr int Columns=6, LegacyNodes=8, Nodes=16, Delay=120, Limit=999999;
 constexpr const char* Goods[DzHabitat::Count][Columns]={
     {"Kora złotobrzozy","Złoty sok","Brzozowy bursztyn","Skóra złotorożca","Pozłacane poroże","Brosza Brzeziny"},
     {"Bagienny tatarak","Torf wierzbowy","Świetlisty zarodnik","Błona bagniska","Jad moczarów","Latarnia topielca"},
@@ -19,8 +19,8 @@ constexpr const char* Goods[DzHabitat::Count][Columns]={
 constexpr int Chance[]={100,100,25,50,25,5};
 constexpr DzHabitat::Site Spot(int k,int n){
     const auto c=DzHabitat::Centre(k);
-    constexpr int dx[]={3200,2370,380,-2120,-3230,-2290,-370,2130};
-    constexpr int dy[]={370,2140,3240,2390,-350,-2210,-3260,-2310};
+    constexpr int dx[]={3200,2370,380,-2120,-3230,-2290,-370,2130,1500,1000,0,-1000,-1500,-1000,0,1000};
+    constexpr int dy[]={370,2140,3240,2390,-350,-2210,-3260,-2310,0,1000,1500,1000,0,-1000,-1500,-1000};
     return {c.x+dx[n],c.y+dy[n]};
 }
 inline int Territory(int home,double px,double py,double tx,double ty){
@@ -36,9 +36,23 @@ struct Bag {
         for(auto& row:wait)for(int t:row)if(t)return false;
         return true;
     }
-    template<class Archive> void transfer(Archive& s){
+    bool extended()const{
+        for(auto& row:wait)for(int n=LegacyNodes;n<Nodes;++n)if(row[n])return true;
+        return false;
+    }
+    template<class Archive> void transfer(Archive& s,bool extra=true){
         for(auto& row:stock)for(int& v:row)s.Field(v,0,Limit);
-        for(auto& row:wait)for(int& v:row)s.Field(v,0,Delay);
+        for(auto& row:wait)for(int n=0;n<Nodes;++n){
+            if(extra || n<LegacyNodes)s.Field(row[n],0,Delay);
+            else row[n]=0;
+        }
+    }
+    // A native animal always gives common material. Rare material and relic roll separately.
+    void carcass(int k,int common,int rare,int relic){
+        if(k<0 || k>=DzHabitat::Count || common<1 || common>2 || rare<0 || rare>2 || relic<0 || relic>1)return;
+        stock[k][3]=std::min(Limit,stock[k][3]+common);
+        stock[k][4]=std::min(Limit,stock[k][4]+rare);
+        stock[k][5]=std::min(Limit,stock[k][5]+relic);
     }
     // One mutually exclusive roll. The last 20 percent award nothing.
     int hunt(int k,int roll){
