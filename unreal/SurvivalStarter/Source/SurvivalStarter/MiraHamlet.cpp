@@ -334,6 +334,29 @@ void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const M
         Decorate(Phase,J);
     }
     const auto& Plot=J.Pharmacy.Plot;
+    // A sprung trap must not respawn the staff or cancel an arrow in flight.
+    const int WorksStage=int(Plot.Fence>=0)+int(Plot.Fence>0)+3*(Plot.Trap+1);
+    if(WorksStage!=WorksView){
+        WorksView=WorksStage;
+        for(auto& Part:GardenWorks)if(IsValid(Part.Get()))Part->DestroyComponent();
+        GardenWorks.Reset();
+        const int PriorParts=Details.Num();
+        // Open approach from the south. Keep the path to the clinic clear.
+        if(Plot.Fence>=0){
+            const bool Standing=Plot.Fence>0;
+            for(int X:{535,696}){
+                for(int N=0;N<4;++N)Piece(X,302+N*86,Standing?49:12,10,10,Standing?98:24,TEXT("Timber"),0,Standing,true);
+                for(int Z:{32,74})Piece(X,431,Standing?Z:7,7,265,9,TEXT("Timber"),Standing?0:3,Standing,true);
+            }
+            Piece(615,560,Standing?50:9,168,10,Standing?72:10,TEXT("Timber"),0,Standing,true);
+        }
+        if(Plot.Trap>=0)for(int X:{475,690}){
+            Piece(X,125,5,50,35,9,TEXT("Timber"),0,false,true);
+            for(int N=-1;N<=1;++N)for(int Sign:{-1,1})
+                Piece(X+N*15,125+Sign*14,Plot.Trap?20:9,6,6,Plot.Trap?31:9,TEXT("Brass"),Sign*(Plot.Trap?26:75),false,true);
+        }
+        while(Details.Num()>PriorParts)GardenWorks.Add(Details.Pop());
+    }
     for(int N=0;N<GardenPlants.Num();++N){
         const bool Bloom=N%2!=0;
         GardenPlants[N]->SetVisibility(Plot.Planted&&Plot.Process<6000&&(!Bloom||Plot.Growth>=54000));
@@ -549,7 +572,7 @@ void ASurvivalCharacter::MiraMigration(float Dt){
             if(H.IsValid())H->Raider.Reset();
         }
         if(Delta>0&&Fort.Active()&&RaidRange>2500.&&H.IsValid()&&H->Raider.IsValid()){
-            if(Garden.Siege){Garden.Trample(Garden.Durability(),false);Garden.EndRaid(false);}
+            if(Garden.Siege){Garden.AttackBeds(Garden.Durability()+18000,false);Garden.EndRaid(false);}
             Fort.Hit(Fort.Strength);H->Raider.Reset();
             MiraSay(TEXT("Warta opuszczona. Osada splądrowana."));
         }
@@ -724,7 +747,14 @@ void ASurvivalCharacter::MiraMigration(float Dt){
                         if(FVector::Dist2D(Guard,GardenPoint)<=450.&&
                            !GetWorld()->LineTraceTestByObjectType(Guard+FVector(0,0,90),Beast,FCollisionObjectQueryParams(ECC_WorldStatic)))Protected=true;
                     }
-                    if(Garden.Trample(Delta,Protected))MiraSay(TEXT("Bestia stratowała ogród! Po napadzie odbuduj grządki przy lecznicy."));
+                    const bool Armed=Garden.Trap==1,Standing=Garden.Fence>0;
+                    const bool Lost=Garden.AttackBeds(Delta,Protected);
+                    if(Armed){
+                        Enemy->ReactToImpact((Beast-GardenPoint).GetSafeNormal2D());
+                        MiraSay(TEXT("Pułapka zadziałała! Masz 6 sekund osłony."));
+                    }
+                    if(Standing&&!Garden.Fence)MiraSay(TEXT("Ogrodzenie pękło! Broń grządek."));
+                    if(Lost)MiraSay(TEXT("Bestia stratowała ogród! Po napadzie odbuduj grządki przy lecznicy."));
                 }
                 if(Enemy->Brain.Health>0&&(!Garden.Siege||Garden.Ruined())&&FVector::Dist2D(Beast,HomePoint)<=900.&&Fort.Hit(Delta)){
                     Garden.EndRaid(false);H->Raider.Reset();

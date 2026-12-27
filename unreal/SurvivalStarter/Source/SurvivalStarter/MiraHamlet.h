@@ -46,7 +46,8 @@ private:
     int HerbPlan=0,HerbPhase=-1;
     MiraRoad::XY HerbWaypoint{};
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> GardenPlants;
-    int WardView=0;
+    int WardView=0,WorksView=-1;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> GardenWorks;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> HerbLitter;
     bool RescueHerb=false;
     int RescuePlan=0,Responder=-1;

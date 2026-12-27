@@ -131,17 +131,25 @@ void ASurvivalCharacter::MiraPatrol(int K,int Delta){
     if(H.Responder!=ResponderId||H.RescueHerb!=HerbPickup){
         H.Responder=ResponderId;H.RescueHerb=HerbPickup;H.RescuePlan=0;
     }
-    const auto& Garden=Family.Pharmacy.Plot;
+    auto& Garden=Family.Pharmacy.Plot;
     const auto Gate=Garden.Gate();
     const auto Beds=Place(Gate.X,Gate.Y);
     const bool Gathering=Trail.Phase&&Trail.Cover;
     const bool Mission=Medic.Active()&&Medic.Cover&&(Medic.Load>=0||Family.Dispatch(K,Mira.After[K].Step)>=0);
+    int Worker=-1;
+    if(Garden.NeedsWork(Unit)){
+        for(int I=0;I<2;++I)if(I!=ResponderId&&Unit.Ready(I)&&H.Watchmen[I].IsValid()){
+            if((Mission&&Medic.Assigned(I))||(Gathering&&Trail.Assigned(I)))continue;
+            if(Worker<0)Worker=I;
+            if(Garden.Assigned(I)){Worker=I;break;}
+        }
+    }
     TArray<int> Nearby;
     for(int Id=0;Id<FMath::Min(WildActors.Num(),int(DzEco::Population));++Id){
         auto* Beast=WildActors[Id].Get();
         if(Beast&&Beast->Brain.Health>0&&(Wildlife->animals[Id].live()||WildGroup.find(Id)>=0)&&
            (FVector::Dist2D(PostCentre,Beast->GetActorLocation())<1450.||
-            (Garden.Siege&&FVector::Dist2D(Beds,Beast->GetActorLocation())<1050.)||
+            ((Garden.Siege||Worker>=0)&&FVector::Dist2D(Beds,Beast->GetActorLocation())<1050.)||
             (Gathering&&FVector::Dist2D(Botanist,Beast->GetActorLocation())<750.)||
             ((Mission||ResponderId>=0)&&FVector::Dist2D(Rescue,Beast->GetActorLocation())<650.)||
             (ResponderId>=0&&FVector::Dist2D(H.Watchmen[ResponderId]->GetActorLocation(),Beast->GetActorLocation())<250.)))
@@ -151,7 +159,7 @@ void ASurvivalCharacter::MiraPatrol(int K,int Delta){
         auto* Guard=H.Watchmen[I].Get();
         if(!Guard||!Unit.Ready(I))continue;
         const bool Bow=I==2;
-        const bool GardenDuty=Garden.Siege&&Garden.Assigned(I);
+        const bool GardenDuty=(Garden.Siege&&Garden.Assigned(I))||I==Worker;
         const bool HerbDuty=Gathering&&Trail.Assigned(I)&&!(Mission&&Medic.Assigned(I));
         const bool Escort=GardenDuty||HerbDuty||(Mission&&Medic.Assigned(I));
         const auto Protect=GardenDuty?Beds:HerbDuty?Botanist:Rescue;
@@ -200,6 +208,11 @@ void ASurvivalCharacter::MiraPatrol(int K,int Delta){
         }
         FVector Dest=Feet;
         if(Target>=0)Dest=WildActors[Target]->GetActorLocation();
+        else if(I==Worker){
+            Dest=Place(Gate.X-65,Gate.Y-40);
+            if(FVector::Dist2D(Feet,Dest)<85.&&Garden.Mend(Delta,Unit))
+                MiraSay(TEXT("Strażnik naprawił zabezpieczenia ogrodu."));
+        }
         else if(Escort)Dest=Place(FollowPoint.X+(I?88:-88),FollowPoint.Y-48);
         else if(!Family.Inhabited())Dest=Place(685+140*I,-65);
         else if(!Bow){
@@ -241,7 +254,7 @@ void ASurvivalCharacter::MiraPatrol(int K,int Delta){
                 H.Recovery[I]=Unit.Delay(false);
             }
         }
-        const double Swing=FMath::Clamp((H.Recovery[I]-Unit.Delay(Bow)+400)/400.,0.,1.);
+        const double Swing=I==Worker&&Target<0&&FVector::Dist2D(Feet,Dest)<85.?double(Garden.WorkMs%800)/800.:FMath::Clamp((H.Recovery[I]-Unit.Delay(Bow)+400)/400.,0.,1.);
         const auto Facing=Forward.IsNearlyZero()?Guard->GetActorRotation().Yaw:Forward.Rotation().Yaw;
         Guard->StandWatch(Next,Facing,float(Dt),Swing);
     }

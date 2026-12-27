@@ -567,7 +567,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 else if(Accept&&Plot.Claim(K)){MiraReward(60+Rank*3,3,Gardens[K]);PickM=Rank;}
                 return;
             }
-            if(GuardPick>=9&&GuardPick<=12){
+            if(GuardPick>=9&&GuardPick<=15){
                 static const TCHAR* DefenseNames[]={
                     TEXT("Skóra brzóz"),TEXT("Świece dla topielców"),TEXT("Ostatni dzwon"),TEXT("Ciernie pod językiem"),
                     TEXT("Nie budź śpiących"),TEXT("Wilczy głód"),TEXT("Głos spod stepu"),TEXT("Krew w bruździe"),
@@ -591,6 +591,51 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 TrackNode=-11;
                 const bool NearBeds=FVector::Dist2D(GetActorLocation(),MiraDestination())<=300.;
                 if(!Plot.Level){ChoiceM=TEXT("Najpierw załóż ogród przy lecznicy.");return;}
+                if(GuardPick==15){
+                    static const TCHAR* SecurityNames[]={
+                        TEXT("Zęby w białej korze"),TEXT("Ślady bez pięt"),TEXT("Mróz na zasuwie"),TEXT("Głodne pędy"),
+                        TEXT("Kołysanka za płotem"),TEXT("Smolne kły"),TEXT("Trzeci cień"),TEXT("Cena czerwieni"),
+                        TEXT("Echo pod ostrzem"),TEXT("Granica popiołu")};
+                    static const TCHAR* Warnings[]={
+                        TEXT("Na brzozach zostały ślady zębów na wysokości dziecięcych gardeł. Zabezpiecz drogę do lecznicy."),
+                        TEXT("Z mokradeł prowadzą ślady samych palców. Wczoraj kończyły się pod oknem zielarki."),
+                        TEXT("Ktoś od zewnątrz ogrzał oddechem zamarzniętą zasuwę. W śniegu nie ma śladów butów."),
+                        TEXT("Na cierniach wiszą strzępy fartucha. Zielarz przysięga, że rozdarły go ludzkie dłonie."),
+                        TEXT("Co noc ktoś nuci w makach. Dzieci wychodzą z łóżek i idą za głosem."),
+                        TEXT("Na skraju knieji znaleziono pysk wilka zalepiony smołą. Coś nadal wyje za grządkami."),
+                        TEXT("Dwaj wartownicy widzieli na trawie trzy cienie. Trzeci ruszył w stronę mlecznika."),
+                        TEXT("W sadzie ktoś policzył rannych. Na każdym pniu widnieje inne imię."),
+                        TEXT("Z iglic wraca echo kroków. Wczoraj urwało się tuż za plecami uzdrowiciela."),
+                        TEXT("O świcie w popiele odcisnęły się żebra czegoś, co pełzło do szałwii.")};
+                    TitleM=FString::Printf(TEXT("Zabezpieczenie   /   %s   •   %s"),SecurityNames[K],*RegionName(K));
+                    HintM=Warnings[K];
+                    SupplyM=FString::Printf(TEXT("Ogrodzenie %s   •   Pułapki %s   •   Praca straży %d/8 s"),
+                        Plot.Fence>0?TEXT("stoi"):TEXT("brak"),Plot.Trap>0?TEXT("gotowe"):TEXT("brak"),Plot.WorkMs/1000);
+                    if(Plot.Secured!=1){ChoiceM=Plot.Secured?TEXT("Nagroda odebrana."):TEXT("Postaw ogrodzenie i uzbrój pułapki przy ogrodzie. Wybierz dwie poprzednie pozycje.");return;}
+                    ChoiceM=TEXT("Zlecenie wykonane. Podejdź do ogrodu na 3 m.");
+                    ActionM=TEXT("Odbierz nagrodę");
+                    if(Accept&&!NearBeds)MiraSay(TEXT("Podejdź do ogrodu."));
+                    else if(Accept&&Plot.ClaimSecurity()){MiraReward(65+Rank*3,3,SecurityNames[K]);PickM=Rank;}
+                    return;
+                }
+                if(GuardPick==13||GuardPick==14){
+                    const bool Snare=GuardPick==14;
+                    auto& StockHere=LocalGoods.stock[K][K%2];
+                    TitleM=FString::Printf(TEXT("%s   /   %s"),Snare?TEXT("Pułapki"):TEXT("Ogrodzenie"),*RegionName(K));
+                    HintM=Snare?TEXT("Jednorazowe kolce osłaniają ogród przez 6 sekund ataku. Po napadzie wolny włócznik uzbroi je ponownie."):
+                        TEXT("Płot przyjmuje 12 sekund ataku. Po napadzie wolny włócznik naprawia go przez 8 sekund.");
+                    SupplyM=Snare?FString::Printf(TEXT("Belki %d/1   •   Ciosy %d/1   •   %s %d/%d"),Mira.Made[3],Mira.Made[7],*GoodsName(K,K%2),StockHere,Plot.RepairCost(K)):
+                        FString::Printf(TEXT("Belki %d/%d   •   Ciosy %d/%d   •   Stan %d%%"),Mira.Made[3],Plot.Fence<0?3:1,Mira.Made[7],Plot.Fence<0?1:0,FMath::Max(0,Plot.Fence)/120);
+                    if(Plot.Ruined()||J.Post.Active()){ChoiceM=TEXT("Zakończ obronę i odbuduj zniszczony ogród.");return;}
+                    if(Snare?Plot.Trap>0:Plot.Fence==Plot.FenceMax){ChoiceM=TEXT("Gotowe. Sprawdź zlecenie Zabezpieczenie.");return;}
+                    ChoiceM=TEXT("Podejdź do grządek na 3 m. Samodzielna naprawa zużywa materiały.");
+                    ActionM=Snare?TEXT("Uzbrój pułapki"):Plot.Fence<0?TEXT("Postaw ogrodzenie"):TEXT("Napraw ogrodzenie");
+                    if(Accept){
+                        if(!NearBeds)MiraSay(TEXT("Podejdź do ogrodu."));
+                        else MiraSay(Plot.Fortify(Snare,K,J.Post,Mira.Made[3],Mira.Made[7],StockHere)?TEXT("Gotowe. Sprawdź Zabezpieczenie."):TEXT("Brak materiałów."));
+                    }
+                    return;
+                }
                 if(GuardPick>=11){
                     const int Slot=GuardPick-11;
                     TitleM=FString::Printf(TEXT("Warta w ogrodzie   /   %s   •   %s"),Slot?TEXT("II"):TEXT("I"),*RegionName(K));
@@ -632,7 +677,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 }
                 return;
             }
-            if(GuardPick==13){
+            if(GuardPick==16){
                 static const TCHAR* HuntNames[]={
                     TEXT("Nóż pod korą"),TEXT("Dzwon w torfie"),TEXT("Ciepły ślad"),TEXT("Zęby w koronie"),
                     TEXT("Wianek dla grabarza"),TEXT("Siedem nacięć"),TEXT("Rdza na języku"),TEXT("Pestka pod powieką"),
@@ -671,7 +716,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 }
                 return;
             }
-            if(GuardPick==14){
+            if(GuardPick==17){
                 static const TCHAR* AidNames[]={
                     TEXT("Podcięte korzenie"),TEXT("Ostatni pęcherzyk"),TEXT("Śnieg nad tętnicą"),TEXT("Żywa przynęta"),
                     TEXT("Cisza w makach"),TEXT("Ślad na żywicy"),TEXT("Tam, gdzie milknie trawa"),TEXT("Kołyska z gałęzi"),

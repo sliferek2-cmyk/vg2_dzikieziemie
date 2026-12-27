@@ -442,6 +442,59 @@ struct HerbTrail {
 struct HerbGarden {
     // Siege lasts until the garden raider dies, the settlement falls or dawn breaks.
     int Siege=0,Damage=0,Cover=0,Defense=0,Rebuild=0;
+    // -1 means never installed. A spent snare and broken rails are repairable.
+    static constexpr int FenceMax=12000;
+    int Fence=-1,Trap=-1,DelayMs=0,WorkMs=0,Secured=0;
+
+    // Local fibre or stone anchors the snare. Only charge for a completed action.
+    bool Fortify(bool Snare,int K,const Outpost& Post,int& Wood,int& Rock,int& Local){
+        if(!Level||Ruined()||Siege||Post.Active())return false;
+        const int Planks=Snare?1:Fence<0?3:1;
+        const int Blocks=Snare||Fence<0?1:0;
+        const int Goods=Snare?RepairCost(K):0;
+        if((Snare?Trap>0:Fence==FenceMax)||Wood<Planks||Rock<Blocks||Local<Goods)return false;
+        Wood-=Planks;Rock-=Blocks;Local-=Goods;
+        if(Snare)Trap=1;else Fence=FenceMax;
+        WorkMs=0;
+        if(Fence>0&&Trap>0&&!Secured)Secured=1;
+        return true;
+    }
+    // One payout per settlement, even if a later raid consumes both defences.
+    bool ClaimSecurity(){
+        if(Secured!=1)return false;
+        Secured=2;return true;
+    }
+    // A watchman can restore existing installations only, outside combat.
+    bool NeedsWork(const Outpost& Post)const{
+        return Level&&!Ruined()&&!Siege&&!Post.Active()&&((Fence>=0&&Fence<FenceMax)||Trap==0);
+    }
+    // One worker per garden. Fix rails before resetting the snare.
+    bool Mend(int Delta,const Outpost& Post){
+        if(!NeedsWork(Post)||Delta<=0)return false;
+        WorkMs+=Delta;
+        if(WorkMs<8000)return false;
+        WorkMs=0;
+        if(Fence>=0&&Fence<FenceMax)Fence=FenceMax;else Trap=1;
+        if(Fence>0&&Trap>0&&!Secured)Secured=1;
+        return true;
+    }
+    // Apply only time left after the snare and the rails absorb the attack.
+    bool AttackBeds(int Delta,bool Protected){
+        if(!Siege||Ruined()||Delta<=0)return false;
+        if(Trap==1){Trap=0;DelayMs=6000;}
+        const int Held=std::min(Delta,DelayMs);
+        DelayMs-=Held;Delta-=Held;
+        if(Fence>0){
+            const int Hit=std::min(Delta,Fence);
+            Fence-=Hit;Delta-=Hit;
+        }
+        return Trample(Delta,Protected);
+    }
+    // Five words per biome precede the v36 raid block.
+    template<class Archive> void SaveWorks(Archive& S){
+        S.Field(Fence,-1,FenceMax);S.Field(Trap,-1,1);S.Field(DelayMs,0,6000);
+        S.Field(WorkMs,0,7999);S.Field(Secured,0,2);
+    }
     XY Gate()const{return {575,200};}
     int Durability()const{return (12+4*Level)*1000;}
     bool Ruined()const{return Level&&Damage>=Durability();}
@@ -452,7 +505,7 @@ struct HerbGarden {
     }
     bool BeginRaid(){
         if(!Level||Ruined()||Siege)return false;
-        Siege=1;Damage=0;return true;
+        Siege=1;Damage=WorkMs=DelayMs=0;return true;
     }
     // A defender in reach reduces trampling. Stored medicines and cuttings survive.
     bool Trample(int Delta,bool Protected){
@@ -463,7 +516,7 @@ struct HerbGarden {
     }
     bool EndRaid(bool Killed){
         if(!Siege)return false;
-        Siege=0;
+        Siege=DelayMs=0;
         if(Ruined())return false;
         Damage=0;
         if(!Killed||Defense)return false;
