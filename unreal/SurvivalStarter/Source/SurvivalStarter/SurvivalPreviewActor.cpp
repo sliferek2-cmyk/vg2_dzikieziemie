@@ -5,6 +5,7 @@
 #include "SurvivalArt.h"
 #include "ProceduralMeshComponent.h"
 #include "SurvivalAvatarView.h"
+#include "SurvivalPortrait.h"
 #include "SurvivalArmourFinish.h"
 #include "SurvivalCharacter.h"
 #include "SurvivalInventoryComponent.h"
@@ -245,7 +246,9 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
     for(int32 Slot=0;Slot<6;++Slot) Style.Worn[Slot]=Inventory.GetWorn(Slot)!=ESurvivalItem::None;
     const bool Editing=Character.AvatarRow()>=0;
     if(Editing)Style.Worn[1]=Style.Worn[2]=Style.Worn[3]=true;
-    const bool Custom=SurvivalAvatar::Rebuild(*Avatar,Style);
+    const bool Custom=Editing?SurvivalAvatar::Rebuild(*Avatar,Style,[&](SurvivalAvatar::Point Q){
+        return SurvivalAvatar::Studio::Rest(Q,Style.Cm());
+    }):SurvivalAvatar::Rebuild(*Avatar,Style);
     if(!Custom && !bProxy) {
         Skeletal->SetSkeletalMeshAsset(Source->GetSkeletalMeshAsset());
         Skeletal->SetRelativeTransform(Source->GetRelativeTransform());
@@ -284,7 +287,7 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
     const double Focus=Close?Character.AvatarStyle().Cm()*.93:(Custom?Character.AvatarStyle().Cm()*.5:94.);
     Capture->SetRelativeLocation(FVector(Close?91.:340.,0,Focus));
     Capture->SetRelativeRotation(FRotator(0,180,0));
-    Capture->FOVAngle=Close?27.f:35.f;
+    Capture->FOVAngle=Close?28.f:32.f;
     Capture->ShowFlags.SetAtmosphere(false);
     Capture->ShowFlags.SetFog(false);
     if(FParse::Param(FCommandLine::Get(),TEXT("DZKitReview"))){
@@ -305,4 +308,10 @@ void ASurvivalPreviewActor::RotatePreview()
 UTextureRenderTarget2D* ASurvivalPreviewActor::GetTexture() const
 {
     return Target.Get();
+}
+
+void ASurvivalPreviewActor::SetReviewAngle(double Degrees)
+{
+    ModelRoot->SetRelativeRotation(FRotator(0,Degrees,0));
+    if(Target)Capture->CaptureScene();
 }
