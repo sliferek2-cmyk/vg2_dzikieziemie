@@ -20,6 +20,7 @@
 #include "SurvivalPackDuel.h"
 #include "SurvivalOrcVoice.h"
 #include "SurvivalMapSelection.h"
+#include "MiraState.h"
 #include "SurvivalArrowRecovery.h"
 #include "SurvivalCharacter.generated.h"
 
@@ -453,6 +454,61 @@ private:
     /** Refund and remove a player-built targeted piece; no duplicate refunds. */
     void DemolishBuild();
     friend class ASurvivalHUD;
+    int TrackBiome=-1, TrackNode=-1;
+    void MiraHunt(int Region,int EnemyLevel);
+    // Drop transient contract actors when replacing the saved campaign.
+    void ClearGreatHunts();
+    void MiraContract(bool Accept);
+    void MiraTrace(bool Accept);
+    int HuntTab=0,OathChoice=0,GuardTab=0,GuardPick=0;
+    void MiraOath(bool Accept);
+    void MiraOathSecond();
+    void MiraDebtSecond();
+    void MiraDebt(bool Accept);
+    void MiraAsh(bool Accept);
+    void MiraVerdict(bool Accept);
+    void MiraAfter(bool Accept);
+    void MiraLegacyEnd(bool Accept);
+    void MiraMigration(float Dt);
+    int ConvoyAlert[10]{};
+    void MiraGuard(bool Accept);
+    // Shared hit, death and encounter cleanup for guards and garden traps.
+    bool MiraSettlementHit(int K,int Id,FVector From,int Index,int TrapDamage=0);
+    // Override pursuit only for the current garden raider.
+    bool MiraTrapMove(class ASurvivalBrood* Enemy,float Dt);
+    void MiraNightKill(int Slot);
+    void MiraPatrol(int K,int Delta);
+    void MiraGuardKill(int Region,const FVector& Death);
+    void ClearMiraHamlets();
+    TWeakObjectPtr<class AMiraHamlet> Hamlets[10];
+    double MigrationFraction=0.;
+    FVector MiraDestination() const;
+    FMiraState Mira;
+    bool MiraOpen=false, MiraBuilt=false;
+    int PageM=0, PickM=0, PuzzleM=0, RaceM=0, KiteM=20, GoalM=1, FrameM=0;
+    double ClockM=0, RaceTimeM=0, NoteTimeM=0;
+    FString NoteM,TitleM,HintM,ActionM,ChoiceM;
+    void MiraTick(float Dt);
+    void MiraAction(bool Accept);
+    void MiraQA();
+    void MiraBuild();
+    void MiraCave(int R,int G);
+    void MiraStation(int R,int G);
+    void MiraUpdatePile(int N);
+    bool MiraNear(int G) const;
+    bool MiraInteract();
+    int MiraRaw(int K) const;
+    bool MiraGather(int K);
+    bool MiraCraft(int K,int Count);
+    bool MiraPrepare(int K,int Qty,int Target,bool Accept);
+    void MiraSay(const FString& Text);
+    void MiraTestCaves();
+    TWeakObjectPtr<UStaticMeshComponent> MiraPiles[56][4];
+    int RecipeM=-1, BatchM=0;
+    FString SupplyM, PromptM;
+    void MiraReward(int Points,int Factor,const FString& Outcome);
+    FVector MiraPoint(int RealmId,int Index) const;
+
     bool MenuVisible=false,MenuPaused=false,ConfirmExit=false,FreeBuildCursor=false;
     int32 MenuSelection=0;
     FVector2D TestPointer=FVector2D(-1,-1);

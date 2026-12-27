@@ -1,4 +1,4 @@
-#include "SurvivalHUD.h"
+﻿#include "SurvivalHUD.h"
 #include "SurvivalFieldUI.h"
 #include "SurvivalForgeModel.h"
 #include "SurvivalTreeView.h"
@@ -297,6 +297,7 @@ void ASurvivalHUD::DrawHUD()
         if(Character->Workshop)LedgerText(TEXT("V   /   Pancerze i kolory"),FLinearColor::White,25,24,nullptr,1.2f);
         return;
     }
+    if(Character->MiraBuilt && Character->MiraOpen){DrawMira(*Character);return;}
     const FSurvivalVitals Data = Character->Vitals->GetVitals();
     if(Character->Inventory && Character->OutsideView() && !Character->RidingDemo && !Character->bClimbing &&
         !Character->bJournalOpen && !Character->IsBuildMode() && !Character->BeltPointer && Character->Valley.IsValid()){
@@ -539,6 +540,7 @@ void ASurvivalHUD::DrawHUD()
                 DrawValley(*Character);
                 if(Character->Atlas) return;
             }
+            if(Character->MiraBuilt)DrawMira(*Character);
             DrawStory(*Character);
             DrawTracker(*Character);
             DrawHuntLevels(*Character,false);
@@ -1180,7 +1182,7 @@ void ASurvivalHUD::DrawDuel(const ASurvivalCharacter& Hero)
         const int32 Maximum=Brain.profile().HP;
         const float Fraction=FMath::Clamp(Brain.Health/Maximum,0.f,1.f);
         LedgerBox(Dark,Left,Top,Width,42);
-        const FString HP=(Brain.Level>0?FString::Printf(TEXT("Poz. %d   "),Brain.Level):FString())+FString::Printf(TEXT("%s   %d / %d HP"),Target->EncounterName(),FMath::CeilToInt(Brain.Health),Maximum);
+        const FString HP=FString(Brain.HuntRank==2?(Brain.Health<=Maximum*.5f?TEXT("BOSS • SZAŁ   "):TEXT("BOSS   ")):Brain.HuntRank==1?TEXT("ALFA   "):TEXT(""))+(Brain.Level>0?FString::Printf(TEXT("Poz. %d   "),Brain.Level):FString())+FString::Printf(TEXT("%s   %d / %d HP"),Target->EncounterName(),FMath::CeilToInt(Brain.Health),Maximum);
         // A single enemy can also telegraph a long directional attack.
         const bool Alert=State.StartsWith(TEXT("ATAK")) || (Hero.WildGroup.count<=1 && Brain.Telegraph);
         const auto Tone=Alert?FLinearColor(1.f,.29f,.08f):Gold;

@@ -1,4 +1,5 @@
 #pragma once
+#include "MiraState.h"
 #include "SurvivalExpedition.h"
 #include "SurvivalStoryModel.h"
 #include "HousePlan.h"
@@ -306,6 +307,7 @@ struct Snapshot {
     SurvivalEquipment::Outfit Gear;
     SurvivalStory::Model Story;
     DzHero::Progress Hero;
+    FMiraState Mira; bool WithMira=false;
     DzLoot::Bag Goods;
     DzExpedition::Chart Exploration;
     SurvivalAvatar::Profile Look;
@@ -315,7 +317,7 @@ struct Snapshot {
     bool BuilderKit=false;
     std::vector<Record> Objects[3];
     /** Reject wrong versions, unbounded allocations, truncation and trailing data. */
-    bool Save(Stream& S){
+    bool Save(Stream& S,bool MiraSlot=false){
         // Versions 1 and 2 retain identical layouts; v3 extends valid stage IDs only.
         // v4 persists damage per building. All earlier records are pristine.
         int Version=Exploration.known?11:(Goods.empty()?9:10);
@@ -332,11 +334,20 @@ struct Snapshot {
         if(!S.Reading && Codec::UsesHarness(Pack,Gear,Story))Version=16;
         if(!S.Reading && Codec::UsesRegional(Pack,Gear))Version=17;
         if(!S.Reading && Gear.ArmourCut)Version=18;
-        S.Field(Version,1,18);
+        if(!S.Reading && WithMira)Version=46;
+        S.Field(Version,1,46);
+        // Versions 12-18 overlap native slots. Only Mira 12-15 predate the chart.
+        const bool OldCampaign=S.Reading&&MiraSlot&&Version>=12&&Version<=15;
+        WithMira=Version>=19||(S.Reading&&MiraSlot&&Version>=12);
+        if(WithMira)Mira.Save(S,Version);
+        else if(S.Reading)Mira=FMiraState{};
+        if(OldCampaign)Version=10;
         if(Version>=4) S.Field(BuilderKit,0,1);
         else BuilderKit=true;
-        Codec::Player(S,Pack,Gear,Story,Look,SurvivalStory::StageLimit(Version>=4?3:Version),Version>=17?285:Version>=16?105:Version>=15?87:Version>=14?76:Version>=13?75:Version>=12?65:45);
-        if(Version>=18)S.Field(Gear.ArmourCut,0,4);
+        const bool Regional=Version>=46||(!WithMira&&Version>=17);
+        const int ItemLimit=Regional?285:(Version>=42||(!WithMira&&Version==16))?105:Version>=15?87:Version>=14?76:Version>=13?75:Version>=12?65:45;
+        Codec::Player(S,Pack,Gear,Story,Look,SurvivalStory::StageLimit(Version>=4?3:Version),ItemLimit);
+        if(Version>=46||(!WithMira&&Version==18))S.Field(Gear.ArmourCut,0,4);
         else if(S.Reading)Gear.ArmourCut=0;
         Player.Save(S);
         for(int& Value:Bars) S.Field(Value,0,100000);
@@ -361,4 +372,3 @@ struct Snapshot {
     }
 };
 }
-

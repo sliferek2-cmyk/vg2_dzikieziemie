@@ -1,4 +1,5 @@
 #include "SurvivalCharacter.h"
+#include "MiraRoad.h"
 #include "SurvivalBrood.h"
 #include "SurvivalForgeView.h"
 #include "SurvivalTreeChoice.h"
@@ -290,7 +291,8 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     if(Probe && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZCreatorReview"))){ReviewCreator();return;}
     if(Probe && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZBiomeTour"))){BiomeTour(DeltaSeconds);return;}
     if(Probe && GetNetMode()==NM_Standalone){
-        if(FParse::Param(FCommandLine::Get(),TEXT("DZMotionQA"))) CheckMotion();
+        if(FParse::Param(FCommandLine::Get(),TEXT("MiraQA"))) MiraQA();
+        else if(FParse::Param(FCommandLine::Get(),TEXT("DZMotionQA"))) CheckMotion();
         else if(FParse::Param(FCommandLine::Get(),TEXT("DZHeroQA"))) CheckHeroProgress();
         else if(FParse::Param(FCommandLine::Get(),TEXT("DuelQA"))) DuelCheck();
         else if(FParse::Param(FCommandLine::Get(),TEXT("ValleyQA"))) ValleyCheck();
@@ -307,7 +309,8 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     UpdateHeldVisual();
     if(!Probe) TickWildlife(DeltaSeconds);
     TickDuel(DeltaSeconds);
-    if(PlayerFall.active || DefeatView>0)return;
+    if(PlayerFall.active || DefeatView>0){MiraOpen=false;return;}
+    if(Valley.IsValid()&&GetNetMode()==NM_Standalone && (!Probe||FParse::Param(FCommandLine::Get(),TEXT("MiraQA")))) MiraTick(DeltaSeconds);
     if(bClimbing) {
         for(auto& Part:DemoParts) Part->SetVisibility(false);
         HideFigure();RidingDemo=false;SetForestView(false);if(RiderMesh) RiderMesh->SetVisibility(false);UpdateCameraZoom(DeltaSeconds);
@@ -472,6 +475,7 @@ void ASurvivalCharacter::Interact()
     if(bInventoryOpen || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     if(RetrieveArrows())return;
     if(RetryGear())return;
+    if(MiraBuilt && MiraInteract())return;
     if(InteractLadder())return;
     if(auto* Light=SwingPiece(); Light && Light->GetPiece()==SurvivalBuild::Piece::Candelabra){
         Light->SetCandle(!Light->IsLit());
@@ -1447,6 +1451,10 @@ bool ASurvivalCharacter::FindBuildSite(FVector& Center,FVector& Extent,FQuat& Ro
     }
     Extent=FVector(Def.Width,Def.Depth,Def.Height)*.5;
     Center=Cell+FVector(0,0,Extent.Z);
+    if(MiraBuilt&&Valley.IsValid()){
+        const FVector LocalSite=Center-Valley->ValleyOrigin;
+        if(MiraRoad::Reserved(LocalSite.X,LocalSite.Y))return false;
+    }
     if(FVector::DistSquared2D(Center,GetActorLocation())>FMath::Square(500.) || FMath::Abs(Center.Z-GetActorLocation().Z)>380.) return false;
     if(Valley.IsValid()){
         const auto D=Center-Valley->ValleyOrigin;
@@ -1662,6 +1670,7 @@ UTextureRenderTarget2D* ASurvivalCharacter::GetPreviewTexture() const
 /** Ensures no orphan preview actor after pawn destruction or map exit. */
 void ASurvivalCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    ClearMiraHamlets();
     FlushLanHero();
     if(bStylePaused) UGameplayStatics::SetGamePaused(this,false);
     EndPlayerFall();

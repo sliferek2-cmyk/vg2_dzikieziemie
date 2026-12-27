@@ -8,6 +8,7 @@
 #include "SurvivalHarvestActor.h"
 #include "SurvivalResourceActor.h"
 #include "SurvivalCharacter.h"
+#include "MiraRoad.h"
 #include "SurvivalBuildActor.h"
 #include "SurvivalSceneryActor.h"
 #include "SurvivalValleyModel.h"
@@ -229,6 +230,24 @@ void ASurvivalHUD::DrawValley(const ASurvivalCharacter& Hero)
     if(Cursor::Cell(Hover)){
         Box(Cursor::X(Hover)-6,Cursor::Y(Hover),13,1,Paper);
         Box(Cursor::X(Hover),Cursor::Y(Hover)-6,1,13,Paper);
+    }
+    if(Hero.MiraBuilt){
+        for(int K=0;K<DzHabitat::Count;++K){
+            const int Step=Hero.Mira.After[K].Step;
+            const auto& Family=Hero.Mira.Convoy[K];
+            if(Family.Lost()==MiraRoad::People)continue;
+            const auto Place=MiraRoad::Position(Family,K,Step,Hero.Mira.RoadMs[K],Family.Leader());
+            const FVector LocalParty(Place.X,Place.Y,Place.Z);
+            const FLinearColor Mark=Step==5?FLinearColor(.29f,.95f,.50f):Step==6?FLinearColor(.98f,.23f,.16f):Gold;
+            if(Family.Urgent()>=0)Dot(LocalParty,10,FLinearColor(.90f,.02f,.08f));
+            else if(Hero.ConvoyAlert[K]==2)Dot(LocalParty,8,FLinearColor(1.f,.23f,.03f));
+            Dot(LocalParty,5,Ink);Dot(LocalParty,3,Mark);
+        }
+        const auto Aim=Hero.MiraDestination()-Land->ValleyOrigin;
+        for(int RingStep=0;RingStep<24;RingStep++){
+            double A=RingStep*UE_PI/12;
+            Dot(Aim+FVector(FMath::Cos(A),FMath::Sin(A),0)*1800.,3,FLinearColor(1.f,.33f,.22f));
+        }
     }
     if(Pin>=0){
         Disc(Cursor::X(Pin),Cursor::Y(Pin),6,Gold);

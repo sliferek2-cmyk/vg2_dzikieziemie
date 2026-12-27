@@ -1,0 +1,325 @@
+﻿DZIKIE ZIEMIE    /    LISTY MIRY I BIOMY    /    WERSJA LOKALNA
+Unreal Engine 5.9   •   Win64   •   baza GitHub main a685f38816e1ee9cf5baba77d56cb0950d63959d
+
+Wypakuj cały ZIP. Uruchom START-Dzikie-Ziemie.bat. Rozpocznij grę solo w dużej Dolinie.
+Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Projekt przewiduje odczyt zapisów Mira i Biomy (v12), Ślady (v13), Przysięgi (v14), Długi zmarłych (v15), Księga popiołu (v16), Cena wyroku (v17), Przesiedlenia (v18), Eskorta (v19), Rany (v20), Ratunek (v21) i Odbudowa (v22). Nowy zapis ma wersję 46. Przed zapisem wykonaj kopię, jeśli planujesz wrócić do starszej wersji. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
+
+PIERWSZE KROKI
+G otwiera dziennik. Od pierwszej strony PgUp prowadzi kolejno do Eskorty, Epilogu, Ceny wyroku, Wyroku, Księgi popiołu, Długów zmarłych, Przysiąg, Śladów, Łowów i warsztatu. PgDn wraca do następnej strony. T zmienia wybór, V zatwierdza. Zamknij panel klawiszem G, aby ruszyć dalej. Świat w tym czasie nie zatrzymuje się.
+Prolog zaczyna się w Grocie Korzeni. Wejdź między podpory, podejdź do pulpitu, zabierz zwój klawiszem E. Zbieraj przy mosiężnych proporcach, przerabiaj składniki na stole przy łuku i oddawaj gotowe wyroby. Przy czerwonej chorągwi E przyjmuje zlecenie. W plecaku sprawdzisz zasoby podstawowe, na stronie 18 wyroby i surowce Miry.
+
+STRONY
+1   Prolog i 58 misji fabularnych. Po 10 etapach Osady wybierz na stronie 10 Morze Soli lub Las Odwróconych Gwiazd.
+2   Listy mieszkańców.
+3–7   Zagadka i dostawa dla każdego z pięciu miejsc w krainie.
+8–9   Biegi i skrytki.
+10   Portal. Zmień cel przez T i potwierdź V przy łuku.
+11–16   Wyprawy przez krainy. W drugim etapie przynieś wskazany surowiec albo ukończ lokalne polowanie. Po przejściu przez portal wróć na stronę wyprawy.
+17   Rynsztunek, racje i wypłata złota. Polowanie na żywność nie liczy się do zleceń bojowych.
+18   Warsztat. Wykonuj pojedyncze wyroby lub całą potrzebną partię przy śledzonym zadaniu. Gdy w dzienniku pojawi się zamiennik, T pozwala wybrać go zamiast zwykłych kosztów, V przy stole zużywa jedną sztukę na brakującą partię.
+19   Łowy Miry. Wybierz biom klawiszem T i przyjmij zlecenie przez V. Możesz przyjąć kilka i wracać do nich.
+
+20   Ślady. Po trzy zadania w każdym z dziesięciu biomów. Wybierz biom klawiszem T i przyjmij zadanie przez V. Do kolejnych zadań w tym samym biomie wracasz na tej stronie.
+
+21   Przysięgi. Dziesięć niezależnych wątków po cztery zadania. T zmienia biom, strzałki w lewo i w prawo przełączają odpowiedzi, drogę pomocy i zakończenie. V potwierdza wybór.
+
+22   Długi zmarłych. G i sześć razy PgUp z pierwszej strony. T zmienia biom. V podejmuje trop lub potwierdza działanie. Strzałki lewo i prawo przełączają siłę uderzenia albo decyzję przy drugim znaku. Przy kucaniu trzymaj klawisz do zatwierdzenia.
+
+23   Księga popiołu. G i pięć razy PgUp z pierwszej strony. T zmienia biom, strzałki lewo i prawo przełączają wybór, V zatwierdza.
+24   Wyrok. G i cztery razy PgUp z pierwszej strony. Widać tu postęp śledztwa. Po dziesięciu sprawach przy stole obok łuku podejmij ostateczną decyzję.
+
+25   Cena wyroku. G i trzy razy PgUp z pierwszej strony. T zmienia biom, strzałki zmieniają decyzję, V zatwierdza.
+26   Epilog. G i dwa razy PgUp z pierwszej strony. Tutaj odczytasz swój tytuł, bilans spraw i skutki decyzji.
+
+27   Eskorta i obrona. G i PgUp z pierwszej strony. T zmienia biom, V przy rodzinie rozpoczyna wyprawę po zapasy lub odbiera nagrodę.
+
+DEZORIENTACJA • v44
+G → strona 27 → Lecznica. Od Rozbudowy naciśnij ↑ trzy razy do Dezorientacji, cztery do Wyglądu atrapy lub pięć do Zapachu przynęty. T zmienia biom. Przy ogrodzie w promieniu 3 m, poza napadem, każde V wybiera kolejny wariant bez opłat. Wybór działa też na już ustawiony wabik. Poziom ulepszenia zostaje.
+• Zapachy to słodki susz, żywica i dym. Atrapy mogą przypominać kolce, szczęki lub stelaż z płótnem. Stado pamięta każdy wariant osobno. Dziennik pokazuje pamięć w skali 0–3.
+• Co trzy dni gry bez spotkania z danym wariantem pamięć słabnie o jeden stopień. Dzień zmienia się o świcie. Powrót do poprzedniego wariantu nie zeruje wiedzy stada. Stare zapisy zachowują pamięć słodkiego suszu i kolców. Dla nich odliczanie zaczyna się przy wczytaniu.
+• Sprawdź, który rodzaj wabika wskazuje zlecenie w biomie. Pokaż stadu jeden wariant podczas napadu, a przed kolejną nocą wybierz mniej znany. Zwab bestię do zamaskowanej pułapki, zanim stado zapomni pierwszy wariant. Po uruchomieniu mechanizmu odbierz jednorazową nagrodę w Dezorientacji.
+
+PODSTĘP • v43
+G → strona 27 → Lecznica. Od Rozbudowy naciśnij ↑ sześć razy do Podstępu. T wybiera biom. Dziennik wskazuje, czy trzeba oszukać stado zapachem przynęty, czy wyglądem atrapy.
+• Najpierw podczas napadu pokaż stadu wskazany wabik. Nawet jeśli bestia go zignoruje, zapamięta go. Pamięć każdego rodzaju jest osobna w każdej osadzie. Trzy pierwsze spotkania zmniejszają szansę o 15 punktów procentowych każde.
+• Zamaskuj uzbrojoną pułapkę. Przy ogrodzie ustaw wabik klawiszem V i naciśnij V ponownie, by ulepszyć go do poziomu II lub III. Każdy poziom dodaje 10 punktów. Poziom II kosztuje dwie porcje suszu lub dwie belki i 1–3 sztuki miejscowego surowca. Poziom III wymaga trzech porcji lub belek i 2–4 sztuk surowca. Poziom zostaje w osadzie po zużyciu wabika.
+• Ustawienie obu wabików dodaje do wyższej szansy połowę niższej, do 100%. Dziennik pokazuje aktualne szanse. Aby zdobyć nagrodę, zwab bestię znanym jej wabikiem na poziomie co najmniej II i doprowadź do uruchomienia zamaskowanej pułapki. Każdy biom ma osobne zlecenie i jednorazową nagrodę.
+• Starsze zapisy zachowują ustawione wabiki. Stada zaczynają bez wiedzy o nich, a wabiki na poziomie I. Od v42 zapis kampanii uwzględnia również nowe receptury wyposażenia.
+
+WABIENIE • v41
+G → strona 27 → Lecznica. Od Rozbudowy naciśnij ↑ dziesięć razy do Maskowania, dziewięć do Przynęty, osiem do Fałszywej pułapki lub siedem do Wabienia. T wybiera biom. V przy ogrodzie w promieniu 3 m przygotowuje i od razu ustawia wabik.
+• Poza napadem uzbrój i zamaskuj pułapkę. Przynęta kosztuje jedną porcję suszu owocowego, atrapa jedną belkę. Każdy wabik zużywa dodatkowo 1–3 sztuki miejscowego surowca. Na każdą noc możesz przygotować oba rodzaje.
+• Przy pierwszym spotkaniu na poziomie I sam zapach przyciąga uwagę w 75% przypadków, sama atrapa w 60%, a oba wabiki w 100%. Bestia kieruje się do atrapy, jeśli ją ustawiono, a następnie do ukrytego mechanizmu. Ma na to łącznie 6 sekund. Jeśli zgubi trop lub zignoruje wabik, wraca do zwykłego rozpoznawania pułapek.
+• Wabiki są jednorazowe. Aby zaliczyć zadanie, zwabiona bestia musi dotrzeć do pułapki i ją uruchomić. W każdym biomie możesz odebrać jedną nagrodę w Wabieniu. Trafienie może też zaliczyć Maskowanie. Zapis przechowuje etap wabienia i czas podejścia. Starsze zapisy zaczynają bez wabików.
+
+MASKOWANIE • v40
+G → strona 27 → Lecznica. Od Rozbudowy naciśnij ↑ dziesięć razy do Maskowania. T wybiera biom. Poza napadem podejdź do ogrodu na 3 m i naciśnij V. Potrzebujesz uzbrojonej pułapki i 1–3 sztuk miejscowego surowca. Maskowanie działa na wszystkie cztery rodzaje. Wymiana wkładu zachowuje osłonę.
+• W każdym biomie złap napastnika w zamaskowaną pułapkę. Po jej uruchomieniu odbierz nagrodę w Maskowaniu. Kolejne maskowania są dostępne bez ponownej nagrody. Obejście lub zniszczenie pułapki zużywa osłonę i nie zalicza celu.
+• Stado zapamiętuje każdy wariant osobno w danym biomie. Pierwsze trzy spotkania zwiększają rozpoznanie o 15 punktów procentowych każde. Maskowanie obniża je o 40 punktów, do minimum 5%. Dziennik pokazuje aktualny poziom wiedzy i szansę rozpoznania przy następnym spotkaniu.
+• Gdy bestia rozpozna znany mechanizm, może go obejść albo próbować zniszczyć. Ma 6 sekund na dojście i atak. Musi utrzymać się przy pułapce przez 1,5 sekundy. Odciągnij ją lub ogłusz. Przy braku drogi ryzykuje uruchomienie mechanizmu.
+• Po zniszczeniu strażnik najpierw odbudowuje mechanizm, a potem go uzbraja. Każdy etap trwa 8 sekund. Możesz też odbudować zestaw w Pułapkach. Ulepszenia i wykonane moduły zostają. Starsze zapisy startują bez pamięci stada i maskowania.
+
+PRODUKCJA PUŁAPEK • v39
+G → strona 27 → Lecznica. Od Rozbudowy naciśnij ↑ czternaście razy do Zatrutych kolców, trzynaście do Sideł, dwanaście do Pułapki ogniowej albo jedenaście do Produkcji. T zmienia biom. V przy ogrodzie w promieniu 3 m wykonuje moduł i od razu go zakłada.
+Najpierw postaw zwykłe pułapki. Każdy moduł kosztuje sztabki, drut i miejscowy surowiec zgodnie z dziennikiem. Po wykonaniu zamieniaj je bez opłat poza napadem na uzbrojonym zestawie. V na aktywnym module przywraca zwykłe kolce. Straż uzbraja ponownie wybrany wariant. Każdy biom ma osobne zlecenie na dwa moduły i jednorazową nagrodę.
+• Zatrute kolce zadają połowę zwykłych obrażeń oraz 8, 12 lub 16 obrażeń na sekundę przez 5 sekund. Osłaniają ogród przez 6 sekund.
+• Sidła zadają połowę zwykłych obrażeń i zatrzymują bestię na 10 sekund.
+• Ogień zadaje 35 dodatkowych obrażeń kosztem krótszej osłony trwającej 3 sekundy.
+Bestia może raz spróbować obejść pułapkę. Ma 2,6 sekundy na dotarcie do boku ogrodu. Udane obejście pozostawia pułapkę uzbrojoną. Wyższe poziomy pułapki zmniejszają szansę podjęcia próby. Starsze zapisy zachowują zwykłe kolce i dotychczasowe ulepszenia.
+
+ROZBUDOWA UMOCNIEŃ • v38
+G → strona 27 → Lecznica. Od Rozbudowy naciśnij ↑ piętnaście razy do zlecenia Umocnienia. T wybiera biom. W każdym biomie odbierz jedną nagrodę za osiągnięcie obu wymaganych poziomów.
+• Wybierz Ogrodzenie albo Pułapki przy ogrodzie. V buduje, naprawia lub ulepsza sprawne zabezpieczenie. Podczas napadu prace są wstrzymane. Wymagany dystans do 3 m.
+• Poziom II kosztuje 2 belki, 1 cios i 1–3 sztuki miejscowego surowca. Poziom III wymaga 3 belek, 2 ciosów i 2–4 sztuk surowca. Dziennik pokazuje dokładne koszty.
+• Płot wytrzymuje 12, 18 lub 24 sekundy naporu. Pułapka przy pierwszym ataku na grządki zadaje 22, 46 lub 70 obrażeń przed redukcją i daje 6 sekund osłony. Zabity napastnik zalicza obronę, o ile nie odrodzi się dzięki własnej zdolności.
+• Straż przywraca pełną wytrzymałość i uzbraja kolce na zakupionym poziomie. Zapis v37 zachowuje szkody i stan uzbrojenia na poziomie I.
+
+UMOCNIENIA OGRODÓW • v37
+G → strona 27 → Lecznica. T zmienia biom. Od Rozbudowy naciśnij ↓ trzynaście razy do Ogrodzenia, czternaście do Pułapek lub piętnaście do Zabezpieczenia. Podejdź do ogrodu na 3 m i zatwierdź klawiszem V poza napadem.
+• Płot kosztuje 3 belki i 1 cios kamienny. Wytrzymuje 12 sekund ataku. Od strony wejścia zostaje przejście. Uszkodzenia pozostają po walce.
+• Komplet pułapek kosztuje 1 belkę, 1 cios i 1–3 sztuki miejscowego surowca. Przy pierwszym ataku w zasięgu grządek kolce osłaniają ogród przez 6 sekund naporu. Potem bestia niszczy płot, a na końcu grządki.
+• Po walce wolny włócznik podchodzi do ogrodu. Przez 8 sekund naprawia płot, przez kolejne 8 sekund uzbraja zużyte pułapki. Straż wykorzystuje ocalałe części. Samodzielna naprawa płotu kosztuje 1 belkę, ponowne uzbrojenie kosztuje tyle co nowy komplet. Najpierw odbuduj zrujnowane grządki.
+• Każdy z 10 biomów ma osobne zlecenie. Gdy płot stoi i pułapki są uzbrojone, odbierz jednorazową nagrodę w Zabezpieczeniu. Starsze zapisy zaczynają bez umocnień.
+
+NOCNE NAPADY NA OGRODY • v36
+G, PgUp z pierwszej strony, siedem razy → do Lecznicy. T zmienia biom, V zatwierdza.
+Od Rozbudowy wybierz ↓ dziewięć razy do Obrony ogrodu, dziesięć do Odbudowy, jedenaście lub dwanaście do Warty I albo II.
+Każdy z 10 biomów ma dwa zlecenia. Obrona rozpoczyna się automatycznie podczas nocnego napadu w zasiedlonej osadzie. Podejdź do domu lub ogrodu na 10 m. W razie wyłomu najpierw napraw osadę w zakładce Buduj.
+Pierwsza bestia pojawia się przy grządkach. Odciągnij ją na ponad 7 m i zabij, zanim zniszczy ogród. Obserwuj ostrzeżenia o kolejnej fali przy domu. Za udaną obronę przez bohatera lub straż odbierz nagrodę przy ogrodzie w promieniu 3 m.
+Przydziel jednego lub obu włóczników. Podczas ataku na ogród warta ma pierwszeństwo przed eskortą, ale ratunek pozostaje ważniejszy. Zdrowy obrońca przy grządkach z widokiem na napastnika zmniejsza szkody o połowę. Efekt się nie sumuje.
+Ogród wytrzymuje 16, 20 lub 24 sekundy tratowania zależnie od poziomu. Po zniszczeniu tracisz bieżący wzrost i postęp warzenia. Sadzonki, mikstury i ulepszenia zostają. Po napadzie przynieś do ogrodu 2–4 belki, 1–3 ciosy kamienne i 1–3 miejscowe surowce zgodnie z dziennikiem. V odbudowuje grządki. Tylko pierwsza odbudowa i pierwsza udana obrona w danym biomie dają nagrody.
+Zapisy v35 zachowują ogrody i rozpoczynają grę bez przydziałów do ich ochrony.
+
+OGRODY ZIELARSKIE • v35
+G, PgUp z pierwszej strony. Od Eskorty siedem razy w prawo do Lecznicy. T zmienia biom. Od Rozbudowy siedem razy ↓ do Ogrodu, osiem razy ↓ do Uprawy. V zatwierdza w promieniu 3 m od lecznicy.
+• Przy zwykłych grządkach możesz zbudować ogród rzadkich ziół. Pierwszy poziom kosztuje 2 belki i 1 cios kamienny. Nawadnianie wymaga 3 belek i 2 ciosów, a suszarnia kolejnych 4 belek i 3 ciosów. Materiały wykonasz na stronie 18.
+• Zatrudnij zielarza. Pierwsza udana Wyprawa w danym biomie zapewnia sadzonki, także jeśli wyprawę ukończono przed aktualizacją. W Uprawie oddaj wskazany surowiec. Zielarz odnawia rośliny po każdym zbiorze. Uprawa czeka, gdy zielarz jest na wyprawie lub po jego śmierci. Następca wznawia pracę.
+• Wzrost trwa 36, 24 lub 18 sekund zależnie od poziomu ogrodu. Zbiór i warzenie zajmują po 6 sekund. W tym czasie zielarz odkłada zwykłe mikstury. Poziomy I i II dają jedną mocną miksturę ze zbioru, poziom III daje dwie.
+• Każda mocna mikstura wystarcza na dwa zabiegi. Uzdrowiciel najpierw zużywa mocne porcje. Skracają przerwę między zabiegami o połowę. Magazyn mieści 12 mocnych porcji poza zwykłym zapasem. Zielarz czeka, aż zwolni się miejsce na cały zbiór.
+• Każdy biom ma własną roślinę i zadanie. Po uwarzeniu 2–4 mocnych mikstur odbierz nagrodę w Uprawie. Liczą się też zużyte mikstury. Zapis v35 zachowuje poziom ogrodu, wzrost, etap produkcji, zapasy i nagrody. W starszych zapisach zwykłe grządki nadal działają, a ogród rzadkich ziół można zbudować od podstaw.
+
+NOSZE BOHATERA I TROP ZIELARZA • v34
+G, PgUp z pierwszej strony. Na stronie 27 T zmienia biom.
+• Od Eskorty raz w prawo do Noś. Strzałkami ↑ ↓ wybierz Zielarza. Podejdź na 2 m bez przeszkód po drodze. V podnosi rannego z ziemi albo przejmuje go od medyka lub strażnika. Potrzebujesz wolnych noszy, które wykonasz w zakładce Nosze. V odkłada zielarza. Ratownicy mogą znów po niego ruszyć.
+• Znacznik prowadzi do lecznicy. Nosze zmniejszają tempo krwawienia o połowę, opatrunek o kolejną połowę. Leczenie wymaga jednej porcji z magazynu i zwalnia nosze. Po przerwaniu transportu lub wczytaniu zapisu zielarz leży w ostatnim bezpiecznym miejscu.
+• Po śmierci zielarza od Eskorty siedem razy w prawo do Lecznicy. Od Rozbudowy dwa razy ↑ do Tropu. Podejdź na 3 m do krzyża z mosiężną tabliczką w miejscu pierwszej śmierci i naciśnij V. Pokonaj osobiście dwie bestie z miejscowego patrolu. Pierwszą możesz upolować o każdej porze, drugą nocą od 19 do 6. Wróć do lecznicy po nagrodę w zakładce Trop.
+• Każdy biom ma własną historię i jedną nagrodę. Kolejna śmierć lub rekrutacja następcy nie zmieniają położenia znaku ani postępu. W zapisie v33 z martwym zielarzem znak pojawia się w jego ostatnim zapisanym miejscu.
+
+RATOWANIE ZIELARZY • v33
+G, PgUp z pierwszej strony. Od Eskorty siedem razy w prawo do Lecznicy. Wybierz biom klawiszem T. Z Rozbudowy raz w górę do Na ratunek. V potwierdza.
+• Podczas wyprawy bestia w odległości do 2,2 m może zranić zielarza. Obecność przydzielonego zdrowego włócznika w odległości poniżej 7,5 m bez przeszkód zmniejsza obrażenia z 34 do 12. Po utracie 100 punktów zdrowia zielarz upada i traci zbiór.
+• Zielarz wykrwawia się w 60 sekund. W Na ratunek podejdź na 3 m i naciśnij V, aby zużyć jeden bandaż. Opatrunek spowalnia krwawienie o połowę, a nosze o kolejną połowę. W dzienniku widzisz czas przy obecnym tempie krwawienia.
+• Medyk polowy i zdrowi włócznicy reagują automatycznie. Możesz przejąć transport w zakładce Noś. Kto pierwszy podniesie zielarza, niesie go do lecznicy. Jeśli ratownik padnie, następny może zabrać rannego z miejsca upadku. Łucznik pozostaje na wieży. Osłaniaj nosze i zadbaj o zapas leków. Jeżeli w osadzie brakuje ratowników, zatrudnij medyka lub włócznika.
+• Uzdrowiciel potrzebuje jednej porcji. Po zabiegu zielarz wraca do pracy, a w zakładce Na ratunek przy lecznicy można odebrać jednorazową nagrodę za uratowanie zielarza w tym biomie. Przerwaną eskortę zacznij ponownie. Po śmierci zatrudnij następcę w zakładce Zielarz za 20 złota i 1 susz. Odebrane nagrody nie odnawiają się.
+• Zapis v33 zachowuje zdrowie, czas krwawienia, opatrunek i nagrody. Po wczytaniu straż ponownie podejmuje transport z zapisanego miejsca. W starszych zapisach zielarze zaczynają z pełnym zdrowiem.
+
+WYPRAWY PO RZADKIE ZIOŁA • v32
+G, PgUp z pierwszej strony. Od Eskorty siedem razy w prawo do Lecznicy. T zmienia biom. Strzałkami ↑ ↓ wybierz Wyprawę albo Straż I lub II.
+• Zatrudnij zielarza. W zakładce Wyprawa naciśnij V przy lecznicy w odległości do 3 m. Pierwszą wyprawę prowadzisz osobiście, nawet jeśli przydzielisz ochronę. W każdym biomie czeka osobna roślina i historia.
+• Trzymaj się do 9 m od zielarza w obie strony. Usuń bestie z okolicy. Zbiór trwa od 3 do 6 sekund i zaczyna się od nowa, gdy zagrożenie lub rozłąka przerwą pracę. Podczas drogi po zioła lub zbioru V odwołuje wyprawę bez nagrody. Zielarz wraca wtedy do ogrodu.
+• Po powrocie z rośliną lecznica otrzyma 3 porcje zapasów. Wróć do lecznicy i naciśnij V w zakładce Wyprawa po jednorazową nagrodę. Praca na grządkach i warzenie są wstrzymane na czas wyprawy.
+• Straż I i II pozwalają przydzielić lub odwołać włócznika klawiszem V. Strażnicy walczą z bestiami przy zielarzu. Ratowanie rannego medyka oraz przydzielona ochrona jego noszy mają pierwszeństwo. Łucznik pozostaje na wieży.
+• Po odebraniu nagrody zielarz może sam ponowić wyprawę przy obecności zdrowej straży, gdy w magazynie jest do 10 porcji. Odstęp wynosi co najmniej 90 s gry. Wyprawy odbywają się w aktywnej okolicy bohatera. Po oddaleniu się od osady wędrówka czeka na powrót gracza.
+• Zapis v32 zachowuje przydziały, miejsce, zbiór, etap powrotu i nagrodę. Wczytanie starszej wersji pozostawia zielarza w ogrodzie.
+
+ZIELARZE I ZAPASY • v31
+G, PgUp z pierwszej strony. Od Eskorty siedem razy w prawo do Lecznicy. ↑ ↓ przełącza Rozbudowę, Zaopatrzenie, Zielarza i Magazyn. T wybiera biom. Podejdź do lecznicy na 3 m i naciśnij V.
+• Każdy skuteczny zabieg zużywa jedną porcję ze wspólnego zapasu danej lecznicy. Nowa placówka ma dwie porcje z bandaży użytych przy budowie. Kiedy zabraknie zapasów, uzdrowiciel czeka, a ranni nadal krwawią. Możesz ich opatrzyć ręcznie.
+• W Magazynie V przekazuje jeden bandaż, a po ich wyczerpaniu jedną miksturę. Tak uzupełnisz zapas do 8 porcji. Druga dostawa w Zaopatrzeniu dodaje po porcji za każdy bandaż i miksturę niezależnie od tego limitu.
+• W zakładce Zielarz zatrudnij jedną osobę za 20 złota Miry i 1 susz. Zielarz sam zbiera dwie wiązki z przydomowych grządek i warzy miksturę. Cykl trwa 18 sekund gry, także poza osadą. Mikstura trafia do miejscowej lecznicy. Od 16 porcji zielarz odpoczywa. Wznawia pracę po spadku zapasu.
+• Każdy biom ma własne zlecenie. Poczekaj na 2–4 mikstury, zbierz 1–2 próbki wskazanego surowca i oddaj je zielarzowi. Zużyte mikstury też liczą się do celu. Nagroda przysługuje raz na biom.
+• Wersja 31 zapisuje zapas, rekrutację, etap zbioru i wynik zadania. Lecznice ze starszych zapisów dostają na start po dwie porcje.
+
+ROZBUDOWA I ZAOPATRZENIE LECZNIC • v30
+G, PgUp z pierwszej strony. Od Eskorty siedem razy w prawo do Lecznicy. T zmienia biom, ↑ ↓ przełącza rozbudowę i zaopatrzenie. Podejdź do lecznicy na 3 m i zatwierdź wybraną czynność klawiszem V.
+• Najbliższy zdrowy włócznik rusza po krwawiącego medyka z własnej osady. Przydział do ochrony nie jest wymagany. Łucznik pozostaje na wieży. Włócznik korzysta z noszy polowych medyka. Bohater może nieść kogoś innego lub przejąć medyka na własne nosze klawiszem V w zakładce Noś z odległości 2 m. Po upadku ratownika drugi włócznik może przejąć nosze. W razie potrzeby pomóż medykowi w Ochronie.
+• Zwykła lecznica opatruje jednego rannego co 4 sekundy. Drugie łóżko kosztuje 3 belki i 2 ciosy kamienne, zadaszenie kolejne 4 belki i 3 ciosy. Każdy etap skraca przerwę między zabiegami o sekundę.
+• W każdym biomie uzdrowiciel zleca dwie dostawy. Najpierw przynieś wskazany miejscowy surowiec, potem bandaże i mikstury. Liczby sprawdzisz w Zaopatrzeniu. Ostatnia dostawa daje jednorazową nagrodę i trwale skraca przerwę o 0,5 s. Przy pełnej rozbudowie i obu dostawach przerwa wynosi 1,5 s.
+• Zapis v30 pamięta poziom i dostawy każdej lecznicy. Po wczytaniu medyk czeka w ostatnim bezpiecznym miejscu, a straż ponownie rusza po pomoc. W starszych zapisach istniejące lecznice zaczynają na poziomie pierwszym.
+
+NOSZE DLA MEDYKÓW I ŻAŁOBA • v29
+G, PgUp z pierwszej strony. Na stronie 27 T zmienia biom. Od Eskorty raz w prawo otwiera Noś, dziesięć razy w prawo otwiera Żałobę.
+• W Noś wybierz strzałkami góra i dół medyka, strażnika lub mieszkańca, jeśli kilka osób czeka na transport. Podejdź do medyka na 2 m. V podnosi lub odkłada. Potrzebujesz wolnych noszy z zakładki Nosze.
+• Idź do lecznicy wskazanej znacznikiem. Krwawienie na noszach zwalnia o połowę. W promieniu 3,65 m uzdrowiciel sam opatrzy medyka za jedną porcję z magazynu. W razie potrzeby możesz użyć opatrunku w Ochronie.
+• Po śmierci medyka wybierz Żałobę. W odległości do 3 m od lecznicy naciśnij V. Zabij osobiście dwie bestie miejscowego patrolu w kolejności wskazanej w dzienniku. Dzień trwa od 6 do 19, noc od 19 do 6. Wróć do lecznicy po nagrodę. Każdy biom ma osobną przysięgę. Zatrudnienie następcy nie przerywa polowania ani nie odnawia wypłaty.
+• Po wczytaniu zapisu v29 medyk pozostaje w ostatnim bezpiecznym miejscu na ziemi z zachowanym czasem krwawienia. Postęp zemsty jest trwały. Zapis v28 z martwym medykiem odblokowuje przysięgę.
+
+OCHRONA MEDYKÓW • v28
+G, PgUp z pierwszej strony, raz w lewo od Eskorty. T wybiera biom. Strzałki góra i dół wybierają włócznika I, włócznika II albo medyka.
+• Po wyroku możesz zatrudnić włóczników w zakładce Zaciąg przy lecznicy z czynnym medykiem jeszcze przed przesiedleniem. Po zasiedleniu zaciąg odbywa się przy domu.
+• W Ochronie wybierz jednego lub obu włóczników. V przydziela lub odwołuje wybranego. Podczas ewakuacji ruszają za medykiem i walczą z bestiami. Łucznik pozostaje na wieży. Ranny strażnik wraca do ochrony po leczeniu. Po śmierci przydział wygasa.
+• Każdy biom ma własne zlecenie. Podczas transportu poza zasięgiem uzdrowiciela przynajmniej jeden przydzielony włócznik musi znaleźć się w odległości do 4 m od medyka bez ściany między nimi. Uzdrowiciel musi opatrzyć tę osobę. Wybierz medyka w Ochronie i naciśnij V przy lecznicy, aby odebrać jednorazową nagrodę.
+• Poza promieniem 3,65 m od lecznicy bestia w zasięgu 2,2 m może co 2,2 s odebrać medykowi 32 ze 100 punktów zdrowia. Bliska osłona obniża obrażenia do 8. Po upadku medyk zostawia pacjenta na ziemi. Masz 60 s na ratunek. W Ochronie podejdź do medyka na 3 m i naciśnij V. Zużyjesz bandaż lub miksturę. Przy lżejszych ranach wybierz medyka ręcznie.
+• Po śmierci zatrudnij następcę w zakładce Medyk i ponownie przydziel ochronę. Wypłacone nagrody nie odnawiają się. Zapis v28 zachowuje stan zdrowia, czas krwawienia, przydziały i postęp ochrony. Medycy z v27 zaczynają z pełnym zdrowiem bez eskorty.
+
+MEDYCY POLOWI • v27
+G, PgUp z pierwszej strony. Na stronie 27 od Eskorty dziewięć razy w prawo otwiera zakładkę Medyk. T zmienia biom. Przy lecznicy w promieniu 3 m naciśnij V. Rekrutacja kosztuje 25 złota Miry i 2 bandaże. Każda lecznica może zatrudnić jednego medyka z własnymi noszami, również przed rozpoczęciem eskorty.
+• Medyk wyrusza sam po krwawiących mieszkańców, włóczników i łuczników. Pomija osoby transportowane przez gracza i tych, którzy są już w zasięgu uzdrowiciela. Najpierw szuka osoby z najmniejszym zapasem czasu. Przy blokadzie ponawia próbę lub rusza do innego rannego.
+• Medyk biegnie do pacjenta i wraca z nim na noszach. Krwawienie w drodze powrotnej zwalnia o połowę. Bohater może nieść drugą osobę. Uzdrowiciel opatruje jednego rannego na zabieg w promieniu 3,65 m. Medyk nie walczy. Osłaniaj drogę i trzymaj się w pobliżu. Po opuszczeniu obszaru aktywnej osady medyk odkłada pacjenta, a krwawienie trwa.
+• Pierwsza udana ewakuacja zakończona leczeniem przez uzdrowiciela pozwala odebrać nagrodę w zakładce Medyk przy lecznicy. Samodzielne leczenie bohaterem nie zalicza tej misji. Każdy z 10 biomów ma osobną historię. Po wypłacie medyk pozostaje na służbie.
+• Zapis v27 przechowuje rekrutację, pozycję medyka, niesionego pacjenta i stan misji. W starszych zapisach lecznice pozostają na miejscu, a medyka trzeba zatrudnić.
+
+EWAKUACJA I ODWET STRAŻY • v26
+G, PgUp z pierwszej strony. Na stronie 27 od Eskorty raz w prawo otwiera Noś. T zmienia biom. Przygotuj nosze i wybuduj lecznicę przed walką.
+• Podejdź do ciężko rannego włócznika lub łucznika na 2 m. V kładzie go na noszach. G zamyka dziennik. Znacznik kieruje do lecznicy, jeśli już stoi. W zakładce Noś kolejne V odkłada strażnika. Jednocześnie można nieść jednego człowieka.
+• Na noszach krwawienie zwalnia o połowę. Nie oddalaj się od domu dalej niż 40 m. Przy braku przejścia, wspinaniu lub odczycie zapisu ranny zostaje na ziemi w ostatnim wolnym miejscu. Ratunek bandażem lub miksturą pozostaje dostępny.
+• Uzdrowiciel zużywa jedną porcję na zabieg w promieniu 3,65 m. W pierwszej kolejności opatruje strażników, potem medyka i mieszkańców. Leczenie zalicza Ratunek. Nosze są znowu wolne.
+• Odwet jest osobny od Zemsty za mieszkańców. Od Eskorty dziewięć razy w lewo. Przy krzyżu poległej straży podejdź na 3 m i naciśnij V. Pokonaj osobiście w biomie dwie miejscowe bestie za dnia albo jedną między 19 a 6. Wróć do krzyża po jednorazową nagrodę. Dziesięć osad ma dziesięć własnych historii. Wymiana straży nie usuwa krzyża ani postępu.
+• Zapis v26 zachowuje miejsca pamięci, postęp odwetu i położenie rannego względem domu. W v25 można rozpoznać poległych nadal czekających na zastępstwo. Dawne straty po zatrudnieniu następcy nie były zapisywane.
+
+RANNI STRAŻNICY I ZBROJOWNIA • v25
+G, PgUp z pierwszej strony. Na stronie 27 od Eskorty naciśnij lewo dwa razy dla Ratunku, trzy razy dla Pancerza, cztery razy dla Broni. T zmienia biom, góra i dół wybierają włócznika I, włócznika II albo łucznika. V zatwierdza.
+• Broń. Przy domu wydaj żelazną włócznię albo łuk wzmocniony, potem pikę albo łuk wojenny. Koszt to kolejno 1 i 2 sztabki żelaza oraz po 1 drucie miedzianym. Każdy stopień daje dodatkowe 8 obrażeń.
+• Pancerz. Kolczuga zmniejsza obrażenia o 25%, kirys o 50%. Koszt to kolejno 2 i 3 sztabki oraz po 1 drucie. Materiały wykonasz w warsztacie na str. 18. Wyposażenie wydajesz osobno każdej osobie w promieniu 3 m od domu po zakończeniu warty i naprawie szkód.
+• Bestie w zwarciu ranią włóczników, a pod wieżą mogą zranić łucznika. Przy zerze zdrowia strażnik przestaje walczyć. Rannego łucznika znajdziesz u stóp wieży. Nieobsadzona wieża traci premię pierwszej fali i wcześniejsze ostrzeżenie.
+• Ratunek. Przy ciężkiej ranie masz 60 sekund, także po odejściu od osady. Znacznik kieruje do osoby z najkrótszym czasem. Podejdź na 3 m i użyj V. Pomoc zużywa 1 bandaż, a jeśli go zabraknie, 1 miksturę. Przywraca zdrowie i daje 8 sekund ochrony. Lekkie rany można leczyć przy domu po walce.
+• Pierwsze uratowanie krwawiącego strażnika w danym biomie pozwala odebrać jedną nagrodę w zakładce Ratunek przy domu. Każdy biom ma odrębną historię. Kolejne osoby nadal możesz ratować. Po śmierci przepada wyposażenie, a Zaciąg pozwala przyjąć nową osobę. Poległy łucznik ma pierwszeństwo przy uzupełnianiu obsady.
+Zapis v25 przechowuje zdrowie, wyposażenie, położenie ciężko rannych, pozostały czas i rozliczenie zadania. Strażnicy ze starszych zapisów rozpoczynają z pełnym zdrowiem i podstawowym uzbrojeniem.
+
+STRAŻ OSADY • v24
+G, PgUp z pierwszej strony. Na stronie 27 od zakładki Eskorta naciśnij lewo sześć razy, aby otworzyć Zaciąg, pięć razy, aby przejść do Treningu. T zmienia biom. V zatwierdza w promieniu 3 m od domu. Najpierw zakończ przesiedlenie lub odbuduj opustoszałą osadę. Napraw szkody i zakończ trwającą wartę.
+• Pierwszy włócznik kosztuje 12 złota Miry i 1 susz owocowy, drugi 20 złota i 1 susz. Przygotuj susz w warsztacie na str. 18. Strażnicy patrolują drogę przed domem i zbliżają się do widocznych bestii.
+• Trening obejmuje cały oddział, także kolejnych rekrutów i łucznika na wieży. Kolejne stopnie kosztują 10, 20 i 30 złota oraz odpowiednio 1, 2 i 3 sztuki miejscowego surowca wskazanego w dzienniku. Trening zwiększa siłę i częstotliwość ataków.
+• Łucznik obejmuje służbę wraz z budową wieży. Poza odparciem pierwszej fali prowadzi ostrzał widocznych potworów. Strzały lecą po łuku i mogą chybić. Straż działa przy obecności gracza w promieniu 48 m od domu. Pokonanie napastnika przez straż zalicza falę warty. Nie daje osobistego łupu ani postępu polowań bohatera.
+• Każdy z 10 biomów ma zadanie rekrutacyjne. Zatrudnij co najmniej jednego włócznika, przeprowadź pierwszy trening i pozwól wyszkolonemu oddziałowi trafić potwora. Odbierz jednorazową nagrodę w zakładce Zaciąg przy domu. Możesz potem powiększyć oddział.
+Zapis v24 przechowuje skład, poziom i postęp zadania dla każdej osady. Przy odczycie v23 dotychczasowe wieże zachowują łuczników, zaciąg pieszych zaczyna się od zera. Patrol wraca na trasę, strzały w locie nie są zapisywane.
+
+FORTYFIKACJE I NOCNA WARTA • v23
+G, PgUp z pierwszej strony. Na stronie 27 naciśnij lewo siedem razy, aby zobaczyć Wartę, osiem razy, aby otworzyć Buduj. T wybiera biom, V zatwierdza w promieniu 3 m od domu. Najpierw doprowadź rodzinę do celu lub odbuduj dom po utracie całej rodziny.
+W warsztacie na str. 18 przygotuj materiały. Kolejne etapy rozbudowy są osobne dla każdej osady.
+• Magazyn kosztuje 2 belki i 1 cios kamienny. Zapas obrony rośnie z 30 do 45 s.
+• Palisada kosztuje 4 belki i 1 cios. Zapas rośnie do 75 s. Wejście od strony starego domu zostaje otwarte.
+• Wieża kosztuje 3 belki i 3 ciosy. Zapas rośnie do 90 s. Strażnik odpiera pierwszą falę i daje 9 sekund ostrzeżenia zamiast 3.
+Między 19.00 a 6.00 podejdź do zamieszkanego domu na 10,5 m. Warta zaczyna się automatycznie raz na noc. Miejscowy patrol wysyła po jednej bestii na falę, jeśli jest dostępna i droga jest wolna. W razie braku celu wróć na 12 m od domu. Tylko zabicie napastnika zalicza falę. Potwór w promieniu 9 m wyczerpuje obronę. Możesz go odciągać, ale odejście od domu na ponad 25 m podczas walki oznacza utratę osady na tę noc.
+Po wyczerpaniu obrony lub ucieczce napraw szkody jedną belką w zakładce Buduj. Świt zamyka nieukończoną wartę bez nagrody. Pierwszą udaną obronę w każdym biomie rozlicz przy domu w zakładce Warta. Kolejne noce pozostają groźne. Każde z 10 zadań ma jedną nagrodę.
+Zapis v23 zachowuje poziom osady, noc, fale, ostrzeżenie, wytrzymałość, wyłom i odbiór nagrody. Po odczycie trwającej warty gra szuka dostępnego napastnika dla niedokończonej fali. Starsze zapisy zaczynają z podstawowym domem.
+
+NOSZE, LECZNICE I ODBUDOWA • v22
+Strona 27. Strzałki wybierają zakładkę, T zmienia biom, V zatwierdza. Belki i ciosy kamienne wykonasz w warsztacie na stronie 18, bandaże na stronie 27.
+• Nosze. Zmontuj wielorazowy komplet z 2 belek i 2 bandaży. W zakładce Noś podnieś rannego jak dotąd. Nosze włączają się automatycznie i spowalniają krwawienie niesionej osoby o połowę. Po odłożeniu lub wczytaniu czas znów płynie normalnie.
+• Lecznica. Wybierz biom i podejdź na 3 m do znacznika. Budowa kosztuje 3 belki, 2 ciosy kamienne i 2 bandaże. Możesz postawić lecznicę przed eskortą. W zakładce Noś po podniesieniu rannego znacznik prowadzi do miejscowego uzdrowiciela. W promieniu 3,65 m opatruje on automatycznie jedną osobę na zabieg, zużywając porcję z magazynu.
+• Odbudowa. Po zakończeniu marszu ze stratami lub śmierci całej rodziny przyjmij zadanie przy krzyżu. Dostarcz dwie sztuki wskazanego surowca do lecznicy. Przy docelowym domu zużyj po jednej belce na każde utracone miejsce i jeden cios kamienny. Przybysze zajmą nowe posłania. Groby, losy pierwotnej rodziny, wynik eskorty i wcześniejsze decyzje zostają zachowane.
+Każdy biom ma własne zadanie odbudowy, niezależne od zemsty. Nagrodę otrzymasz raz. Zapis v22 dodaje nosze, lecznice, czas odpoczynku uzdrowicieli i postęp odbudowy. W v21 i starszych zaczynasz bez tych ulepszeń.
+
+RATUNEK I ZEMSTA • v21
+G, PgUp z pierwszej strony, T wybiera biom. Na stronie 27 strzałkami w lewo i prawo zmieniasz zakładkę, V zatwierdza.
+• Eskorta. V przy rannym zużywa rodzinny opatrunek, potem bandaż, w ostateczności lokalny surowiec.
+• Noszenie. Podejdź do rannego na 2 m, naciśnij V, zamknij dziennik G. Nieś jedną osobę po trakcie, z dala od bestii. Krwawienie trwa. Otwórz ponownie zakładkę Noszenie i naciśnij V, by odłożyć rannego. Możesz go też od razu leczyć. Przy zejściu z drogi lub braku miejsca zostaje w ostatnim wolnym punkcie. Po wczytaniu znajdziesz go na ziemi w tym miejscu.
+• Bandaże. Dwie sztuki pierwszego surowca wybranego biomu dają jeden bandaż.
+• Mikstury. Jedna sztuka pierwszego surowca i dwie drugiego dają jedną miksturę. U zbiera surowce w terenie. Torba mieści 99 sztuk każdego wyrobu. Zapasy są wspólne dla wszystkich biomów.
+• Podaj miksturę. V do 3 m leczy niesionego lub najpilniej potrzebującego pomocy. Pozostałym rannym w rodzinie przywraca 45 s na ratunek.
+• Zemsta. Po stracie choćby jednej osoby złóż przysięgę przy krzyżu do 3 m od znacznika. Pokonaj w tym biomie po jednej miejscowej bestii za każdą osobę zmarłą do chwili przysięgi. Wróć po nagrodę do grobu. Możesz złożyć jedną przysięgę na biom, także po utracie całej rodziny. Zemsta nie przywraca zmarłych. 10 tych historii wchodzi do 522 zadań pobocznych. Przejście bez ofiar pozostawia je zamknięte.
+Zapis v21 przechowuje zapasy medyczne, postęp przysiąg i położenie rannego na drodze. W starszych zapisach torba jest pusta, a dawne groby umożliwiają podjęcie zemsty.
+
+ZASADZKI I RANY • v20
+W drodze do celu może zaatakować jedna bestia z dostępnego patrolu biomu. Walka i leczenie odbywają się w czasie rzeczywistym. Odciągaj potwory od zdrowych osób. Cztery sekundy ciągłego zagrożenia w promieniu 4,75 m mogą zranić jedną z nich. Kolejny atak na grupę wymaga co najmniej 12 sekund.
+Ranny krwawi 45 sekund, również po odejściu gracza. Strona 27, T wybiera biom, znacznik prowadzi do najpilniejszego przypadku. Podejdź na 3 m i naciśnij V. Rodzina ma jeden opatrunek. Po nim zużywasz bandaże, a gdy ich zabraknie, po jednej sztuce pierwszego surowca biomu. Przed drogą zbierz zapas klawiszem U.
+Zmarli pozostają w zapisie. Przy starej chacie stoją krzyże, w nowym domu ubywa łóżek. Strona 25 opisuje żałobę. Śmierć całej rodziny wygasza lampę i przekreśla obie nagrody. Pusta osada nie liczy się do ocalonych wspólnot przy wyborze epilogu ani do premii poborcy. Już wybrany epilog pozostaje w mocy.
+Zapis v20 zachowuje stan zasadzki, opatrunku, zagrożenia i czas krwawienia. Rodziny z v19 zaczynają zdrowe.
+
+PRZESIEDLENIA W DOLINIE SOLO
+Po ukończeniu trzech zadań Ceny wyroku w biomie wybierz go na stronie 27. Podejdź do środkowej osoby na mniej niż 8 m, by rozpocząć eskortę trzech mieszkańców. Jeśli rodzina już dotarła w wersji v18, zatwierdź V obok niej. Wrócicie razem do starej chaty po zapasy, potem do miejsca osiedlenia. Ratunek prowadzi do schronienia z lampą i praniem, a wydanie rodziny do obozu za palisadą. Na odkrytej części mapy M złota kropka oznacza rodzinę przed decyzją, zielona ocaloną, czerwona wydaną. Pomarańczowa obwódka ostrzega przed potworem.
+Idź obok rodziny w promieniu 12 m od oznaczonej osoby. Po oddaleniu grupa czeka. Mieszkańcy szukają obejścia na drodze między budynkami. Nie stawaj na miejscu, do którego zmierzają. Przy pełnej blokadzie usuń przeszkodę lub zwolnij przejście. Widoczna w świecie bestia w odległości poniżej 8,5 m wstrzymuje marsz. Poniżej 4,3 m zagrożone osoby próbują się wycofać. Potwory można odciągnąć, mieszkańcy sami nie walczą.
+Obrona liczy się od rozpoczęcia eskorty. Pokonanie dzikiego potwora do 12 m od dowolnego członka rodziny daje 2 punkty. Za inne zwycięstwo nad miejscowym patrolem otrzymasz 1 punkt, jeśli ty i przeciwnik jesteście w jego macierzystym biomie. Potrzeba 2 punktów. Możesz dopełnić obronę po przybyciu rodziny. Po dojściu ocalałych odbierz nagrodę za eskortę na stronie 27 przez V do 3 m od oznaczonej osoby. Ponownie użyj V po spełnieniu celu obrony. Rozmowa tekstowa pozostaje na stronie 25 w promieniu 2,7 m. Zapis od v19 przechowuje pozycje, etap i punkty. Przy odczycie v18 rodzina w drodze zaczyna od zapisanego miejsca.
+
+Złota Brzezina — Nosze z brzozy / Rzeźnik pod korą
+Wierzbowe Moczary — Przed ostatnim promem / Głosy w trzcinach
+Szronowy Bór — Pochód odmrożonych / Biały trop
+Cierniowe Uroczysko — Przez cierniową bramę / Straż z kości
+Kwietne Łąki — Całuny na wietrze / Głód pod ulami
+Sosnowa Knieja — Bez ognia i gwizdka / Czwarty sygnał
+Miedziany Step — Milcząca kolumna / Rogi pod ziemią
+Rubinowy Sad — Między pustymi pętlami / Łowca spod jabłoni
+Błękitne Iglice — Ścieżka bez odbić / Tkacz za szybą
+Popielisko — Dzieci czarnego deszczu / Psy z dolnej zmiany
+
+CENA WYROKU
+Wydaj wyrok na stronie 24. W każdym biomie podejmij sprawę przez V. Ocalony świadek spotka cię w terenie, po wydanym pozostały ślady w grocie. Wyrok wpływa na sposób zdobycia informacji. Otrzymasz zadanie z pieczęcią, skradaniem albo nocnym spotkaniem z możliwością przekupienia straży.
+W drugim etapie przy znaku zdecyduj, czy opłacasz ratunek drugim surowcem biomu, czy wydajesz rodziny. Sojusz i ocalony świadek obniżają koszt po jednej sztuce. Decyzja jest ostateczna. Po jawnych zeznaniach ratunek wymaga pokonania jednej lub dwóch miejscowych bestii od wskazanego poziomu. Po ukryciu karty odtwórz wpis z pierwszego surowca biomu. Jeśli wydano rodziny, zanieś nakaz do stołu obok łuku. Zakończenie przeczytasz ponownie po wybraniu biomu.
+Pierwsze schronienie obniża cenę racji o 1 złota. Następne zniżki pojawiają się przy 4, 7 i 10 schronieniach. Każda wydana wspólnota daje 1 dodatkową monetę do wypłat Miry od zakończenia sprawy. Po dziesięciu sprawach przy stole na stronie 26 zdecyduj o swojej przyszłości. Przyznanie się usuwa premię poborcy. Sześć ocalonych wspólnot zapewnia wtedy azyl i racje po 1 złota. Przyjęcie urzędu przywraca pełną cenę 5 złota i daje dodatkowe 5 złota do wypłat.
+Złota Brzezina — Deski na trumnę / Biała lista / Las bez imion
+Wierzbowe Moczary — Łódź pod progiem / Prawo do brzegu / Wiosła z kości
+Szronowy Bór — Sanie z dzwonkiem / Biały pobór / Odwilż
+Cierniowe Uroczysko — Dziesiąta cela / Wrota od środka / Klucz w ustach
+Kwietne Łąki — Puste kołyski / Drugie całuny / Miód na języku
+Sosnowa Knieja — Bez trzeciego sygnału / Nagonka / Osada na smyczy
+Miedziany Step — Rdza na bębnie / Drugi werbunek / Kompania głuchych
+Rubinowy Sad — Kartka bez drzewa / Atrament wdów / Cisza w sadzie
+Błękitne Iglice — Okno w śniegu / Cena odbicia / Światło na sprzedaż
+Popielisko — Szyb bez numeru / Ostatnia dniówka / Piec pod szkołą
+
+KSIĘGA POPIOŁU
+Każdy biom ma trzy zadania. Zakończ w nim Długi zmarłych. Na stronie 23 podejmij sprawę przez V. To, jak zamknięto dawny dług, zmienia pierwszy cel i położenie znaku. Przy polowaniu liczy się miejscowy przeciwnik pokonany od chwili otwarcia sprawy, a próg poziomu pozostaje stały.
+Przy kolejnym znaku zdecyduj, czy ukryjesz świadka. Kryjówka kosztuje dwie sztuki pierwszego lokalnego surowca. Odejmij jedną za sojusz z Przysiąg i jedną za ocalonego świadka z poprzedniego biomu w kolejności T. Po Popielisku pomoc trafia na Kwietne Łąki. Zamknięcie sprawy uruchamia pomoc, bez zwrotu wcześniejszych wydatków. Wydanie świadka jest bezpłatne i nieodwracalne.
+Po ukryciu świadka odszukaj jego akta w kolejnym biomie. Po wydaniu świadka wejdź do wskazanej groty. Niezależnie od decyzji możesz ujawnić lub ukryć zeznanie. Każdy wybór zatwierdzony na miejscu jest ostateczny. W finale sześć jawnych kart otwiera uczciwy proces. Przy mniejszej liczbie kart zamiast procesu pojawia się fałszerstwo. Zawsze możesz spalić księgę. Co najmniej pięciu ocalałych zmienia wynik każdej z tych dróg.
+Złota Brzezina — Wdowa bez powiek / Słój z imieniem / Ostatni przyrost
+Wierzbowe Moczary — Trzeci pasażer / Przewoźnik bez wioseł / Taryfa za ciało
+Szronowy Bór — Szósty głos / Sanie wstecz / Dziura w spisie
+Cierniowe Uroczysko — Kolana cienia / Cela bez drzwi / Dziesiąty klucz
+Kwietne Łąki — Gość pod stołem / Wianek dla grabarza / Miód z wesela
+Sosnowa Knieja — Smycz z włosów / Ostatnia komenda / Wierny do rana
+Miedziany Step — Po pobudce / Miedziane płuca / Rozkaz pod ziemią
+Rubinowy Sad — Cudze pismo / Świadek koronny / Atrament na gardle
+Błękitne Iglice — Szklarz od wewnątrz / Drugie słońce / Pęknięcie na oku
+Popielisko — Człowiek z węgla / Ostatnia zmiana / Dym zamiast podpisu
+
+DŁUGI ZMARŁYCH
+W każdym biomie czekają trzy zadania i dwa wzajemnie wykluczające się zakończenia. Rozpoczęcie historii jest bezpłatne. Każde z trzech zadań ma własną nagrodę. Po pierwszej próbie idź do następnego znaku i wybierz drogę. Wybór zostanie utrwalony po spełnieniu warunku i potwierdzeniu V. Jedna droga wiedzie do groty w bieżącej krainie, druga do ostatniego znaku w biomie. Przy znaku odwróć się plecami do środka biomu i zatwierdź V. Treść zakończenia możesz przeczytać ponownie w dzienniku.
+W kniei zalicza się tylko przejście bez zabicia miejscowej bestii między znakami. Na moczarach noc trwa od 19 do 6. W Popielisku przygotuj wodę na oba etapy. W Brzezinie i Sadzie słabe uderzenie odpowiada lekkiemu, mocne ciężkiemu.
+Złota Brzezina — Szept spod kory / Trzy sęki / Cudza twarz
+Wierzbowe Moczary — Dzwon spod mułu / Bilet dla żywego / Przeprawa wstecz
+Szronowy Bór — Ludzie pod lodem / Siódmy oddech / Zimna kołyska
+Cierniowe Uroczysko — Korona pod skórą / Więzień żywopłotu / Sąd bez świadka
+Kwietne Łąki — Wesele bez gości / Posag królowej / Powrót panny młodej
+Sosnowa Knieja — Sfora bez oczu / Obroża brata / Pan ogarów
+Miedziany Step — Dzwonnica z drutu / Miedziany język / Przewód do ziemi
+Rubinowy Sad — Zegary wisielców / Sad bez nazwisk / Ostatnia apelacja
+Błękitne Iglice — Szkło po zmarłych / Cień po drugiej stronie / Ślepe okno
+Popielisko — Płuca pieca / Dwie manierki / Czarny deszcz
+
+PRZYSIĘGI
+1. Otwórz G i przejdź na stronę 21, wybierz biom i idź do wskazanego miejsca. Przy pędach potwierdź V. W biegu masz 45 sekund na dotarcie do drugiego znaku i potwierdzenie. Po upływie czasu zacznij od początku. Podczas czuwania zatrzymaj się na sześć sekund. W próbie orientacji obróć się według podpowiedzi. Każdą próbę kończy V.
+2. Przy kolejnym znaku rozwiąż zagadkę. Błędna odpowiedź pozwala spróbować ponownie.
+3. Oddaj po dwie sztuki obu podstawowych surowców albo pokonaj dwie bestie spełniające próg poziomu w ich rodzimym biomie. Liczą się zwycięstwa od rozwiązania zagadki. Przy znaku wybierz metodę strzałkami i zatwierdź V. Wariant bojowy nie zużywa surowców.
+4. Wróć do stołu obok łuku. Sojusz zwiększa na stałe szansę na sprzęt w zwykłych zadaniach Miry o 2 punkty procentowe. Przy dziesięciu sojuszach rośnie ona z 75% do 95%. Zamiast tego możesz przyjąć jednorazową premię w wysokości 50 sztuk złota plus 5 za każdy poziom bohatera. Decyzja jest ostateczna.
+
+Bieg na czas — Złota Brzezina, Cierniowe Uroczysko, Miedziany Step, Popielisko.
+Czuwanie — Wierzbowe Moczary, Kwietne Łąki, Rubinowy Sad.
+Orientacja — Szronowy Bór, Sosnowa Knieja, Błękitne Iglice.
+
+ŚLADY
+Zbadaj dwa wskazane miejsca przy złotych pędach. Na miejscu wciśnij G i V, a następnie zdaj raport przy stole obok łuku. Nie musisz zbierać roślin, żeby zbadać trop. W drugim zadaniu zbierz surowiec podstawowy i rzadki składnik z pędów w tym biomie. W trzecim potrzebujesz łupu z jego patroli. W obu przypadkach wykonaj wyrób i oddaj go przy stole przez G i V na stronie 20. Można wykorzystać wcześniej zdobyte materiały. Każde z trzech zadań ma własną nagrodę. Liczba potrzebnych sztuk jest ustalana przy przyjęciu i nie rośnie przy awansie.
+Wczytanie starszego zapisu z wersji Mira i Biomy pozostawia nowe historie dostępne od początku. Ślady są wliczane do 522 zadań pobocznych.
+
+WIELKIE ŁOWY • v45–46
+G → strona 19. Strzałki ← → przełączają Patrole, Alfę i Bossa. T zmienia biom. V przyjmuje zlecenie. W każdym biomie możesz od razu przyjąć łowy na alfę. Po zwycięstwie wróć do stołu Miry przy łuku i naciśnij V na tym samym zleceniu. Odbiór nagrody odblokuje bossa tego biomu.
+• W Dolinie czeka 10 zleceń patrolowych, 10 przywódców i 10 bossów. Znacznik prowadzi do legowiska, a po pojawieniu się bestii wskazuje jej położenie. Cel jest oznaczony jako ALFA lub BOSS przy pasku zdrowia.
+• Tylko osobiste pokonanie wyznaczonej bestii daje trofeum. Gatunki zdolne do odrodzenia trzeba dobić. Zwykłe patrole i strażnicy nie zaliczają zlecenia. Odwrót lub ponowne wczytanie gry odnawia siły żyjącego celu.
+• Poziom ustala się przy przyjęciu według biomu i poziomu bohatera. Alfa ma podwójne zdrowie, boss potrójne i większy zasięg. Przy połowie zdrowia boss wpada w szał, przyspiesza i szybciej ponawia ataki. Nagrodę za każde trofeum można odebrać raz. Otrzymasz doświadczenie, złoto i losowe wyposażenie dopasowane do poziomu postaci.
+• Starsze zapisy zachowują łowy na patrole. Nowe zlecenia zaczynają się od alfy.
+
+ŁOWY MIRY
+Na mapie M znajdź biom. Wskaż sektor i przytrzymaj lewy Shift, aby obejrzeć sakwę. Przy złotych pędach naciśnij U. Potrzeba po jednej sztuce dwóch podstawowych dóbr z danego biomu.
+Pokonuj miejscowe patrole. Przy ostatnim ciosie ty i przeciwnik musicie znajdować się w jego macierzystym biomie. Liczą się bestie spełniające próg poziomu pokazany w dzienniku. Możesz najpierw walczyć, potem zbierać. Wracaj z materiałami do stołu przy łuku, wybierz właściwe łowy i zatwierdź V.
+Liczba celów i minimalny poziom bestii ustalają się przy przyjęciu. Na mapie są też strefy dla przeciwników powyżej limitu 50 poziomów bohatera. Możesz do nich ruszyć na własne ryzyko.
+Insert pokazuje bohatera i jego umiejętności. PD z misji zasilają tę samą postać. Poziom po naliczeniu PD wpływa na złoto oraz siłę losowego sprzętu.
+
+To odrębna kompilacja głównej linii gry. Wykorzystuje jej postać, walkę, mapę i ekwipunek. Siedem krain Miry pozostaje obszarami jednej Doliny.
+
+PRZEWODNIK PO ŁOWACH
+Przedziały podają poziomy bestii w biomie. Imię z opowieści wskazuje okolicę. Liczy się każda miejscowa bestia od poziomu wskazanego w dzienniku.
+
+ 1–15   Kwietne Łąki          Gniazdo wśród kwiatów      Łąkowy len i miodunka polna
+15–20   Sosnowa Knieja        Dym w sosnach              Sosnowe łyko i szyszka smolna
+20–25   Złota Brzezina        Bursztynowa przysięga      Kora złotobrzozy i złoty sok
+25–30   Miedziany Step        Pod zieloną patyną         Stepowa ostnica i malachit stepu
+30–35   Wierzbowe Moczary     Płuca topielca             Bagienny tatarak i torf wierzbowy
+35–40   Rubinowy Sad          Drzewa wisielców           Rubinowe jabłko i kora karminowa
+40–45   Szronowy Bór          Krew na śniegu             Igły szronojodły i śnieżny mech
+45–50   Błękitne Iglice       Szklany szlak              Błękitny kwarc i lazurowy porost
+50–55   Cierniowe Uroczysko   Ostatnia cierniowa straż   Cierniopęd i fioletowy oset
+55–60   Popielisko            Głos spod popiołu          Popielny wrzos i czarny pumeks
+
+Przykład dla bohatera na poziomie 22 w Złotej Brzezinie. Przyjmij zlecenie i pokonaj jedną miejscową bestię na poziomie co najmniej 20. Zbierz korę i sok. Wróć do stołu i zakończ polowanie. Jeśli po przyjęciu wbijesz poziom 25, nadal wystarczy jeden przeciwnik. Gdy przyjmiesz to samo zlecenie dopiero na poziomie 25, wymóg wyniesie dwie bestie od poziomu 22.
+
+Każde polowanie daje losowy sprzęt i złoto. Lepszy przedmiot zastępuje używany, słabszy zostaje sprzedany. Rozliczenie sprawdzisz na stronie 17.

@@ -16,7 +16,7 @@ namespace DzCheckpoint {
 static FString Slot(UWorld* World,int Index){
     if(FParse::Param(FCommandLine::Get(),TEXT("DZHeroQA")) && FParse::Param(FCommandLine::Get(),TEXT("DZCheck")))
         return FString::Printf(TEXT("DZ_HeroQA_%d"),Index);
-    if(FParse::Param(FCommandLine::Get(),TEXT("Dolina1000"))) return FString::Printf(TEXT("DZ_Valley1000_%s_%d"),
+    if(FParse::Param(FCommandLine::Get(),TEXT("Dolina1000"))) return FString::Printf(TEXT("DZ_MiraBiomes_%s_%d"),
         FParse::Param(FCommandLine::Get(),TEXT("DZCheck"))?TEXT("QA"):TEXT("Play"),Index);
     if(FParse::Param(FCommandLine::Get(),TEXT("Dom50"))) return FString::Printf(TEXT("DZ_House50_%s_%d"),
         FParse::Param(FCommandLine::Get(),TEXT("HouseQA"))?TEXT("QA"):TEXT("Play"),Index);
@@ -40,7 +40,7 @@ static int Read(UWorld* World,int Index,DzWorld::Snapshot& Out){
     Input.Words.resize((Data.Num()-8)/4);
     FMemory::Memcpy(Input.Words.data(),Data.GetData()+8,Data.Num()-8);
     DzWorld::Snapshot Candidate;
-    if(!Candidate.Save(Input)) return 0;
+    if(!Candidate.Save(Input,Slot(World,Index).StartsWith(TEXT("DZ_MiraBiomes_")))) return 0;
     Out=MoveTemp(Candidate);
     return Sequence;
 }
@@ -111,6 +111,7 @@ static bool StageObjects(UWorld* World,const DzWorld::Snapshot& State,TArray<AAc
 void ASurvivalCharacter::SaveWorld(){
     if(GetNetMode()!=NM_Standalone || !Inventory || !Vitals || bInventoryOpen || Vitals->GetVitals().Health<=0) return;
     DzWorld::Snapshot State;
+    State.Mira=Mira; State.WithMira=Valley.IsValid();
     State.Exploration=Exploration;State.Goods=LocalGoods;
     State.BuilderKit=DemoGrant;
     State.Player=DzCheckpoint::Position(*this);
@@ -159,6 +160,8 @@ void ASurvivalCharacter::ApplyCheckpoint(const DzWorld::Snapshot& State){
     }
     if(!Ready){for(auto* A:Created) A->Destroy();Inventory->SetNotice(TEXT("Restore failed"));return;}
     for(auto* A:Old) A->Destroy();
+    ClearGreatHunts();
+    Mira=State.Mira;MigrationFraction=0.;
     Exploration=State.Exploration;LastChartPixel=-1;LocalGoods=State.Goods;GoodsClock=0.f;
     DemoGrant=State.BuilderKit;
     Inventory->Model=State.Pack;Inventory->Outfit=State.Gear;Inventory->Story=State.Story;Inventory->Training=State.Hero;Inventory->TrainingUntil=0.;Appearance=State.Look;
@@ -169,6 +172,7 @@ void ASurvivalCharacter::ApplyCheckpoint(const DzWorld::Snapshot& State){
     }
     const auto T=DzCheckpoint::Transform(State.Player);
     SetActorLocationAndRotation(T.GetLocation(),T.GetRotation(),false,nullptr,ETeleportType::TeleportPhysics);
+    if(MiraBuilt&&Valley.IsValid())MiraMigration(0.f);
     if(Controller) Controller->SetControlRotation(T.Rotator());
     EnterWorld();
     Inventory->SetNotice(TEXT("Wczytano świat"));
