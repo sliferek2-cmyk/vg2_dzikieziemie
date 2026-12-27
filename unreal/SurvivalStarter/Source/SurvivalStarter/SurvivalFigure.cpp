@@ -370,6 +370,7 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
                     GripPose=J?ArchPose.fingers:DzWrist::Pose{};
                     if(J && Feeding){
                         GripPose.hook=Feed.grasp;
+                        GripPose.shaftGrip=Feed.grasp*(1.-Feed.turn);
                         GripPose.turn=0.;
                     }
                     if(!J){
@@ -387,12 +388,16 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
                     X=ShieldHand?TiltShield.RotateVector(V::ForwardVector):Bow?Aim.RotateVector(V::ForwardVector):V::VectorPlaneProject(D,Z).GetSafeNormal();
                     if(X.IsNearlyZero())X=V::CrossProduct(V::RightVector,Z).GetSafeNormal();
                     if(Bow && J){
-                        const auto ReachTurn=FQuat::FindBetweenNormals(ArrowForward,TravelAxis);
-                        const auto RelaxTurn=FQuat::FindBetweenNormals(ArrowForward,D);
-                        const auto PalmTurn=Feeding?FQuat::Slerp(RelaxTurn,ReachTurn,Feed.reach):
-                            FQuat::Slerp(FQuat::Identity,RelaxTurn,Feed.rest);
-                        X=PalmTurn.RotateVector(X);
-                        Z=PalmTurn.RotateVector(Z);
+                        // Hold the shaft across the palm while drawing it out.
+                        // Turn the wrist toward the string only after clearing the case.
+                        const V Across=V::VectorPlaneProject(D,CaseUp)+V::ForwardVector*.75;
+                        const FQuat PickupFrame=FRotationMatrix::MakeFromZX(CaseUp,Across).ToQuat();
+                        const FQuat Relaxed=FQuat::FindBetweenNormals(ArrowForward,D)*Aim;
+                        const FQuat LiftFrame=FQuat::Slerp(Relaxed,PickupFrame,Feed.reach);
+                        const FQuat HandFrame=Feeding?FQuat::Slerp(LiftFrame,Aim,Feed.turn):
+                            FQuat::Slerp(Aim,Relaxed,Feed.rest);
+                        X=HandFrame.RotateVector(V::ForwardVector);
+                        Z=HandFrame.RotateVector(V::UpVector);
                     }
                     X=X.RotateAngleAxis(GripPose.turn,Z);
                     Y=V::CrossProduct(Z,X)*HandSide;
