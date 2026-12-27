@@ -333,22 +333,34 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         TArray<V> Vert,Norm;
         TArray<FColor> Tint;
         TArray<int32> Tris;
-        const int32 Num=int32(Shape.faces.size())*6;
-        Vert.Reserve(Num);Norm.Reserve(Num);Tint.Reserve(Num);
-        if(Create)Tris.Reserve(Num);
-        for(const auto& Face:Shape.faces){
-            const V A=Place(Face.a),B=Place(Face.b),C=Place(Face.c);
-            const V Nrm=V::CrossProduct(B-A,C-A).GetSafeNormal();
-            const auto Dye=Face.color;
+        // Smooth in posed space so folds, weather and light follow the animated surface.
+        const int32 Num=int32(Shape.vertices.size());
+        Vert.SetNumUninitialized(Num*2);
+        Norm.Init(V::ZeroVector,Num*2);
+        Tint.SetNumUninitialized(Num*2);
+        if(Create)Tris.Reserve(int32(Shape.indices.size())*2);
+        for(int32 I=0;I<Num;++I){
+            Vert[I]=Place(Shape.vertices[I].pos);
+            Vert[I+Num]=Vert[I];
+        }
+        for(int32 I=0;I<int32(Shape.indices.size());I+=3){
+            const int32 A=Shape.indices[I],B=Shape.indices[I+1],C=Shape.indices[I+2];
+            const V FaceNormal=V::CrossProduct(Vert[B]-Vert[A],Vert[C]-Vert[A]);
+            Norm[A]+=FaceNormal; Norm[B]+=FaceNormal; Norm[C]+=FaceNormal;
+            if(Create){
+                Tris.Add(A);Tris.Add(C);Tris.Add(B);
+                Tris.Add(A+Num);Tris.Add(B+Num);Tris.Add(C+Num);
+            }
+        }
+        for(int32 I=0;I<Num;++I){
+            if(!Norm[I].Normalize())Norm[I]=V::UpVector;
+            Norm[I+Num]=-Norm[I];
+            const auto Dye=Shape.vertices[I].dye;
             const auto Surface=FLinearColor::FromSRGBColor(FColor((Dye>>16)&255,(Dye>>8)&255,Dye&255,255));
-            const float Frost=float(DemoSnow*FMath::Max(0.,Nrm.Z)*.78);
-            const auto Shaded=FLinearColor::LerpUsingHSV(Surface*float(1.-DemoWet*.39),FLinearColor(.8f,.9f,1.f),Frost);
-            FColor Paint=Shaded.ToFColor(false);Paint.A=255;
-            for(int32 Pass=0;Pass<2;++Pass){
-                const int32 Idx=Vert.Num();
-                Vert.Add(A);Vert.Add(B);Vert.Add(C);
-                for(int32 K=0;K<3;++K){Norm.Add(Pass?-Nrm:Nrm);Tint.Add(Paint);}
-                if(Create){Tris.Add(Idx);Tris.Add(Idx+(Pass?1:2));Tris.Add(Idx+(Pass?2:1));}
+            for(int32 J:{I,I+Num}){
+                const float Frost=float(DemoSnow*FMath::Max(0.,Norm[J].Z)*.65);
+                const auto Shaded=FMath::Lerp(Surface*float(1.-DemoWet*.31),FLinearColor(.8f,.9f,1.f),Frost);
+                Tint[J]=Shaded.ToFColor(false);Tint[J].A=255;
             }
         }
         if(Create){
