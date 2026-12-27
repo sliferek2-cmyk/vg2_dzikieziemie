@@ -58,9 +58,8 @@ public:
     void ToggleTracked(int32 Recipe);
 
     /** Return the clicked profile row or -1 outside the controls. */
-    int32 StyleAt(float X,float Y) const;
+    int32 StyleAt(float X,float Y,int32 Field,int32& Choice) const;
     /** Left and right halves decrement and increment respectively. */
-    int32 StyleDirection(float X) const {return X<StyleX+StyleW*.5f?-1:1;}
 private:
     float StyleX=0,StyleY=0,StyleW=0,StyleH=0;
     /** Draw a full-size model alongside the appearance controls. */
