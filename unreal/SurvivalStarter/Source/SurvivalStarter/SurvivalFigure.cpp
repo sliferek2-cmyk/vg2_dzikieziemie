@@ -304,9 +304,11 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
             continue;
         }
         const int32 RegionId=SurvivalInventory::HarnessRank(GearItem);
-        const auto& Shape=DzHarness::regionalModel(Tier,PartIndex,RegionId);
+        const int32 CutId=Inventory->ArmourCutIndex();
+        const int32 MeshKey=int(GearItem)+CutId*512;
+        const auto& Shape=DzHarness::styledModel(Tier,PartIndex,RegionId,CutId);
         const auto& Pigments=RegionId<0?DzHarness::colours[Tier]:DzForge::Sets[RegionId];
-        const bool Create=HarnessShown[PartIndex]!=int(GearItem);
+        const bool Create=HarnessShown[PartIndex]!=MeshKey;
         const double FitWidth=1.+.021*(Look.Value[SurvivalAvatar::Build]-4);
         const auto Place=[&](DzForge::V Q)->V{
             if(PartIndex==5){
@@ -381,7 +383,7 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         if(Create){
             Figure->CreateMeshSection(Section,Vert,Tris,Norm,TArray<FVector2D>(),Tint,TArray<FProcMeshTangent>(),false);
             Figure->SetMaterial(Section,SurvivalArt::Find(TEXT("AvatarV1")));
-            HarnessShown[PartIndex]=int(GearItem);
+            HarnessShown[PartIndex]=MeshKey;
         }else Figure->UpdateMeshSection(Section,Vert,Norm,TArray<FVector2D>(),Tint,TArray<FProcMeshTangent>());
     }
     FigureArmour->SetVisibility(SurvivalInventory::LocalMail(Plate));

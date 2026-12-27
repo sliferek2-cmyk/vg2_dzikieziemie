@@ -199,7 +199,7 @@ namespace SurvivalEquipment
             return Missing;
         }
         /** Wear the equipped cuirass only after guard and evasion have resolved. */
-        int Fabric=0,Trim=0;
+        int Fabric=0,Trim=0,ArmourCut=0;
         int MatchingBonus()const{
             const int rank=SurvivalInventory::HarnessRank(Worn[0]);
             if(rank<0)return 0;

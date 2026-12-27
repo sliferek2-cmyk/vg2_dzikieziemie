@@ -72,6 +72,7 @@ public:
     /** Returns the current item for an equipment slot. */
     ESurvivalItem GetWorn(int32 Slot) const {return static_cast<ESurvivalItem>(SurvivalInventory::BasePiece(Outfit.Get(Slot)));}
     SurvivalInventory::Item WornId(int32 Slot) const {return Outfit.Get(Slot);}
+    int32 ArmourCutIndex()const{return Outfit.ArmourCut;}
     int32 FabricIndex()const{return Outfit.Fabric;}
     int32 TrimIndex()const{return Outfit.Trim;}
     int32 ArmourGuard()const{return Outfit.HarnessGuard();}

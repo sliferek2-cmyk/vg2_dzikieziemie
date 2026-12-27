@@ -286,7 +286,9 @@ void ASurvivalHUD::DrawHUD()
             };
             PaintRow(392,C.Inventory->FabricIndex(),false);
             PaintRow(433,C.Inventory->TrimIndex(),true);
-            Say(0,479,TEXT("Backspace   kolory domyślne"),GoldInk);
+            const TCHAR* CutNames[]={TEXT("Klasyczny"),TEXT("Sokół"),TEXT("Szogun"),TEXT("Korona"),TEXT("Smok")};
+            Say(0,465,FString::Printf(TEXT("[ J ]  Styl stroju   •   %s"),CutNames[C.Inventory->ArmourCutIndex()]),Jade);
+            Say(0,498,TEXT("Backspace   kolory domyślne"),GoldInk);
             Say(0,537,TEXT("‹   Wróć do warsztatu"),Paper);
             Say(355,538,C.WorkshopNote,Jade,.98f);
             return;

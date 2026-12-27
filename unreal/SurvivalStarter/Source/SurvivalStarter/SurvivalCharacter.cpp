@@ -2664,6 +2664,7 @@ void ASurvivalCharacter::WorkshopInput(){
     if(Press(EKeys::V)){ArmourTab=(ArmourTab+1)%4;WorkshopNote.Reset();}
     if(ArmourTab){
         ArmourRow=(ArmourRow+Dy+6)%6;
+        if(Press(EKeys::J))Inventory->Outfit.ArmourCut=(Inventory->Outfit.ArmourCut+1)%5;
         if(Press(EKeys::Comma))Inventory->Outfit.Fabric=(Inventory->Outfit.Fabric+1)%11;
         if(Press(EKeys::Period))Inventory->Outfit.Trim=(Inventory->Outfit.Trim+1)%11;
         if(Press(EKeys::BackSpace))Inventory->Outfit.Fabric=Inventory->Outfit.Trim=0;
@@ -3228,12 +3229,22 @@ void ASurvivalCharacter::CheckMotion()
         if(T<15)return;
         if(T==15)Controller->SetControlRotation(FRotator(0,148.,0));
         const bool RegionalReview=FParse::Param(FCommandLine::Get(),TEXT("DZBiomeKits"));
-        if(T>=(RegionalReview?1215:375)){FPlatformMisc::RequestExit(false);return;}
+        const bool StyleReview=FParse::Param(FCommandLine::Get(),TEXT("DZStyleKits"));
+        if(T>=(StyleReview?615:RegionalReview?1215:375)){FPlatformMisc::RequestExit(false);return;}
         const int32 ReviewSet=(T-15)/120,ReviewFrame=(T-15)%120;
         const auto ReviewItem=[&](int32 SetIndex,int32 SlotId){
+            if(StyleReview){
+                constexpr int32 RankIds[]={6,1,5,2,9};
+                constexpr int32 Classes[]={1,0,1,2,2};
+                return SurvivalInventory::RegionalPart(RankIds[SetIndex],Classes[SetIndex],SlotId);
+            }
             return RegionalReview?SurvivalInventory::RegionalPart(SetIndex,SetIndex==9?2:SetIndex%3,SlotId):
                 SurvivalInventory::HarnessAt(SetIndex,SlotId);
         };
+        if(StyleReview && ReviewFrame==0){
+            Inventory->Outfit.ArmourCut=ReviewSet;
+            UE_LOG(LogTemp,Display,TEXT("StyleQA cut=%d"),Inventory->ArmourCutIndex());
+        }
         if(RegionalReview && ReviewSet==9){
             Inventory->Outfit.Fabric=ReviewFrame>=80?6:ReviewFrame>=43?7:0;
             Inventory->Outfit.Trim=ReviewFrame>=80?3:ReviewFrame>=43?8:0;
@@ -3257,7 +3268,7 @@ void ASurvivalCharacter::CheckMotion()
             if(RegionalReview)UE_LOG(LogTemp,Display,TEXT("BiomeKit rank=%d guard=%d"),ReviewSet,Inventory->ArmourGuard());
             UE_LOG(LogTemp,Display,TEXT("HarnessQA tier=%d equipped=%d"),ReviewSet,EquippedParts);
         }
-        if(ReviewFrame>=36 && ReviewFrame<86)MoveForward(.42f);
+        if(ReviewFrame>=36 && ReviewFrame<86)MoveForward(StyleReview?.17f:.42f);
         if(ReviewFrame>=5)FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Kit-%d-%03d.png"),ReviewSet,ReviewFrame),false,false);
         return;
     }

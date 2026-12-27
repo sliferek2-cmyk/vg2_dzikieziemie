@@ -331,10 +331,13 @@ struct Snapshot {
         if(!S.Reading && Codec::UsesShield(Pack,Gear))Version=15;
         if(!S.Reading && Codec::UsesHarness(Pack,Gear,Story))Version=16;
         if(!S.Reading && Codec::UsesRegional(Pack,Gear))Version=17;
-        S.Field(Version,1,17);
+        if(!S.Reading && Gear.ArmourCut)Version=18;
+        S.Field(Version,1,18);
         if(Version>=4) S.Field(BuilderKit,0,1);
         else BuilderKit=true;
         Codec::Player(S,Pack,Gear,Story,Look,SurvivalStory::StageLimit(Version>=4?3:Version),Version>=17?285:Version>=16?105:Version>=15?87:Version>=14?76:Version>=13?75:Version>=12?65:45);
+        if(Version>=18)S.Field(Gear.ArmourCut,0,4);
+        else if(S.Reading)Gear.ArmourCut=0;
         Player.Save(S);
         for(int& Value:Bars) S.Field(Value,0,100000);
         S.Field(Seconds,0,1000000000);
