@@ -9,14 +9,18 @@ namespace SurvivalInventory
     /** Stable item identifiers; None is reserved for empty slots. */
     enum class Item : int { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8, Rope=9, Torch=10, StoneKnife=11, Cap=12, Tunic=13, Trousers=14, Boots=15, Gloves=16, Cloak=17, WoodenClub=18, WoodenShield=19, StoneAxe=20, StonePickaxe=21, WoodenSword=22, StoneSpear=23, HuntingBow=24, BattleAxe=25, WoodenStaff=26, StoneMace=27, Sling=28, StoneHammer=29, WoodenHoe=30, WoodenShovel=31, WovenHood=32, FiberVest=33, BarkSandals=34, Clay=35, Gold=36, OrcIron1=37, OrcIron2=38, OrcIron3=39, OrcHide1=40, OrcHide2=41, OrcHide3=42, OrcBronze1=43, OrcBronze2=44, OrcBronze3=45, LilyBlade=46, PineAxe=47, SunLance=48, SteppeHammer=49, FenSickle=50, RubyRapier=51, FrostAxe=52, AzureFork=53, ThornMace=54, AshBlade=55, PetalMail=56, PineMail=57, SunMail=58, SteppeMail=59, FenMail=60, RubyMail=61, FrostMail=62, AzureMail=63, ThornMail=64, AshMail=65, LilyBow=66, PineBow=67, SunBow=68, SteppeBow=69, FenBow=70, RubyBow=71, FrostBow=72, AzureBow=73, ThornBow=74, AshBow=75, WarChain=76, Fists=77, LilyShield=78, PineShield=79, SunShield=80, SteppeShield=81, FenShield=82, RubyShield=83, FrostShield=84, AzureShield=85, ThornShield=86, AshShield=87, ScoutHelm=88, ScoutChest=89, ScoutLegs=90, ScoutBoots=91, ScoutGloves=92, ScoutCape=93, RangerHelm=94, RangerChest=95, RangerLegs=96, RangerBoots=97, RangerGloves=98, RangerCape=99, BastionHelm=100, BastionChest=101, BastionLegs=102, BastionBoots=103, BastionGloves=104, BastionCape=105 };
     // Stable rank IDs. The recipe table maps habitat IDs into this progression.
-    constexpr bool Harness(Item t){return int(t)>=88 && int(t)<=321;}
-    constexpr int Historical(Item t){return int(t)>=286 && int(t)<=321?(int(t)-286)/6:-1;}
+    constexpr int HistoricalCount=12;
+    constexpr int LastHistorical=286+6*HistoricalCount-1;
+    constexpr int HistoricalClass(int suit){return suit>=0 && suit<HistoricalCount?(suit%6)/2:-1;}
+    constexpr bool Harness(Item t){return int(t)>=88 && int(t)<=LastHistorical;}
+    constexpr int Historical(Item t){return int(t)>=286 && int(t)<=LastHistorical?(int(t)-286)/6:-1;}
     constexpr Item HistoricalPart(int suit,int slot){
-        return suit>=0 && suit<6 && slot>=0 && slot<6?Item(286+6*suit+slot):Item::None;
+        return suit>=0 && suit<HistoricalCount && slot>=0 && slot<6?Item(286+6*suit+slot):Item::None;
     }
-    inline constexpr const char* Houses[]={"Przeszywanica","Skóra łowcy","Miedziane łuski","Żelazna kolczuga","Stal rycerska","Złota gwardia"};
-    constexpr int HouseRank(int suit){constexpr int ranks[]={0,1,3,5,7,9};return suit>=0 && suit<6?ranks[suit]:-1;}
-    constexpr int HarnessKind(Item t){return Historical(t)>=0?Historical(t)/2:Harness(t)?(int(t)-88)/6%3:-1;}
+    inline constexpr const char* Houses[]={"Przeszywanica","Skóra łowcy","Miedziane łuski","Żelazna kolczuga","Stal rycerska","Złota gwardia",
+        "Leśny łucznik","Wilczy zwiadowca","Brygantyna","Straż wschodu","Czarny rycerz","Gwardia Gryfa"};
+    constexpr int HouseRank(int suit){constexpr int ranks[]={0,1,3,5,7,9,1,2,4,6,8,9};return suit>=0 && suit<HistoricalCount?ranks[suit]:-1;}
+    constexpr int HarnessKind(Item t){return Historical(t)>=0?HistoricalClass(Historical(t)):Harness(t)?(int(t)-88)/6%3:-1;}
     constexpr int HarnessRank(Item t){return Historical(t)>=0?HouseRank(Historical(t)):Harness(t)?(int(t)-88)/18-1:-1;}
     constexpr int HarnessPart(Item t){return Harness(t)?(int(t)-88)%6:-1;}
     constexpr Item HarnessAt(int k,int p){return k>=0 && k<3 && p>=0 && p<6?Item(88+6*k+p):Item::None;}
@@ -44,7 +48,13 @@ namespace SurvivalInventory
                 {"Kapalin","Pancerz łuskowy","Nabiodrki","Nagolenniki","Zarękawia","Płaszcz kupca"},
                 {"Szyszak","Kolczuga","Nogawice kolcze","Buty kolcze","Rękawice kolcze","Płaszcz straży"},
                 {"Hełm garnczkowy","Kirys rycerski","Nakolanniki","Sabatony","Rękawice płytowe","Płaszcz rycerza"},
-                {"Hełm z pióropuszem","Złocony kirys","Nabiodrki gwardii","Złocone sabatony","Rękawice gwardii","Płaszcz królewski"}};
+                {"Hełm z pióropuszem","Złocony kirys","Nabiodrki gwardii","Złocone sabatony","Rękawice gwardii","Płaszcz królewski"},
+                {"Kaptur łucznika","Kaftan z pasem","Nogawice leśne","Buty łucznika","Ochraniacze","Peleryna liści"},
+                {"Czapka z futrem","Kożuch zwiadowcy","Nogawice z futrem","Buty z futrem","Mankiety","Wilczy płaszcz"},
+                {"Kapalin straży","Brygantyna nitowana","Taszkowe osłony","Trzewiki straży","Zarękawia","Opończa straży"},
+                {"Szyszak wschodni","Zbroja lamelkowa","Osłony lamelkowe","Buty jeźdźca","Karwasze jeźdźca","Płaszcz jeźdźca"},
+                {"Salada","Kirys żłobkowany","Gotyckie nakolanki","Sabatony rycerza","Rękawice rycerza","Czarny płaszcz"},
+                {"Hełm Gryfa","Kirys Gryfa","Nakolanki Gryfa","Sabatony Gryfa","Szpony Gryfa","Skrzydła Gryfa"}};
             return parts[Historical(t)][HarnessPart(t)];
         }
         return Harness(t)?names[(int(t)-88)%18]:"";
@@ -145,7 +155,7 @@ namespace SurvivalInventory
         if(Harness(Type)){
             constexpr int mass[]={450,1250,850,650,350,450};
             if(Historical(Type)>=0){
-                constexpr int grams[]={3200,4400,6800,8000,11200,12000};
+                constexpr int grams[]={3200,4400,6800,8000,11200,12000,3600,4800,7200,8400,11600,12000};
                 return mass[HarnessPart(Type)]*grams[Historical(Type)]/4000;
             }
             return mass[HarnessPart(Type)]*(HarnessKind(Type)+1);

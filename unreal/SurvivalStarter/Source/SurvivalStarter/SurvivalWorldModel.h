@@ -29,9 +29,9 @@ struct Stream {
 };
 /** Private model adapters keep the on-disk format independent of memory layout. */
 struct Codec {
-    static bool UsesHistorical(const Model& Pack,const SurvivalEquipment::Outfit& Gear){
-        for(int i=0;i<SurvivalInventory::Slots;++i)if(SurvivalInventory::Historical(Pack.Get(i).Type)>=0)return true;
-        for(int i=0;i<6;++i)if(SurvivalInventory::Historical(Gear.Get(i))>=0)return true;
+    static bool UsesHistorical(const Model& Pack,const SurvivalEquipment::Outfit& Gear,int first=0){
+        for(int i=0;i<SurvivalInventory::Slots;++i)if(SurvivalInventory::Historical(Pack.Get(i).Type)>=first)return true;
+        for(int i=0;i<6;++i)if(SurvivalInventory::Historical(Gear.Get(i))>=first)return true;
         return false;
     }
     static bool UsesRegional(const Model& Pack,const SurvivalEquipment::Outfit& Gear){
@@ -338,10 +338,11 @@ struct Snapshot {
         if(!S.Reading && Codec::UsesRegional(Pack,Gear))Version=17;
         if(!S.Reading && Gear.ArmourCut)Version=18;
         if(!S.Reading && Codec::UsesHistorical(Pack,Gear))Version=19;
-        S.Field(Version,1,19);
+        if(!S.Reading && Codec::UsesHistorical(Pack,Gear,6))Version=20;
+        S.Field(Version,1,20);
         if(Version>=4) S.Field(BuilderKit,0,1);
         else BuilderKit=true;
-        Codec::Player(S,Pack,Gear,Story,Look,SurvivalStory::StageLimit(Version>=4?3:Version),Version>=19?321:Version>=17?285:Version>=16?105:Version>=15?87:Version>=14?76:Version>=13?75:Version>=12?65:45);
+        Codec::Player(S,Pack,Gear,Story,Look,SurvivalStory::StageLimit(Version>=4?3:Version),Version>=20?357:Version>=19?321:Version>=17?285:Version>=16?105:Version>=15?87:Version>=14?76:Version>=13?75:Version>=12?65:45);
         if(Version>=18)S.Field(Gear.ArmourCut,0,4);
         else if(S.Reading)Gear.ArmourCut=0;
         Player.Save(S);

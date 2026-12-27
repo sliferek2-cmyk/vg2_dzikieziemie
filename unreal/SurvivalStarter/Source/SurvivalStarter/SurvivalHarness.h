@@ -181,9 +181,127 @@ inline void dress(Mesh& m,int kind,int slot,int cut,int rank,DzForge::Palette p)
 inline constexpr DzForge::Palette finishes[]={
     {0xcdb689,0xffe6af,0x765034,0x405850},{0x834426,0xd39853,0xead6a1,0x393126},
     {0xb96537,0xf5bd77,0x70c2b9,0x194643},{0x535f6c,0xafbac2,0xdfb66f,0x29354a},
-    {0x899ca9,0xdbe6ee,0x293947,0x163663},{0xb78a34,0xffdf83,0xb51b33,0x65132b}
+    {0x899ca9,0xdbe6ee,0x293947,0x163663},{0xb78a34,0xffdf83,0xb51b33,0x65132b},
+    {0x396543,0xd3b570,0xaccf71,0x15382e},{0x634932,0xc5ac86,0xe7d8b8,0x302d2d},
+    {0x842337,0xe8c271,0x9ca6ad,0x341828},{0x1d626b,0xefaf62,0x77d6cc,0x112e3e},
+    {0x333743,0x92a4b9,0xc72d3c,0x191c24},{0xe1dfd1,0xd9a343,0x61bddf,0x24386c}
 };
+// Second workshop collection. The seams and plates follow the curved rest mesh.
+inline void guildDetail(Mesh& m,int suit,int slot,const DzForge::Palette& p){
+    const auto fur=[&](V root,double x,double y,double size,int count){
+        for(int i=0;i<count;i++){
+            const double a=Tau*i/count;
+            m.oval(root+V{x*std::cos(a),y*std::sin(a),.18*size*std::sin(7*a)},
+                {size,size,size*(1.15+.28*std::sin(11*a))},i%3?0x99816b:0xc2ad91,10);
+        }
+    };
+    const auto feather=[&](V q,double side,double scale,int i){
+        const auto axis=[&](double v){return q+V{-(7+i*2.7)*v*v,side*(3+i)*v,(20-3.5*i)*v+2.5*std::sin(v*3.14)}*scale;};
+        m.grid(10,12,true,[&](double u,double v){
+            const double w=(.05+std::sin(3.14*v))*scale;
+            return Vertex{axis(v)+V{2.8*w*std::cos(Tau*u),side*w*std::sin(Tau*u),0},i%2?p.base:p.edge};
+        });
+        m.cord([&](double v){return axis(v)+V{0,side*scale*std::sin(3.14*v),0};},.3*scale,p.edge);
+    };
+    if(slot==0){
+        if(suit==6){
+            const auto hood=[&](double u,double v){
+                const double a=u*Tau,b=std::cos(a),f=std::max(0.,b);
+                return V{3-13*v*v+(18+3*f)*b*(1-.98*std::pow(v,3)),
+                         (17.5-17*v*v)*std::sin(a),143+40*v+25*f*f*(1-v)};
+            };
+            m.grid(48,18,true,[&](double u,double v){return Vertex{hood(u,v),p.base};});
+            m.cord([&](double u){return hood(u,0);},.86,p.edge,48);
+            m.oval({-10,0,182},{2.5,2.4,2.4},p.base);
+        }else if(suit==7){
+            fur({4,0,167},15,12.6,3.3,25);
+            m.oval({3,0,176},{12,10,6},p.cloth);
+        }else if(suit==8){
+            m.shell({3,0,161},{3,0,171},23,22,14.7,13,p.stone,-3,1.3);
+            m.rim({3,0,161},23,22,.95,p.edge,-3);
+            m.oval({3,0,171},{15,13.8,9.7},p.stone);
+            m.rim({3,0,170},15.5,14.1,1.35,p.base);
+        }else if(suit==9){
+            m.shell({4,0,166},{3,0,185},16.6,14.4,1,1,p.base,0,2.9);
+            m.oval({3,0,185},{2.6,2.6,2.6},p.edge);
+            for(int j=0;j<4;j++)m.grid(28,4,false,[&](double u,double v){
+                double a=1.05+u*(Tau-2.1),r=15.+j*.8+v;
+                return Vertex{{3+(r+1)*std::cos(a),r*std::sin(a),166-4.7*(v+j)},v>.74?p.edge:p.cloth};});
+            m.cord([](double v){return V{3-23*v,0,185+4*std::sin(v*3.14)-11*v*v};},2.1,p.stone,22);
+        }else if(suit==10){
+            m.grid(44,14,true,[&](double u,double v){
+                const double a=Tau*u,b=std::cos(a),r=std::cos(v*1.56);
+                return Vertex{{3+(18.+13*std::pow(std::max(0.,-b),3)*(1.-v))*r*b,
+                    15*r*std::sin(a),160+21*std::sin(1.56*v)+5*b*(1-v)},p.base};});
+            for(double s:{-1.,1.}){
+                m.oval({20.3,5.7*s,162},{1.35,6.1,1.55},0x090d11);
+                m.cord([&](double t){return V{21.-5*t*t,12*s*t,164+2*t};},.63,p.edge);
+            }
+        }else for(double s:{-1.,1.}){
+            for(int j=0;j<4;j++)feather({5.-j*2,s*13,165.-j},s,1.1,j);
+            m.oval({5,13.7*s,165},{4,2,4},p.edge);
+            m.oval({5,15*s,165},{2.4,1.5,2.4},p.stone);
+        }
+    }
+    if(slot==1){
+        const auto front=[](double a,double t,double d){
+            double w=std::sin(t*3.14),c=std::cos(a);
+            return V{3+(20-6*t+6.65*w+d)*c,(22-5*t+6*w+d)*std::sin(a),114+30*t-6*c*c*(1-t)};
+        };
+        if(suit==6 || suit==7){
+            if(suit==7)fur({2,0,141},17.7,22.,5.6,27);
+            else{
+                m.shell({3,0,134},{3,0,149},24,30,15,16,p.cloth,3);
+                m.rim({3,0,134},24,30,.8,p.edge,3);
+            }
+            m.grid(6,30,false,[&](double u,double v){
+                return Vertex{front(-.87+1.79*v+.26*(u-.5),v,.84),u==0||u==1?p.edge:0x502e20};});
+            m.oval(front(0,.49,1.5),{1.5,4,4},p.edge);
+            m.oval(front(0,.49,2.6),{1,2.5,2.5},p.stone);
+        }
+        if(suit==8){
+            for(int j=0;j<5;j++)for(int i=-5;i<=5;i++){
+                double a=(i+.45*(j%2))*.21,t=.11+j*.18;
+                for(double d:{-.037,.037})m.oval(front(a+d,t,.44),{.69,.67,.67},p.edge,8);
+            }
+            for(double t:{.24,.76})m.cord([&](double v){return front(-1.12+2.24*v,t,.42);},.63,p.cloth,32);
+        }
+        if(suit==9)for(int j=0;j<5;j++)for(int i=-5;i<=5;i++){
+            double a=i*.207,t=.035+j*.18;
+            m.grid(5,6,false,[&](double u,double v){
+                return Vertex{front(a+(u-.5)*.199,t+v*.189,.55+(1-v)*1.12),
+                    v==0?p.edge:((i+j)%2?p.base:p.cloth)};});
+            for(double d:{-.05,.05})m.oval(front(a+d,t+.126,1.1),{.56,.56,.65},p.edge,8);
+        }
+        if(suit>=10){
+            for(double s:{-1.,1.}){
+                for(int j=0;j<6;j++)m.cord([&](double t){
+                    return front(s*(.055+j*.124)*(.35+1.19*t),.04+t*.92,.66);
+                },j%2?.44:.79,p.edge,20);
+                if(suit==11)for(int j=0;j<4;j++)feather({4.-j*2,s*(27+j),139.-j},s,.74,j);
+                if(suit==10)for(int j=0;j<4;j++){
+                    double z=138.-j*4;
+                    m.shell({3,s*(24+j),z},{3,s*(23+j),z+5},16,12,13,9,p.base,4,.65);
+                    m.rim({3,s*(24+j),z},16,12,.55,p.edge,4);
+                }
+            }
+            m.oval({28,0,125},{1.65,4.2,6.6},p.edge);
+            m.oval({29.1,0,125},{1.55,3.1,4.8},p.stone);
+        }
+    }
+    if(slot>=2 && slot<=4)for(double s:{-1.,1.}){
+        const V q=slot==2?V{18.7,s*14.5,48}:slot==3?V{14.6,s*17.,30}:V{7.3,s*10.,10};
+        const double scale=slot==4?.64:1.;
+        if(suit==7)fur(slot==2?V{5,14.5*s,54}:slot==3?V{3,17*s,40}:V{0,10*s,15},slot==4?7.:11.,slot==4?7.:9.,2.2*scale,16);
+        else if(suit==8 || suit==9)for(int i=-1;i<=1;i++)for(double h:{-1.,1.})
+            m.oval(q+V{-.27*i*i,scale*3*i,h*scale*2.6},{.9,.95,suit==9?2.45:.9},p.edge,8);
+        else for(double sign:{-1.,1.})for(int i=0;i<(suit==6?1:3);i++)
+            m.cord([&](double t){return q+V{-.6,sign*(1.+3.*std::sin(t*3.14)),(t-.5)*10.-2.*i}*scale;},.66*scale,p.edge);
+    }
+}
+
 inline void historicDetail(Mesh& m,int suit,int slot,const DzForge::Palette& p){
+    if(suit>=6){guildDetail(m,suit,slot,p);return;}
     constexpr Dye dark=0x291e1a,strap=0x54311e;
     if(slot==0){
         if(suit==0 || suit==1){
@@ -383,7 +501,8 @@ inline Mesh make(int kind,int slot,int rank=-1,int cut=0,int suit=-1){
             const double fold=std::cos(u*3.5*Tau);
             return V{-16-11*v-4*std::sin(v*3.14)+fold*(1.15+1.6*v)+3*u*u,
                 u*(19+(cut==2?-3.:cut==3?14.:10.)*v),142+
-                std::pow(v,3)*(cut==1?23.*(1.-std::abs(u)):cut==2?13.:cut==3?-8.+6*u*u:
+                std::pow(v,3)*(suit==6?21*u*u:suit==7?10.+4*std::cos(u*5*Tau):suit==8?14.:
+                    suit==9?21.*std::exp(-u*u*22.):suit==10?20.*std::abs(u):suit==11?8.*std::cos(u*2*Tau):cut==1?23.*(1.-std::abs(u)):cut==2?13.:cut==3?-8.+6*u*u:
                     cut==4?14.*std::abs(std::sin(u*3.14159*3.)):0.)-(66+12*kind)*v+u*u*(8*v-4)+.55*fold*v+
                     (rank<0?0.:style.scallop*std::pow(v,4)*(.5-.5*std::cos(u*style.count*3.14159)))};
         };
@@ -404,6 +523,12 @@ inline Mesh make(int kind,int slot,int rank=-1,int cut=0,int suit=-1){
             for(int i=0;i<3;i++){
                 thread([&](double v){
                     double x=std::sin(v*1.57),y=std::sin(v*3.14);
+                    if(suit==6)return V{0,s*(.57-.13*i)*y,.26+.36*v-.055*i};
+                    if(suit==7)return V{0,s*(.12+.14*i+.09*y),.32+.25*v+.03*i};
+                    if(suit==8)return V{0,s*.58*v,.55-.105*i-.18*v};
+                    if(suit==9)return V{0,s*(.57-.14*i)*(1.-std::abs(2*v-1)),.16+.56*v};
+                    if(suit==10)return V{0,s*(.06+i*.095)*y,.16+.52*v};
+                    if(suit==11)return V{0,s*(.05+.68*v),.55-.08*i-.26*v+.1*y};
                     if(suit>=0)return V{0,s*(.58-.11*i)*std::sin(v*3.14159),.2+.49*v+.045*std::sin((suit+1)*v*3.14159)};
                     if(cut==1)return V{0,s*(.04+(.70-.12*i)*x),.52-.07*i-.23*v+.08*y};
                     if(cut==2)return V{0,s*(.53-.11*i)*y,.19+.48*v};
@@ -527,9 +652,9 @@ inline const Mesh& styledModel(int kind,int part,int rank,int cut){
     return e.mesh;
 }
 inline const Mesh& historicalModel(int suit,int slot){
-    static std::array<Mesh,36> pieces;
+    static std::array<Mesh,SurvivalInventory::HistoricalCount*6> pieces;
     auto& piece=pieces[suit*6+slot];
-    if(piece.vertices.empty())piece=make(suit/2,slot,-1,0,suit);
+    if(piece.vertices.empty())piece=make(SurvivalInventory::HistoricalClass(suit),slot,-1,0,suit);
     return piece;
 }
 inline V drape(V q,int k,double time,double wind,double speed,double wet,double snow,double lateral){

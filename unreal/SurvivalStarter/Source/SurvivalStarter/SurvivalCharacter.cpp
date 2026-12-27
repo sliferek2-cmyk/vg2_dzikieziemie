@@ -2676,7 +2676,10 @@ void ASurvivalCharacter::WorkshopInput(){
     const int Dx=int(Press(EKeys::Right))-int(Press(EKeys::Left));
     const int Dy=int(Press(EKeys::Down))-int(Press(EKeys::Up));
     if(Dx || Dy)WorkshopNote.Reset();
-    if(ArmourTab==4)SmithChoice=(SmithChoice+Dx+6)%6;
+    if(ArmourTab==4){
+        constexpr int32 SuitCount=SurvivalInventory::HistoricalCount;
+        SmithChoice=(SmithChoice+Dx+SuitCount)%SuitCount;
+    }
     else RecipeRank=(RecipeRank+Dx+DzHabitat::Count)%DzHabitat::Count;
     if(Press(EKeys::V)){ArmourTab=(ArmourTab+1)%5;WorkshopNote.Reset();}
     if(ArmourTab){
@@ -3278,8 +3281,9 @@ void ASurvivalCharacter::CheckMotion()
         const bool SmithReview=FParse::Param(FCommandLine::Get(),TEXT("DZSmithQA"));
         if(T>=(SmithReview?735:StyleReview?615:RegionalReview?1215:375)){FPlatformMisc::RequestExit(false);return;}
         const int32 ReviewSet=(T-15)/120,ReviewFrame=(T-15)%120;
+        const int32 SmithOffset=SmithReview && FParse::Param(FCommandLine::Get(),TEXT("DZSecondSmith"))?6:0;
         const auto ReviewItem=[&](int32 SetIndex,int32 SlotId){
-            if(SmithReview)return SurvivalInventory::HistoricalPart(SetIndex,SlotId);
+            if(SmithReview)return SurvivalInventory::HistoricalPart(SmithOffset+SetIndex,SlotId);
             if(StyleReview){
                 constexpr int32 RankIds[]={6,1,5,2,9};
                 constexpr int32 Classes[]={1,0,1,2,2};
@@ -3312,7 +3316,7 @@ void ASurvivalCharacter::CheckMotion()
                     if(Inventory->GetSlot(I).Type==ReviewItem(ReviewSet-1,PartId))
                         Inventory->RemoveItem(I,1);
             }
-            if(SmithReview)UE_LOG(LogTemp,Display,TEXT("SmithQA suit=%d grams=%d guard=%d"),ReviewSet,Inventory->ArmourGrams(),Inventory->ArmourGuard());
+            if(SmithReview)UE_LOG(LogTemp,Display,TEXT("SmithQA suit=%d grams=%d guard=%d"),ReviewSet+SmithOffset,Inventory->ArmourGrams(),Inventory->ArmourGuard());
             if(RegionalReview)UE_LOG(LogTemp,Display,TEXT("BiomeKit rank=%d guard=%d"),ReviewSet,Inventory->ArmourGuard());
             UE_LOG(LogTemp,Display,TEXT("HarnessQA tier=%d equipped=%d"),ReviewSet,EquippedParts);
         }

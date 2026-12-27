@@ -73,6 +73,12 @@ constexpr SmithPlan smith(int suit,int part){
     if(out==Item::None)return {};
     constexpr int need[]={2,4,3,2,1,2};
     const int bulk=need[part],site=DzHabitat::Order[SurvivalInventory::HouseRank(suit)];
+    if(suit>=6){
+        const bool textile=suit<8 || part==5;
+        const Item mat=textile?Item::Rope:suit==9?Item::CopperOre:Item::IronOre;
+        return {{out,{bulk,1,int(suit==6 || suit==9),suit==7?bulk:1,int(suit>=10),0}},site,
+            mat,textile?1+int(part==5):bulk+int(suit>=10),suit==11?1+int(part==1):0};
+    }
     return {{out,{bulk+(suit==0?2:0),1,0,suit==0?0:suit==1?bulk:1,0,0}},site,
         suit<2 || part==5?Item::Rope:suit==2?Item::CopperOre:Item::IronOre,
         part==5?2:suit<2?1:bulk+(suit>=4),suit==5?(part==1?2:1):0};

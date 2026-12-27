@@ -239,7 +239,7 @@ void ASurvivalHUD::DrawHUD()
             const auto& C=*Character;
             const bool SmithMode=C.ArmourTab==4;
             const auto Design=DzExpedition::smith(C.SmithChoice,C.ArmourRow);
-            const int32 K=SmithMode?Design.site:DzHabitat::Order[C.RecipeRank],KindId=SmithMode?C.SmithChoice/2:C.ArmourTab-1;
+            const int32 K=SmithMode?Design.site:DzHabitat::Order[C.RecipeRank],KindId=SmithMode?SurvivalInventory::HistoricalClass(C.SmithChoice):C.ArmourTab-1;
             const float S=FMath::Min(Canvas->SizeX/1050.f,Canvas->SizeY/800.f);
             const float X0=Canvas->SizeX*.5f-400*S,Y0=Canvas->SizeY*.5f-280*S;
             const FLinearColor GoldInk(.99f,.75f,.36f),Paper(.88f,.92f,.89f),Jade(.41f,.93f,.73f);
@@ -304,7 +304,8 @@ void ASurvivalHUD::DrawHUD()
             PaintRow(392,C.Inventory->FabricIndex(),false);
             PaintRow(433,C.Inventory->TrimIndex(),true);
             const TCHAR* CutNames[]={TEXT("Klasyczny"),TEXT("Sokół"),TEXT("Szogun"),TEXT("Korona"),TEXT("Smok")};
-            if(SmithMode)Say(0,465,FString::Printf(TEXT("Masa części   %d g"),SurvivalInventory::UnitGrams(Plan.output)),Jade);
+            if(SmithMode)Say(0,465,FString::Printf(TEXT("%d / %d    •    Masa części   %d g"),C.SmithChoice+1,
+                SurvivalInventory::HistoricalCount,SurvivalInventory::UnitGrams(Plan.output)),Jade);
             else Say(0,465,FString::Printf(TEXT("[ J ]  Styl stroju   •   %s"),CutNames[C.Inventory->ArmourCutIndex()]),Jade);
             Say(0,498,TEXT("Backspace   kolory domyślne"),GoldInk);
             Say(0,537,TEXT("‹   Wróć do warsztatu"),Paper);

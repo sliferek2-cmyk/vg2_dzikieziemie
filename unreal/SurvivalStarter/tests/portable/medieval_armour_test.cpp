@@ -6,7 +6,7 @@ int main(){
     namespace I=SurvivalInventory;
     namespace D=DzExpedition;
     namespace E=SurvivalEquipment;
-    for(int k=0;k<6;k++){
+    for(int k=0;k<I::HistoricalCount;k++){
         DzWorld::Snapshot game;game.Story.Begin();
         for(int p=0;p<6;p++){
             auto plan=D::smith(k,p);
@@ -29,10 +29,10 @@ int main(){
         assert(game.Gear.Absorb(100)==100-protection);
         std::cout<<I::Houses[k]<<" "<<game.Gear.ArmourGrams()<<" "<<protection<<"\n";
         DzWorld::Stream saved,lan;
-        assert(game.Save(saved) && saved.Words[0]==19);
+        assert(game.Save(saved) && saved.Words[0]==(k<6?19:20));
         DzWorld::Snapshot restored,remote;
         saved.Reading=true;assert(restored.Save(saved));
-        assert(DzLan::Transfer(lan,game) && lan.Words[0]==9);
+        assert(DzLan::Transfer(lan,game) && lan.Words[0]==(k<6?9:10));
         assert(DzLan::Decode(lan.Words,remote));
         for(auto* g:{&restored,&remote})for(int p=0;p<6;p++)assert(g->Gear.Get(p)==I::HistoricalPart(k,p));
         assert(game.Gear.Unequip(game.Pack,0) && !game.Gear.MatchingBonus());
