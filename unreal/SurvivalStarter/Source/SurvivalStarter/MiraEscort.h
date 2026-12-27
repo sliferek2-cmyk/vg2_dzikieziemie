@@ -330,11 +330,47 @@ struct FieldMedic {
         const int Sum=Half+Delta;Half=Sum%2;return Sum/2;
     }
     template<class Archive> void Save(Archive& S){
-        S.Field(Job,0,3);S.Field(Load,-1,5);S.Field(X,-64000,64000);S.Field(Y,-64000,64000);S.Field(Half,0,1);
+        S.Field(Job,0,3);S.Field(Load,-1,6);S.Field(X,-64000,64000);S.Field(Y,-64000,64000);S.Field(Half,0,1);
     }
 };
 // Separate outing state so a save during the walk preserves the garden rotation.
 struct HerbTrail {
+    Defender Body{};
+    int Carrier=-1,Half=0,Dressed=0,Rescue=0;
+    // A fallen herbalist loses the bundle, never the paid contract.
+    bool Hit(bool Protected){
+        if(!Phase||!Body.Hurt(Protected?12:34,0,0))return false;
+        Phase=4;Harvest=Halt=Half=Dressed=0;return true;
+    }
+    // A field dressing buys time, but the clinic still needs a dose.
+    int Seconds(bool MedicCarry)const{
+        return (Body.Bleed*(Carrier>=0||MedicCarry?2:1)*(Dressed?2:1)+999)/1000;
+    }
+    bool Dress(int& Rolls){
+        if(!Body.Bleed||Dressed||Rolls<=0)return false;
+        --Rolls;Dressed=1;return true;
+    }
+    bool TickWound(int Delta,bool MedicCarry){
+        if(Body.Bleed){
+            const int Rate=(Carrier>=0||MedicCarry?1:2)*(Dressed?1:2);
+            const int Sum=Half+Delta*Rate;Half=Sum%4;Delta=Sum/4;
+        }
+        if(!Body.Tick(Delta))return false;
+        Carrier=-1;Cover=Phase=Harvest=Dressed=Half=0;return true;
+    }
+    bool Admit(){
+        if(!Body.Bleed||Gap(Site(),Infirmary)>365.)return false;
+        Body={};Carrier=-1;Phase=Dressed=Half=Harvest=0;
+        Rest=Task==2?90000:0;
+        if(!Rescue)Rescue=1;
+        return true;
+    }
+    bool ClaimRescue(){if(Rescue!=1)return false;Rescue=2;return true;}
+    // Save the last safe position with the outing. Reassign ground responders on load.
+    template<class Archive> void SaveWound(Archive& S){
+        if(S.Reading)Carrier=-1;
+        Body.Save(S);S.Field(Half,0,3);S.Field(Dressed,0,1);S.Field(Rescue,0,2);
+    }
     // Phase: home, outbound, gathering, returning with herbs, recalled.
     int Halt=0; // Recomputed from actual threats and escort proximity.
     int Phase=0,Task=0,Cover=0,X=5730,Y=1550,Harvest=0,Rest=0,Patch=0;
@@ -351,7 +387,7 @@ struct HerbTrail {
     }
     // The player leads the contract. Further trips require a healthy escort.
     bool Start(XY From,bool Staffed,int Doses){
-        if(Phase||Task==1||Rest||Doses>20||(Task==2&&(!Staffed||Doses>10)))return false;
+        if(!Body.Health||Phase||Task==1||Rest||Doses>20||(Task==2&&(!Staffed||Doses>10)))return false;
         Move(From);Phase=1;Harvest=Patch=0;return true;
     }
     bool Recall(){
@@ -398,7 +434,9 @@ struct Dispensary {
     }
     bool Hire(int& Gold,int& Meals){
         if(Hired||Gold<20||Meals<1)return false;
-        Gold-=20;--Meals;Hired=1;return true;
+        Gold-=20;--Meals;Hired=1;
+        if(Trail.Body.Dead()){Trail.Body={};Herbs=Work=0;}
+        return true;
     }
     // Two six-second rounds in the garden, then one six-second brewing stage.
     void Tick(int Delta){
@@ -436,12 +474,14 @@ struct Journey {
     Dispensary Pharmacy{};
     FieldMedic Medic{};
     int Remaining(int Id)const{
+        if(Id==6)return Pharmacy.Trail.Carrier<0?Pharmacy.Trail.Body.Bleed:0;
         if(Id<0||Id>=6)return 0;
         if(Id<3)return Moving()&&Id!=Carried?Bleed[Id]:0;
         const int I=Id-3;
         return Post.Posted(I)&&Post.Evac!=I?Post.Crew[I].Bleed:0;
     }
     XY Casualty(int Id,int K,int Step)const{
+        if(Id==6)return Pharmacy.Trail.Site();
         if(Id<3)return Get(Id);
         const auto& D=Post.Crew[Id-3];
         const double A=Sites[K].Angle*.017453292519943295;
@@ -450,7 +490,7 @@ struct Journey {
     int Dispatch(int K,int Step,int Skip=-1)const{
         if(!Clinic||!Medic.Active())return -1;
         int First=-1;
-        for(int I=0;I<6;++I){
+        for(int I=0;I<7;++I){
             if(I==Skip||Remaining(I)<=0||Gap(Casualty(I,K,Step),Infirmary)<=365.)continue;
             if(First<0||Remaining(I)<Remaining(First))First=I;
         }
@@ -461,6 +501,7 @@ struct Journey {
         if(Id<0)return;
         if(Remaining(Id)<=0){Medic.Load=-1;return;}
         const XY P=Medic.Site();
+        if(Id==6){Pharmacy.Trail.Move(P);return;}
         if(Id<3){Put(Id,P);return;}
         const auto World=At(K,P.X,P.Y),Home=Goal(K,Step);
         auto& D=Post.Crew[Id-3];
@@ -494,12 +535,25 @@ struct Journey {
         }
         ++Delivery;RestMs=std::min(RestMs,TreatmentMs());return true;
     }
-    // A single shared queue. IDs 0..2 are villagers, 3..5 guards, 6 the field medic.
+    // A loaded medic and a guard cannot claim the same patient.
+    bool LiftHerbalist(int I){
+        auto& T=Pharmacy.Trail;
+        if(I<0||I>=2||!Post.Ready(I)||Medic.Load==6||!Remaining(6))return false;
+        T.Carrier=I;return true;
+    }
+    bool TickHerbalist(int Delta){
+        auto& T=Pharmacy.Trail;
+        if(!Pharmacy.Hired||!T.TickWound(Delta,Medic.Load==6))return false;
+        if(Medic.Load==6)Medic.Load=-1;
+        Pharmacy.Hired=0;return true;
+    }
+    // A single shared queue. IDs 0..2 are villagers, 3..5 guards, 6 the field medic, 7 the herbalist.
     int TreatAtWard(XY Ward,int Delta){
         if(!Clinic||Delta<=0)return -1;
         if(!Pharmacy.Doses){RestMs=std::max(0,RestMs-Delta);return -1;}
         const int Guard=Post.AttendGuard(Ward,RestMs,Delta);
-        const int Patient=Guard>=0?Guard+3:Medic.Attend(RestMs)?6:Attend(Delta,false);
+        const int Patient=Guard>=0?Guard+3:Medic.Attend(RestMs)?6:
+            !RestMs&&Pharmacy.Trail.Admit()?7:Attend(Delta,false);
         if(Patient>=0){--Pharmacy.Doses;RestMs=TreatmentMs();}
         return Patient;
     }

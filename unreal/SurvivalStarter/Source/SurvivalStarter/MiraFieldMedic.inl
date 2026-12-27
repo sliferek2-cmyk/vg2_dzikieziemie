@@ -18,11 +18,19 @@ void AMiraHamlet::GuideHerbalist(MiraRoad::Journey& J,int Step,int Delta,FVector
         if(FVector::Dist(Point,Start)<750.&&Visible(Start,Point))Close=true;
     }
     if(!T.Phase&&T.Task==2&&Staffed&&!J.Post.Active())T.Start(Store.Position(),true,Store.Doses);
-    if(!T.Phase)return;
+    if(!T.Phase||T.Body.Bleed)return;
     if(T.Task==2&&!Staffed)T.Recall();
     const auto From=T.Site();
     bool Safe=true;
-    for(const auto& Enemy:Threats)if(FVector::Dist(Enemy,Start)<510.&&Visible(Start,Enemy)){Safe=false;break;}
+    for(const auto& Enemy:Threats){
+        const double Distance=FVector::Dist(Enemy,Start);
+        if(Distance>=510.||!Visible(Start,Enemy))continue;
+        Safe=false;
+        if(Distance<=220.&&Gap(From,Infirmary)>365.){
+            if(T.Hit(Close))return;
+            break;
+        }
+    }
     // If the last guard falls on a repeat return, do not strand the herbalist.
     const bool Together=(T.Task==2&&(Close||!Staffed))||FVector::Dist(Viewer,Start)<=900.;
     T.Halt=!Safe?1:!Together?2:0;
@@ -60,6 +68,15 @@ void AMiraHamlet::GuideHerbalist(MiraRoad::Journey& J,int Step,int Delta,FVector
     if(F>=1.)HerbPlan=0;
 }
 
+// Align the long axis of the search grid with the patient or the return trip.
+template<class Passable>
+static MiraRoad::XY RescuePath(MiraRoad::XY A,MiraRoad::XY B,Passable Clear){
+    using namespace MiraRoad;
+    if(FMath::Abs(A.X-B.X)>=FMath::Abs(A.Y-B.Y))return Detour(A,B,Clear,true);
+    const auto Flip=[](XY P){return XY{P.Y,P.X};};
+    return Flip(Detour(Flip(A),Flip(B),[&](XY U,XY V){return Clear(Flip(U),Flip(V));},true));
+}
+
 // The medic has a separate litter so the player can evacuate a second casualty.
 void AMiraHamlet::DispatchMedic(MiraRoad::Journey& J,int Step,int Delta){
     using namespace MiraRoad;
@@ -71,10 +88,10 @@ void AMiraHamlet::DispatchMedic(MiraRoad::Journey& J,int Step,int Delta){
     RetryMs=FMath::Max(0,RetryMs-Delta);
     MedicPlan-=Delta;
     const int Id=M.Load>=0?M.Load:J.Dispatch(Biome,Step,RetryMs?Skipped:-1);
-    const int Mode=M.Load>=0?6:Id;
+    const int Mode=M.Load>=0?7:Id;
     if(Mode!=MedicMode){MedicMode=Mode;MedicPlan=0;}
-    const XY Goal=Mode==6||Id<0?XY{740,20}:J.Casualty(Id,Biome,Step);
-    const bool Wide=J.Inhabited()||!InLane(From);
+    const XY Goal=Mode==7||Id<0?XY{740,20}:J.Casualty(Id,Biome,Step);
+    const bool Wide=Id==6||J.Inhabited()||!InLane(From)||!InLane(Goal);
     const FCollisionQueryParams Query(SCENE_QUERY_STAT(MiraMedic),false);
     const auto Capsule=FCollisionShape::MakeCapsule(26.f,76.f);
     auto Clear=[&](XY A,XY B){
@@ -103,7 +120,7 @@ void AMiraHamlet::DispatchMedic(MiraRoad::Journey& J,int Step,int Delta){
                 if(Gap(From,P)<Best&&Clear(P,P)&&Reach(P)){Best=Gap(From,P);Approach=P;}
             }
         }
-        MedicWaypoint=Detour(From,Approach,Clear,true);
+        MedicWaypoint=RescuePath(From,Approach,Clear);
         MedicBlocked=Gap(From,MedicWaypoint)<.2;
         MedicPlan=MedicBlocked?600:900;
         if(MedicBlocked&&Id>=0&&M.Load<0){
@@ -119,9 +136,16 @@ void AMiraHamlet::DispatchMedic(MiraRoad::Journey& J,int Step,int Delta){
 }
 
 // Replan on pickup and when the next swept step becomes impassable.
-void AMiraHamlet::RescueMedic(MiraRoad::Journey& J,int Step,int I,int Delta){
+void AMiraHamlet::RescueWorker(MiraRoad::Journey& J,int Step,int I,int Delta){
     using namespace MiraRoad;
     auto& M=J.Medic;
+    auto& T=J.Pharmacy.Trail;
+    int& Carrier=RescueHerb?T.Carrier:M.Carrier;
+    const auto PatientSite=[&](){return RescueHerb?T.Site():M.Site();};
+    const auto Carry=[&](XY P){
+        if(RescueHerb)T.Move(P);else M.Move(P);
+        if(Gap(PatientSite(),Infirmary)<=365.)Carrier=-1;
+    };
     auto* Guard=Watchmen[I].Get();
     const auto Feet=Guard->GetActorLocation();
     const auto Origin=HamletPoint(Base,At(Biome,0,0));
@@ -139,15 +163,15 @@ void AMiraHamlet::RescueMedic(MiraRoad::Journey& J,int Step,int I,int Delta){
         return !GetWorld()->SweepTestByChannel(Start+Up,End+Up,FQuat::Identity,ECC_Pawn,
             FCollisionShape::MakeCapsule(26.f,76.f),Query);
     };
-    if(M.Carrier<0&&Gap(From,M.Site())<=105.&&
-       !GetWorld()->LineTraceTestByObjectType(Feet+Up,WorldPoint(M.Site())+Up,FCollisionObjectQueryParams(ECC_WorldStatic))){
-        if(M.TakeByGuard(I,J.Post)){
-            M.Move(From);RescuePlan=0;
-            if(Gap(M.Site(),Infirmary)<=365.){M.Carrier=-1;return;}
+    if(Carrier<0&&Gap(From,PatientSite())<=105.&&
+       !GetWorld()->LineTraceTestByObjectType(Feet+Up,WorldPoint(PatientSite())+Up,FCollisionObjectQueryParams(ECC_WorldStatic))){
+        if(RescueHerb?J.LiftHerbalist(I):M.TakeByGuard(I,J.Post)){
+            Carry(From);RescuePlan=0;
+            if(Carrier<0)return;
         }
     }
-    const bool Loaded=M.Carrier==I;
-    const XY Goal=Loaded?XY{740,20}:M.Site();
+    const bool Loaded=Carrier==I;
+    const XY Goal=Loaded?XY{740,20}:PatientSite();
     RescuePlan-=Delta;
     if(RescuePlan<=0){
         XY Approach=Goal;
@@ -160,7 +184,7 @@ void AMiraHamlet::RescueMedic(MiraRoad::Journey& J,int Step,int I,int Delta){
                 }
             }
         }
-        RescueWaypoint=Detour(From,Approach,Clear,true);
+        RescueWaypoint=RescuePath(From,Approach,Clear);
         RescuePlan=650;
     }
     const double Distance=Gap(From,RescueWaypoint);
@@ -171,10 +195,7 @@ void AMiraHamlet::RescueMedic(MiraRoad::Journey& J,int Step,int I,int Delta){
     if(F>=1.)RescuePlan=0;
     const auto To=WorldPoint(Next);
     Guard->StandWatch(To,(To-Feet).Rotation().Yaw,FMath::Min(Delta,100)*.001f,0.);
-    if(Loaded){
-        M.Move(Next);
-        if(Gap(M.Site(),Infirmary)<=365.)M.Carrier=-1;
-    }
+    if(Loaded)Carry(Next);
 }
 
 void AMiraHamlet::ShowMedic(const MiraRoad::Journey& J,float Dt){
@@ -229,7 +250,7 @@ void AMiraHamlet::ShowMedic(const MiraRoad::Journey& J,float Dt){
         Part->SetWorldLocationAndRotation(Site+Facing.RotateVector(Local),Facing);
     }
     if(M.Load<0)return;
-    auto* Patient=M.Load<3?Residents[M.Load].Get():Patients[M.Load-3].Get();
+    auto* Patient=M.Load==6?Herbalist.Get():M.Load<3?Residents[M.Load].Get():Patients[M.Load-3].Get();
     if(IsValid(Patient)){
         const FRotator Pose(0,Yaw,90);
         Patient->SetActorLocationAndRotation(Site+FVector(0,0,168)-Pose.RotateVector(FVector(0,0,90)),Pose);

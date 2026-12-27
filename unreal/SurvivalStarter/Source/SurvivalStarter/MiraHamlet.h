@@ -46,10 +46,12 @@ private:
     int HerbPlan=0,HerbPhase=-1;
     MiraRoad::XY HerbWaypoint{};
     int WardView=0;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> HerbLitter;
+    bool RescueHerb=false;
     int RescuePlan=0,Responder=-1;
     MiraRoad::XY RescueWaypoint{};
     // Move one ground guard to the casualty, then back to the ward.
-    void RescueMedic(MiraRoad::Journey& J,int Step,int I,int Delta);
+    void RescueWorker(MiraRoad::Journey& J,int Step,int I,int Delta);
     int Biome=0,State=-1,Graves=0,FortState=-1;
     bool HasClinic=false,Restored=false;
     void ShowMedic(const MiraRoad::Journey& J,float Dt);

@@ -105,25 +105,33 @@ void ASurvivalCharacter::MiraPatrol(int K,int Delta){
     const FVector PostCentre=Family.Inhabited()?Centre:Place(740,20);
     const auto Point=Medic.Site();
     const FVector Rescue=Place(Point.X,Point.Y);
-    // A fallen medic takes priority over patrol. Never divert the tower archer.
+    // Finish a loaded trip before changing patient. The tower archer stays on watch.
+    auto& Trail=Family.Pharmacy.Trail;
+    const auto HerbPoint=Trail.Site();
+    const FVector Botanist=Place(HerbPoint.X,HerbPoint.Y);
+    const bool NeedMedic=Medic.Body.Bleed&&!Medic.Evacuating&&H.FieldWorker.IsValid()&&
+        MiraRoad::Gap(Point,MiraRoad::Infirmary)>365.;
+    const bool NeedHerb=Trail.Body.Bleed&&Medic.Load!=6&&H.Herbalist.IsValid()&&
+        MiraRoad::Gap(HerbPoint,MiraRoad::Infirmary)>365.;
+    const bool HerbPickup=NeedHerb&&(!NeedMedic||Trail.Carrier>=0);
+    const auto Pickup=HerbPickup?Botanist:Rescue;
     int ResponderId=-1;
-    if(Family.Clinic&&Medic.Body.Bleed&&!Medic.Evacuating&&H.FieldWorker.IsValid()&&
-       MiraRoad::Gap(Point,MiraRoad::Infirmary)>365.){
+    if(Family.Clinic&&(NeedMedic||NeedHerb)){
         if(Medic.Carrier>=0&&!H.Watchmen[Medic.Carrier].IsValid())Medic.Carrier=-1;
-        ResponderId=Medic.Carrier;
+        if(Trail.Carrier>=0&&!H.Watchmen[Trail.Carrier].IsValid())Trail.Carrier=-1;
+        ResponderId=HerbPickup?Trail.Carrier:Medic.Carrier;
         if(ResponderId<0){
             double Nearest=1.e9;
             for(int I=0;I<2;++I)if(Unit.Ready(I)&&H.Watchmen[I].IsValid()){
-                const double Range=FVector::Dist2D(H.Watchmen[I]->GetActorLocation(),Rescue);
+                const double Range=FVector::Dist2D(H.Watchmen[I]->GetActorLocation(),Pickup);
                 if(Range<Nearest){Nearest=Range;ResponderId=I;}
             }
         }
     }
-    if(H.Responder!=ResponderId){H.Responder=ResponderId;H.RescuePlan=0;}
-    const auto& Trail=Family.Pharmacy.Trail;
+    if(H.Responder!=ResponderId||H.RescueHerb!=HerbPickup){
+        H.Responder=ResponderId;H.RescueHerb=HerbPickup;H.RescuePlan=0;
+    }
     const bool Gathering=Trail.Phase&&Trail.Cover;
-    const auto HerbPoint=Trail.Site();
-    const FVector Botanist=Place(HerbPoint.X,HerbPoint.Y);
     const bool Mission=Medic.Active()&&Medic.Cover&&(Medic.Load>=0||Family.Dispatch(K,Mira.After[K].Step)>=0);
     TArray<int> Nearby;
     for(int Id=0;Id<FMath::Min(WildActors.Num(),int(DzEco::Population));++Id){
@@ -165,10 +173,11 @@ void ASurvivalCharacter::MiraPatrol(int K,int Delta){
         }
         if(!D.Health){
             if(Medic.Carrier==I)Medic.Carrier=-1;
+            if(Trail.Carrier==I)Trail.Carrier=-1;
             continue;
         }
         if(I==ResponderId){
-            H.RescueMedic(Family,Mira.After[K].Step,I,Delta);
+            H.RescueWorker(Family,Mira.After[K].Step,I,Delta);
             continue;
         }
         int Target=-1;

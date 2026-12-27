@@ -2,7 +2,7 @@
 Unreal Engine 5.9   •   Win64   •   baza GitHub main a685f38816e1ee9cf5baba77d56cb0950d63959d
 
 Wypakuj cały ZIP. Uruchom START-Dzikie-Ziemie.bat. Rozpocznij grę solo w dużej Dolinie.
-Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Projekt przewiduje odczyt zapisów Mira i Biomy (v12), Ślady (v13), Przysięgi (v14), Długi zmarłych (v15), Księga popiołu (v16), Cena wyroku (v17), Przesiedlenia (v18), Eskorta (v19), Rany (v20), Ratunek (v21) i Odbudowa (v22). Nowy zapis ma wersję 32. Przed zapisem wykonaj kopię, jeśli planujesz wrócić do starszej wersji. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
+Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Projekt przewiduje odczyt zapisów Mira i Biomy (v12), Ślady (v13), Przysięgi (v14), Długi zmarłych (v15), Księga popiołu (v16), Cena wyroku (v17), Przesiedlenia (v18), Eskorta (v19), Rany (v20), Ratunek (v21) i Odbudowa (v22). Nowy zapis ma wersję 33. Przed zapisem wykonaj kopię, jeśli planujesz wrócić do starszej wersji. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
 
 PIERWSZE KROKI
 G otwiera dziennik. Od pierwszej strony PgUp prowadzi kolejno do Eskorty, Epilogu, Ceny wyroku, Wyroku, Księgi popiołu, Długów zmarłych, Przysiąg, Śladów, Łowów i warsztatu. PgDn wraca do następnej strony. T zmienia wybór, V zatwierdza. Zamknij panel klawiszem G, aby ruszyć dalej. Świat w tym czasie nie zatrzymuje się.
@@ -32,6 +32,14 @@ STRONY
 26   Epilog. G i dwa razy PgUp z pierwszej strony. Tutaj odczytasz swój tytuł, bilans spraw i skutki decyzji.
 
 27   Eskorta i obrona. G i PgUp z pierwszej strony. T zmienia biom, V przy rodzinie rozpoczyna wyprawę po zapasy lub odbiera nagrodę.
+
+RATOWANIE ZIELARZY • v33
+G, PgUp z pierwszej strony. Od Eskorty siedem razy w prawo do Lecznicy. Wybierz biom klawiszem T. Z Rozbudowy raz w górę do Na ratunek. V potwierdza.
+• Podczas wyprawy bestia w odległości do 2,2 m może zranić zielarza. Obecność przydzielonego zdrowego włócznika w odległości poniżej 7,5 m bez przeszkód zmniejsza obrażenia z 34 do 12. Po utracie 100 punktów zdrowia zielarz upada i traci zbiór.
+• Zielarz wykrwawia się w 60 sekund. W Na ratunek podejdź na 3 m i naciśnij V, aby zużyć jeden bandaż. Opatrunek spowalnia krwawienie o połowę, a nosze o kolejną połowę. W dzienniku widzisz czas przy obecnym tempie krwawienia.
+• Medyk polowy i zdrowi włócznicy reagują automatycznie. Kto pierwszy podniesie zielarza, niesie go do lecznicy. Jeśli ratownik padnie, następny może zabrać rannego z miejsca upadku. Łucznik pozostaje na wieży. Osłaniaj nosze i zadbaj o zapas leków. Jeżeli w osadzie brakuje ratowników, zatrudnij medyka lub włócznika.
+• Uzdrowiciel potrzebuje jednej porcji. Po zabiegu zielarz wraca do pracy, a w zakładce Na ratunek przy lecznicy można odebrać jednorazową nagrodę za uratowanie zielarza w tym biomie. Przerwaną eskortę zacznij ponownie. Po śmierci zatrudnij następcę w zakładce Zielarz za 20 złota i 1 susz. Odebrane nagrody nie odnawiają się.
+• Zapis v33 zachowuje zdrowie, czas krwawienia, opatrunek i nagrody. Po wczytaniu straż ponownie podejmuje transport z zapisanego miejsca. W starszych zapisach zielarze zaczynają z pełnym zdrowiem.
 
 WYPRAWY PO RZADKIE ZIOŁA • v32
 G, PgUp z pierwszej strony. Od Eskorty siedem razy w prawo do Lecznicy. T zmienia biom. Strzałkami ↑ ↓ wybierz Wyprawę albo Straż I lub II.
@@ -128,7 +136,7 @@ G, PgUp z pierwszej strony, T wybiera biom. Na stronie 27 strzałkami w lewo i p
 • Bandaże. Dwie sztuki pierwszego surowca wybranego biomu dają jeden bandaż.
 • Mikstury. Jedna sztuka pierwszego surowca i dwie drugiego dają jedną miksturę. U zbiera surowce w terenie. Torba mieści 99 sztuk każdego wyrobu. Zapasy są wspólne dla wszystkich biomów.
 • Podaj miksturę. V do 3 m leczy niesionego lub najpilniej potrzebującego pomocy. Pozostałym rannym w rodzinie przywraca 45 s na ratunek.
-• Zemsta. Po stracie choćby jednej osoby złóż przysięgę przy krzyżu do 3 m od znacznika. Pokonaj w tym biomie po jednej miejscowej bestii za każdą osobę zmarłą do chwili przysięgi. Wróć po nagrodę do grobu. Możesz złożyć jedną przysięgę na biom, także po utracie całej rodziny. Zemsta nie przywraca zmarłych. 10 tych historii wchodzi do 402 zadań pobocznych. Przejście bez ofiar pozostawia je zamknięte.
+• Zemsta. Po stracie choćby jednej osoby złóż przysięgę przy krzyżu do 3 m od znacznika. Pokonaj w tym biomie po jednej miejscowej bestii za każdą osobę zmarłą do chwili przysięgi. Wróć po nagrodę do grobu. Możesz złożyć jedną przysięgę na biom, także po utracie całej rodziny. Zemsta nie przywraca zmarłych. 10 tych historii wchodzi do 412 zadań pobocznych. Przejście bez ofiar pozostawia je zamknięte.
 Zapis v21 przechowuje zapasy medyczne, postęp przysiąg i położenie rannego na drodze. W starszych zapisach torba jest pusta, a dawne groby umożliwiają podjęcie zemsty.
 
 ZASADZKI I RANY • v20
@@ -209,7 +217,7 @@ Orientacja — Szronowy Bór, Sosnowa Knieja, Błękitne Iglice.
 
 ŚLADY
 Zbadaj dwa wskazane miejsca przy złotych pędach. Na miejscu wciśnij G i V, a następnie zdaj raport przy stole obok łuku. Nie musisz zbierać roślin, żeby zbadać trop. W drugim zadaniu zbierz surowiec podstawowy i rzadki składnik z pędów w tym biomie. W trzecim potrzebujesz łupu z jego patroli. W obu przypadkach wykonaj wyrób i oddaj go przy stole przez G i V na stronie 20. Można wykorzystać wcześniej zdobyte materiały. Każde z trzech zadań ma własną nagrodę. Liczba potrzebnych sztuk jest ustalana przy przyjęciu i nie rośnie przy awansie.
-Wczytanie starszego zapisu z wersji Mira i Biomy pozostawia nowe historie dostępne od początku. Ślady są wliczane do 402 zadań pobocznych.
+Wczytanie starszego zapisu z wersji Mira i Biomy pozostawia nowe historie dostępne od początku. Ślady są wliczane do 412 zadań pobocznych.
 
 ŁOWY MIRY
 Na mapie M znajdź biom. Wskaż sektor i przytrzymaj lewy Shift, aby obejrzeć sakwę. Przy złotych pędach naciśnij U. Potrzeba po jednej sztuce dwóch podstawowych dóbr z danego biomu.

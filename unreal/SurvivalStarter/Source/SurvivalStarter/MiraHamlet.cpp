@@ -137,7 +137,7 @@ void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
     const int Losses=Family.Lost();
     RescuePlan=0;
     for(auto& Person:Staff)if(IsValid(Person.Get()))Person->Destroy();
-    Staff.Reset();Herbalist.Reset();
+    Staff.Reset();Herbalist.Reset();HerbLitter.Reset();
     for(auto& Person:Watchmen)Person.Reset();
     for(auto& Person:Patients)Person.Reset();
     ShotTarget.Reset();Shaft.Reset();FlightEnd=0;
@@ -178,6 +178,10 @@ void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
         if(Family.Pharmacy.Hired){
             const auto P=Family.Pharmacy.Position();
             Herbalist=PlaceResident(0,P.X,P.Y);
+            if(Cube)for(int N=0;N<3;++N){
+                Piece(0,0,0,N?6:54,N?232:191,N?7:4,N?TEXT("Timber"):TEXT("Cloth"),0,false,true);
+                HerbLitter.Add(Details.Last());
+            }
             const auto Patch=Family.Pharmacy.Trail.Bed(Biome);
             for(int N=-2;N<=2;++N){
                 Piece(Patch.X+N*11,Patch.Y,26,5,5,55,TEXT("Timber"),N*9,false,true);
@@ -234,8 +238,8 @@ void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
         for(int I=0;I<Outpost.Guards;++I)if(Outpost.Ready(I)){
             Watchmen[I]=Family.Inhabited()?PlaceResident(I,X-Side*(275+I*335),I?10:-114):
                 PlaceResident(I,685+I*140,-65);
-            if(Family.Medic.Carrier==I&&Watchmen[I].IsValid()){
-                const auto P=Family.Medic.Site();
+            if((Family.Medic.Carrier==I||Family.Pharmacy.Trail.Carrier==I)&&Watchmen[I].IsValid()){
+                const auto P=Family.Medic.Carrier==I?Family.Medic.Site():Family.Pharmacy.Trail.Site();
                 Watchmen[I]->SetActorLocation(HamletPoint(Base,MiraRoad::At(Biome,P.X,P.Y)));
             }
             Arm(Watchmen[I].Get(),false,Outpost.Crew[I]);
@@ -297,7 +301,19 @@ void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const M
         const auto P=J.Pharmacy.Position();
         const auto Spot=HamletPoint(Base,MiraRoad::At(Biome,P.X,P.Y));
         const auto Travel=Spot-Herbalist->GetActorLocation();
-        Herbalist->StandWatch(Spot,Travel.Size2D()>.01?Travel.Rotation().Yaw:MiraRoad::Sites[Biome].Angle+180.,Dt,0.);
+        const auto& T=J.Pharmacy.Trail;
+        const bool Loaded=T.Carrier>=0&&Watchmen[T.Carrier].IsValid();
+        const double Yaw=Loaded?Watchmen[T.Carrier]->GetActorRotation().Yaw:MiraRoad::Sites[Biome].Angle+180.;
+        if(T.Body.Bleed){
+            const FRotator Pose(0,Yaw,90);
+            Herbalist->SetActorLocationAndRotation(Spot+FVector(0,0,Loaded?168:23)-Pose.RotateVector(FVector(0,0,90)),Pose);
+        }else Herbalist->StandWatch(Spot,Travel.Size2D()>.01?Travel.Rotation().Yaw:Yaw,Dt,0.);
+        for(int N=0;N<HerbLitter.Num();++N){
+            HerbLitter[N]->SetVisibility(Loaded);
+            if(!Loaded)continue;
+            const FRotator Facing(0,Yaw,0);
+            HerbLitter[N]->SetWorldLocationAndRotation(Spot+Facing.RotateVector(FVector(N==0?0:N==1?-29:29,0,149)),Facing);
+        }
     }
     const bool InUse=Litter&&(J.Medic.Evacuating||J.Carried>=0||J.Post.Evac>=0)&&GetOwner();
     for(int I=0;I<3;++I)if(auto* Patient=Patients[I].Get()){
@@ -526,6 +542,11 @@ void ASurvivalCharacter::MiraMigration(float Dt){
         }
         if(Medic.Carrier>=0&&(!H.IsValid()||!Fort.Ready(Medic.Carrier)||!Wildlife||HomeRange>=9600.||
             !H->Watchmen[Medic.Carrier].IsValid()))Medic.Carrier=-1;
+        auto& HerbTrip=J.Pharmacy.Trail;
+        if(HerbTrip.Carrier>=0&&(!H.IsValid()||!Fort.Ready(HerbTrip.Carrier)||!Wildlife||HomeRange>=9600.||
+            !H->Watchmen[HerbTrip.Carrier].IsValid()))HerbTrip.Carrier=-1;
+        if(J.TickHerbalist(Delta))
+            MiraSay(FString::Printf(TEXT("%s   •   Zielarz zmarł. Zatrudnij następcę przy lecznicy."),UTF8_TO_TCHAR(DzHabitat::Names[K])));
         if(Medic.Tick(Delta)){
             MiraSay(FString::Printf(TEXT("%s   •   Medyk zmarł. Sprawdź Żałobę przy lecznicy."),UTF8_TO_TCHAR(DzHabitat::Names[K])));
         }
@@ -553,7 +574,11 @@ void ASurvivalCharacter::MiraMigration(float Dt){
         if(Delta>0&&J.Clinic&&H.IsValid()&&H->MedicReady()){
             const auto Ward=HamletPoint(Origin,MiraRoad::At(K,MiraRoad::Infirmary.X,MiraRoad::Infirmary.Y))-HomePoint;
             const int Saved=J.TreatAtWard({Ward.X,Ward.Y},Delta);
-            if(Saved==6)MiraSay(TEXT("Uzdrowiciel uratował medyka. Medyk wraca do służby."));
+            if(Saved==7){
+                Medic.Handover(6);
+                MiraSay(TEXT("Zielarz uratowany. Sprawdź zakładkę Na ratunek w lecznicy."));
+            }
+            else if(Saved==6)MiraSay(TEXT("Uzdrowiciel uratował medyka. Medyk wraca do służby."));
             else if(Saved>=3)MiraSay(Medic.Handover(Saved)?TEXT("Medyk dostarczył strażnika. Uzdrowiciel zatamował krwawienie."):TEXT("Uzdrowiciel uratował strażnika. Sprawdź Ratunek przy domu."));
             else if(Saved>=0)MiraSay(J.Medic.Handover(Saved)?TEXT("Medyk dostarczył mieszkańca. Uzdrowiciel zatamował krwawienie."):TEXT("Uzdrowiciel zatamował krwawienie. Rodzina może ruszyć, gdy wszyscy będą zdrowi."));
             if(Saved>=0&&!J.Pharmacy.Doses)MiraSay(TEXT("Zużyto ostatnią porcję. Uzupełnij zapasy lecznicy na str. 27."));
@@ -696,7 +721,9 @@ void ASurvivalCharacter::MiraMigration(float Dt){
         }
         if(Delta>0&&J.Clinic&&J.Pharmacy.Hired&&H->Herbalist.IsValid()){
             const int PriorTask=J.Pharmacy.Trail.Task;
+            const bool Standing=HerbTrip.Body.Health>0;
             H->GuideHerbalist(J,Step,Delta,Viewer,Threats);
+            if(Standing&&HerbTrip.Body.Bleed)MiraSay(TEXT("Zielarz krwawi! Lecznica → Na ratunek. Masz 60 s na pomoc."));
             if(!PriorTask&&J.Pharmacy.Trail.Task==1)MiraSay(TEXT("Zielarz wrócił z ziołami. Odbierz nagrodę w zakładce Wyprawa."));
         }
         H->Refresh(Step,Ms,Viewer,Dt,J,ConvoyAlert[K]==2,Mira.Stretcher!=0);
