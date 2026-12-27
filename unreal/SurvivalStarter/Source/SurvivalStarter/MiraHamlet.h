@@ -45,7 +45,7 @@ private:
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> StretcherParts;
     friend class ASurvivalCharacter;
     AMiraResident* PlaceResident(int Style,double X,double Y,double Lift=0);
-    void Arm(AMiraResident* Person,bool Bow);
+    void Arm(AMiraResident* Person,bool Bow,const MiraRoad::Defender& Gear);
     TWeakObjectPtr<AMiraResident> Watchmen[3];
     int Recovery[3]{},Route[2]{0,2};
     TWeakObjectPtr<ASurvivalBrood> ShotTarget;

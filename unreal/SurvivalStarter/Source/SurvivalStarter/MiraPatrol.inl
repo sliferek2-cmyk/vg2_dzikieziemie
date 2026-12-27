@@ -14,7 +14,7 @@ void AMiraResident::StandWatch(FVector Site,double Yaw,float Dt,double Swing){
     SurvivalMentor::PoseWalker(Figure.Get(),Rest,RestNormals,Positions,Normals,Arms,Travelled,Clock,Blend,Swing*.5,Swing,0.);
 }
 
-void AMiraHamlet::Arm(AMiraResident* Person,bool Bow){
+void AMiraHamlet::Arm(AMiraResident* Person,bool Bow,const MiraRoad::Defender& Gear){
     if(!Person||!Cube)return;
     auto Equip=[&](FVector Size,FVector Local,double Tilt,const TCHAR* Mat){
         Piece(0,0,0,Size.X,Size.Y,Size.Z,Mat,0,false,true);
@@ -22,13 +22,18 @@ void AMiraHamlet::Arm(AMiraResident* Person,bool Bow){
         Part->AttachToComponent(Person->GetRootComponent(),FAttachmentTransformRules::KeepRelativeTransform);
         Part->SetRelativeLocationAndRotation(Local,FRotator(Tilt,0,0));
     };
+    if(Gear.Armour){
+        Equip({9,40,41},{15,0,107},0,Gear.Armour==2?TEXT("Brass"):TEXT("Leather"));
+        for(int Sign:{-1,1})Equip({24,13,12},{0,Sign*22.,133},0,TEXT("Brass"));
+    }
+    const TCHAR* Finish=Gear.Weapon==2?TEXT("Brass"):Gear.Weapon==1?TEXT("Leather"):TEXT("Timber");
     if(Bow){
-        for(int Sign:{-1,1})Equip({4,4,66},{30,-22,105.+Sign*31},Sign*22,TEXT("Timber"));
+        for(int Sign:{-1,1})Equip({4,4,66},{30,-22,105.+Sign*31},Sign*22,Finish);
         Equip({1,1,122},{18,-22,105},0,TEXT("Cloth"));
         Piece(0,0,0,83,3,3,TEXT("Brass"),0,false,true);
         Shaft=Details.Last().Get();Shaft->SetVisibility(false);
     }else{
-        Equip({162,4,4},{44,26,92},9,TEXT("Timber"));
+        Equip({162,4,4},{44,26,92},9,Finish);
         Person->Spear=Details.Last().Get();
         Equip({23,7,7},{128,26,105},9,TEXT("Brass"));
         Person->Tip=Details.Last().Get();
@@ -49,14 +54,15 @@ void ASurvivalCharacter::MiraPatrol(int K,int Delta){
     const auto Clear=[&](FVector A,FVector B){
         return !GetWorld()->LineTraceTestByObjectType(A,B,Walls);
     };
-    auto Strike=[&](int Id,FVector From,bool Bow){
+    auto Strike=[&](int Id,FVector From,int Index){
+        const bool Bow=Index==2;
         if(!WildActors.IsValidIndex(Id)||Id>=DzEco::Population)return;
         auto* Enemy=WildActors[Id].Get();
         if(!Enemy||Enemy->Brain.Health<=0)return;
         const bool Fighting=WildGroup.find(Id)>=0;
         auto& Animal=Wildlife->animals[Id];
         if(!Fighting&&!Animal.live())return;
-        const float Damage=float(Unit.Power(Bow)+Enemy->Brain.Level/3);
+        const float Damage=float(Unit.Power(Bow)+8*Unit.Crew[Index].Weapon+Enemy->Brain.Level/3);
         const FVector Push=(Enemy->GetActorLocation()-From).GetSafeNormal();
         const bool Dead=Enemy->Brain.wound(Damage,Bow);
         if(!Fighting)Animal.brain=Enemy->Brain;
@@ -87,7 +93,7 @@ void ASurvivalCharacter::MiraPatrol(int K,int Delta){
             if(!Beast||!Clear(A,B)){H.FlightEnd=0;break;}
             if(FMath::PointDistToSegment(Beast->GetActorLocation(),A,B)<68.){
                 const int Id=WildActors.IndexOfByKey(H.ShotTarget);
-                Strike(Id,H.ShotStart,true);
+                Strike(Id,H.ShotStart,2);
                 H.FlightEnd=0;break;
             }
         }
@@ -103,11 +109,29 @@ void ASurvivalCharacter::MiraPatrol(int K,int Delta){
     }
     for(int I=0;I<3;++I){
         auto* Guard=H.Watchmen[I].Get();
-        if(!Guard)continue;
+        if(!Guard||!Unit.Ready(I))continue;
         const bool Bow=I==2;
         H.Recovery[I]=FMath::Max(0,H.Recovery[I]-Delta);
         const FVector Feet=Guard->GetActorLocation();
         const FVector Hand=Feet+FVector(0,0,Bow?146:100);
+        // Ground attackers can breach the tower at its foot. Put the casualty by the ladder.
+        const FVector AidPoint=Bow?Place(HomeX-Side*395,-155):Feet;
+        const FVector ThreatPoint=Bow?Place(HomeX-Side*395,-320):Feet;
+        auto& D=Unit.Crew[I];
+        if(!D.Rest)for(int Id:Nearby){
+            auto* Attacker=WildActors[Id].Get();
+            if(!Attacker||Attacker->Brain.Health<=0)continue;
+            const auto Beast=Attacker->GetActorLocation();
+            const auto Start=ThreatPoint+FVector(0,0,95);
+            if(FVector::Dist(Start,Beast)>(Bow?265.:190.)||!Clear(Start,Beast))continue;
+            const auto Offset=AidPoint-Centre;
+            const int Harm=(Bow?16:24)+Attacker->Brain.Level/4;
+            if(D.Hurt(Harm,FMath::RoundToInt(Offset.X),FMath::RoundToInt(Offset.Y))){
+                MiraSay(FString::Printf(TEXT("%s   •   Strażnik krwawi! 60 s na ratunek. Strona 27."),UTF8_TO_TCHAR(DzHabitat::Names[K])));
+            }
+            break;
+        }
+        if(!D.Health)continue;
         int Target=-1;
         double Best=Bow?1950.:1100.;
         for(int Id:Nearby){
@@ -154,7 +178,7 @@ void ASurvivalCharacter::MiraPatrol(int K,int Delta){
                 H.Shaft->SetVisibility(true);
                 H.Recovery[I]=Unit.Delay(true);
             }else if(!Bow&&Best<=165.){
-                Strike(Target,Hand,false);
+                Strike(Target,Hand,I);
                 H.Recovery[I]=Unit.Delay(false);
             }
         }

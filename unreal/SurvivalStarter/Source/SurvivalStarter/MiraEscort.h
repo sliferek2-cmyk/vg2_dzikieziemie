@@ -43,23 +43,90 @@ template<class Passable> XY Detour(XY Start,XY Goal,Passable Clear){
     return Start;
 }
 constexpr XY Infirmary{825,120};
+struct Defender {
+    // At zero health a positive bleed timer means a rescue is still possible.
+    int Health=100,Bleed=0,Weapon=0,Armour=0,Rest=0,X=0,Y=0;
+    bool Dead()const{return Health==0&&Bleed==0;}
+    bool Tick(int Delta){
+        if(Delta<=0)return false;
+        Rest=std::max(0,Rest-Delta);
+        if(!Bleed)return false;
+        Bleed=std::max(0,Bleed-Delta);
+        if(!Bleed){Weapon=Armour=0;return true;}
+        return false;
+    }
+    bool Hurt(int Damage,int Dx,int Dy){
+        if(Health<=0||Rest>0||Damage<=0)return false;
+        Health=std::max(0,Health-std::max(1,Damage*(100-25*Armour)/100));
+        Rest=2200;
+        if(Health)return false;
+        X=std::clamp(Dx,-1500,1500);Y=std::clamp(Dy,-1500,1500);
+        Bleed=60000;return true;
+    }
+    bool Fit(bool Plate,int& Iron,int& Wire){
+        int& Tier=Plate?Armour:Weapon;
+        const int Bars=Tier+(Plate?2:1);
+        if(!Health||Tier>=2||Iron<Bars||Wire<1)return false;
+        Iron-=Bars;--Wire;++Tier;return true;
+    }
+    template<class Archive> void Save(Archive& S){
+        S.Field(Health,0,100);S.Field(Bleed,0,60000);
+        S.Field(Weapon,0,2);S.Field(Armour,0,2);S.Field(Rest,0,8000);
+        S.Field(X,-1500,1500);S.Field(Y,-1500,1500);
+    }
+};
 struct Outpost {
+    Defender Crew[3]{};
+    int Rescue=0;
+    bool Posted(int I)const{return I==2?Fort==3:I>=0&&I<Guards;}
+    bool Ready(int I)const{return Posted(I)&&Crew[I].Health>0;}
+    int Living()const{return int(Posted(0)&&!Crew[0].Dead())+int(Posted(1)&&!Crew[1].Dead());}
+    bool BowmanNeeded()const{return Posted(2)&&Crew[2].Dead();}
+    int Patient()const{
+        int Id=-1;
+        for(int I=0;I<3;++I)if(Posted(I)&&Crew[I].Bleed>0&&(Id<0||Crew[I].Bleed<Crew[Id].Bleed))Id=I;
+        return Id;
+    }
+    bool Help(int I,int& Bandages,int& Potions){
+        if(!Posted(I)||Crew[I].Dead()||Crew[I].Health>=100)return false;
+        auto& D=Crew[I];
+        if(Bandages>0)--Bandages;
+        else if(Potions>0)--Potions;
+        else return false;
+        if(D.Bleed&&!Rescue)Rescue=1;
+        D.Health=100;D.Bleed=0;D.Rest=8000;return true;
+    }
+    bool PayRescue(){
+        if(Rescue!=1)return false;
+        Rescue=2;return true;
+    }
+    int Appearance()const{
+        int Code=0;
+        for(const auto& D:Crew)Code=Code*12+(D.Dead()?11:D.Bleed?10:D.Weapon+3*D.Armour);
+        return Code;
+    }
+    template<class Archive> void SaveCrew(Archive& S){
+        S.Field(Rescue,0,2);for(auto& D:Crew)D.Save(S);
+    }
     int Guards=0,Drill=0,Enlist=0;
-    int HirePrice()const{return 12+Guards*8;}
+    int HirePrice()const{return BowmanNeeded()?20:12+Living()*8;}
     int DrillPrice()const{return 10+Drill*10;}
     bool Hire(int& Coins,int& Meals){
-        if(Active()||Breach||Guards>=2||Coins<HirePrice()||Meals<1)return false;
-        Coins-=HirePrice();--Meals;++Guards;
+        if(Active()||Breach||(!BowmanNeeded()&&Living()>=2)||Coins<HirePrice()||Meals<1)return false;
+        Coins-=HirePrice();--Meals;
+        if(BowmanNeeded()){Crew[2]={};return true;}
+        int Slot=0;while(Slot<Guards&&!Crew[Slot].Dead())++Slot;
+        Crew[Slot]={};if(Slot==Guards)++Guards;
         if(!Enlist)Enlist=1;
         return true;
     }
     bool Train(int& Coins,int& Supplies){
-        if(Active()||Breach||!Guards||Drill>=3||Coins<DrillPrice()||Supplies<Drill+1)return false;
+        if(Active()||Breach||!Living()||Drill>=3||Coins<DrillPrice()||Supplies<Drill+1)return false;
         Coins-=DrillPrice();Supplies-=Drill+1;++Drill;
         return true;
     }
     bool Prove(){
-        if(Enlist!=1||!Guards||!Drill)return false;
+        if(Enlist!=1||!Living()||!Drill)return false;
         Enlist=2;return true;
     }
     bool PayRecruit(){
@@ -78,7 +145,7 @@ struct Outpost {
     void Dawn(){Strength=Warning=0;}
     bool Start(int DateId){
         if(DateId<=0||Night==DateId||Breach)return false;
-        Night=DateId;Repelled=Fort==3?1:0;Strength=Capacity();Warning=Fort==3?9000:3000;
+        Night=DateId;Repelled=Ready(2)?1:0;Strength=Capacity();Warning=Ready(2)?9000:3000;
         return true;
     }
     bool Hit(int Delta){

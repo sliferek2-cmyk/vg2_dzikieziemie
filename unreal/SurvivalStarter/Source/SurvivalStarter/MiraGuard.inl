@@ -40,6 +40,81 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
     TitleM=FString::Printf(TEXT("%s   /   %s   •   %d/2"),Label,*RegionName(K),J.Stage>=4?2:1);
     GoalM=18;
     HintM=W.Threat;
+    if(GuardTab>=13){
+        static const TCHAR* RescueTitles[]={
+            TEXT("Pod rozłupanym pniem"),TEXT("Nie oddawaj go wodzie"),TEXT("Śnieg pije pierwszy"),TEXT("Ostatni klucz"),
+            TEXT("Cisza pod ulem"),TEXT("Urwany gwizd"),TEXT("Miedź na języku"),TEXT("Pod drzewem skazańców"),
+            TEXT("Ciepło dłoni"),TEXT("Jeszcze jeden oddech")};
+        static const TCHAR* RescueStories[]={
+            TEXT("Strażnik wbił ostrze w brzozę, żeby nie upaść. Z pnia i z rękawa cieknie ten sam ciemny sok."),
+            TEXT("Z trzcin dobiegają dwa głosy. Tylko jeden z nich wciąż nabiera powietrza."),
+            TEXT("Krew zamarza na paskach zbroi. Pod nimi serce bije coraz wolniej."),
+            TEXT("Wartownik zaciska dłoń na kluczu. Prosi, żeby nie zamykać go w ciemności."),
+            TEXT("Pszczoły obsiadły zakrwawiony kołnierz. Odpędź je, zanim założysz opatrunek."),
+            TEXT("Ogar czeka na ostatni gwizd. Nie pozwól, żeby usłyszał go tej nocy."),
+            TEXT("Ranny czuje w ustach smak miedzi. Nie ma siły wypluć złamanego zęba."),
+            TEXT("Ktoś rozciął stary stryczek na bandaże. Na ratunek zostało niewiele czasu."),
+            TEXT("W lodzie wartownik już leży bez ruchu. Na trakcie wciąż możesz zmienić jego los."),
+            TEXT("Pod sadzą widać ślad dłoni. Ktoś próbował doczołgać się do lampy.")};
+        static const TCHAR* Roles[]={TEXT("Włócznik I"),TEXT("Włócznik II"),TEXT("Łucznik")};
+        auto& Unit=J.Post;
+        const bool Aid=GuardTab==15,Plate=GuardTab==14;
+        TitleM=FString::Printf(TEXT("%s   /   %s"),Aid?RescueTitles[K]:Plate?TEXT("Pancerz straży"):TEXT("Broń straży"),*RegionName(K));
+        if(!J.Inhabited()){HintM=TEXT("Najpierw doprowadź rodzinę do celu lub odbuduj osadę.");return;}
+        TrackBiome=K;TrackNode=-5;
+        const int Wounded=Unit.Patient();
+        const int I=Aid&&Wounded>=0?Wounded:GuardPick;
+        const auto& D=Unit.Crew[I];
+        if(Aid&&Wounded>=0){
+            TrackNode=-6;
+            HintM=RescueStories[K];
+            const FVector Point=MiraDestination();
+            const double Gap=FVector::Dist2D(GetActorLocation(),Point);
+            SupplyM=FString::Printf(TEXT("%s   •   %d s   •   %.1f m   •   Bandaże %d   •   Mikstury %d"),Roles[I],(D.Bleed+999)/1000,Gap/100.,Mira.Bandages,Mira.Potions);
+            ChoiceM=TEXT("Podejdź na 3 m. Najpierw zużyjesz bandaż, a jeśli go zabraknie, miksturę.");
+            ActionM=TEXT("Zatamuj krwawienie");
+            if(Accept){
+                if(Gap>300.||FMath::Abs(GetActorLocation().Z-Point.Z)>200.)MiraSay(TEXT("Podejdź bliżej rannego."));
+                else MiraSay(Unit.Help(I,Mira.Bandages,Mira.Potions)?TEXT("Strażnik żyje. Po walce sprawdź Ratunek przy domu."):TEXT("Przygotuj bandaż lub miksturę."));
+            }
+            return;
+        }
+        const bool Here=FVector::Dist2D(GetActorLocation(),MiraDestination())<=300.;
+        if(Aid&&Unit.Rescue==1){
+            HintM=TEXT("Strażnicy przywiązali do drzewca pasek z zakrwawionego opatrunku.");
+            ChoiceM=TEXT("Podejdź do domu na 3 m, by odebrać nagrodę za uratowanie strażnika.");
+            ActionM=TEXT("Zakończ ratunek");
+            if(Accept&&!Here)MiraSay(TEXT("Podejdź do domu na 3 m."));
+            if(Accept&&Here&&Unit.PayRescue()){MiraReward(50+Rank*3,3,RescueTitles[K]);PickM=Rank;}
+            return;
+        }
+        HintM=TEXT("↑ ↓ wybiera strażnika. Broń zwiększa obrażenia, pancerz ogranicza obrażenia od bestii. Materiały wykonasz na stronie 18.");
+        if(!Unit.Posted(I)||D.Dead()){
+            ChoiceM=FString::Printf(TEXT("%s   •   %s"),Roles[I],D.Dead()?TEXT("Poległ. Zatrudnij następcę w zakładce Zaciąg."):I==2?TEXT("Zbuduj wieżę."):TEXT("Wolne miejsce. Otwórz Zaciąg."));
+            return;
+        }
+        SupplyM=FString::Printf(TEXT("%s   •   Zdrowie %d/100   •   Broń +%d   •   Pancerz %d%%"),Roles[I],D.Health,8*D.Weapon,25*D.Armour);
+        if(D.Bleed){ChoiceM=TEXT("Strażnik krwawi! Otwórz Ratunek.");return;}
+        if(Aid){
+            HintM=Unit.Rescue==2?TEXT("Nagroda odebrana. Nadal możesz ratować strażników."):TEXT("Uratuj krwawiącego strażnika. Leczenie lekkich ran nie kończy tego zadania.");
+            ChoiceM=TEXT("↑ ↓ wybiera strażnika. Lekkie rany opatrz przy domu po walce.");
+            if(D.Health<100&&!Unit.Active()){
+                ActionM=TEXT("Opatrz lekkie rany");
+                if(Accept&&!Here)MiraSay(TEXT("Podejdź do domu na 3 m."));
+                if(Accept&&Here)MiraSay(Unit.Help(I,Mira.Bandages,Mira.Potions)?TEXT("Strażnik opatrzony."):TEXT("Brak bandaża lub mikstury."));
+            }
+            return;
+        }
+        const int Tier=Plate?D.Armour:D.Weapon;
+        if(Tier==2||Unit.Active()||Unit.Breach){ChoiceM=Tier==2?TEXT("Najwyższy poziom wyposażenia."):TEXT("Zakończ obronę i napraw wyłom.");return;}
+        ChoiceM=FString::Printf(TEXT("Przy domu   •   Sztabki żelaza %d/%d   •   Drut miedziany %d/1"),Mira.Made[0],Tier+(Plate?2:1),Mira.Made[1]);
+        ActionM=Plate?(Tier?TEXT("Załóż kirys"):TEXT("Załóż kolczugę")):I==2?(Tier?TEXT("Wydaj łuk wojenny"):TEXT("Wydaj łuk wzmocniony")):(Tier?TEXT("Wydaj pikę"):TEXT("Wydaj żelazną włócznię"));
+        if(Accept){
+            if(!Here)MiraSay(TEXT("Podejdź do domu na 3 m."));
+            else MiraSay(Unit.Crew[I].Fit(Plate,Mira.Made[0],Mira.Made[1])?TEXT("Wyposażenie wydane."):TEXT("Brakuje sztabek lub drutu."));
+        }
+        return;
+    }
     if(GuardTab==11||GuardTab==12){
         static const TCHAR* Recruits[]={
             TEXT("Bractwo zdartej kory"),TEXT("Warta ostatniej łodzi"),TEXT("Ślub na odmrożone dłonie"),TEXT("Klucznicy bez cel"),
@@ -63,21 +138,22 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
         const bool TrainingTab=GuardTab==12;
         auto& Supplies=LocalGoods.stock[K][K%2];
         HintM=TrainingTab?TEXT("Trzy stopnie szkolenia. Każdy przyspiesza ataki i zwiększa obrażenia całej straży, w tym łucznika na wieży."):Pleas[K];
-        SupplyM=FString::Printf(TEXT("Straż %d/2   •   Trening %d/3   •   Złoto %d   •   Susz %d   •   %s %d"),Unit.Guards,Unit.Drill,Mira.Gold,Mira.Made[5],*GoodsName(K,K%2),Supplies);
+        SupplyM=FString::Printf(TEXT("Straż %d/2   •   Trening %d/3   •   Złoto %d   •   Susz %d   •   %s %d"),Unit.Living(),Unit.Drill,Mira.Gold,Mira.Made[5],*GoodsName(K,K%2),Supplies);
         const bool Collect=!TrainingTab&&Unit.Enlist==2;
         if(Unit.Active()||Unit.Breach){ChoiceM=TEXT("Zakończ obronę i napraw ewentualne szkody w zakładce Buduj.");return;}
         if(Collect){
             ChoiceM=TEXT("Straż sprawdziła się w walce. Wróć do domu po nagrodę.");
             ActionM=TEXT("Zakończ zaciąg");
         }else if(TrainingTab){
-            if(!Unit.Guards||Unit.Drill==3){ChoiceM=Unit.Guards?TEXT("Straż osiągnęła najwyższy stopień."):TEXT("Najpierw zatrudnij strażnika w zakładce Zaciąg.");return;}
+            if(!Unit.Living()||Unit.Drill==3){ChoiceM=Unit.Living()?TEXT("Straż osiągnęła najwyższy stopień."):TEXT("Najpierw zatrudnij strażnika w zakładce Zaciąg.");return;}
             ChoiceM=FString::Printf(TEXT("Koszt %d złota i %d × %s. Po treningu niech straż trafi bestię przy osadzie."),Unit.DrillPrice(),Unit.Drill+1,*GoodsName(K,K%2));
             ActionM=TEXT("Przeszkol oddział");
         }else{
             ChoiceM=Unit.Enlist==3?TEXT("Nagroda odebrana. Oddział nadal broni osady."):
-                !Unit.Guards?TEXT("Przygotuj susz owocowy w warsztacie na str. 18. Zatrudnij i wyszkol strażnika."):
+                !Unit.Living()?TEXT("Przygotuj susz owocowy w warsztacie na str. 18. Zatrudnij i wyszkol strażnika."):
                 !Unit.Drill?TEXT("Otwórz Trening i przeszkol oddział."):TEXT("Niech wyszkolona straż trafi potwora. Możesz zaczekać na nocny napad.");
-            if(Unit.Guards==2)return;
+            if(Unit.BowmanNeeded())ChoiceM=TEXT("Łucznik poległ. Najpierw uzupełnij obsadę wieży.");
+            else if(Unit.Living()==2)return;
             ActionM=FString::Printf(TEXT("Zaciąg za %d złota i 1 susz"),Unit.HirePrice());
         }
         if(Accept){
@@ -112,7 +188,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
         if(GuardTab==9){
             HintM=TEXT("Magazyn zwiększa zapasy. Palisada daje więcej czasu na obronę. Strażnik z wieży ostrzega wcześniej i odpiera pierwszą falę.");
             if(Fort.Active()){ChoiceM=TEXT("Trwa napad. Otwórz Wartę i obroń dom.");return;}
-            if(!Fort.Breach&&Fort.Fort==3){ChoiceM=TEXT("Magazyn, palisada i wieża gotowe. Straż pełni nocną wartę.");return;}
+            if(!Fort.Breach&&Fort.Fort==3){ChoiceM=Fort.Ready(2)?TEXT("Magazyn, palisada i wieża gotowe. Straż pełni nocną wartę."):TEXT("Wieża bez obsady. Sprawdź Ratunek lub Zaciąg.");return;}
             SupplyM=FString::Printf(TEXT("Poziom %d/3   •   Belki %d/%d   •   Ciosy kamienne %d/%d"),Fort.Fort,Mira.Made[3],Fort.Beams(),Mira.Made[7],Fort.Stone());
             ChoiceM=TEXT("Podejdź do domu na 3 m. Materiały przygotuj w warsztacie na str. 18.");
             ActionM=Fort.Breach?TEXT("Napraw wyłom"):Fort.Fort==0?TEXT("Postaw magazyn"):Fort.Fort==1?TEXT("Wznieś palisadę"):TEXT("Zbuduj wieżę strażniczą");

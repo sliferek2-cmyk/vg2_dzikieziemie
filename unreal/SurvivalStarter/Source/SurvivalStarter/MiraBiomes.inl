@@ -29,6 +29,15 @@ FVector ASurvivalCharacter::MiraDestination() const {
             MiraRoad::Goal(TrackBiome,Mira.After[TrackBiome].Step);
         return Valley->ValleyOrigin+FVector(Spot.X,Spot.Y,Spot.Z);
     }
+    if(PageM==26&&TrackNode==-6){
+        const auto& Unit=Mira.Convoy[TrackBiome].Post;
+        const int I=Unit.Patient();
+        if(I>=0){
+            const auto Home=MiraRoad::Goal(TrackBiome,Mira.After[TrackBiome].Step);
+            const double X=Home.X+Unit.Crew[I].X,Y=Home.Y+Unit.Crew[I].Y;
+            return Valley->ValleyOrigin+FVector(X,Y,DzValley::SurfaceZ(X,Y));
+        }
+    }
     if(PageM==26&&TrackNode==-3){
         const auto Grave=MiraRoad::At(TrackBiome,-390,245);
         return Valley->ValleyOrigin+FVector(Grave.X,Grave.Y,Grave.Z);

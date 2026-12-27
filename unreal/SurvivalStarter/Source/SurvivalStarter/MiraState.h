@@ -36,6 +36,7 @@ struct FMiraState {
         if(Convoy[K].Clinic||Made[3]<3||Made[7]<2||Bandages<2)return false;
         Made[3]-=3;Made[7]-=2;Bandages-=2;Convoy[K].Clinic=1;return true;
     }
+    int RescueCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Post.Rescue==2;return Sum;}
     int RecruitmentCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Post.Enlist==3;return Sum;}
     int DefendedCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Post.Contract==2;return Sum;}
     int RestoredCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Repair==3;return Sum;}
@@ -132,6 +133,10 @@ struct FMiraState {
     int Stage[7]{}, SideDone[7]{}, Local[35]{}, Race[7]{}, Cache[7]{}, Route[6]{}, Stock[8]{}, Power[4]{}, Item[4]{}, Grade[4]{};
     int Made[8]{}, Harvested[56]{}, Regrow[56]{}, Accepted[35]{};
     template<class Stream> void Save(Stream& S,int Version){
+        for(auto& J:Convoy){
+            if(Version>=25)J.Post.SaveCrew(S);
+            else if(S.Reading){J.Post.Rescue=0;for(auto& D:J.Post.Crew)D={};}
+        }
         for(auto& J:Convoy){
             auto& Unit=J.Post;
             if(Version>=24){S.Field(Unit.Guards,0,2);S.Field(Unit.Drill,0,3);S.Field(Unit.Enlist,0,3);}
