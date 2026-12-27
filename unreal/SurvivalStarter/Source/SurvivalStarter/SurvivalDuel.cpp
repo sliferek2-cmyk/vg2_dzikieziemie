@@ -1228,7 +1228,14 @@ void ASurvivalCharacter::PrepareArena()
     Vitals->OnVitalsUpdated.Broadcast();
     EnableSandbox();
     Inventory->RequestArsenal();
+    // The film uses the bow and sword only. Leave a slot for the displaced
+    // wooden shield so the normal victory reward still fits.
+    int32 CaptureRank=-1;
+    const bool Recording=FParse::Param(FCommandLine::Get(),TEXT("DuelQA"))
+        && FParse::Value(FCommandLine::Get(),TEXT("ShieldFilm="),CaptureRank)
+        && CaptureRank>=0 && CaptureRank<10;
     for(auto Type:{ESurvivalItem::Branch,ESurvivalItem::Stone}){
+        if(Recording && Type==ESurvivalItem::Stone)continue;
         const int32 Count=Inventory->CountItem(Type);
         const int32 Supply=Type==ESurvivalItem::Branch?10:4;
         if(Count<Supply) Inventory->AddItem(Type,Supply-Count);
@@ -1355,6 +1362,8 @@ void ASurvivalCharacter::DuelCheck()
     if((KillFrame && T>=KillFrame+165 && ShotConfirmed && BlockConfirmed && !DuelTarget.IsValid()) || T>=1200){
         const bool Passed=Training && int(SelectedMonster)==Variant && ShotConfirmed && BlockConfirmed && !DuelTarget.IsValid()
             && Inventory->CountItem(ESurvivalItem::Gold)==1 && Inventory->CountItem(ESurvivalItem::Branch)==(BowFinish?8:9);
+        if(FilmShield)UE_LOG(LogTemp,Display,TEXT("ShieldFilm reward=%d branches=%d"),
+            Inventory->CountItem(ESurvivalItem::Gold),Inventory->CountItem(ESurvivalItem::Branch));
         UE_LOG(LogTemp,Display,TEXT("DuelQA result=%s form=%d"),Passed?TEXT("PASS"):TEXT("FAIL"),int(SelectedMonster));
         FPlatformMisc::RequestExit(false);
     }
