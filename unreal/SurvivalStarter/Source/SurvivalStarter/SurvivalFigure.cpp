@@ -321,10 +321,10 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
             }
             const int32 SideId=Q.y>0?1:0;
             const auto& Leg=Legs[SideId];
-            if(PartIndex==2)return Leg.start+Leg.upper.RotateVector(P-Leg.a);
-            if(PartIndex==3){
-                const V Boot=Leg.end+Leg.sole.RotateVector(P-Leg.c);
-                return FMath::Lerp(Boot,Leg.joint+Leg.lower.RotateVector(P-Leg.b),DzMelee::smooth((Q.z-9.)/14.));
+            if(PartIndex==2 || PartIndex==3){
+                V Fitted=BasePose(P),OutNormal=V::UpVector;
+                Leg.skin(P,V::UpVector,DzMelee::smooth((94.-P.Z)/16.),Fitted,OutNormal,true);
+                return Fitted;
             }
             const auto& Forearm=Arms[SideId];
             const V LocalPoint(Q.x,Q.y-(SideId?10.:-10.),Q.z);
