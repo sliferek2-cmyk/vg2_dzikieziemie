@@ -52,4 +52,19 @@ int main(){
         for(int i=0;i<100;++i)g.advance(.033,0,1,0,0,false,true,1,0);
         assert(std::abs(g.ready())<.001 && g.settle<.001 && std::abs(g.drive)<.001);
     }
+    for(double dt:{1./30,1./60,1./120}){
+        Motion g;
+        for(int i=0;i<600;++i)g.advance(dt,600,1,1,0,false,true,0,0);
+        assert(g.pivot(1,0)<.001);
+        for(int i=0;i<1000;++i){
+            g.phase=i*.001;
+            auto s=g.foot(false);
+            assert(s.offset<38. && s.offset>-50.);
+            assert(std::hypot(s.offset,80.+g.bounce()-s.lift)<81.);
+        }
+        for(int i=0;i<600;++i)g.advance(dt,0,1,0,0,false,true,0,0);
+        assert(g.pivot(0,0)==0 && g.pivot(1,0)>.79 && g.pivot(0,1)>.99);
+        for(int i=0;i<600;++i)g.advance(dt,0,1,0,0,false,true,1,0);
+        assert(g.pivot(1,0)<.001);
+    }
 }
