@@ -20,6 +20,7 @@ using Item=SurvivalInventory::Item;
 // Rest and posed joints share the creator's 175 cm reference space.
 struct Limb {
     V a,b,c,start,joint,end;
+    bool platedBoot=false;
     FQuat upper,lower,sole=FQuat::Identity;
     void solve(V A,V B,V C,V Root,V Goal,V Pole){
         a=A;b=B;c=C;start=Root;
@@ -36,7 +37,8 @@ struct Limb {
         V moved=FMath::Lerp(start+upper.RotateVector(p-a),joint+lower.RotateVector(p-b),t);
         V rotated=FMath::Lerp(upper.RotateVector(n),lower.RotateVector(n),t);
         if(leg){
-            const double boot=DzMelee::smooth((14.-p.Z)/9.);
+            // The entire toe box follows the sole, with flex confined to the ankle.
+            const double boot=platedBoot?DzMelee::smooth((16.+9.*DzMelee::smooth((p.X-7.)/8.)-p.Z)/7.):DzMelee::smooth((14.-p.Z)/9.);
             moved=FMath::Lerp(moved,end+sole.RotateVector(p-c),boot);
             rotated=FMath::Lerp(rotated,sole.RotateVector(n),boot);
         }
@@ -235,6 +237,7 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         Legs[J].sole=FRotator(Pitch,-TurnSide*17.*Rear,-Step.pitch*Vel.Y*.35).Quaternion();
         const V Fulcrum(Pitch<0?14.:-7.,0,-8.);
         Foot+=Fulcrum-Legs[J].sole.RotateVector(Fulcrum);
+        Legs[J].platedBoot=SurvivalInventory::Harness(Item(Inventory->GetWorn(3)));
         Legs[J].solve(Joint,V(4,10*S,46),Ankle,BasePose(Joint),Foot,V(1,S*(.12+.32*Low-.10*Gait.run)+.21*TurnSide*Rear,0));
         V Goal=J?R:L;
         // Let the forearm trail the shoulder, especially through a reversal.
@@ -316,8 +319,18 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
             const V P(Q.x,Q.y,Q.z);
             if(PartIndex==0)return NeckAt+Gaze.RotateVector(P-Neck);
             if(PartIndex==1){
-                const V Adjusted(Q.x*FitWidth,Q.y*(FitWidth+.014*(Look.Value[SurvivalAvatar::Shoulders]-4)),Q.z);
-                return FMath::Lerp(BasePose(Adjusted),Spine(Adjusted),DzMelee::smooth((Q.z-83.)/39.));
+                const double Hem=DzMelee::smooth((94.-Q.z)/18.);
+                const double Width=FitWidth+.014*(Look.Value[SurvivalAvatar::Shoulders]-4);
+                const V Adjusted(Q.x*FMath::Lerp(FitWidth,1.0,Hem),Q.y*FMath::Lerp(Width,1.0,Hem),Q.z);
+                V ClothPos=FMath::Lerp(BasePose(Adjusted),Spine(Adjusted),DzMelee::smooth((Q.z-83.)/39.));
+                if(Hem>0.){
+                    const auto& Thigh=Legs[Q.y>0?1:0];
+                    const double SwingWeight=Hem*DzMelee::smooth(FMath::Abs(Q.y)/10.);
+                    const V LegOffset=Thigh.start+Thigh.upper.RotateVector(Adjusted-Thigh.a)-BasePose(Adjusted);
+                    ClothPos+=LegOffset*(.67*SwingWeight);
+                    ClothPos.Z+=Hem*(Low*5.+3.*Rate);
+                }
+                return ClothPos;
             }
             const int32 SideId=Q.y>0?1:0;
             const auto& Leg=Legs[SideId];
