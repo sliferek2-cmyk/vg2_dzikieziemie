@@ -16,7 +16,7 @@ int main(){
         for(int N=0;N<8;N++)assert(A.Goods.gather(K,N,15));
         for(int R:{0,51,78})assert(A.Goods.hunt(K,R)>=0);
     }
-    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==20);
+    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==21);
     Data.Reading=true;
     DzWorld::Snapshot B;assert(B.Save(Data));
     assert(B.Hero.Level()==32&&B.Mira.Made[1]==7);
@@ -154,6 +154,42 @@ int main(){
         assert(!Family.Moving()&&Family.Lost()==3&&!Family.Claim());
     }
     assert(Restored.Mira.Havens()==0&&Restored.Mira.Bounty()==0);
+    FMiraState Aid;
+    int Stock[]={2,1};
+    assert(!Aid.Produce(Stock,true)&&Stock[0]==2&&Stock[1]==1);
+    assert(Aid.Produce(Stock,false)&&Stock[0]==0&&Aid.Bandages==1);
+    Stock[0]=1;Stock[1]=2;
+    assert(Aid.Produce(Stock,true)&&Stock[0]==0&&Stock[1]==0);
+    for(int K=0;K<10;++K){
+        auto& J=Aid.Convoy[K];
+        J.Begin(5,0);assert(!J.Swear()&&!J.Lift());
+        J.Avenge();assert(!J.Slain);
+        J.Bleed[0]=1000;J.Bleed[1]=2000;
+        assert(J.Lift()&&J.Carried==0&&!J.Lift());
+        J.Dressing=0;
+        if(!K){
+            assert(Aid.Heal(K,Stock[0],true)&&J.Bleed[1]==45000&&!Aid.Potions&&J.Carried<0);
+            assert(Aid.Heal(K,Stock[0],false)&&!Aid.Bandages&&J.Urgent()<0);
+        }else{
+            J.Risk(1000,-1);assert(J.Carried<0&&J.Lost()==1);
+        }
+        const int Deaths=1+K%3;
+        for(int I=0;I<Deaths;++I)J.Bleed[I]=-1;
+        assert(J.Swear()&&!J.Swear()&&J.Quota==Deaths);
+        for(int I=0;I<Deaths;++I){assert(!J.FinishVow());J.Avenge();}
+        assert(J.FinishVow()&&!J.FinishVow());
+    }
+    assert(Aid.VowsDone()==10);
+    FinalSave.Mira=Aid;FinalSave.Mira.Bandages=3;FinalSave.Mira.Potions=7;
+    auto& Lifted=FinalSave.Mira.Convoy[0];
+    Lifted.Bleed[1]=9000;assert(Lifted.Lift());
+    DzWorld::Stream Carried;assert(FinalSave.Save(Carried));Carried.Reading=true;
+    assert(Restored.Save(Carried)&&Restored.Mira.Convoy[0].Carried<0);
+    assert(Restored.Mira.Convoy[0].Bleed[1]==9000&&Restored.Mira.VowsDone()==10);
+    assert(Restored.Mira.Bandages==3&&Restored.Mira.Potions==7);
+    Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+33);
+    Archive.Offset=0;Archive.Words[0]=20;
+    assert(Restored.Save(Archive)&&!Restored.Mira.VowsDone()&&!Restored.Mira.Potions&&!Restored.Mira.Bandages);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+61);
     Archive.Offset=0;Archive.Words[0]=19;
     assert(Restored.Save(Archive)&&Restored.Mira.Convoy[0].Dressing==1&&!Restored.Mira.Convoy[0].Lost());

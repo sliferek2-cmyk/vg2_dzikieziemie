@@ -48,8 +48,27 @@ struct Journey {
     int X[People]{},Y[People]{};
     // Zero is healthy, positive is remaining bleed time, -1 is permanent loss.
     int Bleed[People]{},Raid=0,Dressing=1,Exposure=0;
+    // Transport ends on load at the last checked ground position.
+    int Carried=-1;
+    int Vow=0,Slain=0,Quota=0;
+    bool Swear(){
+        if(Vow||!Lost())return false;
+        Vow=1;Quota=Lost();Slain=0;return true;
+    }
+    void Avenge(){
+        if(Vow==1&&++Slain>=Quota)Vow=2;
+    }
+    bool FinishVow(){
+        if(Vow!=2)return false;
+        Vow=3;return true;
+    }
+    bool Lift(){
+        if(Carried>=0||!Moving()||Urgent()<0)return false;
+        Carried=Urgent();return true;
+    }
     int Lost()const{int N=0;for(int B:Bleed)N+=B<0;return N;}
     int Urgent()const{
+        if(Carried>=0&&Carried<People&&Bleed[Carried]>0)return Carried;
         int Id=-1;
         for(int I=0;I<People;++I)if(Bleed[I]>0&&(Id<0||Bleed[I]<Bleed[Id]))Id=I;
         return Id;
@@ -62,6 +81,7 @@ struct Journey {
     void Risk(int Delta,int Target){
         if(!Moving()||Delta<=0)return;
         for(int& B:Bleed)if(B>0)B=B<=Delta?-1:B-Delta;
+        if(Carried>=0&&Bleed[Carried]<=0)Carried=-1;
         if(Target<0||Target>=People||Bleed[Target]!=0){Exposure=std::min(0,Exposure+Delta);return;}
         if((Exposure+=Delta)>=4000){Bleed[Target]=45000;Exposure=-8000;}
     }
@@ -71,7 +91,7 @@ struct Journey {
         if(Dressing)--Dressing;
         else if(Stock>0)--Stock;
         else return false;
-        Bleed[I]=0;Exposure=-8000;return true;
+        Carried=-1;Bleed[I]=0;Exposure=-8000;return true;
     }
     template<class Archive> void SaveRisk(Archive& S){
         for(int& B:Bleed)S.Field(B,-1,45000);

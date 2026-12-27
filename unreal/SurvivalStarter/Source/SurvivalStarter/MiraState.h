@@ -27,6 +27,27 @@ struct FMiraState {
     int LegacyEnd=0;
     int RoadMs[10]{};
     MiraRoad::Journey Convoy[10]{};
+    int Bandages=0,Potions=0;
+    bool Produce(int* Row,bool Potion){
+        int& Qty=Potion?Potions:Bandages;
+        const int A=Potion?1:2,B=Potion?2:0;
+        if(Qty>=99||Row[0]<A||Row[1]<B)return false;
+        Row[0]-=A;Row[1]-=B;++Qty;return true;
+    }
+    bool Heal(int K,int& Raw,bool Potion){
+        auto& J=Convoy[K];
+        const int I=J.Urgent();
+        if(I<0)return false;
+        if(Potion){
+            if(!Potions)return false;
+            --Potions;J.Carried=-1;J.Bleed[I]=0;J.Exposure=-8000;
+            for(int& B:J.Bleed)if(B>0)B=45000;
+            return true;
+        }
+        if(!J.Dressing&&Bandages)return J.Treat(Bandages);
+        return J.Treat(Raw);
+    }
+    int VowsDone()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Vow==3;return Sum;}
     int GuardCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Done();return Sum;}
     int Havens()const{int N=0;for(int K=0;K<10;++K)N+=After[K].Step==5&&Convoy[K].Lost()<3;return N;}
     int AfterClosed()const{int N=0;for(const auto& D:After)N+=D.Step>=5;return N;}
@@ -89,6 +110,12 @@ struct FMiraState {
     int Stage[7]{}, SideDone[7]{}, Local[35]{}, Race[7]{}, Cache[7]{}, Route[6]{}, Stock[8]{}, Power[4]{}, Item[4]{}, Grade[4]{};
     int Made[8]{}, Harvested[56]{}, Regrow[56]{}, Accepted[35]{};
     template<class Stream> void Save(Stream& S,int Version){
+        for(auto& J:Convoy){
+            if(S.Reading){J.Carried=-1;J.Vow=J.Slain=J.Quota=0;}
+            if(Version>=21){S.Field(J.Vow,0,3);S.Field(J.Slain,0,3);S.Field(J.Quota,0,3);}
+        }
+        if(Version>=21){S.Field(Bandages,0,99);S.Field(Potions,0,99);}
+        else if(S.Reading)Bandages=Potions=0;
         for(auto& J:Convoy){
             if(Version>=20)J.SaveRisk(S);
             else if(S.Reading)J=MiraRoad::Journey{};

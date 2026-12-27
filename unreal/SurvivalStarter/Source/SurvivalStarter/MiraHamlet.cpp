@@ -56,7 +56,7 @@ void AMiraResident::Follow(int K,int Step,int Ms,int Index,const FVector& Origin
     const auto Site=HamletPoint(Origin,MiraRoad::Position(J,K,Step,Ms,Index));
     const auto Offset=Site-GetActorLocation();
     const double Len=Offset.Size2D();
-    const bool Walking=Len>.01&&Len<30.&&Dt>0;
+    const bool Walking=J.Carried!=Index&&Len>.01&&Len<30.&&Dt>0;
     if(Walking)Travelled+=Len;
     const double Run=Travelled;
     const double Range=FVector::Dist2D(Site,Viewer);
@@ -162,8 +162,14 @@ void AMiraHamlet::Decorate(int Phase,int Losses){
 void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const MiraRoad::Journey& J,bool Afraid){
     const int Phase=Ms==0?0:Ms<MiraRoad::EndMs?1:Step;
     if(Phase!=State||Graves!=J.Lost())Decorate(Phase,J.Lost());
-    for(int I=0;I<Residents.Num();++I)if(IsValid(Residents[I].Get()))
+    for(int I=0;I<Residents.Num();++I)if(IsValid(Residents[I].Get())){
         Residents[I]->Follow(Biome,Step,Ms,I,Base,Viewer,Dt,J,Afraid);
+        if(I==J.Carried&&GetOwner()){
+            // Rotate the feet-rooted body across the shoulders with its waist over the carrier.
+            const FRotator Body(0,GetOwner()->GetActorRotation().Yaw,90);
+            Residents[I]->SetActorLocationAndRotation(Viewer+FVector(0,0,59)-Body.RotateVector(FVector(0,0,90)),Body);
+        }
+    }
 }
 void AMiraHamlet::EndPlay(const EEndPlayReason::Type Reason){
     for(auto& Person:Residents)if(IsValid(Person.Get()))Person->Destroy();
@@ -286,6 +292,36 @@ void ASurvivalCharacter::MiraMigration(float Dt){
             FActorSpawnParameters Args;Args.Owner=this;Args.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
             H=GetWorld()->SpawnActor<AMiraHamlet>(Site,FRotator::ZeroRotator,Args);
             if(H.IsValid())H->Open(K,Origin);
+        }
+        if(J.Carried>=0&&Delta>0){
+            const int I=J.Carried;
+            const auto Old=J.Get(I);
+            const auto PriorGround=HamletPoint(Origin,MiraRoad::At(K,Old.X,Old.Y));
+            const FCollisionQueryParams LiftQuery(SCENE_QUERY_STAT(MiraCarry),false,this);
+            const double Angle=MiraRoad::Sites[K].Angle*UE_PI/180.;
+            const double C=FMath::Cos(Angle),S=FMath::Sin(Angle);
+            bool Safe=false;
+            if(H.IsValid()&&Vitals&&Vitals->GetVitals().Health>0&&!bClimbing&&
+               FVector::Dist2D(PriorGround,Viewer)<240.&&FMath::Abs(PriorGround.Z+90.-Viewer.Z)<155.){
+                for(int Turn:{180,90,-90,0}){
+                    const FVector D=Viewer-Site+FRotator(0,GetActorRotation().Yaw+Turn,0).Vector()*78.;
+                    const MiraRoad::XY Next{D.X*C+D.Y*S,D.Y*C-D.X*S};
+                    if(!MiraRoad::InLane(Next))continue;
+                    bool Occupied=false;
+                    for(int N=0;N<MiraRoad::People;++N)
+                        if(N!=I&&J.Bleed[N]>=0&&MiraRoad::Gap(Next,J.Get(N))<60.)Occupied=true;
+                    if(Occupied)continue;
+                    const auto Ground=HamletPoint(Origin,MiraRoad::At(K,Next.X,Next.Y));
+                    const FVector Up(0,0,94);
+                    if(FMath::Abs(Ground.Z+90.-Viewer.Z)>130.||
+                       GetWorld()->SweepTestByChannel(PriorGround+Up,Ground+Up,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(28.f,77.f),LiftQuery))continue;
+                    J.Put(I,Next);Safe=true;break;
+                }
+            }
+            if(!Safe){
+                J.Carried=-1;
+                MiraSay(TEXT("Ranny pozostał w ostatnim wolnym miejscu na trakcie."));
+            }
         }
         const bool AlreadyRaided=J.Raid!=0;
         const int Deaths=J.Lost();

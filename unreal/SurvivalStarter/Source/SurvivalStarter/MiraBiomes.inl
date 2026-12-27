@@ -24,7 +24,11 @@ static FString GoodsName(int K,int I){return UTF8_TO_TCHAR(DzLoot::Goods[K][I]);
 }
 FVector ASurvivalCharacter::MiraDestination() const {
     if(TrackBiome<0)return MiraPoint(Mira.World,GoalM);
-    if((PageM==24||PageM==26)&&TrackNode!=-2&&Mira.After[TrackBiome].Step>=5){
+    if(PageM==26&&TrackNode==-3){
+        const auto Grave=MiraRoad::At(TrackBiome,-390,245);
+        return Valley->ValleyOrigin+FVector(Grave.X,Grave.Y,Grave.Z);
+    }
+    if((PageM==24||(PageM==26&&GuardTab!=2&&GuardTab!=3))&&TrackNode!=-2&&Mira.After[TrackBiome].Step>=5){
         const auto Site=MiraRoad::Position(Mira.Convoy[TrackBiome],TrackBiome,Mira.After[TrackBiome].Step,Mira.RoadMs[TrackBiome],Mira.Convoy[TrackBiome].Leader());
         return Valley->ValleyOrigin+FVector(Site.X,Site.Y,Site.Z);
     }
@@ -33,6 +37,11 @@ FVector ASurvivalCharacter::MiraDestination() const {
 }
 void ASurvivalCharacter::MiraHunt(int K,int EnemyLevel){
     if(K==5&&Mira.Debt[5].Step==1&&Mira.Debt[5].Progress)MiraSay(TEXT("Sfora zwietrzyła krew. Wróć do pierwszego znaku."));
+    if(K>=0&&K<10&&Mira.Convoy[K].Vow==1){
+        auto& J=Mira.Convoy[K];
+        J.Avenge();
+        MiraSay(FString::Printf(TEXT("Zemsta   •   %s   %d/%d"),*MiraBook::RegionName(K),J.Slain,J.Quota));
+    }
     Mira.DebtKill(K,EnemyLevel);
     Mira.AshKill(K,EnemyLevel);
     Mira.AfterKill(K,EnemyLevel);
