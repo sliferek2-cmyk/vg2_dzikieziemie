@@ -15,8 +15,9 @@ bool FSurvivalSettlementStory::RunTest(const FString& Parameters)
     Seed.Story.Begin();
     Stream Fixture;
     if(!TestTrue(TEXT("Encode fixture"),Seed.Save(Fixture))) return false;
-    constexpr int StepOffset=1+2*SurvivalInventory::Slots+SurvivalEquipment::Slots+2;
-    Fixture.Words[0]=3;
+    // Current saves include the version and builder kit before the player.
+    constexpr int StepOffset=2+2*SurvivalInventory::Slots+SurvivalEquipment::Slots+2;
+    if(!TestTrue(TEXT("Builder kit field present"),Fixture.Words[0]>=4))return false;
     Fixture.Words[StepOffset]=static_cast<int>(Stage::PrepareStorage);
     Fixture.Words[StepOffset+1+SurvivalStory::HammerRecipe]=1;
     Fixture.Reading=true;
