@@ -1308,13 +1308,38 @@ void ASurvivalCharacter::DuelCheck()
         }
         UE_LOG(LogTemp,Display,TEXT("ShieldFilm equipped=%d"),FilmRank);
     }
+    // This standalone camera test uses normal equipment and the in-game character mesh.
+    const bool CastFilm=FilmShield && FParse::Param(FCommandLine::Get(),TEXT("DZCastFilm"));
+    if(CastFilm && T==12){
+        namespace A=SurvivalAvatar;
+        const int32 Part=FilmRank%6;
+        static constexpr int32 Haircuts[]={4,6,5,1,3,5};
+        static constexpr int32 Beards[]={0,2,0,3,0,1};
+        static constexpr int32 HairColors[]={2,1,3,0,1,4};
+        Appearance=A::Profile{};
+        Appearance.Set(A::Body,Part%2);
+        Appearance.Set(A::Height,Part%2?7:4);
+        Appearance.Set(A::Build,Part%2?5:3);
+        Appearance.Set(A::Skin,1+Part%4);
+        Appearance.Set(A::Hair,Haircuts[Part]);
+        Appearance.Set(A::Dye,HairColors[Part]);
+        Appearance.Set(A::Beard,Beards[Part]);
+        Appearance.Set(A::Tunic,Part);
+        Appearance.Set(A::Eyes,Part);
+        Inventory->AddItem(ESurvivalItem::Tunic,1);
+        for(int32 I=0;I<SurvivalInventory::Slots;++I){
+            if(Inventory->GetSlot(I).Type==SurvivalInventory::Item::Tunic &&
+                Inventory->EquipTo(I,int32(SurvivalEquipment::Slot::Chest)))break;
+        }
+        UE_LOG(LogTemp,Display,TEXT("CastFilm part=%d body=%d hair=%d beard=%d"),Part,Part%2,Haircuts[Part],Beards[Part]);
+    }
     if(T==165) Tap(EKeys::Seven);
     if(FilmShield && T==170 && FParse::Param(FCommandLine::Get(),TEXT("ShieldSide"))){
         WalkDemo=true;
         SideView=true;
         UpdateCameraZoom(GetWorld()->GetDeltaSeconds());
     }
-    if(FilmShield && T>=180 && T%2==0 && !KillFrame){
+    if(FilmShield && T>=180 && T%2==0 && (!KillFrame || (CastFilm && T<KillFrame+44))){
         const FString File=FString::Printf(TEXT("shield-%d-%04d.png"),FilmRank,T);
         FScreenshotRequest::RequestScreenshot(FPaths::Combine(FPaths::ProjectSavedDir(),File),false,false);
         if(ShieldGuard.held && ShieldGuard.gear==SurvivalInventory::ShieldAt(FilmRank))
