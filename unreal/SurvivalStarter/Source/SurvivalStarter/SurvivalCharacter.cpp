@@ -3084,7 +3084,7 @@ void ASurvivalCharacter::ReviewCreator()
     };
     if(T==25)Click(909,210);
     if(T==29)Click(635,80);
-    if(T==31)Click(890,145);
+    if(T==31)Click(903,145);
     if(T==42)Click(776,80);
     if(T==44)Click(840,470);
     if(T==47)Click(900,145);
@@ -3099,6 +3099,9 @@ void ASurvivalCharacter::ReviewCreator()
     if(T==94)Click(633,542);
     if(T==96)Click(520,540);
     if(T==98){
+        UE_LOG(LogTemp,Display,TEXT("Creator fields height=%d tunic=%d dye=%d eyes=%d chest=%d"),
+            Appearance.Value[SurvivalAvatar::Height],Appearance.Value[SurvivalAvatar::Tunic],Appearance.Value[SurvivalAvatar::Dye],
+            Appearance.Value[SurvivalAvatar::Eyes],Appearance.Value[SurvivalAvatar::Chest]);
         const bool Ok=bStartingStyle && Appearance.Value[SurvivalAvatar::Height]==9 &&
             Appearance.Value[SurvivalAvatar::Tunic]==2 && Appearance.Value[SurvivalAvatar::Dye]==3 &&
             Appearance.Value[SurvivalAvatar::Eyes]==3 && Appearance.Value[SurvivalAvatar::Chest]==7 && !bPortrait;
