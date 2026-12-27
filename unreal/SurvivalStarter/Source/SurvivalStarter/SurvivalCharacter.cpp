@@ -2642,6 +2642,13 @@ void ASurvivalCharacter::MakeRegional(){
     if(!Workshop || !Atlas || !Valley.IsValid() || !Inventory || !Vitals ||
         Vitals->GetVitals().Health<=0 || GetNetMode()!=NM_Standalone)return;
     const int K=DzHabitat::Order[RecipeRank];
+    if(ArmourTab==4){
+        const auto Made=DzExpedition::forge(LocalGoods,Inventory->Model,SmithChoice,ArmourRow);
+        if(Made==DzExpedition::Result::Done)WorkshopNote=FString(TEXT("+1  "))+USurvivalInventoryComponent::PieceName(SurvivalInventory::HistoricalPart(SmithChoice,ArmourRow));
+        else WorkshopNote=Made==DzExpedition::Result::Missing?TEXT("Brakuje składników"):TEXT("Brak miejsca w plecaku");
+        Inventory->SetNotice(WorkshopNote);
+        return;
+    }
     if(ArmourTab){
         const auto Plan=DzExpedition::pattern(K,ArmourTab-1,ArmourRow);
         const auto Sewn=DzExpedition::sew(LocalGoods,K,ArmourTab-1,ArmourRow,[this](SurvivalInventory::Item Id){
@@ -2669,11 +2676,12 @@ void ASurvivalCharacter::WorkshopInput(){
     const int Dx=int(Press(EKeys::Right))-int(Press(EKeys::Left));
     const int Dy=int(Press(EKeys::Down))-int(Press(EKeys::Up));
     if(Dx || Dy)WorkshopNote.Reset();
-    RecipeRank=(RecipeRank+Dx+DzHabitat::Count)%DzHabitat::Count;
-    if(Press(EKeys::V)){ArmourTab=(ArmourTab+1)%4;WorkshopNote.Reset();}
+    if(ArmourTab==4)SmithChoice=(SmithChoice+Dx+6)%6;
+    else RecipeRank=(RecipeRank+Dx+DzHabitat::Count)%DzHabitat::Count;
+    if(Press(EKeys::V)){ArmourTab=(ArmourTab+1)%5;WorkshopNote.Reset();}
     if(ArmourTab){
         ArmourRow=(ArmourRow+Dy+6)%6;
-        if(Press(EKeys::J))Inventory->Outfit.ArmourCut=(Inventory->Outfit.ArmourCut+1)%5;
+        if(ArmourTab!=4 && Press(EKeys::J))Inventory->Outfit.ArmourCut=(Inventory->Outfit.ArmourCut+1)%5;
         if(Press(EKeys::Comma))Inventory->Outfit.Fabric=(Inventory->Outfit.Fabric+1)%11;
         if(Press(EKeys::Period))Inventory->Outfit.Trim=(Inventory->Outfit.Trim+1)%11;
         if(Press(EKeys::BackSpace))Inventory->Outfit.Fabric=Inventory->Outfit.Trim=0;
@@ -3267,9 +3275,11 @@ void ASurvivalCharacter::CheckMotion()
         if(T==15)Controller->SetControlRotation(FRotator(0,148.,0));
         const bool RegionalReview=FParse::Param(FCommandLine::Get(),TEXT("DZBiomeKits"));
         const bool StyleReview=FParse::Param(FCommandLine::Get(),TEXT("DZStyleKits"));
-        if(T>=(StyleReview?615:RegionalReview?1215:375)){FPlatformMisc::RequestExit(false);return;}
+        const bool SmithReview=FParse::Param(FCommandLine::Get(),TEXT("DZSmithQA"));
+        if(T>=(SmithReview?735:StyleReview?615:RegionalReview?1215:375)){FPlatformMisc::RequestExit(false);return;}
         const int32 ReviewSet=(T-15)/120,ReviewFrame=(T-15)%120;
         const auto ReviewItem=[&](int32 SetIndex,int32 SlotId){
+            if(SmithReview)return SurvivalInventory::HistoricalPart(SetIndex,SlotId);
             if(StyleReview){
                 constexpr int32 RankIds[]={6,1,5,2,9};
                 constexpr int32 Classes[]={1,0,1,2,2};
@@ -3302,10 +3312,11 @@ void ASurvivalCharacter::CheckMotion()
                     if(Inventory->GetSlot(I).Type==ReviewItem(ReviewSet-1,PartId))
                         Inventory->RemoveItem(I,1);
             }
+            if(SmithReview)UE_LOG(LogTemp,Display,TEXT("SmithQA suit=%d grams=%d guard=%d"),ReviewSet,Inventory->ArmourGrams(),Inventory->ArmourGuard());
             if(RegionalReview)UE_LOG(LogTemp,Display,TEXT("BiomeKit rank=%d guard=%d"),ReviewSet,Inventory->ArmourGuard());
             UE_LOG(LogTemp,Display,TEXT("HarnessQA tier=%d equipped=%d"),ReviewSet,EquippedParts);
         }
-        if(ReviewFrame>=36 && ReviewFrame<86)MoveForward(StyleReview?.17f:.42f);
+        if(ReviewFrame>=36 && ReviewFrame<86)MoveForward(SmithReview?.11f:StyleReview?.17f:.42f);
         if(ReviewFrame>=5)FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Kit-%d-%03d.png"),ReviewSet,ReviewFrame),false,false);
         return;
     }

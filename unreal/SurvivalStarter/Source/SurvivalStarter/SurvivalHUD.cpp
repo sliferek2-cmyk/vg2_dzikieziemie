@@ -1,6 +1,7 @@
 #include "SurvivalHUD.h"
 #include "SurvivalFieldUI.h"
 #include "SurvivalForgeModel.h"
+#include "SurvivalHarness.h"
 #include "SurvivalTreeView.h"
 #include "SurvivalBrood.h"
 #include "Components/CapsuleComponent.h"
@@ -236,7 +237,9 @@ void ASurvivalHUD::DrawHUD()
     if(Character->Atlas && Character->Valley.IsValid() && !Character->IsBuildMode()){
         if(Character->Workshop && Character->ArmourTab && Character->Inventory){
             const auto& C=*Character;
-            const int32 K=DzHabitat::Order[C.RecipeRank],KindId=C.ArmourTab-1;
+            const bool SmithMode=C.ArmourTab==4;
+            const auto Design=DzExpedition::smith(C.SmithChoice,C.ArmourRow);
+            const int32 K=SmithMode?Design.site:DzHabitat::Order[C.RecipeRank],KindId=SmithMode?C.SmithChoice/2:C.ArmourTab-1;
             const float S=FMath::Min(Canvas->SizeX/1050.f,Canvas->SizeY/800.f);
             const float X0=Canvas->SizeX*.5f-400*S,Y0=Canvas->SizeY*.5f-280*S;
             const FLinearColor GoldInk(.99f,.75f,.36f),Paper(.88f,.92f,.89f),Jade(.41f,.93f,.73f);
@@ -248,12 +251,14 @@ void ASurvivalHUD::DrawHUD()
             };
             BoxAt(-30,-44,865,645,FLinearColor(.012f,.026f,.035f,.97f));
             const TCHAR* Families[]={TEXT("LEKKI"),TEXT("ŚREDNI"),TEXT("CIĘŻKI")};
-            Say(0,-12,FString::Printf(TEXT("PANCERZ %s   /   %s   •   %d z 10"),Families[KindId],
+            if(SmithMode)Say(0,-12,FString::Printf(TEXT("%s   /   %s   •   %s"),UTF8_TO_TCHAR(SurvivalInventory::Houses[C.SmithChoice]),
+                Families[KindId],UTF8_TO_TCHAR(DzHabitat::Names[K])),GoldInk,1.44f);
+            else Say(0,-12,FString::Printf(TEXT("PANCERZ %s   /   %s   •   %d z 10"),Families[KindId],
                 UTF8_TO_TCHAR(DzHabitat::Names[K]),C.RecipeRank+1),GoldInk,1.52f);
-            Say(0,39,TEXT("V   zmień klasę / wróć      ← →   biom      ↑ ↓   część      F   zamknij"),Paper);
+            Say(0,39,SmithMode?TEXT("V   wróć      ← →   zestaw      ↑ ↓   część      F   zamknij"):TEXT("V   zmień klasę / wróć      ← →   biom      ↑ ↓   część      F   zamknij"),Paper);
             int32 Total=0;
             for(int32 I=0;I<6;++I){
-                const auto Id=DzExpedition::pattern(K,KindId,I).output;
+                const auto Id=SmithMode?SurvivalInventory::HistoricalPart(C.SmithChoice,I):DzExpedition::pattern(K,KindId,I).output;
                 const int32 GuardPts=SurvivalInventory::Protection(Id);
                 Total+=GuardPts;
                 const float Top=98.f+I*DzExpedition::RowHeight;
@@ -261,7 +266,7 @@ void ASurvivalHUD::DrawHUD()
                 Say(10,Top+10,UTF8_TO_TCHAR(SurvivalInventory::HarnessName(Id)),Paper);
                 Say(276,Top+10,FString::Printf(TEXT("%d%%"),GuardPts),GoldInk);
             }
-            const auto Plan=DzExpedition::pattern(K,KindId,C.ArmourRow);
+            const auto Plan=SmithMode?Design.local:DzExpedition::pattern(K,KindId,C.ArmourRow);
             Say(375,93,TEXT("MATERIAŁY     /     posiadasz  •  koszt"),GoldInk);
             int32 LineId=0;
             for(int32 I=0;I<6;++I)if(Plan.cost[I]){
@@ -270,15 +275,27 @@ void ASurvivalHUD::DrawHUD()
                 Say(375,Top,UTF8_TO_TCHAR(DzLoot::Goods[K][I]),Paper);
                 Say(655,Top,FString::Printf(TEXT("%d  /  %d"),Have,Plan.cost[I]),Have>=Plan.cost[I]?Jade:GoldInk);
             }
-            const int32 Extra=SurvivalInventory::SetBonus(C.RecipeRank);
+            bool Supplies=Plan.available(C.LocalGoods,K);
+            if(SmithMode){
+                const auto IngredientLine=[&](SurvivalInventory::Item Mat,int32 Required){
+                    const int32 Have=C.Inventory->RawCount(Mat);
+                    const float Top=133+LineId++*35.f;
+                    Say(375,Top,USurvivalInventoryComponent::PieceName(Mat)+TEXT(" (plecak)"),Paper);
+                    Say(655,Top,FString::Printf(TEXT("%d  /  %d"),Have,Required),Have>=Required?Jade:GoldInk);
+                    Supplies=Supplies && Have>=Required;
+                };
+                IngredientLine(Design.material,Design.units);
+                if(Design.gold)IngredientLine(SurvivalInventory::Item::Gold,Design.gold);
+            }
+            const int32 Extra=SurvivalInventory::SetBonus(DzHabitat::Rank(K));
             Say(375,366,FString::Printf(TEXT("Komplet   %d%%  +  %d%% premii  =  %d%%"),Total,Extra,Total+Extra),Jade);
             Say(375,401,FString::Printf(TEXT("Teraz na postaci   %d%%"),C.Inventory->ArmourGuard()),Paper);
-            BoxAt(372,444,433,54,Plan.available(C.LocalGoods,K)?FLinearColor(.07f,.32f,.21f):FLinearColor(.17f,.12f,.08f));
+            BoxAt(372,444,433,54,Supplies?FLinearColor(.07f,.32f,.21f):FLinearColor(.17f,.12f,.08f));
             Say(391,459,TEXT("ENTER    Wykonaj część"),Paper,1.26f);
             const auto PaintRow=[&](float Top,int32 Pick,bool Rim){
                 Say(0,Top,Rim?TEXT("[ . ]  Zdobienia"):TEXT("[ , ]  Pancerz"),Paper);
                 for(int32 J=0;J<=10;++J){
-                    const auto& P=DzForge::Sets[J?J-1:C.RecipeRank];
+                    const auto& P=SmithMode && !J?DzHarness::finishes[C.SmithChoice]:DzForge::Sets[J?J-1:C.RecipeRank];
                     const uint32 RGB=Rim?P.edge:P.base;
                     if(J==Pick)BoxAt(136+J*18,Top,18,24,Paper);
                     BoxAt(138+J*18,Top+2,14,20,FLinearColor::FromSRGBColor(FColor((RGB>>16)&255,(RGB>>8)&255,RGB&255)));
@@ -287,14 +304,15 @@ void ASurvivalHUD::DrawHUD()
             PaintRow(392,C.Inventory->FabricIndex(),false);
             PaintRow(433,C.Inventory->TrimIndex(),true);
             const TCHAR* CutNames[]={TEXT("Klasyczny"),TEXT("Sokół"),TEXT("Szogun"),TEXT("Korona"),TEXT("Smok")};
-            Say(0,465,FString::Printf(TEXT("[ J ]  Styl stroju   •   %s"),CutNames[C.Inventory->ArmourCutIndex()]),Jade);
+            if(SmithMode)Say(0,465,FString::Printf(TEXT("Masa części   %d g"),SurvivalInventory::UnitGrams(Plan.output)),Jade);
+            else Say(0,465,FString::Printf(TEXT("[ J ]  Styl stroju   •   %s"),CutNames[C.Inventory->ArmourCutIndex()]),Jade);
             Say(0,498,TEXT("Backspace   kolory domyślne"),GoldInk);
             Say(0,537,TEXT("‹   Wróć do warsztatu"),Paper);
             Say(355,538,C.WorkshopNote,Jade,.98f);
             return;
         }
         DrawValley(*Character);
-        if(Character->Workshop)LedgerText(TEXT("V   /   Pancerze i kolory"),FLinearColor::White,25,24,nullptr,1.2f);
+        if(Character->Workshop)LedgerText(TEXT("V   /   Pancerze i kolory       4 × V   /   Średniowiecze"),FLinearColor::White,25,24,nullptr,1.2f);
         return;
     }
     const FSurvivalVitals Data = Character->Vitals->GetVitals();

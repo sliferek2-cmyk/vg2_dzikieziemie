@@ -63,6 +63,9 @@ bool USurvivalInventoryComponent::MoveItem(int32 From,int32 To)
 FString USurvivalInventoryComponent::PieceName(SurvivalInventory::Item Id)
 {
     const int32 RankId=SurvivalInventory::HarnessRank(Id);
+    const int32 SuitId=SurvivalInventory::Historical(Id);
+    if(SuitId>=0)return FString::Printf(TEXT("%s • %s (%d%%)"),UTF8_TO_TCHAR(SurvivalInventory::HarnessName(Id)),
+        UTF8_TO_TCHAR(SurvivalInventory::Houses[SuitId]),SurvivalInventory::Protection(Id));
     if(RankId<0)return ItemName(static_cast<ESurvivalItem>(Id));
     return FString::Printf(TEXT("%s • %s (%d%%)"),UTF8_TO_TCHAR(SurvivalInventory::HarnessName(Id)),
         UTF8_TO_TCHAR(DzHabitat::Names[DzHabitat::Order[RankId]]),SurvivalInventory::Protection(Id));

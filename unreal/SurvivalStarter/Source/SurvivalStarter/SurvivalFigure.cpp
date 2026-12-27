@@ -307,10 +307,11 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
             continue;
         }
         const int32 RegionId=SurvivalInventory::HarnessRank(GearItem);
-        const int32 CutId=Inventory->ArmourCutIndex();
+        const int32 SuitId=SurvivalInventory::Historical(GearItem);
+        const int32 CutId=SuitId>=0?0:Inventory->ArmourCutIndex();
         const int32 MeshKey=int(GearItem)+CutId*512;
-        const auto& Shape=DzHarness::styledModel(Tier,PartIndex,RegionId,CutId);
-        const auto& Pigments=RegionId<0?DzHarness::colours[Tier]:DzForge::Sets[RegionId];
+        const auto& Shape=SuitId>=0?DzHarness::historicalModel(SuitId,PartIndex):DzHarness::styledModel(Tier,PartIndex,RegionId,CutId);
+        const auto& Pigments=SuitId>=0?DzHarness::finishes[SuitId]:RegionId<0?DzHarness::colours[Tier]:DzForge::Sets[RegionId];
         const bool Create=HarnessShown[PartIndex]!=MeshKey;
         const double FitWidth=1.+.021*(Look.Value[SurvivalAvatar::Build]-4);
         const auto Place=[&](DzForge::V Q)->V{

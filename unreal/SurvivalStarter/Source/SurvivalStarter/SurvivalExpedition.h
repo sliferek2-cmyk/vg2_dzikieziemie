@@ -58,6 +58,35 @@ template<class Give> Result sew(DzLoot::Bag& bag,int site,int kind,int part,Give
     for(int i=0;i<6;++i)bag.stock[site][i]-=plan.cost[i];
     return Result::Done;
 }
+// Combine the local textile/hide ledger with metal and cord from the backpack.
+struct SmithPlan {
+    Pattern local;
+    int site=-1;
+    Item material=Item::None;
+    int units=0,gold=0;
+    bool readyFor(const DzLoot::Bag& bag,const SurvivalInventory::Model& pack)const{
+        return local.available(bag,site) && pack.Count(material)>=units && pack.Count(Item::Gold)>=gold;
+    }
+};
+constexpr SmithPlan smith(int suit,int part){
+    const Item out=SurvivalInventory::HistoricalPart(suit,part);
+    if(out==Item::None)return {};
+    constexpr int need[]={2,4,3,2,1,2};
+    const int bulk=need[part],site=DzHabitat::Order[SurvivalInventory::HouseRank(suit)];
+    return {{out,{bulk+(suit==0?2:0),1,0,suit==0?0:suit==1?bulk:1,0,0}},site,
+        suit<2 || part==5?Item::Rope:suit==2?Item::CopperOre:Item::IronOre,
+        part==5?2:suit<2?1:bulk+(suit>=4),suit==5?(part==1?2:1):0};
+}
+inline Result forge(DzLoot::Bag& bag,SurvivalInventory::Model& pack,int suit,int part){
+    const auto plan=smith(suit,part);
+    if(!plan.readyFor(bag,pack))return Result::Missing;
+    auto next=pack;
+    if(!next.RemoveType(plan.material,plan.units) || (plan.gold && !next.RemoveType(Item::Gold,plan.gold)))return Result::Missing;
+    if(next.Add(plan.local.output,1)!=1)return Result::Full;
+    pack=next;
+    for(int i=0;i<6;++i)bag.stock[plan.site][i]-=plan.local.cost[i];
+    return Result::Done;
+}
 // World offsets in cm. North points up. Store 16 discovery flags per bounded save word.
 struct Chart {
     static constexpr int Side=256,Radius=23;
