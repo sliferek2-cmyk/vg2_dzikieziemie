@@ -1,5 +1,6 @@
 #pragma once
 #include "SurvivalHarness.h"
+#include "SurvivalWrist.h"
 
 namespace DzHands {
 using DzHarness::Mesh;
@@ -34,7 +35,7 @@ inline void finger(Mesh& m,const V (&p)[5],double radius,Dye skin,Dye cap,Dye se
         });
     }
 }
-inline void build(Mesh& m,double curl,int tier,Dye skin,const DzForge::Palette& finish){
+inline void build(Mesh& m,double curl,int tier,Dye skin,const DzForge::Palette& finish,const DzWrist::Pose& pose={}){
     const bool glove=tier>=0;
     const Dye base=glove?finish.cloth:skin;
     const Dye cap=glove?finish.base:((skin&0xfefefe)>>1)+0x7f7069;
@@ -66,12 +67,34 @@ inline void build(Mesh& m,double curl,int tier,Dye skin,const DzForge::Palette& 
                {.92*h,-bend*1.86,z+drift},{h,-bend*2.35,z+drift}};
         const V wrap[]={{.02,2.72,z},{2.54,1.54,z},{2.59,-1.23,z},
                         {.62,-2.62,z},{j==3?-.46:-1.04,-2.54,z}};
-        for(int i=0;i<5;++i)p[i]=p[i]+(wrap[i]-p[i])*curl;
+        // Open the distal joints first. Keep the knuckles on the handle.
+        for(int i=0;i<5;++i){
+            const double flex=curl*(1.-(1.-pose.finger(j))*i*.25);
+            p[i]=p[i]+(wrap[i]-p[i])*flex;
+        }
+        if(pose.stringHand){
+            // Split finger draw. Leave a channel for the nock between index and middle.
+            const double level=z-1.82+(j==0?.48:0.);
+            const double close=j==3?.56-.17*pose.open:pose.hook;
+            const V hook[]={{-.42,2.52,level},{1.45,1.58,level},{1.32,-.57,level},
+                            {-.18,-1.62,level},{-1.32,-1.63,level}};
+            const V loose[]={{-.42,2.52,level},{2.54,2.19,level+drift*.3},
+                {.67*h,1.78,level+drift*.6},{.85*h,1.26,level+drift},{.94*h,1.04,level+drift}};
+            for(int i=0;i<5;++i){
+                p[i]=loose[i]+(hook[i]-loose[i])*close;
+                p[i].y+=pose.open*i*.35;
+                p[i].z+=(z-level)*(i==0?1.:i==1?.34:0.);
+            }
+        }
         finger(m,p,(j==3?.83:.96)+extra,base,cap,finish.edge,glove);
     }
     V thumb[]={{-4.7,0,2.46},{-3.1,-1.23,4.03},{-.86,-1.88,5.17},{1.19,-2.4,5.72},{2.15,-2.68,5.7}};
     const V oppose[]={{-4.9,.26,2.61},{-3.4,-2.28,4.01},{-1.36,-3.84,4.22},{.72,-4.23,3.18},{1.52,-4.06,2.31}};
-    for(int i=0;i<5;++i)thumb[i]=thumb[i]+(oppose[i]-thumb[i])*curl;
+    for(int i=0;i<5;++i)thumb[i]=thumb[i]+(oppose[i]-thumb[i])*curl*(.86+.14*pose.pressure);
+    if(pose.stringHand){
+        const V tucked[]={{-5.,.66,2.1},{-4.1,.16,3.8},{-2.9,-.35,4.32},{-1.83,-.32,3.94},{-1.38,-.22,3.25}};
+        for(int i=0;i<5;++i)thumb[i]=tucked[i]+V{0.,0.,.22*i*pose.open};
+    }
     finger(m,thumb,1.18+extra,base,cap,finish.edge,glove);
 }
 }

@@ -190,10 +190,12 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
     const V Shoulder(13,0,148);
     const int Rank=SurvivalInventory::BowRank(W);
     const double DrawDepth=Local?-DzForge::BowTip(Rank,true).X:18.;
+    const auto ArchPose=DzWrist::bow(Active?Attack.Mode:DzCombat::Phase::Idle,Attack.Time,Attack.Power,
+        FMath::Max(.01f,DzCombat::Stats(W).Recovery));
+    const bool LooseString=Bow && ArchPose.returning>0.;
     if(Bow){
-        L=Shoulder+Aim.RotateVector(V(58,4,0));
-        R=L-Aim.RotateVector(V(DrawDepth+34.*(Draw?Attack.Power:0.),-3.,-2.));
-        if(!Draw)R=V(18,28,102);
+        L=Shoulder+Aim.RotateVector(V(58,11,2));
+        R=L+Aim.RotateVector(V(-DrawDepth-ArchPose.pull-ArchPose.back,3.*ArchPose.fingers.open,-1.6*ArchPose.fingers.open));
     }else if(Empty){
         if(DuelTarget.IsValid() || Gait.battle>.005){
             L=FMath::Lerp(V(4,-33,81),V(32,-15,137),Gait.battle);
@@ -265,12 +267,16 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         }
         Goal+=V(Shift.X*.55,Shift.Y*.7,Gait.breath());
         const V Arm(2,19*S,Male?139.:137.);
+        if(Bow && J)Goal=Arms[0].end+(R-L)-V(0,0,Bob);
         // Elevate the advancing shoulder and let the shield elbow yield on contact.
         const double LiftArm=FMath::Max(0.,ArmDrive)*(1.6+1.9*Gait.run);
         const double YieldArm=(!J && bShieldShown)?Recoil:0.;
+        // Lift the drawing elbow into the plane of the arrow. A lateral
+        // pole keeps the forearm clear of the cheek at full draw.
+        const V ElbowPole=Bow && J?Aim.RotateVector(V(-1.,1.15,.12+.17*ArchPose.pull/34.)):
+            V(-.5-.85*Rate*Gait.run-.4*YieldArm,S*(.76-.35*Rate*Gait.run+.3*YieldArm),-1.);
         Arms[J].solve(Arm,V(5,40*S,Male?116.:113.),V(Male?31.:27.,Male?53*S:50*S,Male?101.:99.),
-            Spine(Arm)+V(-2.*YieldArm,0,LiftArm+2.*YieldArm),Goal+V(0,0,Bob),
-            V(-.5-.85*Rate*Gait.run-.4*YieldArm,S*(.76-.35*Rate*Gait.run+.3*YieldArm),-1.));
+            Spine(Arm)+V(-2.*YieldArm,0,LiftArm+2.*YieldArm),Goal+V(0,0,Bob),ElbowPole);
     }
     const auto TiltShield=FRotator(-8.*Brace+9.*Recoil-4.*Absorb,-46.*(1.-Brace)+12.*(Brace-Gait.shield),-5.*Recoil).Quaternion();
     const V GripAxis=FRotator(Elev,Bearing,0).Vector();
@@ -336,7 +342,18 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
                 const auto& LimbPose=Arms[J];
                 const V D=(LimbPose.end-LimbPose.joint).GetSafeNormal();
                 const bool ShieldHand=!J && bShieldShown;
-                const bool Holding=ShieldHand || BothHands || (Bow?(!J || Draw):(J && !Empty));
+                const bool Holding=ShieldHand || BothHands || Bow || (J && !Empty);
+                auto GripPose=DzWrist::melee(Kind,Load,Hit,Follow,Sign,!J);
+                if(ShieldHand){
+                    GripPose.turn=-5.*Brace+9.*Recoil;
+                    GripPose.pressure=FMath::Clamp(.38+.45*Brace+.4*Recoil,0.,1.);
+                }else if(Bow){
+                    GripPose=J?ArchPose.fingers:DzWrist::Pose{};
+                    if(!J){
+                        GripPose.pressure=.36+.55*ArchPose.pull/34.;
+                        GripPose.turn=3.*ArchPose.pull/34.-6.*ArchPose.fingers.open;
+                    }
+                }else if(!Holding)GripPose=DzWrist::Pose{};
                 const double Curl=Holding?1.:Empty?Gait.battle:.16;
                 const double HandSide=J?1.:-1.;
                 V X=D,Y=V::VectorPlaneProject(V::RightVector*HandSide,D).GetSafeNormal();
@@ -344,17 +361,22 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
                 V Z=V::CrossProduct(X,Y)*HandSide;
                 if(Holding){
                     Z=ShieldHand?TiltShield.RotateVector(V::UpVector):Bow?Aim.RotateVector(V::UpVector):GripAxis;
-                    X=ShieldHand?TiltShield.RotateVector(V::ForwardVector):V::VectorPlaneProject(D,Z).GetSafeNormal();
+                    X=ShieldHand?TiltShield.RotateVector(V::ForwardVector):Bow?Aim.RotateVector(V::ForwardVector):V::VectorPlaneProject(D,Z).GetSafeNormal();
                     if(X.IsNearlyZero())X=V::CrossProduct(V::RightVector,Z).GetSafeNormal();
+                    X=X.RotateAngleAxis(GripPose.turn,Z);
                     Y=V::CrossProduct(Z,X)*HandSide;
                 }
                 const auto First=Digits.vertices.size();
                 const auto SkinTone=SurvivalAvatar::Shades[0][Look.Value[SurvivalAvatar::Skin]];
-                DzHands::build(Digits,Curl,Tier,SkinTone,Pigments);
+                DzHands::build(Digits,Curl,Tier,SkinTone,Pigments,GripPose);
+                // Rotate cross sections into the forearm instead of flattening
+                // them onto its normal plane at a bent wrist.
+                const FQuat WristTurn=FQuat::FindBetweenNormals(X,D);
+                const V WristY=WristTurn.RotateVector(Y),WristZ=WristTurn.RotateVector(Z);
                 for(auto K=First;K<Digits.vertices.size();++K){
                     auto& Q=Digits.vertices[K].pos;
                     const V Offset=X*Q.x+Y*Q.y+Z*Q.z;
-                    const V Wrist=FMath::Lerp(Offset,D*Q.x+V::VectorPlaneProject(Y*Q.y+Z*Q.z,D),DzMelee::smooth((-Q.x-2.5)/6.));
+                    const V Wrist=FMath::Lerp(Offset,D*Q.x+WristY*Q.y+WristZ*Q.z,DzMelee::smooth((-Q.x-2.5)/6.));
                     const V Point=LimbPose.end+Wrist;
                     Q={Point.X,Point.Y,Point.Z};
                 }
@@ -476,8 +498,8 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
     FigureTool->SetVisibility(!Empty && !Local && !Forged && !Flail && FigureTool->GetStaticMesh());
     FigureShaft->SetVisibility(Draw && !Local);
     FigureArrow->SetVisibility(Draw && Local);
-    FigureUpper->SetVisibility(Bow && (Local || Draw));
-    FigureLower->SetVisibility(Bow && (Local || Draw));
+    FigureUpper->SetVisibility(Bow && (Local || Draw || LooseString));
+    FigureLower->SetVisibility(Bow && (Local || Draw || LooseString));
     BowCase->SetVisibility(Local);
     BackQuiver->SetVisibility(Bow && !Local);
     if(Bow){
@@ -487,10 +509,10 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         Quiver->SetWorldTransform(FTransform(Q,Back.TransformPosition(Spine(V(-23,-5,119))),V(Local?.86:1.)));
         if(Local)FigureWeapon->SetRelativeLocationAndRotation(LocalL,Aim);
         else{
-            FigureTool->SetStaticMesh(Draw?DrawStave.Get():RestBow.Get());
+            FigureTool->SetStaticMesh((Draw || LooseString)?DrawStave.Get():RestBow.Get());
             FigureTool->SetRelativeLocationAndRotation(LocalL,Aim*FRotator(0,180,0).Quaternion());
         }
-        const auto Tail=Draw?LocalR:LocalL-Aim.RotateVector(V(DrawDepth,0,0));
+        const auto Tail=Draw?LocalR:LocalL-Aim.RotateVector(V(DrawDepth+ArchPose.vibration,0,0));
         const auto ShaftAim=(LocalL-Tail).Rotation().Quaternion();
         if(Draw && Local)FigureArrow->SetRelativeLocationAndRotation(Tail,ShaftAim);
         if(Draw && !Local)FigureShaft->SetRelativeLocationAndRotation(Tail+ShaftAim.RotateVector(V(38,0,0)),ShaftAim);
