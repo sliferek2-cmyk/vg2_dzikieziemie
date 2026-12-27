@@ -121,7 +121,7 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
     const auto Direction=Facing.UnrotateVector(GetVelocity()).GetSafeNormal2D();
     auto& Gait=FigureMotion;
     Gait.advance(Dt,Travel,Unit,Direction.X,Direction.Y,bIsCrouched,DuelTarget.IsValid(),
-        bShieldShown?ShieldLift:0.,ShieldGuard.recoil/.18);
+        bShieldShown?ShieldLift:0.,ShieldGuard.recoil/.18,GetCharacterMovement()->IsMovingOnGround());
     const double Rate=Gait.weight;
     const V Vel(Gait.forward,Gait.side,0);
     const double Counter=Gait.foot(false).arm*Vel.X;
@@ -151,10 +151,12 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
     const double Ready=Gait.ready();
     const double Absorb=Gait.settle;
     const double Push=Bow?0.:Gait.pivot(Hit,Follow)*(1.-Dodge);
-    const double Bob=Gait.bounce()-2.5*Push-2.5*FMath::Abs(Gait.drive)-2.*Absorb-.75*Ready*Ready-32.*Gait.crouch-18.*Dodge-2.*Gait.battle
+    const double Bob=Gait.bounce()-5.*Gait.braking()*(1.-Rate)-2.5*Push-2.5*FMath::Abs(Gait.drive)-2.*Absorb-.75*Ready*Ready-32.*Gait.crouch-18.*Dodge-2.*Gait.battle
         -3.*Load-2.6*Hit-2.*Brace-3.1*Recoil;
     const double Freedom=(1.-.75*Brace)*(1.-.8*FMath::Min(1.,Hit+Load+Follow));
-    const double Twist=Bow?37.:TurnSide*(Load*29.-Hit*17.-Follow*27.)+
+    const double StrikeTurn=TurnSide*(Load*29.-Hit*17.-Follow*27.);
+    Gait.turn(Dt,Bow?0.:StrikeTurn);
+    const double Twist=Bow?37.:.68*StrikeTurn+.32*Gait.shoulder+
         Counter*Freedom*(6.+5.*Gait.run)-9.*Brace+7.*Recoil;
     const double Lean=-5.5*Gait.drive-2.5*Absorb-2.*Follow-6.*Hit-10.*Dodge-Rate*Vel.X*(4.+9.*Gait.run)-3.*Brace+6.*Recoil;
     const double Bank=Rate*Vel.Y*8.+(Active?StrikeAim.side*Hit*6.:0.)-.68*Sway;
@@ -200,7 +202,9 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         if(!bShieldShown && (Kind==Style::Staff || W==Item::StoneSpear || W==Item::SunLance || W==Item::AzureFork))
             L=R+FRotator(Elev,Bearing,0).Vector()*(31.-15.*Hit);
         else if(bShieldShown){
-            L=V(25+19*Brace+15*ShieldBash.lift()-8*Recoil,-28+23*Brace,96+31*Brace-4*Recoil);
+            const double Carry=.65*Brace+.35*Gait.shield;
+            L=V(25+19*Carry+15*ShieldBash.lift()-8*Recoil,-28+23*Carry-6.*Hit,
+                96+31*Carry-4*Recoil+5.*Load);
             R.Y+=10.*Brace;
         }
     }
@@ -224,7 +228,8 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         Foot+=Fulcrum-Legs[J].sole.RotateVector(Fulcrum);
         Legs[J].solve(Joint,V(4,10*S,46),Ankle,BasePose(Joint),Foot,V(1,S*(.12-.10*Gait.run)+.21*TurnSide*Rear,0));
         V Goal=J?R:L;
-        const double ArmDrive=Step.arm*Freedom;
+        // Let the forearm trail the shoulder, especially through a reversal.
+        const double ArmDrive=(.42*Step.arm-.58*S*Gait.hand)*Freedom;
         const double CrossBody=FMath::Max(0.,ArmDrive)*Gait.run;
         if(Empty){
             const double Free=1.-Gait.battle;
@@ -235,7 +240,7 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
             Goal+=V(ArmDrive*(J?8.:12.),-2.*S*ArmDrive,ArmDrive*4.+Rate*Gait.run*4.);
         }
         if(!Bow && Kind!=Style::Staff && Kind!=Style::Thrust){
-            if(J)Goal+=V(-3.*Brace,3.*Absorb,4.*Brace+2.*Ready);
+            if(J)Goal+=V(-3.*Brace-3.*Absorb,3.*Absorb,4.*Brace+2.*Ready+3.*Recoil);
             else if(bShieldShown)Goal+=V(-4.*Follow,4.*Load,-3.*Absorb+2.*Ready);
         }
         Goal+=V(Shift.X*.55,Shift.Y*.7,Gait.breath());
@@ -295,10 +300,10 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
             FigureShieldId=int32(ShieldGuard.gear);
             DzForge::Shield(*FigureBuckler,0,ShieldGuard.gear);
         }
-        const auto TiltShield=FRotator(-8.*Brace+9.*Recoil-4.*Absorb,-46.*(1.-Brace),-5.*Recoil).Quaternion();
+        const auto TiltShield=FRotator(-8.*Brace+9.*Recoil-4.*Absorb,-46.*(1.-Brace)+12.*(Brace-Gait.shield),-5.*Recoil).Quaternion();
         FigureBuckler->SetRelativeLocationAndRotation(LocalL+TiltShield.RotateVector(V(9,0,0)),TiltShield);
     }else if(bShieldShown && FigureShield->GetStaticMesh()){
-        const auto TiltShield=FRotator(-8.*Brace+9.*Recoil-4.*Absorb,-46.*(1.-Brace),-5.*Recoil).Quaternion();
+        const auto TiltShield=FRotator(-8.*Brace+9.*Recoil-4.*Absorb,-46.*(1.-Brace)+12.*(Brace-Gait.shield),-5.*Recoil).Quaternion();
         const auto TurnShield=TiltShield*ShieldAlignment;
         const V Offset=FigureShield->GetStaticMesh()->GetBounds().Origin*FigureShield->GetRelativeScale3D();
         FigureShield->SetRelativeLocationAndRotation(LocalL+TiltShield.RotateVector(V(9,0,0))-TurnShield.RotateVector(Offset),TurnShield);
