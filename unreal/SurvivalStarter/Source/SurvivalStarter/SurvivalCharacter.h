@@ -63,7 +63,9 @@ class SURVIVALSTARTER_API ASurvivalCharacter : public ACharacter
     bool OutsideView()const;
     DzMotion::Motion FigureMotion;
     int32 MotionFrame=0;
-    int32 HarnessShown[6]={};
+    double GripShieldYaw=0.;
+    FVector GripFocus=FVector::ZeroVector;
+    int32 HarnessShown[7]={};
     double HarnessWind=0;
     void CheckMotion();
     double DemoPhase=0, DemoSnow=0, DemoWet=0;
@@ -91,7 +93,7 @@ class SURVIVALSTARTER_API ASurvivalCharacter : public ACharacter
     DzExpedition::Chart Exploration;
     int32 LastChartPixel=-1,RecipeRank=0,RecipeChoice=0;
     bool Workshop=false;
-    int32 ArmourTab=0,ArmourRow=0;
+    int32 ArmourTab=0,ArmourRow=0,SmithChoice=0;
     FString WorkshopNote;
     void MakeRegional();
     void WorkshopInput();

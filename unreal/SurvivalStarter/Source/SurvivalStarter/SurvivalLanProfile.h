@@ -3,7 +3,7 @@
 
 /** Same bounded player payload on disk and on the owner-only connection. */
 namespace DzLan {
-constexpr int Format=8;
+constexpr int Format=10;
 constexpr int MaxWords=4096;
 /** Transfer only personal progress, never world objects or a second player's state. */
 inline bool Transfer(DzWorld::Stream& S,DzWorld::Snapshot& State){
@@ -12,8 +12,10 @@ inline bool Transfer(DzWorld::Stream& S,DzWorld::Snapshot& State){
     if(!S.Reading && DzWorld::Codec::UsesHarness(State.Pack,State.Gear,State.Story))Version=6;
     if(!S.Reading && DzWorld::Codec::UsesRegional(State.Pack,State.Gear))Version=7;
     if(!S.Reading && State.Gear.ArmourCut)Version=8;
+    if(!S.Reading && DzWorld::Codec::UsesHistorical(State.Pack,State.Gear))Version=9;
+    if(!S.Reading && DzWorld::Codec::UsesHistorical(State.Pack,State.Gear,6))Version=10;
     S.Field(Version,1,Format);
-    DzWorld::Codec::Player(S,State.Pack,State.Gear,State.Story,State.Look,SurvivalStory::LastStage,Version>=7?285:Version>=6?105:Version>=5?87:Version>=4?76:45);
+    DzWorld::Codec::Player(S,State.Pack,State.Gear,State.Story,State.Look,SurvivalStory::LastStage,Version>=10?357:Version>=9?321:Version>=7?285:Version>=6?105:Version>=5?87:Version>=4?76:45);
     if(Version>=8)S.Field(State.Gear.ArmourCut,0,4);
     else if(S.Reading)State.Gear.ArmourCut=0;
     State.Hero.Transfer(S,Version+6);

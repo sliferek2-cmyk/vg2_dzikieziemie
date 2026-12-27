@@ -384,6 +384,15 @@ void ASurvivalCharacter::UpdateCameraZoom(float DeltaSeconds)
     CameraBoom->SocketOffset=FVector::ZeroVector;
     if(Lateral){
         const auto Facing=FRotator(0,GetControlRotation().Yaw,0);
+        if(MotionFrame>=15 && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZMassQA"))){
+            const double Progress=FMath::SmoothStep(30.,79.,double(MotionFrame));
+            CameraBoom->SetWorldRotation(FRotator(-6.,Facing.Yaw+137.-47.*Progress,0));
+            CameraBoom->TargetOffset=FVector(0,0,4);
+            CameraBoom->TargetArmLength=436.f;
+            CameraBoom->bDoCollisionTest=false;
+            FollowCamera->SetFieldOfView(57.f);
+            return;
+        }
         if(MotionFrame>=15 && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZHarnessQA"))){
             const double Orbit=FMath::SmoothStep(18.,106.,double((MotionFrame-15)%120));
             CameraBoom->SetWorldRotation(FRotator(-6.,Facing.Yaw+158.-182.*Orbit,0));
@@ -391,6 +400,16 @@ void ASurvivalCharacter::UpdateCameraZoom(float DeltaSeconds)
             CameraBoom->TargetArmLength=401.f;
             CameraBoom->bDoCollisionTest=false;
             FollowCamera->SetFieldOfView(57.f);
+            return;
+        }
+        if(Training && DuelFrame>0 && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZGripQA"))){
+            const bool LeftView=FParse::Param(FCommandLine::Get(),TEXT("DZLeftGrip"));
+            const double Orbit=FMath::SmoothStep(185.,340.,double(DuelFrame));
+            CameraBoom->SetWorldRotation(FRotator(LeftView?-21.:-17.,LeftView?GripShieldYaw-53.-24.*Orbit:Facing.Yaw-66.-71.*Orbit,0));
+            CameraBoom->TargetOffset=GripFocus;
+            CameraBoom->TargetArmLength=LeftView?26.f:64.f;
+            CameraBoom->bDoCollisionTest=false;
+            FollowCamera->SetFieldOfView(LeftView?59.f:39.f);
             return;
         }
         // Frame the approach from the flank, then widen to include the player.
@@ -2633,6 +2652,13 @@ void ASurvivalCharacter::MakeRegional(){
     if(!Workshop || !Atlas || !Valley.IsValid() || !Inventory || !Vitals ||
         Vitals->GetVitals().Health<=0 || GetNetMode()!=NM_Standalone)return;
     const int K=DzHabitat::Order[RecipeRank];
+    if(ArmourTab==4){
+        const auto Made=DzExpedition::forge(LocalGoods,Inventory->Model,SmithChoice,ArmourRow);
+        if(Made==DzExpedition::Result::Done)WorkshopNote=FString(TEXT("+1  "))+USurvivalInventoryComponent::PieceName(SurvivalInventory::HistoricalPart(SmithChoice,ArmourRow));
+        else WorkshopNote=Made==DzExpedition::Result::Missing?TEXT("Brakuje składników"):TEXT("Brak miejsca w plecaku");
+        Inventory->SetNotice(WorkshopNote);
+        return;
+    }
     if(ArmourTab){
         const auto Plan=DzExpedition::pattern(K,ArmourTab-1,ArmourRow);
         const auto Sewn=DzExpedition::sew(LocalGoods,K,ArmourTab-1,ArmourRow,[this](SurvivalInventory::Item Id){
@@ -2660,11 +2686,15 @@ void ASurvivalCharacter::WorkshopInput(){
     const int Dx=int(Press(EKeys::Right))-int(Press(EKeys::Left));
     const int Dy=int(Press(EKeys::Down))-int(Press(EKeys::Up));
     if(Dx || Dy)WorkshopNote.Reset();
-    RecipeRank=(RecipeRank+Dx+DzHabitat::Count)%DzHabitat::Count;
-    if(Press(EKeys::V)){ArmourTab=(ArmourTab+1)%4;WorkshopNote.Reset();}
+    if(ArmourTab==4){
+        constexpr int32 SuitCount=SurvivalInventory::HistoricalCount;
+        SmithChoice=(SmithChoice+Dx+SuitCount)%SuitCount;
+    }
+    else RecipeRank=(RecipeRank+Dx+DzHabitat::Count)%DzHabitat::Count;
+    if(Press(EKeys::V)){ArmourTab=(ArmourTab+1)%5;WorkshopNote.Reset();}
     if(ArmourTab){
         ArmourRow=(ArmourRow+Dy+6)%6;
-        if(Press(EKeys::J))Inventory->Outfit.ArmourCut=(Inventory->Outfit.ArmourCut+1)%5;
+        if(ArmourTab!=4 && Press(EKeys::J))Inventory->Outfit.ArmourCut=(Inventory->Outfit.ArmourCut+1)%5;
         if(Press(EKeys::Comma))Inventory->Outfit.Fabric=(Inventory->Outfit.Fabric+1)%11;
         if(Press(EKeys::Period))Inventory->Outfit.Trim=(Inventory->Outfit.Trim+1)%11;
         if(Press(EKeys::BackSpace))Inventory->Outfit.Fabric=Inventory->Outfit.Trim=0;
@@ -3225,14 +3255,45 @@ void ASurvivalCharacter::CheckMotion()
         Appearance.Set(SurvivalAvatar::Dye,2);
         UpdateCameraZoom(GetWorld()->GetDeltaSeconds());
     }
+    if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZMassQA"))){
+        int32 MassClass=0;
+        FParse::Value(FCommandLine::Get(),TEXT("DZMassClass="),MassClass);
+        if(!Inventory || MassClass<0 || MassClass>2){FPlatformMisc::RequestExit(false);return;}
+        if(T==15){
+            constexpr int32 Regions[]={1,5,9},Cuts[]={1,2,4};
+            Inventory->Outfit.ArmourCut=Cuts[MassClass];
+            for(int32 I=0;I<6;++I){
+                const auto Id=SurvivalInventory::RegionalPart(Regions[MassClass],MassClass,I);
+                if(Inventory->Model.Add(Id,1)!=1)break;
+                for(int32 N=0;N<SurvivalInventory::Slots;++N)
+                    if(Inventory->GetSlot(N).Type==Id && Inventory->EquipTo(N,I))break;
+            }
+        }
+        if(T==94)StartSprint();
+        if(T==184)StopSprint();
+        if(T>=32 && T<184)MoveForward(T<94?.41f:1.f);
+        if(T==136)TryJump();
+        if(T==141)StopJumping();
+        if(T>=25 && T<220){
+            UE_LOG(LogTemp,Display,TEXT("MassQA t=%d grams=%d speed=%.1f cycle=%.1f air=%d land=%.2f"),
+                T,Inventory->ArmourGrams(),GetVelocity().Size2D(),FigureMotion.cycle,
+                int(GetCharacterMovement()->IsFalling()),FigureMotion.landingDepth());
+            FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Weight-%04d.png"),T),false,false);
+        }
+        if(T>=220)FPlatformMisc::RequestExit(false);
+        return;
+    }
     if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZHarnessQA"))){
         if(T<15)return;
         if(T==15)Controller->SetControlRotation(FRotator(0,148.,0));
         const bool RegionalReview=FParse::Param(FCommandLine::Get(),TEXT("DZBiomeKits"));
         const bool StyleReview=FParse::Param(FCommandLine::Get(),TEXT("DZStyleKits"));
-        if(T>=(StyleReview?615:RegionalReview?1215:375)){FPlatformMisc::RequestExit(false);return;}
+        const bool SmithReview=FParse::Param(FCommandLine::Get(),TEXT("DZSmithQA"));
+        if(T>=(SmithReview?735:StyleReview?615:RegionalReview?1215:375)){FPlatformMisc::RequestExit(false);return;}
         const int32 ReviewSet=(T-15)/120,ReviewFrame=(T-15)%120;
+        const int32 SmithOffset=SmithReview && FParse::Param(FCommandLine::Get(),TEXT("DZSecondSmith"))?6:0;
         const auto ReviewItem=[&](int32 SetIndex,int32 SlotId){
+            if(SmithReview)return SurvivalInventory::HistoricalPart(SmithOffset+SetIndex,SlotId);
             if(StyleReview){
                 constexpr int32 RankIds[]={6,1,5,2,9};
                 constexpr int32 Classes[]={1,0,1,2,2};
@@ -3265,10 +3326,11 @@ void ASurvivalCharacter::CheckMotion()
                     if(Inventory->GetSlot(I).Type==ReviewItem(ReviewSet-1,PartId))
                         Inventory->RemoveItem(I,1);
             }
+            if(SmithReview)UE_LOG(LogTemp,Display,TEXT("SmithQA suit=%d grams=%d guard=%d"),ReviewSet+SmithOffset,Inventory->ArmourGrams(),Inventory->ArmourGuard());
             if(RegionalReview)UE_LOG(LogTemp,Display,TEXT("BiomeKit rank=%d guard=%d"),ReviewSet,Inventory->ArmourGuard());
             UE_LOG(LogTemp,Display,TEXT("HarnessQA tier=%d equipped=%d"),ReviewSet,EquippedParts);
         }
-        if(ReviewFrame>=36 && ReviewFrame<86)MoveForward(StyleReview?.17f:.42f);
+        if(ReviewFrame>=36 && ReviewFrame<86)MoveForward(SmithReview?.11f:StyleReview?.17f:.42f);
         if(ReviewFrame>=5)FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Kit-%d-%03d.png"),ReviewSet,ReviewFrame),false,false);
         return;
     }
