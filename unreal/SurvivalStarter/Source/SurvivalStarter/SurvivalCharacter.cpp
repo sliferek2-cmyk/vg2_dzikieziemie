@@ -3074,6 +3074,45 @@ void ASurvivalCharacter::ReviewCreator()
     auto* PC=Cast<APlayerController>(Controller);
     if(!PC || !bStyleStarted)return;
     const int32 T=++CreatorFrame;
+    if(FParse::Param(FCommandLine::Get(),TEXT("DZPortraitMovie"))){
+        namespace A=SurvivalAvatar;
+        const int32 Frame=T-24;
+        if(Frame<0)return;
+        const int32 Shot=Frame/60;
+        const int32 Local=Frame%60;
+        if(Shot>=10){
+            UE_LOG(LogTemp,Display,TEXT("PortraitMovie complete"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if(Local==0){
+            static const int32 Cuts[]={4,4,4,5,6,6,1,6,5,5};
+            static const int32 Beards[]={0,0,0,0,0,2,3,4,1,1};
+            static const int32 Rows[]={A::Height,A::Eyes,A::Hair,A::Hair,A::Dye,A::Eyes,A::Beard,A::Beard,A::Beard,A::Chest};
+            Appearance=A::Profile{};
+            Appearance.Set(A::Body,Shot>=5?1:0);
+            Appearance.Set(A::Skin,Shot>=5?3:2);
+            Appearance.Set(A::Hair,Cuts[Shot]);
+            Appearance.Set(A::Dye,Shot<3?2:Shot<5?3:1);
+            Appearance.Set(A::Beard,Beards[Shot]);
+            Appearance.Set(A::Tunic,Shot>=5?3:0);
+            Appearance.Set(A::Height,Shot>=5?7:4);
+            Appearance.Set(A::Build,Shot>=5?6:3);
+            Appearance.Set(A::Jaw,Shot>=5?5:3);
+            Appearance.Set(A::Eyes,Shot<5?1:3);
+            StyleRow=Rows[Shot];
+            bPortrait=Shot!=0 && Shot!=9;
+            StyleHistory.begin(Appearance);
+            RefreshPreview();
+        }
+        if((Shot==1 || Shot==5) && (Local==20 || Local==40))EditStyle(0,1);
+        if(Shot==9 && (Local==18 || Local==32))EditStyle(0,1);
+        if(!IsValid(Preview))return;
+        const double Arc=Shot==0 || Shot==9?95.:Shot==2 || Shot==3 || Shot==8?148.:Shot==1 || Shot==5?14.:56.;
+        Preview->SetReviewAngle(Arc*(.5-.5*FMath::Cos(6.28318530718*Local/59.))*(Shot%2?-1.:1.));
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Face-%04d.png"),Frame),false,false);
+        return;
+    }
     int32 W=0,H=0;
     PC->GetViewportSize(W,H);
     const double S=FMath::Min3(1.6f,W/1032.f,H/700.f);
