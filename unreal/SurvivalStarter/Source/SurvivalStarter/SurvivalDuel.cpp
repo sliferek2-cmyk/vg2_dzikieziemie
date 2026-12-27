@@ -599,6 +599,10 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
     const auto Profile=Enemy->Brain.profile();
     Enemy->GetCharacterMovement()->MaxWalkSpeed=Enemy->Wounds.pace()*Enemy->Brain.speed(float(Gap.Size()));
     if(Move==DzCombat::Intent::Chase){
+        // Standalone replay only. Keep real movement, acceleration and contact checks.
+        if(Training && DuelFrame>0 && DuelFrame<152 && GetNetMode()==NM_Standalone &&
+            FParse::Param(FCommandLine::Get(),TEXT("DZBeastFilm")))
+            Enemy->GetCharacterMovement()->MaxWalkSpeed=Form==DzCombat::Species::Spider?78.f:104.f;
         const FVector Approach=Dir+FVector(-Dir.Y,Dir.X,0)*Enemy->Brain.flank(float(Gap.Size()));
         Enemy->AddMovementInput(Approach.GetSafeNormal2D(),1.f,true);
         return;
@@ -1334,12 +1338,18 @@ void ASurvivalCharacter::DuelCheck()
         UE_LOG(LogTemp,Display,TEXT("CastFilm part=%d body=%d hair=%d beard=%d"),Part,Part%2,Haircuts[Part],Beards[Part]);
     }
     if(T==165) Tap(EKeys::Seven);
-    if(FilmShield && T==170 && FParse::Param(FCommandLine::Get(),TEXT("ShieldSide"))){
+    const bool BeastFilm=FilmShield && GetNetMode()==NM_Standalone &&
+        FParse::Param(FCommandLine::Get(),TEXT("DZBeastFilm"));
+    if(BeastFilm && T%15==0 && DuelTarget.IsValid()){
+        UE_LOG(LogTemp,Display,TEXT("BeastQA t=%d form=%d speed=%.1f warning=%d"),
+            T,Variant,DuelTarget->GetVelocity().Size2D(),int(DuelTarget->Brain.Telegraph));
+    }
+    if(FilmShield && T==(BeastFilm?50:170) && FParse::Param(FCommandLine::Get(),TEXT("ShieldSide"))){
         WalkDemo=true;
         SideView=true;
         UpdateCameraZoom(GetWorld()->GetDeltaSeconds());
     }
-    if(FilmShield && T>=180 && T%2==0 && (!KillFrame || (CastFilm && T<KillFrame+44))){
+    if(FilmShield && T>=(BeastFilm?54:180) && T%2==0 && (!KillFrame || (CastFilm && T<KillFrame+44))){
         const FString File=FString::Printf(TEXT("shield-%d-%04d.png"),FilmRank,T);
         FScreenshotRequest::RequestScreenshot(FPaths::Combine(FPaths::ProjectSavedDir(),File),false,false);
         if(ShieldGuard.held && ShieldGuard.gear==SurvivalInventory::ShieldAt(FilmRank))

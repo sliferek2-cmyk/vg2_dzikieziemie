@@ -443,7 +443,7 @@ void ASurvivalBrood::RenderPose(int32 Clip,float Phase,bool Initial)
     else {
         Model.Sample(Clip,Phase,Palette);
         DzLocomotion::animate(Palette,Brain.Id,Gait,SickleDrive,Clip==2,
-            [this](DzRag::V P){return FloorAt(P);});
+            [this](DzRag::V P){return FloorAt(P);},Clip==2?Phase:0.f,Brain.leadLeft()?-1.f:1.f);
         DzLocomotion::strike(Palette,Brain,Clip==2?Phase:0,SickleDrive);
         FMemory::Memcpy(LastLivePose,Palette,Model.Bones*sizeof(Palette[0]));
     }
