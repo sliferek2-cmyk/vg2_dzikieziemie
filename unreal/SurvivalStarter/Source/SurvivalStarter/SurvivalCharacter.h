@@ -91,6 +91,7 @@ class SURVIVALSTARTER_API ASurvivalCharacter : public ACharacter
     DzExpedition::Chart Exploration;
     int32 LastChartPixel=-1,RecipeRank=0,RecipeChoice=0;
     bool Workshop=false;
+    int32 ArmourTab=0,ArmourRow=0;
     FString WorkshopNote;
     void MakeRegional();
     void WorkshopInput();

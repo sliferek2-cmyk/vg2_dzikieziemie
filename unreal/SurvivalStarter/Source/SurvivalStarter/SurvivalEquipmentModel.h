@@ -199,8 +199,16 @@ namespace SurvivalEquipment
             return Missing;
         }
         /** Wear the equipped cuirass only after guard and evasion have resolved. */
+        int Fabric=0,Trim=0;
+        int MatchingBonus()const{
+            const int rank=SurvivalInventory::HarnessRank(Worn[0]);
+            if(rank<0)return 0;
+            for(int i=1;i<6;++i)
+                if(Worn[i]!=SurvivalInventory::RegionalPart(rank,SurvivalInventory::HarnessKind(Worn[0]),i))return 0;
+            return SurvivalInventory::SetBonus(rank);
+        }
         int HarnessGuard()const{
-            int total=0;
+            int total=MatchingBonus();
             for(int i=0;i<6;++i)total+=SurvivalInventory::Protection(Worn[i]);
             return total;
         }

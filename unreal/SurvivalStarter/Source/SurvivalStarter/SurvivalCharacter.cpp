@@ -732,7 +732,7 @@ FString ASurvivalCharacter::GetHarvestPrompt() const
     if(auto* Drop=Cast<ASurvivalResourceActor>(Focus)) {
         const auto Type=Drop->ItemType!=ESurvivalItem::None?Drop->ItemType:
             (Drop->WaterRestore>0.f && Drop->FoodRestore<=0.f?ESurvivalItem::Water:ESurvivalItem::Food);
-        return FString::Printf(TEXT("[E] Pick up %d x %s"),Drop->Quantity,*USurvivalInventoryComponent::ItemName(Type));
+        return FString::Printf(TEXT("[E] Pick up %d x %s"),Drop->Quantity,*USurvivalInventoryComponent::PieceName(Drop->RegionalId?SurvivalInventory::Item(Drop->RegionalId):SurvivalInventory::Item(Type)));
     }
     if(FindNearbyMentor()) return TEXT("E - Talk to mentor");
     return FString();
@@ -936,11 +936,12 @@ void ASurvivalCharacter::DropSelected(bool bWholeStack)
     SpawnParams.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
     auto* Pickup=GetWorld()->SpawnActor<ASurvivalResourceActor>(ASurvivalResourceActor::StaticClass(),Location,FRotator::ZeroRotator,SpawnParams);
     if(!IsValid(Pickup)) { Inventory->SetNotice(TEXT("Drop failed")); return; }
-    Pickup->ItemType=static_cast<ESurvivalItem>(Stack.Type);
+    Pickup->ItemType=static_cast<ESurvivalItem>(SurvivalInventory::BasePiece(Stack.Type));
+    if(SurvivalInventory::HarnessRank(Stack.Type)>=0)Pickup->RegionalId=int32(Stack.Type);
     Pickup->Quantity=Quantity;
     Pickup->RefreshAppearance();
     if(!Inventory->RemoveItem(SelectedSlot,Quantity)) { Pickup->Destroy(); return; }
-    Inventory->SetNotice(FString::Printf(TEXT("Dropped %d x %s"),Quantity,*USurvivalInventoryComponent::ItemName(Pickup->ItemType)));
+    Inventory->SetNotice(FString::Printf(TEXT("Dropped %d x %s"),Quantity,*USurvivalInventoryComponent::PieceName(Stack.Type)));
 }
 
 /** First press marks a stack; second moves it or cancels the mark. */
@@ -1001,6 +1002,13 @@ bool ASurvivalCharacter::FieldPress()
     if(Atlas){
         if(Workshop){
             const auto Panel=M.Board(1050,800,400,280);
+            if(ArmourTab){
+                if(Panel.In(0,98,335,6*DzExpedition::RowHeight)){
+                    ArmourRow=int((Panel.Y-98)/DzExpedition::RowHeight); WorkshopNote.Reset();
+                }else if(Panel.In(372,444,433,54))MakeRegional();
+                else if(Panel.In(0,525,340,50))ArmourTab=0;
+                return true;
+            }
             if(Panel.In(0,98,335,DzExpedition::Recipes*DzExpedition::RowHeight)){RecipeChoice=int((Panel.Y-98)/DzExpedition::RowHeight);WorkshopNote.Reset();}
             else if(Panel.In(372,444,433,54))MakeRegional();
             else if(Panel.In(0,525,340,50))Workshop=false;
@@ -2050,7 +2058,7 @@ void ASurvivalCharacter::DemoTick(float Dt)
             Workshop=!Workshop;WorkshopNote.Reset();
             if(Workshop){
                 const auto Place=GetActorLocation()-Valley->ValleyOrigin;
-                RecipeRank=DzHabitat::Rank(DzHabitat::Nearest(Place.X,Place.Y));RecipeChoice=0;
+                RecipeRank=DzHabitat::Rank(DzHabitat::Nearest(Place.X,Place.Y));RecipeChoice=0;ArmourTab=0;
             }
         }
         if(Atlas && Workshop)WorkshopInput();
@@ -2115,7 +2123,7 @@ void ASurvivalCharacter::DemoTick(float Dt)
     for(TActorIterator<ASurvivalClimateDirector> It(GetWorld());It;++It){Sky=It->GetClimate().Weather;break;}
     if(MotionFrame>0 && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZHarnessQA"))){
         const int32 ReviewSet=(MotionFrame-15)/120;
-        Sky=ReviewSet==0?TEXT("wind"):ReviewSet==1?TEXT("rain"):TEXT("snow");
+        Sky=FParse::Param(FCommandLine::Get(),TEXT("DZBiomeKits"))?TEXT("wind"):ReviewSet==0?TEXT("wind"):ReviewSet==1?TEXT("rain"):TEXT("snow");
     }
     const double Breeze=Sky==TEXT("wind")?1.:Sky==TEXT("rain")?.62:Sky==TEXT("snow")?.48:.12;
     HarnessWind+=(Breeze-HarnessWind)*(1.-FMath::Exp(-3.*Dt));
@@ -2625,6 +2633,16 @@ void ASurvivalCharacter::MakeRegional(){
     if(!Workshop || !Atlas || !Valley.IsValid() || !Inventory || !Vitals ||
         Vitals->GetVitals().Health<=0 || GetNetMode()!=NM_Standalone)return;
     const int K=DzHabitat::Order[RecipeRank];
+    if(ArmourTab){
+        const auto Plan=DzExpedition::pattern(K,ArmourTab-1,ArmourRow);
+        const auto Sewn=DzExpedition::sew(LocalGoods,K,ArmourTab-1,ArmourRow,[this](SurvivalInventory::Item Id){
+            return Inventory->Model.Add(Id,1)==1;
+        });
+        if(Sewn==DzExpedition::Result::Done)WorkshopNote=FString(TEXT("+1  "))+USurvivalInventoryComponent::PieceName(Plan.output);
+        else WorkshopNote=Sewn==DzExpedition::Result::Missing?TEXT("Brakuje składników"):TEXT("Brak miejsca w plecaku");
+        Inventory->SetNotice(WorkshopNote);
+        return;
+    }
     const auto Result=DzExpedition::make(LocalGoods,K,RecipeChoice,[this](SurvivalInventory::Item Product){
         return Inventory->AddItem(static_cast<ESurvivalItem>(Product),1)==1;
     });
@@ -2643,7 +2661,13 @@ void ASurvivalCharacter::WorkshopInput(){
     const int Dy=int(Press(EKeys::Down))-int(Press(EKeys::Up));
     if(Dx || Dy)WorkshopNote.Reset();
     RecipeRank=(RecipeRank+Dx+DzHabitat::Count)%DzHabitat::Count;
-    RecipeChoice=(RecipeChoice+Dy+DzExpedition::Recipes)%DzExpedition::Recipes;
+    if(Press(EKeys::V)){ArmourTab=(ArmourTab+1)%4;WorkshopNote.Reset();}
+    if(ArmourTab){
+        ArmourRow=(ArmourRow+Dy+6)%6;
+        if(Press(EKeys::Comma))Inventory->Outfit.Fabric=(Inventory->Outfit.Fabric+1)%11;
+        if(Press(EKeys::Period))Inventory->Outfit.Trim=(Inventory->Outfit.Trim+1)%11;
+        if(Press(EKeys::BackSpace))Inventory->Outfit.Fabric=Inventory->Outfit.Trim=0;
+    }else RecipeChoice=(RecipeChoice+Dy+DzExpedition::Recipes)%DzExpedition::Recipes;
     if(Press(EKeys::Enter) && !PC->IsInputKeyDown(EKeys::LeftAlt) && !PC->IsInputKeyDown(EKeys::RightAlt))MakeRegional();
 }
 
@@ -3203,13 +3227,22 @@ void ASurvivalCharacter::CheckMotion()
     if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZHarnessQA"))){
         if(T<15)return;
         if(T==15)Controller->SetControlRotation(FRotator(0,148.,0));
-        if(T>=375){FPlatformMisc::RequestExit(false);return;}
+        const bool RegionalReview=FParse::Param(FCommandLine::Get(),TEXT("DZBiomeKits"));
+        if(T>=(RegionalReview?1215:375)){FPlatformMisc::RequestExit(false);return;}
         const int32 ReviewSet=(T-15)/120,ReviewFrame=(T-15)%120;
+        const auto ReviewItem=[&](int32 SetIndex,int32 SlotId){
+            return RegionalReview?SurvivalInventory::RegionalPart(SetIndex,SetIndex==9?2:SetIndex%3,SlotId):
+                SurvivalInventory::HarnessAt(SetIndex,SlotId);
+        };
+        if(RegionalReview && ReviewSet==9){
+            Inventory->Outfit.Fabric=ReviewFrame>=80?6:ReviewFrame>=43?7:0;
+            Inventory->Outfit.Trim=ReviewFrame>=80?3:ReviewFrame>=43?8:0;
+        }
         if(ReviewFrame==0){
             int32 EquippedParts=0;
             for(int32 PartId=0;PartId<6;++PartId){
-                const auto PieceId=SurvivalInventory::HarnessAt(ReviewSet,PartId);
-                if(Inventory->AddItem(ESurvivalItem(PieceId),1)!=1)continue;
+                const auto PieceId=ReviewItem(ReviewSet,PartId);
+                if(Inventory->Model.Add(PieceId,1)!=1)continue;
                 for(int32 I=0;I<SurvivalInventory::Slots;++I){
                     if(Inventory->GetSlot(I).Type==PieceId && Inventory->EquipTo(I,PartId)){
                         ++EquippedParts;
@@ -3218,9 +3251,10 @@ void ASurvivalCharacter::CheckMotion()
                 }
                 // Remove the previous test sample after a successful swap.
                 if(ReviewSet>0)for(int32 I=0;I<SurvivalInventory::Slots;++I)
-                    if(Inventory->GetSlot(I).Type==SurvivalInventory::HarnessAt(ReviewSet-1,PartId))
+                    if(Inventory->GetSlot(I).Type==ReviewItem(ReviewSet-1,PartId))
                         Inventory->RemoveItem(I,1);
             }
+            if(RegionalReview)UE_LOG(LogTemp,Display,TEXT("BiomeKit rank=%d guard=%d"),ReviewSet,Inventory->ArmourGuard());
             UE_LOG(LogTemp,Display,TEXT("HarnessQA tier=%d equipped=%d"),ReviewSet,EquippedParts);
         }
         if(ReviewFrame>=36 && ReviewFrame<86)MoveForward(.42f);

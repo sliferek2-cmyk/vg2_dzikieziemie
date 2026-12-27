@@ -65,9 +65,29 @@ struct Mesh {
         });
     }
 };
-inline Mesh make(int kind,int slot){
+// Leaf, pine sprig, sun, swept feathers, reeds, ruby, ice, spires, thorns and cinders.
+struct Style {int count,sides; double rise,sweep,spread,width,curve,scallop;};
+constexpr Style styles[]={
+    {3,12,10,5,4,3.8,2,4},{4,7,14,10,2,2.1,1,7},
+    {5,8,12,1,7,2.0,0,3},{3,10,8,19,3,3.1,4,6},
+    {5,8,15,7,2,1.35,3,9},{2,5,13,4,4,4.7,1,5},
+    {4,5,16,5,5,2.6,0,8},{3,4,19,2,3,3.5,0,10},
+    {4,7,12,12,6,2.4,-5,9},{3,9,17,9,5,3.6,6,7}};
+inline Dye tint(Dye original,const DzForge::Palette& source,int fabric,int trim){
+    if(fabric>0 && fabric<=10){
+        if(original==source.base)return DzForge::Sets[fabric-1].base;
+        if(original==source.cloth)return DzForge::Sets[fabric-1].cloth;
+    }
+    if(trim>0 && trim<=10){
+        if(original==source.edge)return DzForge::Sets[trim-1].edge;
+        if(original==source.stone)return DzForge::Sets[trim-1].stone;
+    }
+    return original;
+}
+inline Mesh make(int kind,int slot,int rank=-1){
     Mesh m;
-    const auto p=colours[kind];
+    const auto p=rank<0?colours[kind]:DzForge::Sets[rank];
+    const auto style=styles[rank<0?0:rank];
     const Dye leather=0x513428,bronze=0x95633c;
     if(slot==0){
         const double r=12.4+.42*kind;
@@ -90,7 +110,7 @@ inline Mesh make(int kind,int slot){
                 return V{4+(r+2.6+back*(1-v))*std::cos(a),s*(r+1.2*(1-v))*std::sin(a),
                     153-9*back+(13+9*back+1.4*std::cos(a))*v};},.55,p.edge);
             m.oval({5,s*r,161},{2.5,.9,2.5},p.edge,12);
-            if(kind==2){
+            if(kind==2 && rank<0){
                 m.grid(12,10,true,[&](double u,double v){
                     double w=3.1*(1-v)+.18;
                     return Vertex{{3-14*v*v+w*std::cos(Tau*u),s*(11+7*std::sin(v*2))+w*std::sin(Tau*u),
@@ -165,7 +185,8 @@ inline Mesh make(int kind,int slot){
         const auto cloth=[&](double u,double v){
             const double fold=std::cos(u*3.5*Tau);
             return V{-16-11*v-4*std::sin(v*3.14)+fold*(1.15+1.6*v)+3*u*u,
-                u*(19+10*v),142-(66+12*kind)*v+u*u*(8*v-4)+.55*fold*v};
+                u*(19+10*v),142-(66+12*kind)*v+u*u*(8*v-4)+.55*fold*v+
+                    (rank<0?0.:style.scallop*std::pow(v,4)*(.5-.5*std::cos(u*style.count*3.14159)))};
         };
         m.grid(48,24,false,[&](double u,double v){
             return Vertex{cloth(u*2-1,v),p.cloth};
@@ -225,6 +246,52 @@ inline Mesh make(int kind,int slot){
             m.oval({0,y,-6},{5.45,5.45,6.25},kind?p.base:leather);
         }
     }
+    if(rank>=0){
+        // Tapered relief with a separate ridge on each wing of the helmet and pauldrons.
+        const auto plume=[&](V root,double sign,double order,double scale){
+            const auto path=[&](double v){
+                const double arc=std::sin(v*3.14159);
+                return root+V{-style.sweep*v+order*4*v,
+                    sign*((style.spread+order)*v+arc*style.curve*.48),
+                    (style.rise-std::abs(order)*2)*v+arc*style.curve}*scale;
+            };
+            m.grid(style.sides,10,true,[&](double u,double v){
+                const double width=scale*style.width*(.045+.53*(1-v)+.65*std::sin(v*3.14159));
+                return Vertex{path(v)+V{width*std::cos(Tau*u),width*.68*std::sin(Tau*u),0},
+                    v<.2?p.edge:v>.89?p.stone:rank==6 || rank==7?p.stone:p.base};
+            });
+            m.cord([&](double v){
+                return path(v)+V{scale*style.width*(.045+.53*(1-v)+.65*std::sin(v*3.14159)),0,0};
+            },.38*scale,p.edge);
+        };
+        for(double s:{-1.,1.}){
+            for(int i=0;i<style.count;++i){
+                const double o=i-(style.count-1)*.5;
+                if(slot==0)plume({4+o*4,s*(10+kind*.48),169.-std::abs(o)},s,o,.92+.13*kind);
+                if(slot==1)plume({3+o*4,s*(25+kind),140.-std::abs(o)},s,o,.5+kind*.16);
+            }
+            if(slot==0)m.oval({6,s*(12.7+.42*kind),166},{4,1.7,3.5},p.stone,12);
+            if(slot==1)m.oval({5,s*(30.5+kind*2.),134},{5,2.1,4},p.edge,12);
+        }
+        // Repeat the sigil in relief on the breast, knees, greaves and bracers.
+        const auto sigil=[&](V centre,double radius){
+            m.cord([&](double v){
+                const double a=v*Tau,d=radius*(1+.22*std::cos((rank+3)*a));
+                return centre+V{0,d*std::cos(a),d*std::sin(a)};
+            },radius*.12,p.edge,64);
+            m.oval(centre,{.92,radius*.61,radius*.72},p.stone,12);
+        };
+        if(slot==1)sigil({29.1,0,123},6.6);
+        for(double s:{-1.,1.}){
+            if(slot==2)sigil({18.8,14.5*s,48},4.75);
+            if(slot==3)sigil({14.6,17*s,32},4.);
+            if(slot==4)sigil({7.1,10*s,11},3.5);
+        }
+        if(slot==5)for(auto& vertex:m.vertices){
+            const double drop=std::clamp((138.-vertex.pos.z)/80.,0.,1.);
+            vertex.pos.y*=1.+drop*(rank-4.5)*.032;
+        }
+    }
     return m;
 }
 inline const Mesh& model(int k,int p){
@@ -234,6 +301,14 @@ inline const Mesh& model(int k,int p){
         return all;
     }();
     return meshes[6*k+p];
+}
+inline const Mesh& regionalModel(int kind,int part,int rank){
+    if(rank<0 || rank>=10)return model(kind,part);
+    // Construct only the sections requested by the game thread.
+    static std::array<Mesh,180> cache;
+    auto& entry=cache[rank*18+kind*6+part];
+    if(entry.vertices.empty())entry=make(kind,part,rank);
+    return entry;
 }
 inline V drape(V q,int k,double time,double wind,double speed,double wet,double snow,double lateral){
     const double t=std::clamp((140-q.z)/(64+12*k),0.,1.);

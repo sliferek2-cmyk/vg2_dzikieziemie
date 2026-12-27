@@ -70,7 +70,17 @@ public:
     /** Unequips a garment into the backpack. */
     bool Unequip(int32 Slot);
     /** Returns the current item for an equipment slot. */
-    ESurvivalItem GetWorn(int32 Slot) const {return static_cast<ESurvivalItem>(Outfit.Get(Slot));}
+    ESurvivalItem GetWorn(int32 Slot) const {return static_cast<ESurvivalItem>(SurvivalInventory::BasePiece(Outfit.Get(Slot)));}
+    SurvivalInventory::Item WornId(int32 Slot) const {return Outfit.Get(Slot);}
+    int32 FabricIndex()const{return Outfit.Fabric;}
+    int32 TrimIndex()const{return Outfit.Trim;}
+    int32 ArmourGuard()const{return Outfit.HarnessGuard();}
+    int32 CollectArmour(int32 Id,int32 Count){
+        const auto Piece=static_cast<SurvivalInventory::Item>(Id);
+        return SurvivalInventory::HarnessRank(Piece)<0?0:Model.Add(Piece,Count);
+    }
+    int32 RawCount(SurvivalInventory::Item Id)const{return Model.Count(Id);}
+    static FString PieceName(SurvivalInventory::Item Id);
     /** Grants the original starter tools once, preserving existing key controls. */
     bool GrantStarterTools() {return Outfit.GrantStarterTools();}
     /** Returns the separate worn mass. */

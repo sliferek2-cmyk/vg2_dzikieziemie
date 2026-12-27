@@ -295,7 +295,7 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
     Figure->UpdateMeshSection(0,FigurePos,FigureN,TArray<FVector2D>(),FigureColors,TArray<FProcMeshTangent>());
     // One section per equipment slot. Topology changes only when the item changes.
     for(int32 PartIndex=0;PartIndex<6;++PartIndex){
-        const auto GearItem=Item(Inventory->GetWorn(PartIndex));
+        const auto GearItem=Inventory->WornId(PartIndex);
         const int32 Tier=SurvivalInventory::HarnessKind(GearItem);
         const int32 Section=PartIndex+1;
         if(Tier<0){
@@ -303,7 +303,9 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
             HarnessShown[PartIndex]=0;
             continue;
         }
-        const auto& Shape=DzHarness::model(Tier,PartIndex);
+        const int32 RegionId=SurvivalInventory::HarnessRank(GearItem);
+        const auto& Shape=DzHarness::regionalModel(Tier,PartIndex,RegionId);
+        const auto& Pigments=RegionId<0?DzHarness::colours[Tier]:DzForge::Sets[RegionId];
         const bool Create=HarnessShown[PartIndex]!=int(GearItem);
         const double FitWidth=1.+.021*(Look.Value[SurvivalAvatar::Build]-4);
         const auto Place=[&](DzForge::V Q)->V{
@@ -368,7 +370,7 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         for(int32 I=0;I<Num;++I){
             if(!Norm[I].Normalize())Norm[I]=V::UpVector;
             Norm[I+Num]=-Norm[I];
-            const auto Dye=Shape.vertices[I].dye;
+            const auto Dye=DzHarness::tint(Shape.vertices[I].dye,Pigments,Inventory->FabricIndex(),Inventory->TrimIndex());
             const auto Surface=FLinearColor::FromSRGBColor(FColor((Dye>>16)&255,(Dye>>8)&255,Dye&255,255));
             for(int32 J:{I,I+Num}){
                 const float Frost=float(DemoSnow*FMath::Max(0.,Norm[J].Z)*.65);
