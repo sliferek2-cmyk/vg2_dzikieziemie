@@ -388,7 +388,7 @@ void ASurvivalCharacter::UpdateCameraZoom(float DeltaSeconds)
             const double Orbit=FMath::SmoothStep(18.,106.,double((MotionFrame-15)%120));
             CameraBoom->SetWorldRotation(FRotator(-6.,Facing.Yaw+158.-182.*Orbit,0));
             CameraBoom->TargetOffset=FVector(0,0,4);
-            CameraBoom->TargetArmLength=375.f;
+            CameraBoom->TargetArmLength=401.f;
             CameraBoom->bDoCollisionTest=false;
             FollowCamera->SetFieldOfView(57.f);
             return;
@@ -3202,6 +3202,7 @@ void ASurvivalCharacter::CheckMotion()
     }
     if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZHarnessQA"))){
         if(T<15)return;
+        if(T==15)Controller->SetControlRotation(FRotator(0,148.,0));
         if(T>=375){FPlatformMisc::RequestExit(false);return;}
         const int32 ReviewSet=(T-15)/120,ReviewFrame=(T-15)%120;
         if(ReviewFrame==0){
