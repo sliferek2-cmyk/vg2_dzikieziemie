@@ -75,3 +75,55 @@ namespace SurvivalAvatar {
         return {(D.X+Front*(1.+.026*(V[Build]-4)*Torso)+Tip*.23*(V[Nose]-4))*Scale,(Side*Width+D.Y)*Scale,(Z+H*D.Z)*Scale};
     }
 }
+
+namespace SurvivalAvatar {
+        inline constexpr unsigned Shades[][6]={
+            {0xf6d5bd,0xe7ae87,0xbd8261,0x965c44,0x71412f,0x482b24},
+            {0x235a59,0x835238,0x713238,0x404f75,0x596136,0xb6a27c},
+            {0x302725,0x482f23,0x75452a,0x382e36,0x6a5237,0x292d32},
+            {0x513423,0x667344,0x397676,0x46709a,0x848682,0xab762b},
+            {0x201916,0x382119,0x814429,0xc99454,0x867a6b,0xd4cabc}};
+
+    inline constexpr int Order[]={Body,Height,Build,Shoulders,Waist,Proportion,
+        Chest,Bust,Thigh,Calf, Jaw,Face,Nose,Cheeks,Skin,Eyes, Hair,Dye,Beard,Tunic,Leather};
+    inline constexpr int Starts[]={0,6,10,16,Count};
+    inline constexpr int Page(int field){
+        for(int p=0;p<4;++p)for(int j=Starts[p];j<Starts[p+1];++j)
+            if(Order[j]==field)return p;
+        return -1;
+    }
+    inline int MoveField(int field,int delta){
+        for(int j=0;j<Count;++j)if(Order[j]==field)return Order[(j+delta+Count)%Count];
+        return Body;
+    }
+    inline int PaletteIndex(int field){
+        return field==Skin?0:field==Tunic?1:field==Leather?2:field==Eyes?3:field==Dye?4:-1;
+    }
+    inline bool Slider(int field){return Options[field]>=9;}
+    inline int Step(int field,int value,int delta){
+        const int n=Options[field];
+        return Slider(field)?std::clamp(value+delta,0,n-1):(value+delta+n)%n;
+    }
+    // Only the editable values belong to the history. Equipment comes from inventory.
+    struct History {
+        int entries[33][Count]={};
+        int pos=0,last=0;
+        void begin(const Profile& p){
+            pos=last=0;
+            std::copy_n(p.Value,Count,entries[0]);
+        }
+        void record(const Profile& p){
+            if(std::equal(p.Value,p.Value+Count,entries[pos]))return;
+            if(pos==32){
+                for(int i=1;i<=32;++i)std::copy_n(entries[i],Count,entries[i-1]);
+                --pos;
+            }
+            last=++pos;
+            std::copy_n(p.Value,Count,entries[pos]);
+        }
+        void restore(Profile& p,int delta){
+            pos=std::clamp(pos+delta,0,last);
+            std::copy_n(entries[pos],Count,p.Value);
+        }
+    };
+}
