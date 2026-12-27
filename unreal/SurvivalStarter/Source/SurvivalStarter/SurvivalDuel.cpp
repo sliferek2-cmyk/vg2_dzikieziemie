@@ -1330,10 +1330,22 @@ void ASurvivalCharacter::DuelCheck()
         Appearance.Set(A::Beard,Beards[Part]);
         Appearance.Set(A::Tunic,Part);
         Appearance.Set(A::Eyes,Part);
-        Inventory->AddItem(ESurvivalItem::Tunic,1);
-        for(int32 I=0;I<SurvivalInventory::Slots;++I){
-            if(Inventory->GetSlot(I).Type==SurvivalInventory::Item::Tunic &&
-                Inventory->EquipTo(I,int32(SurvivalEquipment::Slot::Chest)))break;
+        int32 Kit=-1;
+        if(GetNetMode()==NM_Standalone && FParse::Value(FCommandLine::Get(),TEXT("DZArmourFilm="),Kit)
+            && Kit>=0 && Kit<3){
+            for(int32 SlotId=0;SlotId<6;++SlotId){
+                const auto Piece=SurvivalInventory::HarnessAt(Kit,SlotId);
+                if(Inventory->AddItem(static_cast<ESurvivalItem>(Piece),1)!=1)break;
+                for(int32 I=0;I<SurvivalInventory::Slots;++I){
+                    if(Inventory->GetSlot(I).Type==Piece && Inventory->EquipTo(I,SlotId))break;
+                }
+            }
+        }else{
+            Inventory->AddItem(ESurvivalItem::Tunic,1);
+            for(int32 I=0;I<SurvivalInventory::Slots;++I){
+                if(Inventory->GetSlot(I).Type==SurvivalInventory::Item::Tunic &&
+                    Inventory->EquipTo(I,int32(SurvivalEquipment::Slot::Chest)))break;
+            }
         }
         UE_LOG(LogTemp,Display,TEXT("CastFilm part=%d body=%d hair=%d beard=%d"),Part,Part%2,Haircuts[Part],Beards[Part]);
     }
@@ -1395,6 +1407,14 @@ void ASurvivalCharacter::DuelCheck()
     if((KillFrame && T>=KillFrame+165 && ShotConfirmed && BlockConfirmed && !DuelTarget.IsValid()) || T>=1200){
         const bool Passed=Training && int(SelectedMonster)==Variant && ShotConfirmed && BlockConfirmed && !DuelTarget.IsValid()
             && Inventory->CountItem(ESurvivalItem::Gold)==1 && Inventory->CountItem(ESurvivalItem::Branch)==(BowFinish?8:9);
+        int32 Kit=-1;
+        if(CastFilm && GetNetMode()==NM_Standalone && FParse::Value(FCommandLine::Get(),TEXT("DZArmourFilm="),Kit)){
+            int32 WornCount=0;
+            if(Kit>=0 && Kit<3)for(int32 SlotId=0;SlotId<6;++SlotId){
+                if(Inventory->GetWorn(SlotId)==static_cast<ESurvivalItem>(SurvivalInventory::HarnessAt(Kit,SlotId)))++WornCount;
+            }
+            UE_LOG(LogTemp,Display,TEXT("ArmourFilm kit=%d worn=%d"),Kit,WornCount);
+        }
         if(FilmShield)UE_LOG(LogTemp,Display,TEXT("ShieldFilm reward=%d branches=%d"),
             Inventory->CountItem(ESurvivalItem::Gold),Inventory->CountItem(ESurvivalItem::Branch));
         UE_LOG(LogTemp,Display,TEXT("DuelQA result=%s form=%d"),Passed?TEXT("PASS"):TEXT("FAIL"),int(SelectedMonster));
