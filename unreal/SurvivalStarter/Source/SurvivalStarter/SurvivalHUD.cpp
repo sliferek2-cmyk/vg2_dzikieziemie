@@ -156,6 +156,7 @@ void ASurvivalHUD::DrawHUD()
 {
 
     Super::DrawHUD();
+    if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZGripQA")))return;
     const auto* OwnerPC=GetOwningPlayerController();
     const auto* Hero=OwnerPC?Cast<ASurvivalCharacter>(OwnerPC->GetPawn()):nullptr;
     if(Canvas && Hero && FParse::Param(FCommandLine::Get(),TEXT("DZBiomeTour"))){

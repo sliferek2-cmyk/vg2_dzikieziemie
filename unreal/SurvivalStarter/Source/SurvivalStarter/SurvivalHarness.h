@@ -570,9 +570,9 @@ inline Mesh make(int kind,int slot,int rank=-1,int cut=0,int suit=-1){
             });
             m.oval({24,y,7.6},{8.5,8.7,6.8},kind?p.base:bronze);
         }else if(slot==4){
-            m.shell({0,y,-4},{0,y,18},5.2,5.2,7.6,7.6,p.base,0,.42);
-            for(int i=0;i<=kind+1;++i)m.rim({0,y,17.-i*6},7.6-i*.56,7.6-i*.56,.62,p.edge);
-            m.oval({0,y,-6},{5.45,5.45,6.25},kind?p.base:leather);
+            m.shell({0,y,4},{0,y,18},5.2,5.2,7.6,7.6,p.base,0,.42);
+            for(int i=0;i<=kind+1;++i)m.rim({0,y,17.-i*4},7.6-i*.56,7.6-i*.56,.62,p.edge);
+            m.rim({0,y,4},5.05,5.05,.48,p.edge);
         }
     }
     if(rank>=0){
