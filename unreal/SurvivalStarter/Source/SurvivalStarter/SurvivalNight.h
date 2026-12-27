@@ -74,6 +74,8 @@ struct Enemy: DzCombat::Monster {
             p.HP=p.HP*(HuntRank==2?3:2);
             p.Damage=int(p.Damage*(HuntRank==2?1.35f:1.15f)+.5f);
             p.Reach+=18.f*HuntRank;p.Start+=18.f*HuntRank;
+            // Phase two closes the gap faster without shortening the strike warning.
+            if(HuntRank==2&&Health<=p.HP*.5f){p.Speed*=1.2f;p.Recovery*=.8f;}
         }
         if(Ability==Gift::Fury && Health<p.HP*.5f){p.Speed*=1.33f;p.Recovery*=.54f;}
         // The small sickle spider reaches about 110 cm from its centre, plus player radius.

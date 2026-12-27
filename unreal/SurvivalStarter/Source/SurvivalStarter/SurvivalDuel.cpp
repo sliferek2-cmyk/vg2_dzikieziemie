@@ -1321,6 +1321,16 @@ void ASurvivalCharacter::DuelCheck()
     }
     // This standalone camera test uses normal equipment and the in-game character mesh.
     const bool CastFilm=FilmShield && FParse::Param(FCommandLine::Get(),TEXT("DZCastFilm"));
+    // Optional regional armour and cosmetic cut for the standalone duel camera.
+    int32 FilmRegion=-1,FilmCut=0;
+    if(CastFilm && GetNetMode()==NM_Standalone){
+        FParse::Value(FCommandLine::Get(),TEXT("DZFilmRegion="),FilmRegion);
+        FParse::Value(FCommandLine::Get(),TEXT("DZFilmCut="),FilmCut);
+    }
+    const auto FilmPiece=[&](int32 ClassId,int32 PartId){
+        return FilmRegion>=0 && FilmRegion<10?SurvivalInventory::RegionalPart(FilmRegion,ClassId,PartId):
+            SurvivalInventory::HarnessAt(ClassId,PartId);
+    };
     if(CastFilm && T==12){
         namespace A=SurvivalAvatar;
         const int32 Part=FilmRank%6;
@@ -1340,9 +1350,10 @@ void ASurvivalCharacter::DuelCheck()
         int32 Kit=-1;
         if(GetNetMode()==NM_Standalone && FParse::Value(FCommandLine::Get(),TEXT("DZArmourFilm="),Kit)
             && Kit>=0 && Kit<3){
+            if(FilmCut>=0 && FilmCut<=4)Inventory->Outfit.ArmourCut=FilmCut;
             for(int32 SlotId=0;SlotId<6;++SlotId){
-                const auto Piece=SurvivalInventory::HarnessAt(Kit,SlotId);
-                if(Inventory->AddItem(static_cast<ESurvivalItem>(Piece),1)!=1)break;
+                const auto Piece=FilmPiece(Kit,SlotId);
+                if(Inventory->Model.Add(Piece,1)!=1)break;
                 for(int32 I=0;I<SurvivalInventory::Slots;++I){
                     if(Inventory->GetSlot(I).Type==Piece && Inventory->EquipTo(I,SlotId))break;
                 }
@@ -1418,9 +1429,10 @@ void ASurvivalCharacter::DuelCheck()
         if(CastFilm && GetNetMode()==NM_Standalone && FParse::Value(FCommandLine::Get(),TEXT("DZArmourFilm="),Kit)){
             int32 WornCount=0;
             if(Kit>=0 && Kit<3)for(int32 SlotId=0;SlotId<6;++SlotId){
-                if(Inventory->GetWorn(SlotId)==static_cast<ESurvivalItem>(SurvivalInventory::HarnessAt(Kit,SlotId)))++WornCount;
+                if(Inventory->WornId(SlotId)==FilmPiece(Kit,SlotId))++WornCount;
             }
-            UE_LOG(LogTemp,Display,TEXT("ArmourFilm kit=%d worn=%d"),Kit,WornCount);
+            UE_LOG(LogTemp,Display,TEXT("ArmourFilm kit=%d worn=%d cut=%d region=%d guard=%d"),
+                Kit,WornCount,Inventory->ArmourCutIndex(),FilmRegion,Inventory->ArmourGuard());
         }
         if(FilmShield)UE_LOG(LogTemp,Display,TEXT("ShieldFilm reward=%d branches=%d"),
             Inventory->CountItem(ESurvivalItem::Gold),Inventory->CountItem(ESurvivalItem::Branch));

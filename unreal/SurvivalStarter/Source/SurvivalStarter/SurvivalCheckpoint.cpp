@@ -160,6 +160,7 @@ void ASurvivalCharacter::ApplyCheckpoint(const DzWorld::Snapshot& State){
     }
     if(!Ready){for(auto* A:Created) A->Destroy();Inventory->SetNotice(TEXT("Restore failed"));return;}
     for(auto* A:Old) A->Destroy();
+    ClearGreatHunts();
     Mira=State.Mira;MigrationFraction=0.;
     Exploration=State.Exploration;LastChartPixel=-1;LocalGoods=State.Goods;GoodsClock=0.f;
     DemoGrant=State.BuilderKit;

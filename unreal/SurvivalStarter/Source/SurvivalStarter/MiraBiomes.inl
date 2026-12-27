@@ -150,7 +150,7 @@ void ASurvivalCharacter::MiraContract(bool Accept){
         GoalM=18;
         if(Tier&&Quest.Stage[0]!=3){ChoiceM=TEXT("Najpierw pokonaj alfę w tym biomie i odbierz zapłatę przy stole Miry.");return;}
         if(!StatusNow){
-            ChoiceM=TEXT("Przyjmij zlecenie. Znacznik wskaże legowisko. Odwrót pozwala bestii odzyskać siły.");
+            ChoiceM=Tier?TEXT("Przy połowie zdrowia boss wpada w szał. Odwrót przywraca mu siły."):TEXT("Przyjmij zlecenie. Znacznik wskaże legowisko. Odwrót pozwala bestii odzyskać siły.");
             ActionM=TEXT("Podejmij łowy");
             if(Accept&&Quest.Accept(K,Tier,L))MiraSay(TEXT("Trop odnaleziony. Ruszaj do legowiska."));
         }else if(StatusNow==1){

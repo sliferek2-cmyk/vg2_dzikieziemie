@@ -172,6 +172,21 @@ void ASurvivalCharacter::RefreshPack()
     else DuelTarget.Reset();
 }
 
+void ASurvivalCharacter::ClearGreatHunts(){
+    if(!Wildlife)return;
+    for(int K=0;K<10;++K){
+        const int Id=DzEco::Quarry(K);
+        if(!WildActors.IsValidIndex(Id))continue;
+        if(WildGroup.find(Id)>=0)LeaveWild(false);
+        if(auto* Actor=WildActors[Id].Get())Actor->Destroy();
+        WildActors[Id].Reset();
+        Wildlife->animals[Id]=DzEco::Animal{};
+        Wildlife->animals[Id].state=DzEco::Mode::Dead;
+        Wildlife->animals[Id].wake=-1;
+        Wildlife->dens[Id/DzEco::Slots]=DzEco::Den{};
+    }
+}
+
 /** Integrate the world clock, population, visible deaths and incoming player challenges. */
 void ASurvivalCharacter::TickWildlife(float Dt)
 {

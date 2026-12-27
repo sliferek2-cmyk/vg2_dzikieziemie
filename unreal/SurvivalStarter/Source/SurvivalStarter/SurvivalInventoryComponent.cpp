@@ -1,5 +1,6 @@
 ﻿#include "SurvivalInventoryComponent.h"
 #include "SurvivalVitalsComponent.h"
+#include "SurvivalBiomes.h"
 #include "Engine/World.h"
 
 /** Restart the feedback window even when the same item was collected twice. */
@@ -57,6 +58,14 @@ bool USurvivalInventoryComponent::MoveItem(int32 From,int32 To)
     const bool Done=Model.Move(From,To);
     SetNotice(Done?TEXT("Przeniesiono przedmioty"):TEXT("Nie można przenieść stosu"));
     return Done;
+}
+
+FString USurvivalInventoryComponent::PieceName(SurvivalInventory::Item Id)
+{
+    const int32 RankId=SurvivalInventory::HarnessRank(Id);
+    if(RankId<0)return ItemName(static_cast<ESurvivalItem>(Id));
+    return FString::Printf(TEXT("%s • %s (%d%%)"),UTF8_TO_TCHAR(SurvivalInventory::HarnessName(Id)),
+        UTF8_TO_TCHAR(DzHabitat::Names[DzHabitat::Order[RankId]]),SurvivalInventory::Protection(Id));
 }
 
 /** Maps stable identifiers into readable labels. */
@@ -184,7 +193,7 @@ bool USurvivalInventoryComponent::Equip(int32 Slot)
 {
     const auto Stack=Model.Get(Slot);
     const bool Done=Outfit.Equip(Model,Slot);
-    SetNotice(Done?FString::Printf(TEXT("Założono %s"),*ItemName(static_cast<ESurvivalItem>(Stack.Type))):TEXT("Cannot equip this item"));
+    SetNotice(Done?FString::Printf(TEXT("Założono %s"),*PieceName(Stack.Type)):TEXT("Cannot equip this item"));
     if(Done) ReportProgress(Story.Equipped(Stack.Type));
     return Done;
 }
@@ -194,7 +203,7 @@ bool USurvivalInventoryComponent::EquipTo(int32 Slot,int32 Target)
 {
     const auto Stack=Model.Get(Slot);
     const bool Done=Outfit.EquipTo(Model,Slot,static_cast<SurvivalEquipment::Slot>(Target));
-    SetNotice(Done?FString::Printf(TEXT("Założono %s"),*ItemName(static_cast<ESurvivalItem>(Stack.Type))):TEXT("Przedmiot nie pasuje do tego miejsca"));
+    SetNotice(Done?FString::Printf(TEXT("Założono %s"),*PieceName(Stack.Type)):TEXT("Przedmiot nie pasuje do tego miejsca"));
     if(Done) ReportProgress(Story.Equipped(Stack.Type));
     return Done;
 }

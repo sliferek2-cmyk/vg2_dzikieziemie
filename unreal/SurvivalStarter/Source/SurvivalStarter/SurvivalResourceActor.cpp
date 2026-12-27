@@ -103,7 +103,7 @@ void ASurvivalResourceActor::Collect(USurvivalInventoryComponent* Inventory)
     if(bCollected || !IsValid(Inventory) || Quantity<=0) return;
     const ESurvivalItem Type=ItemType==ESurvivalItem::None
         ? (WaterRestore>0.f && FoodRestore<=0.f ? ESurvivalItem::Water : ESurvivalItem::Food) : ItemType;
-    const int32 Accepted=Inventory->AddItem(Type,Quantity);
+    const int32 Accepted=RegionalId?Inventory->CollectArmour(RegionalId,Quantity):Inventory->AddItem(Type,Quantity);
     Quantity-=Accepted;
     if(Quantity<=0) { bCollected=true; Destroy(); }
 }
@@ -113,6 +113,7 @@ void ASurvivalResourceActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(ASurvivalResourceActor,ItemType);
     DOREPLIFETIME(ASurvivalResourceActor,Quantity);
+    DOREPLIFETIME(ASurvivalResourceActor,RegionalId);
 }
 /** Refresh material after the item identifier arrives. */
 void ASurvivalResourceActor::OnRepPickup(){RefreshAppearance();}

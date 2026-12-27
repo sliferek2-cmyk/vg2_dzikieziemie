@@ -92,6 +92,7 @@ class SURVIVALSTARTER_API ASurvivalCharacter : public ACharacter
     DzExpedition::Chart Exploration;
     int32 LastChartPixel=-1,RecipeRank=0,RecipeChoice=0;
     bool Workshop=false;
+    int32 ArmourTab=0,ArmourRow=0;
     FString WorkshopNote;
     void MakeRegional();
     void WorkshopInput();
@@ -455,6 +456,8 @@ private:
     friend class ASurvivalHUD;
     int TrackBiome=-1, TrackNode=-1;
     void MiraHunt(int Region,int EnemyLevel);
+    // Drop transient contract actors when replacing the saved campaign.
+    void ClearGreatHunts();
     void MiraContract(bool Accept);
     void MiraTrace(bool Accept);
     int HuntTab=0,OathChoice=0,GuardTab=0,GuardPick=0;
