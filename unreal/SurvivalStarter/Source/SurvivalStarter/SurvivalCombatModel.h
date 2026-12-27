@@ -7,7 +7,19 @@ using SurvivalInventory::Item;
 struct Weapon {float Damage,Reach,Cost,Contact,Recovery;};
 /** Reach, timing and stamina distinguish the existing weapon slots. */
 inline Weapon Stats(Item W){
+    if(SurvivalInventory::LocalBow(W)){
+        const int r=SurvivalInventory::BowRank(W);
+        return {56.f+3*r,0,17.f-.5f*r,0,.50f-.02f*r};
+    }
+    if(SurvivalInventory::LocalWeapon(W)){
+        const int r=SurvivalInventory::Grade(W);
+        constexpr float reach[]={175,192,264,188,183,224,210,270,205,235};
+        return {24.f+4*r,reach[r],17.f-.5f*r,.21f,.36f};
+    }
     switch(W){
+    case Item::Fists:return {11,146,6,.12f,.21f};
+    case Item::StoneAxe:return {25,168,15,.25f,.40f};
+    case Item::WarChain:return {34,258,23,.39f,.55f};
     case Item::StoneKnife:return {16,140,8,.12f,.25f};
     case Item::StoneSpear:return {29,290,17,.29f,.49f};
     case Item::WoodenClub:return {21,180,13,.24f,.4f};
@@ -19,11 +31,6 @@ inline Weapon Stats(Item W){
     case Item::Sling:return {32,0,10,0,.37f};
     default:return {};
     }
-}
-/** Horizontal aim, real separation and solid cover gate melee contact. */
-inline bool StrikeHits(Item W,float Range,float Aim,bool Clear){
-    const float Reach=Stats(W).Reach;
-    return Reach>0 && Range<=Reach && Aim>.72f && Clear;
 }
 enum class Phase {Idle,Windup,Draw,Recover};
 enum class Event {None,Strike,Fire};
@@ -169,12 +176,12 @@ struct Monster {
 };
 /** Existing branches and stones are consumed without extending the save format. */
 inline Item Ammunition(Item W){
-    return W==Item::HuntingBow?Item::Branch:W==Item::Sling?Item::Stone:Item::None;
+    return SurvivalInventory::IsBow(W)?Item::Branch:W==Item::Sling?Item::Stone:Item::None;
 }
 /** Analytic drop within a single collision segment. */
 inline double Drop(double GravityZ,double Seconds){return .5*GravityZ*Seconds*Seconds;}
 /** Initial speed and impact power for arrows or sling stones. */
-inline float Speed(Item W,float Power){return (W==Item::HuntingBow?4200.f:2900.f)*(.38f+.62f*Power);}
+inline float Speed(Item W,float Power){return (SurvivalInventory::LocalBow(W)?4400.f+200*SurvivalInventory::BowRank(W):W==Item::HuntingBow?4200.f:2900.f)*(.38f+.62f*Power);}
 /** Weak releases retain a fraction of full damage. */
-inline float Impact(Item W,float Power){return Stats(W).Damage*(.32f+.68f*Power);}
+inline float Impact(Item W,float Power){return Stats(W).Damage*(.32f+.68f*Power)*(Power>=1.f?1.f+.01f*SurvivalInventory::DrawBonus(W):1.f);}
 }

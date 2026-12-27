@@ -248,7 +248,7 @@ inline void ironFeatures(DzTen::Maker& m,V chest,int rank){
     }
 }
 /** Keep the same vertex layout through movement, guard, strike and recovery. */
-inline void build(DzBestiary::Mesh& mesh,const Fighter& f,const DzNight::Enemy& b,float speed,Pose& pose){
+inline void build(DzBestiary::Mesh& mesh,const Fighter& f,const DzNight::Enemy& b,float speed,Pose& pose,int limp=-1){
     mesh.Vertices.clear();mesh.Indices.clear();
     DzTen::Maker m{mesh,0,nullptr,{},{}};
     V cloth=liveries[std::clamp(f.rank,0,3)];
@@ -264,9 +264,14 @@ inline void build(DzBestiary::Mesh& mesh,const Fighter& f,const DzNight::Enemy& 
     float block=f.intent==Reply::Shield?f.lift():0,parry=f.intent==Reply::Blade?f.lift():0;
     block=std::max(block,bash);
     V hip{9*chop,0,85-4*std::abs(stride)-15*chop},chest=hip+V{4+11*hit-42*f.recoil+17*bash+21*chop,0,45-9*chop};
+    if(limp>=0){
+        const float drop=7*gait*(.5f+(limp==0?.5f:-.5f)*std::cos(f.step));
+        hip.Z-=drop;chest.Z-=drop;
+    }
     pose[Pelvis]=hip;pose[Chest]=chest;
     for(float s:{-1.f,1.f}){
-        V foot{s*(14+stride*24),s*18,8+14*gait*std::max(0.f,s*std::cos(f.step))},socket=hip+V{0,s*12,0};
+        const float strideScale=limp==(s<0?0:1)?.5f:1.f;
+        V foot{s*(14+stride*24*strideScale),s*18,8+14*strideScale*gait*std::max(0.f,s*std::cos(f.step))},socket=hip+V{0,s*12,0};
         V knee=DzSickle::solve(socket,foot,{1,.15f*s,0},44,43);
         const int base=s<0?LHip:RHip,part=s<0?LeftThigh:RightThigh;
         pose[base]=socket;pose[base+1]=knee;pose[base+2]=foot;pose[base+3]=foot+V{16,0,0};

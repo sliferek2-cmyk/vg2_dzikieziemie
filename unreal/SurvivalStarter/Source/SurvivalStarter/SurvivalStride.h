@@ -6,6 +6,7 @@ namespace DzSickle {
 struct Stride {
     float phase=0,run=0,side=0,air=0,pitch=0,land=0,shock=0;
     V push{};
+    int limp=-1;
     /** Latch the local direction before the opponent can rotate. */
     void hit(V direction){push=unit(direction);shock=1;}
     /** One cycle moves 76 cm. Fade recovery independently of the rendering rate. */
@@ -41,7 +42,7 @@ template<class Probe> void stride(M* bones,const Stride& s,const Drive& drive,Pr
         auto l=DzTarantula::Left[row];
         V tip=l.Ankle+(l.Ankle-l.Knee)*.6f;
         tip.Z=0;if(right)tip.Y*=-1;
-        delta[i]=step(s,row,right)*(1-drive.weight);
+        delta[i]=step(s,row,right)*(1-drive.weight)*(s.limp==int(right)?.55f:1.f);
         z[i]=std::clamp(float(floor(tip+delta[i])),-68.f,68.f)*(1-s.air);
         grade+=z[i]*(row==0?1:row==3?-1:0)/400;
         bank+=z[i]*(right?1:-1)/640;mean+=z[i]/8;
@@ -49,6 +50,7 @@ template<class Probe> void stride(M* bones,const Stride& s,const Drive& drive,Pr
     const float impact=std::sin(s.shock*3.141593f),bounce=std::sin(s.land*3.141593f);
     V root{0,0,26},offset=s.push*(impact*13);
     offset.Z+=mean-6*bounce+3*s.run*std::cos(s.phase*12.56637f);
+    if(s.limp>=0)offset.Z-=5*s.run*(1-s.air)*(.5f+.5f*std::sin(s.phase*6.283185f));
     M body=DzTarantula::Hinge(root,root+offset,1,0,std::atan(grade)+.29f*s.pitch+.19f*impact);
     body=DzFall::Compose(body,DzTarantula::Hinge(root,root,0,1,std::atan(bank)-.20f*s.side*s.run-.27f*s.push.Y*impact));
     for(int i=0;i<35;i++){

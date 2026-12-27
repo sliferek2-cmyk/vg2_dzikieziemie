@@ -1,4 +1,4 @@
-﻿#include "SurvivalCharacter.h"
+#include "SurvivalCharacter.h"
 #include "SurvivalClimateDirector.h"
 #include "SurvivalBuildActor.h"
 #include "SurvivalHarvestActor.h"
@@ -40,7 +40,7 @@ static int Read(UWorld* World,int Index,DzWorld::Snapshot& Out){
     Input.Words.resize((Data.Num()-8)/4);
     FMemory::Memcpy(Input.Words.data(),Data.GetData()+8,Data.Num()-8);
     DzWorld::Snapshot Candidate;
-    if(!Candidate.Save(Input)) return 0;
+    if(!Candidate.Save(Input,Slot(World,Index).StartsWith(TEXT("DZ_MiraBiomes_")))) return 0;
     Out=MoveTemp(Candidate);
     return Sequence;
 }
@@ -112,7 +112,7 @@ void ASurvivalCharacter::SaveWorld(){
     if(GetNetMode()!=NM_Standalone || !Inventory || !Vitals || bInventoryOpen || Vitals->GetVitals().Health<=0) return;
     DzWorld::Snapshot State;
     State.Mira=Mira; State.WithMira=Valley.IsValid();
-    State.Goods=LocalGoods;
+    State.Exploration=Exploration;State.Goods=LocalGoods;
     State.BuilderKit=DemoGrant;
     State.Player=DzCheckpoint::Position(*this);
     State.Pack=Inventory->Model;State.Gear=Inventory->Outfit;State.Story=Inventory->Story;State.Hero=Inventory->Training;State.Look=Appearance;
@@ -161,7 +161,7 @@ void ASurvivalCharacter::ApplyCheckpoint(const DzWorld::Snapshot& State){
     if(!Ready){for(auto* A:Created) A->Destroy();Inventory->SetNotice(TEXT("Restore failed"));return;}
     for(auto* A:Old) A->Destroy();
     Mira=State.Mira;
-    LocalGoods=State.Goods;GoodsClock=0.f;
+    Exploration=State.Exploration;LastChartPixel=-1;LocalGoods=State.Goods;GoodsClock=0.f;
     DemoGrant=State.BuilderKit;
     Inventory->Model=State.Pack;Inventory->Outfit=State.Gear;Inventory->Story=State.Story;Inventory->Training=State.Hero;Inventory->TrainingUntil=0.;Appearance=State.Look;
     auto& V=Vitals->Vitals;

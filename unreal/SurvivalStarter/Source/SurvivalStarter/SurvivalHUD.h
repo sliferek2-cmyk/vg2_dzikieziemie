@@ -15,6 +15,9 @@ class SURVIVALSTARTER_API ASurvivalHUD : public AHUD
 
 public:
     UPROPERTY(Transient) TObjectPtr<UTexture2D> IconSheet;
+    UPROPERTY(Transient) TObjectPtr<UTexture2D> TerrainMap;
+    TArray<FColor> Relief;
+    uint32 ChartCRC=0;
     int32 LoadedFinish=-1;
     /** One cached BGRA texture for the tree, sockets, symbols and both alphabets. */
     UPROPERTY(Transient) TObjectPtr<UTexture2D> SkillAtlas;

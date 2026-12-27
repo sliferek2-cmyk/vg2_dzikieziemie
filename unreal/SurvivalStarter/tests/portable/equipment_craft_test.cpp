@@ -127,10 +127,10 @@ static void TestLoadout()
 /** Tests visible recipe ranges so the last page cannot expose invalid recipes. */
 static void TestRecipePages()
 {
-    assert(RecipePages==4 && PageRows(0)==8 && PageRows(1)==8 && PageRows(2)==8 && PageRows(3)==2);
+    assert(RecipePages==4 && PageRows(0)==8 && PageRows(1)==8 && PageRows(2)==8 && PageRows(3)==3);
     assert(PageRows(-1)==0 && PageRows(4)==0);
     for(int I=0;I<Recipes;++I) assert(RecipeAtRow(I/RecipesPerPage,I%RecipesPerPage)==I);
-    assert(RecipeAtRow(0,8)==-1 && RecipeAtRow(3,2)==-1);
+    assert(RecipeAtRow(0,8)==-1 && RecipeAtRow(3,3)==-1);
     assert(RecipeAtRow(0,-1)==-1 && RecipeAtRow(-1,0)==-1);
 }
 

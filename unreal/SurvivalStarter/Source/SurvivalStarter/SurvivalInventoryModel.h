@@ -7,7 +7,49 @@ namespace DzWorld { struct Codec; }
 namespace SurvivalInventory
 {
     /** Stable item identifiers; None is reserved for empty slots. */
-    enum class Item : int { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8, Rope=9, Torch=10, StoneKnife=11, Cap=12, Tunic=13, Trousers=14, Boots=15, Gloves=16, Cloak=17, WoodenClub=18, WoodenShield=19, StoneAxe=20, StonePickaxe=21, WoodenSword=22, StoneSpear=23, HuntingBow=24, BattleAxe=25, WoodenStaff=26, StoneMace=27, Sling=28, StoneHammer=29, WoodenHoe=30, WoodenShovel=31, WovenHood=32, FiberVest=33, BarkSandals=34, Clay=35, Gold=36, OrcIron1=37, OrcIron2=38, OrcIron3=39, OrcHide1=40, OrcHide2=41, OrcHide3=42, OrcBronze1=43, OrcBronze2=44, OrcBronze3=45 };
+    enum class Item : int { None=0, Food=1, Water=2, Wood=3, Stone=4, Bark=5, Branch=6, IronOre=7, CopperOre=8, Rope=9, Torch=10, StoneKnife=11, Cap=12, Tunic=13, Trousers=14, Boots=15, Gloves=16, Cloak=17, WoodenClub=18, WoodenShield=19, StoneAxe=20, StonePickaxe=21, WoodenSword=22, StoneSpear=23, HuntingBow=24, BattleAxe=25, WoodenStaff=26, StoneMace=27, Sling=28, StoneHammer=29, WoodenHoe=30, WoodenShovel=31, WovenHood=32, FiberVest=33, BarkSandals=34, Clay=35, Gold=36, OrcIron1=37, OrcIron2=38, OrcIron3=39, OrcHide1=40, OrcHide2=41, OrcHide3=42, OrcBronze1=43, OrcBronze2=44, OrcBronze3=45, LilyBlade=46, PineAxe=47, SunLance=48, SteppeHammer=49, FenSickle=50, RubyRapier=51, FrostAxe=52, AzureFork=53, ThornMace=54, AshBlade=55, PetalMail=56, PineMail=57, SunMail=58, SteppeMail=59, FenMail=60, RubyMail=61, FrostMail=62, AzureMail=63, ThornMail=64, AshMail=65, LilyBow=66, PineBow=67, SunBow=68, SteppeBow=69, FenBow=70, RubyBow=71, FrostBow=72, AzureBow=73, ThornBow=74, AshBow=75, WarChain=76, Fists=77, LilyShield=78, PineShield=79, SunShield=80, SteppeShield=81, FenShield=82, RubyShield=83, FrostShield=84, AzureShield=85, ThornShield=86, AshShield=87 };
+    // Stable rank IDs. The recipe table maps habitat IDs into this progression.
+    constexpr bool LocalShield(Item i){return int(i)>=78 && int(i)<=87;}
+    constexpr bool IsShield(Item i){return LocalShield(i) || i==Item::WoodenShield;}
+    constexpr int ShieldRank(Item i){return LocalShield(i)?int(i)-78:-1;}
+    constexpr Item ShieldAt(int r){return r>=0 && r<10?Item(78+r):Item::None;}
+    constexpr int BlockBonus(Item i){return LocalShield(i)?10+5*ShieldRank(i):0;}
+    constexpr int EnergySaving(Item i){return LocalShield(i)?4+3*ShieldRank(i):0;}
+    constexpr int ParryMs(Item i){return LocalShield(i)?10+5*ShieldRank(i):0;}
+    inline const char* ShieldName(Item i){
+        constexpr const char* names[]={"Puklerz lilii","Sosnowa straż","Słońce brzeziny","Skrzydła stepu","Pawęż trzcin",
+            "Rubinowa łza","Gwiazda szronu","Błękitny bastion","Korona cierni","Serce popiołu"};
+        return LocalShield(i)?names[ShieldRank(i)]:"";
+    }
+    constexpr bool LocalBow(Item it){return int(it)>=66 && int(it)<=75;}
+    constexpr bool IsBow(Item it){return LocalBow(it) || it==Item::HuntingBow;}
+    constexpr Item BowAt(int rank){return Item(66+rank);}
+    constexpr int BowRank(Item it){return LocalBow(it)?int(it)-66:-1;}
+    constexpr int DrawBonus(Item it){return LocalBow(it)?5+2*BowRank(it):0;}
+    inline const char* BowName(Item it){
+        constexpr const char* names[]={"Łuk lilii","Łuk kniei","Łuk słońca","Łuk stepu","Łuk trzcin",
+            "Łuk rubinowy","Łuk szronu","Łuk iglic","Łuk cierni","Łuk żaru"};
+        return LocalBow(it)?names[BowRank(it)]:"";
+    }
+    constexpr bool LocalWeapon(Item it){return int(it)>=46 && int(it)<56;}
+    constexpr bool LocalMail(Item it){return int(it)>=56 && int(it)<66;}
+    constexpr int Grade(Item it){return LocalWeapon(it)?int(it)-46:LocalMail(it)?int(it)-56:-1;}
+    constexpr Item WeaponAt(int rank){return Item(46+rank);}
+    constexpr Item MailAt(int rank){return Item(56+rank);}
+    constexpr int GuardPercent(Item it){return LocalMail(it)?8+3*Grade(it):0;}
+    constexpr int PairPercent(Item it){return Grade(it)<0?0:5+2*Grade(it);}
+    inline float PairStrike(Item weapon,Item armour,float damage){
+        if(!LocalWeapon(weapon) || !LocalMail(armour) || Grade(weapon)!=Grade(armour))return damage;
+        return damage*(1.f+.01f*PairPercent(weapon));
+    }
+    inline const char* LocalName(Item it){
+        constexpr const char* names[]={
+            "Ostrze lilii","Topór kniei","Złota pika","Młot stepu","Sierp moczarów",
+            "Rubinowy rapier","Topór szronu","Trójząb iglic","Buława cierni","Głownia żaru",
+            "Kirys płatków","Pancerz kory","Złota łuska","Miedziany kirys","Kaftan trzcin",
+            "Rubinowa zbroja","Kirys szronu","Pancerz iglic","Zbroja cierni","Płyta popiołu"};
+        return Grade(it)<0?"":names[int(it)-46];
+    }
     /** Three contiguous condition levels per type. Both inventory and save files retain wear. */
     inline bool OrcGear(Item item){return int(item)>=37 && int(item)<=45;}
     /** Zero means no functional armour. */
@@ -16,6 +58,7 @@ namespace SurvivalInventory
     inline int Alloy(Item item){return OrcGear(item)?(int(item)-37)/3:-1;}
     /** Absorb a portion of one landed hit. Executions bypass armour. */
     inline float Dent(Item& item,float hit,int stress=1){
+        if(LocalMail(item) && hit>0 && stress>0)return std::min(hit,std::max(1.f,std::round(hit*(100-GuardPercent(item))*.01f)));
         if(!OrcGear(item) || hit<=0 || stress<=0)return hit;
         constexpr float guard[]={.25f,.12f,.18f};
         const float reduced=std::max(1.f,std::ceil(hit*(1-guard[Alloy(item)])));
@@ -26,13 +69,15 @@ namespace SurvivalInventory
     enum class WeaponKind { None, Melee, Ranged };
     /** Classifies combat items independently from the slots they can occupy. */
     inline WeaponKind KindOfWeapon(Item Type) {
+        if(LocalBow(Type))return WeaponKind::Ranged;
+        if(LocalWeapon(Type))return WeaponKind::Melee;
         switch(Type) {
             case Item::StoneKnife:
             case Item::WoodenClub:
             case Item::WoodenSword:
             case Item::StoneSpear:
             case Item::WoodenStaff:case Item::StoneMace:
-            case Item::BattleAxe:return WeaponKind::Melee;
+            case Item::WarChain:case Item::BattleAxe:return WeaponKind::Melee;
             case Item::Sling:return WeaponKind::Ranged;
             case Item::HuntingBow:return WeaponKind::Ranged;
             default:return WeaponKind::None;
@@ -57,6 +102,10 @@ namespace SurvivalInventory
     /** Returns the unit mass, or zero for an invalid item. */
     inline int UnitGrams(Item Type)
     {
+        if(LocalShield(Type))return 1600+80*ShieldRank(Type);
+        if(LocalBow(Type))return 1300+60*BowRank(Type);
+        if(LocalWeapon(Type))return 1050+90*Grade(Type);
+        if(LocalMail(Type))return 1800+180*Grade(Type);
         if(OrcGear(Type)){
             constexpr int grams[]={3400,1400,2600};
             return grams[Alloy(Type)];
@@ -89,6 +138,7 @@ namespace SurvivalInventory
             case Item::BattleAxe: return 2100;
             case Item::WoodenStaff: return 850;
             case Item::StoneMace: return 1900;
+            case Item::WarChain: return 1900;
             case Item::Sling: return 250;
             case Item::StoneHammer: return 1600;
             case Item::WoodenHoe: return 1000;

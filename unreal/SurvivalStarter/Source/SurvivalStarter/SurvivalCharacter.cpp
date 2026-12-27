@@ -1,4 +1,5 @@
-﻿#include "SurvivalCharacter.h"
+#include "SurvivalForgeView.h"
+#include "SurvivalCharacter.h"
 #include "SurvivalTreeChoice.h"
 #include "SurvivalFieldUI.h"
 #include "SurvivalValleyModel.h"
@@ -33,6 +34,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -72,6 +74,20 @@ ASurvivalCharacter::ASurvivalCharacter()
     OffhandShield->SetGenerateOverlapEvents(false);
     OffhandShield->SetCastShadow(false);
     OffhandShield->SetVisibility(false);
+    RegionalShield=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("BiomeShield"));
+    RegionalShield->SetupAttachment(FollowCamera.Get());
+    RegionalShield->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    RegionalShield->SetGenerateOverlapEvents(false);
+    RegionalShield->SetCastShadow(false);
+    RegionalShield->SetVisibility(false);
+    RegionalShield->SetRelativeRotation(FRotator(-9,24,0));
+    ForgeHeld=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("RegionalWeapon"));
+    ForgeHeld->SetupAttachment(ToolRoot);
+    ForgeHeld->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    ForgeHeld->SetVisibility(false);
+    ForgeHeld->SetCastShadow(false);
+    LeftFist=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LeftFist"));
+    LeftSleeve=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LeftForearm"));
     GripHand=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RightGrip"));
     GripSleeve=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Forearm"));
     HeldVisual=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeldEquipmentVisual"));
@@ -79,13 +95,38 @@ ASurvivalCharacter::ASurvivalCharacter()
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
     Missile=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DuelMissile"));
     Missile->SetupAttachment(GetRootComponent());
+    BackQuiver=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LesnikBack"));
+    BackQuiver->SetupAttachment(GetRootComponent());
+    NockedArrow=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LesnikArrow"));
+    NockedArrow->SetupAttachment(ToolRoot.Get());
+    StringTop=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BowStringTop"));
+    StringBottom=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BowStringBottom"));
+    StringTop->SetupAttachment(ToolRoot.Get());
+    StringBottom->SetupAttachment(ToolRoot.Get());
+    for(auto* Part:{BackQuiver.Get(),NockedArrow.Get(),StringTop.Get(),StringBottom.Get()}){
+        Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Part->SetCanEverAffectNavigation(false);
+        Part->SetVisibility(false);
+    }
+    BowCase=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("RegionalQuiver"));
+    BowCase->SetupAttachment(GetRootComponent());
+    DrawArrow=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("RegionalNock"));
+    DrawArrow->SetupAttachment(ToolRoot.Get());
+    FlyingArrow=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("RegionalFlight"));
+    FlyingArrow->SetupAttachment(Missile.Get());
+    FlyingArrow->SetRelativeLocation(FVector(-80,0,0));
+    for(auto* Part:{BowCase.Get(),DrawArrow.Get(),FlyingArrow.Get()}){
+        Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Part->SetCanEverAffectNavigation(false);
+        Part->SetVisibility(false);
+    }
     Missile->SetAbsolute(true,true,true);
     Missile->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Missile->SetVisibility(false);
     if(Cube.Succeeded()) Missile->SetStaticMesh(Cube.Object);
     if(Cube.Succeeded()) {HeldVisual->SetStaticMesh(Cube.Object);HeldFallback->SetStaticMesh(Cube.Object);}
-    for(UStaticMeshComponent* Visual:{HeldVisual.Get(),HeldFallback.Get(),GripHand.Get(),GripSleeve.Get()}) {
-        Visual->SetupAttachment(Visual==GripSleeve.Get()?static_cast<USceneComponent*>(FollowCamera.Get()):ToolRoot.Get());
+    for(UStaticMeshComponent* Visual:{HeldVisual.Get(),HeldFallback.Get(),GripHand.Get(),GripSleeve.Get(),LeftFist.Get(),LeftSleeve.Get()}) {
+        Visual->SetupAttachment((Visual==GripSleeve.Get() || Visual==LeftSleeve.Get())?static_cast<USceneComponent*>(FollowCamera.Get()):ToolRoot.Get());
         Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Visual->SetGenerateOverlapEvents(false);Visual->SetCastShadow(false);
         // This component is shown only by local selection logic; do not rely on view-owner filtering.
@@ -226,6 +267,11 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     if(Valley.IsValid()){
+        if(bStyleStarted && !bStartingStyle && GetNetMode()==NM_Standalone && Vitals && Vitals->GetVitals().Health>0.f){
+            const auto Place=GetActorLocation()-Valley->ValleyOrigin;
+            const int Pixel=Exploration.pixel(Place.Y)+256*Exploration.pixel(-Place.X);
+            if(Pixel!=LastChartPixel){Exploration.explore(Place.X,Place.Y);LastChartPixel=Pixel;}
+        }
         GoodsClock+=DeltaSeconds;
         while(GoodsClock>=1.f){LocalGoods.tick();GoodsClock-=1.f;}
     }
@@ -263,7 +309,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     if(Valley.IsValid()&&GetNetMode()==NM_Standalone && (!Probe||FParse::Param(FCommandLine::Get(),TEXT("MiraQA")))) MiraTick(DeltaSeconds);
     if(bClimbing) {
         for(auto& Part:DemoParts) Part->SetVisibility(false);
-        RidingDemo=false;SetForestView(false);if(RiderMesh) RiderMesh->SetVisibility(false);UpdateCameraZoom(DeltaSeconds);
+        HideFigure();RidingDemo=false;SetForestView(false);if(RiderMesh) RiderMesh->SetVisibility(false);UpdateCameraZoom(DeltaSeconds);
         TickLadder(DeltaSeconds);
         UpdateClimbVisual();
         if(Vitals) Vitals->SetWantsSprint(false);
@@ -332,6 +378,20 @@ void ASurvivalCharacter::ZoomCamera(float Value)
 void ASurvivalCharacter::UpdateCameraZoom(float DeltaSeconds)
 {
     if(!CameraBoom || !FollowCamera) return;
+    const bool Lateral=WalkDemo && SideView && !bClimbing && !bBuildMode && !RidingDemo;
+    CameraBoom->bUsePawnControlRotation=!Lateral;
+    CameraBoom->SocketOffset=FVector::ZeroVector;
+    if(Lateral){
+        const auto Facing=FRotator(0,GetControlRotation().Yaw,0);
+        CameraBoom->SetWorldRotation(FRotator(-7.,Facing.Yaw-78.,0));
+        // Sweep from inside our own capsule. An offset pivot can be inside the
+        // opponent at close range and retract the entire boom into its mesh.
+        CameraBoom->TargetOffset=FVector(0,0,20);
+        CameraBoom->SocketOffset=FVector(0,88,0);
+        CameraBoom->TargetArmLength=FMath::Max(485.f,TargetCameraDistance);
+        FollowCamera->SetFieldOfView(67.f);
+        return;
+    }
     if(EyeView()){
         CameraBoom->TargetArmLength=0.f;
         CameraBoom->TargetOffset=GetPawnViewLocation()-GetActorLocation();
@@ -340,7 +400,7 @@ void ASurvivalCharacter::UpdateCameraZoom(float DeltaSeconds)
         return;
     }
     FollowCamera->SetFieldOfView(SurvivalCameraZoom::DefaultFov);
-    CameraBoom->TargetOffset.Z=bClimbing?0.:(RidingDemo?98.:(WalkDemo?50.:HouseOrigin.IsNearlyZero()?0.:52.));
+    CameraBoom->TargetOffset=FVector(0,0,bClimbing?0.:(RidingDemo?98.:(WalkDemo?50.:HouseOrigin.IsNearlyZero()?0.:52.)));
     {
         float Distance=10000.f;
         for(TActorIterator<ASurvivalSceneryActor> It(GetWorld()); It; ++It)
@@ -379,6 +439,7 @@ void ASurvivalCharacter::Interact()
     if(BuildPointer() || Atlas || bTownPanel) return;
     if(ForwardIntent(DzWorld::Intent::Interact)) return;
     if(bInventoryOpen || !Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
+    if(RetrieveArrows())return;
     if(RetryGear())return;
     if(MiraBuilt && MiraInteract())return;
     if(InteractLadder())return;
@@ -465,22 +526,125 @@ void ASurvivalCharacter::UpdateHeldVisual()
 {
     if(!HeldVisual || !HeldFallback || !Inventory || !Vitals) return;
     const auto Type=bBuildMode?ESurvivalItem::StoneHammer:Inventory->GetActiveVisualItem(ActiveWeaponSlot,EquippedTool);
-    const bool Visible=IsLocallyControlled() && !bClimbing && !bInventoryOpen && !BuildPointer() && Vitals->GetVitals().Health>0.f && Type!=ESurvivalItem::None;
-    const int32 ID=static_cast<int32>(Type);
+    const bool Boxing=DuelTarget.IsValid() && CombatWeapon()==SurvivalInventory::Item::Fists;
+    const bool Visible=IsLocallyControlled() && !bClimbing && !bInventoryOpen && !BuildPointer() && Vitals->GetVitals().Health>0.f && (Boxing || Type!=ESurvivalItem::None);
+    const int32 ID=Boxing?int32(SurvivalInventory::Item::Fists):static_cast<int32>(Type);
+    const auto GuardItem=static_cast<SurvivalInventory::Item>(Inventory->GetWorn(int32(SurvivalEquipment::Slot::Shield)));
+    const bool RegionalGuard=SurvivalInventory::LocalShield(GuardItem);
     const bool ShowShield=Visible && SurvivalEquipmentVisual::AllowsShield(static_cast<SurvivalInventory::Item>(Type)) &&
-        Inventory->GetWorn(static_cast<int>(SurvivalEquipment::Slot::Shield))==ESurvivalItem::WoodenShield;
-    if(ShowShield!=bShieldShown) {
+        SurvivalInventory::IsShield(GuardItem);
+    if(ShowShield!=bShieldShown || ShieldGuard.gear!=GuardItem) {
+        ShieldGuard.gear=GuardItem;
+        RegionalShield->SetVisibility(ShowShield && RegionalGuard);
+        if(ShowShield && RegionalGuard)DzForge::Shield(*RegionalShield,0,GuardItem);
         bShieldShown=ShowShield;
-        ShieldLift=0;
-        OffhandShield->SetVisibility(ShowShield && SurvivalArt::ApplyEquipment(*OffhandShield,
+        ShieldLift=0;ShieldGuard.lower();
+        OffhandShield->SetVisibility(ShowShield && !RegionalGuard && SurvivalArt::ApplyEquipment(*OffhandShield,
             SurvivalInventory::Item::WoodenShield,FVector(72,-50,-32),FRotator(-9,24,0),1.,true));
+        ShieldRest=OffhandShield->GetRelativeLocation();
     }
+    const auto Item=static_cast<SurvivalInventory::Item>(Type);
+    const bool Regional=SurvivalInventory::LocalBow(Item);
+    const int BowTier=SurvivalInventory::BowRank(Item);
+    const bool BowActive=Visible && SurvivalInventory::IsBow(Item);
+    // Update the string and quiver even when the cached equipment ID stays unchanged.
+    if(BowActive && !RestBow){
+        DrawStave=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/SurvivalArt/EquipmentLibrary/Lesnik/SM_Stave_F4.SM_Stave_F4"),nullptr,LOAD_NoWarn);
+        RestBow=SurvivalArt::FindEquipment(SurvivalInventory::Item::HuntingBow);
+        for(auto* Line:{StringTop.Get(),StringBottom.Get()}){
+            Line->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
+            Line->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/SurvivalArt/EquipmentLibrary/Lesnik/M_DZ_Len.M_DZ_Len")));
+        }
+        BackQuiver->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/SurvivalArt/EquipmentLibrary/Lesnik/SM_Quiver_F4.SM_Quiver_F4"),nullptr,LOAD_NoWarn));
+        NockedArrow->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Game/SurvivalArt/EquipmentLibrary/Lesnik/SM_Arrow_F4.SM_Arrow_F4"),nullptr,LOAD_NoWarn));
+    }
+    if(BowActive && Regional && (LastVisualItem!=ID || !bLastVisualVisible)){
+        DzForge::Archery(*ForgeHeld,0,BowTier,DzForge::ArchPart::Bow);
+        DzForge::Archery(*BowCase,0,BowTier,DzForge::ArchPart::Case);
+        DzForge::Archery(*DrawArrow,0,BowTier,DzForge::ArchPart::Shaft);
+        ForgeHeld->SetRelativeLocationAndRotation(FVector(76,41,-14),FRotator(-8,0,-6));
+    }
+    BowCase->SetVisibility(BowActive && Regional && WalkDemo && !RidingDemo);
+    BackQuiver->SetVisibility(BowActive && !Regional && WalkDemo && !RidingDemo && BackQuiver->GetStaticMesh());
+    const bool Drawing=BowActive && EyeView() && Attack.Mode==DzCombat::Phase::Draw &&
+        LastVisualItem==ID && bLastVisualVisible && (Regional || (DrawStave && RestBow && NockedArrow->GetStaticMesh())) &&
+        AmmoSlot(SurvivalInventory::Item::HuntingBow)!=INDEX_NONE;
+    NockedArrow->SetVisibility(Drawing && !Regional);
+    DrawArrow->SetVisibility(Drawing && Regional);
+    const bool StringVisible=Drawing || (Regional && BowActive && EyeView());
+    StringTop->SetVisibility(StringVisible);
+    StringBottom->SetVisibility(StringVisible);
+    if(Regional && StringVisible){
+        const auto Upper=ForgeHeld->GetRelativeTransform().TransformPosition(DzForge::BowTip(BowTier,true));
+        const auto Lower=ForgeHeld->GetRelativeTransform().TransformPosition(DzForge::BowTip(BowTier,false));
+        const FVector Tail=Drawing?FVector(62.-36.*Attack.Power,38.5,-6.):(Upper+Lower)*.5;
+        DrawArrow->SetRelativeLocation(Tail);
+        for(auto* Line:{StringTop.Get(),StringBottom.Get()}){
+            const auto Tip=Line==StringTop.Get()?Upper:Lower;
+            const auto Delta=Tip-Tail;
+            Line->SetRelativeTransform(FTransform(FRotationMatrix::MakeFromZ(Delta).ToQuat(),(Tail+Tip)*.5,FVector(.003,.003,Delta.Size()/100.)));
+        }
+    }else if(Drawing){
+        if(HeldVisual->GetStaticMesh()!=DrawStave) HeldVisual->SetStaticMesh(DrawStave);
+        const FVector Tail(64.-38.*Attack.Power,38.5,-6.);
+        NockedArrow->SetRelativeLocation(Tail+FVector(38.,0.,0.));
+        for(auto* Line:{StringTop.Get(),StringBottom.Get()}){
+            const auto Tip=HeldVisual->GetRelativeTransform().TransformPosition(FVector(17.85,0,Line==StringTop.Get()?63.:-63.));
+            const auto Delta=Tip-Tail;
+            Line->SetRelativeTransform(FTransform(FRotationMatrix::MakeFromZ(Delta).ToQuat(),(Tail+Tip)*.5,FVector(.0024,.0024,Delta.Size()/100.)));
+        }
+    }else if(RestBow && DrawStave && HeldVisual->GetStaticMesh()==DrawStave) HeldVisual->SetStaticMesh(RestBow);
     if(LastVisualItem==ID && bLastVisualVisible==Visible) return;
     LastVisualItem=ID;bLastVisualVisible=Visible;
+    ForgeHeld->SetVisibility(false);
     HeldVisual->SetVisibility(false);HeldFallback->SetVisibility(false);
     GripHand->SetVisibility(false);GripSleeve->SetVisibility(false);
+    LeftFist->SetVisibility(false);LeftSleeve->SetVisibility(false);
     if(!Visible) return;
-    const auto Item=static_cast<SurvivalInventory::Item>(Type);
+    if(Boxing || Item==SurvivalInventory::Item::WarChain){
+        const auto Reference=SurvivalInventory::Item::WoodenSword;
+        if(SurvivalArt::ApplyEquipment(*HeldVisual,Reference,FVector(83,38,-17),FRotator(-20,-22,-9),1.,true)
+            && SurvivalArt::FitGrip(*GripHand,*GripSleeve,*HeldVisual,Reference)){
+            GripHand->SetRelativeLocation(FVector(55,24,-19));
+            if(Boxing && SurvivalArt::FitGrip(*LeftFist,*LeftSleeve,*HeldVisual,Reference)){
+                LeftFist->SetRelativeScale3D(LeftFist->GetRelativeScale3D()*FVector(1,-1,1));
+                LeftFist->SetVisibility(true);LeftSleeve->SetVisibility(true);
+            }
+            GripHand->SetVisibility(true);GripSleeve->SetVisibility(true);
+        }
+        HeldVisual->SetVisibility(false);
+        if(!Boxing){
+            ChainSettled=false;
+            ForgeHeld->SetRelativeLocationAndRotation(FVector(55,24,-19),FRotator(0,0,0));
+            ForgeHeld->SetVisibility(true);
+        }
+        return;
+    }
+    if(Regional){
+        const auto Reference=SurvivalInventory::Item::HuntingBow;
+        if(SurvivalArt::ApplyEquipment(*HeldVisual,Reference,FVector(82,41,-14),FRotator(-8,0,-6),1.,true)
+            && SurvivalArt::FitGrip(*GripHand,*GripSleeve,*HeldVisual,Reference)){
+            GripHand->SetVisibility(true);
+            GripSleeve->SetVisibility(true);
+        }
+        ForgeHeld->SetVisibility(true);
+        return;
+    }
+    if(SurvivalInventory::LocalWeapon(Item)){
+        FVector Anchor(74,34,-32);
+        const auto Reference=SurvivalInventory::Item::WoodenSword;
+        if(SurvivalArt::ApplyEquipment(*HeldVisual,Reference,FVector(83,38,-17),FRotator(-20,-22,-9),1.,true)
+            && SurvivalArt::FitGrip(*GripHand,*GripSleeve,*HeldVisual,Reference)){
+            GripHand->SetVisibility(true);
+            GripSleeve->SetVisibility(true);
+            Anchor=GripHand->GetRelativeLocation();
+        }
+        const int Tier=SurvivalInventory::Grade(Item);
+        DzForge::Weapon(*ForgeHeld,0,Item,FVector::ZeroVector,Tier==2||Tier==7?.72:.88);
+        ForgeHeld->SetRelativeLocationAndRotation(Anchor,FRotator(-23,-15,12));
+        ForgeHeld->SetVisibility(true);
+        return;
+    }
     // Keep tool proportions independent of the smaller inventory preview.
     const auto View=SurvivalEquipmentVisual::HeldPose(Item);
     const FVector Center(View.X,View.Y,View.Z);
@@ -514,12 +678,14 @@ FString ASurvivalCharacter::GetToolName() const
 {
     const auto Current=Inventory?Inventory->GetActiveVisualItem(ActiveWeaponSlot,EquippedTool):ESurvivalItem::None;
     if(Current!=ESurvivalItem::None) return USurvivalInventoryComponent::ItemName(Current);
-    return TEXT("Puste ręce");
+    return DuelTarget.IsValid()?TEXT("Pięści"):TEXT("Puste ręce");
 }
 /** Returns the targeted resource's current state for the HUD. */
 FString ASurvivalCharacter::GetHarvestPrompt() const
 {
     if(bClimbing)return FMath::Abs(LadderState.Pos-std::round(LadderState.Pos/DzLadder::Spacing)*DzLadder::Spacing)<=.5 ? TEXT("W/S climb | E exit at landing") : TEXT("W/S climb | stop at landing to exit");
+    const auto Arrows=RecoveryPrompt();
+    if(!Arrows.IsEmpty())return Arrows;
     if(NearbyLadder())return TEXT("[E] Climb ladder");
     AActor* Focus=FindInteractionTarget();
     if(const auto* Part=SwingPiece()){
@@ -766,9 +932,9 @@ void ASurvivalCharacter::FieldInput()
 {
     auto* PC=Cast<APlayerController>(Controller);
     if(!PC)return;
-    if(!Atlas)MapChoice.Focus=-1;
+    if(!Atlas){MapChoice.Focus=-1;Workshop=false;}
     BeltPointer=!MenuVisible && !HeroSheetOpen && !bInventoryOpen && !bBuildMode && !bStartingStyle &&
-        !Atlas && !bTownPanel && PC->IsInputKeyDown(EKeys::LeftAlt);
+        !Atlas && !bTownPanel && !DuelTarget.IsValid() && PC->IsInputKeyDown(EKeys::LeftAlt);
     const bool Capture=Atlas || bTownPanel || BeltPointer;
     if(Capture!=FieldCaptured){
         FieldCaptured=Capture;
@@ -803,6 +969,13 @@ bool ASurvivalCharacter::FieldPress()
     PC->GetViewportSize(W,H);
     const DzFieldUI::Mouse M{X,Y,float(W),float(H)};
     if(Atlas){
+        if(Workshop){
+            const auto Panel=M.Board(1050,800,400,280);
+            if(Panel.In(0,98,335,DzExpedition::Recipes*DzExpedition::RowHeight)){RecipeChoice=int((Panel.Y-98)/DzExpedition::RowHeight);WorkshopNote.Reset();}
+            else if(Panel.In(372,444,433,54))MakeRegional();
+            else if(Panel.In(0,525,340,50))Workshop=false;
+            return true;
+        }
         const int Pick=M.Map();
         MapChoice.Focus=-1;
         if(DzFieldUI::MapSelection::Cell(Pick))MapChoice.Toggle(Pick);
@@ -1582,18 +1755,22 @@ void ASurvivalCharacter::AnimateChips()
     }
 }
 
-/** The hand shares the tool root. Track only the flexible forearm from a fixed elbow. */
+/** Fit each sleeve to its own wrist, including the mirrored left guard. */
 void ASurvivalCharacter::TrackWrist()
 {
-    if(!GripHand->IsVisible() || !GripSleeve->GetStaticMesh()) return;
-    const FVector Joint=GripHand->GetRelativeLocation()+GripHand->GetRelativeRotation().RotateVector(FVector(-8,4,-3));
-    const FVector Wrist=ToolRoot->GetRelativeTransform().TransformPosition(Joint);
-    const FVector Delta=FVector(20,53,-65)-Wrist;
-    const auto Bounds=GripSleeve->GetStaticMesh()->GetBounds();
-    const double Unit=20.5/FMath::Max(double(Bounds.BoxExtent.Z),.001);
-    const FVector Axis=Bounds.Origin.Z<0.?-FVector::UpVector:FVector::UpVector;
-    const FQuat Aim=FQuat::FindBetweenNormals(Axis,Delta.GetSafeNormal());
-    GripSleeve->SetRelativeTransform(FTransform(Aim,Wrist,FVector(Unit,Unit,Unit*Delta.Size()/40.)));
+    auto Fit=[this](UStaticMeshComponent* Hand,UStaticMeshComponent* Sleeve,double Side){
+        if(!Hand->IsVisible() || !Sleeve->GetStaticMesh())return;
+        const FVector Joint=Hand->GetRelativeLocation()+Hand->GetRelativeRotation().RotateVector(FVector(-8,4*Side,-3));
+        const FVector Wrist=ToolRoot->GetRelativeTransform().TransformPosition(Joint);
+        const FVector Delta=FVector(20,53*Side,-65)-Wrist;
+        const auto Bounds=Sleeve->GetStaticMesh()->GetBounds();
+        const double Unit=20.5/FMath::Max(double(Bounds.BoxExtent.Z),.001);
+        const FVector Axis=Bounds.Origin.Z<0.?-FVector::UpVector:FVector::UpVector;
+        const FQuat Aim=FQuat::FindBetweenNormals(Axis,Delta.GetSafeNormal());
+        Sleeve->SetRelativeTransform(FTransform(Aim,Wrist,FVector(Unit,Unit,Unit*Delta.Size()/40.)));
+    };
+    Fit(GripHand.Get(),GripSleeve.Get(),1.);
+    Fit(LeftFist.Get(),LeftSleeve.Get(),-1.);
 }
 
 /** Validate the original target every frame. Releasing stops repeats but lets a committed blow finish. */
@@ -1784,7 +1961,7 @@ void ASurvivalCharacter::NavigateMap()
     const int Dy=int(Press(EKeys::Down))-int(Press(EKeys::Up));
     if(Dx || Dy){
         const auto Here=GetActorLocation()-Valley->ValleyOrigin;
-        MapChoice.Step(Hover,DzFieldUI::MapSelection::Sector(Here.X,Here.Y),Dx,Dy);
+        MapChoice.Step(Hover,DzFieldUI::MapSelection::World(Here.X,Here.Y),Dx,Dy);
     }
     if(Press(EKeys::Delete))MapChoice.Pin=-1;
     else if(Press(EKeys::Enter) && !PC->IsInputKeyDown(EKeys::LeftAlt) && !PC->IsInputKeyDown(EKeys::RightAlt))
@@ -1807,8 +1984,16 @@ void ASurvivalCharacter::DemoTick(float Dt)
     if(Valley.IsValid() && Free && !MenuVisible && !bBuildMode){
         if(Key(EKeys::M)){Atlas=!Atlas;FieldInput();}
         if(Key(EKeys::N)) Survey=(Survey+1)%6;
-        if(Atlas)NavigateMap();
-        if(Key(EKeys::U)) GatherLocal();
+        if(Atlas && Key(EKeys::F)){
+            Workshop=!Workshop;WorkshopNote.Reset();
+            if(Workshop){
+                const auto Place=GetActorLocation()-Valley->ValleyOrigin;
+                RecipeRank=DzHabitat::Rank(DzHabitat::Nearest(Place.X,Place.Y));RecipeChoice=0;
+            }
+        }
+        if(Atlas && Workshop)WorkshopInput();
+        else if(Atlas)NavigateMap();
+        if(!Atlas && Key(EKeys::U)) GatherLocal();
     }
     if(bBuildMode && Free){
         if(Key(EKeys::Y) && !BuildPointer() && SurvivalBuild::Slab(BuildPiece)) Strip=Strip%3+1;
@@ -1857,7 +2042,11 @@ void ASurvivalCharacter::DemoTick(float Dt)
         RidingDemo=!RidingDemo; if(RidingDemo) TargetCameraDistance=525.f;
         Inventory->SetNotice(RidingDemo?TEXT("Horse | Shift gallop | F8 dismount"):TEXT("On foot"));
     }
-    if(!bBuildMode && Key(EKeys::F10)) WalkDemo=!WalkDemo;
+    if(!bBuildMode && Key(EKeys::F10)){
+        const bool Shift=PC->IsInputKeyDown(EKeys::LeftShift)||PC->IsInputKeyDown(EKeys::RightShift);
+        if(Shift){SideView=!SideView || !WalkDemo;WalkDemo=true;}
+        else{WalkDemo=!WalkDemo;SideView=false;}
+    }
     if(bIsCrouched || bBuildMode) RidingDemo=false;
     const bool Ride=RidingDemo;
     FName Sky;
@@ -1866,15 +2055,27 @@ void ASurvivalCharacter::DemoTick(float Dt)
     DemoSnow=FMath::Clamp(DemoSnow+Dt*(Snowing?.16:Raining?-.34:-.18),0.,1.);
     DemoWet=FMath::Clamp(DemoWet+Dt*(Raining?.28:-.12),0.,1.);
     if(!Ride && RiderMesh) RiderMesh->SetVisibility(false);
-    if(!Ride && !WalkDemo){ToolRoot->SetHiddenInGame(false,true);GripSleeve->SetHiddenInGame(false);OffhandShield->SetHiddenInGame(false);for(auto& Part:DemoParts) Part->SetVisibility(false);return;}
-    ToolRoot->SetHiddenInGame(true,true);
-    GripSleeve->SetHiddenInGame(true); OffhandShield->SetHiddenInGame(true);
+    const bool External=Ride || OutsideView();
+    ToolRoot->SetHiddenInGame(External,true);
+    RegionalShield->SetHiddenInGame(External);
+    for(auto* Component:{GripSleeve.Get(),LeftSleeve.Get(),OffhandShield.Get()})
+        Component->SetHiddenInGame(External);
+    if(!External){
+        HideFigure();
+        for(auto& Part:DemoParts)Part->SetVisibility(false);
+        return;
+    }
     if(Ride){
+        HideFigure();
         for(auto& Part:DemoParts) Part->SetVisibility(false);
         GetCharacterMovement()->MaxWalkSpeed=(bSprintHeld && Vitals && Vitals->CanSprint())?820.f:310.f;
         if(!AnimateRider(Dt,GetVelocity().Size2D())){
             RidingDemo=false;Inventory->SetNotice(TEXT("Missing Content/DZRide.bin"));
         }
+        return;
+    }
+    if(PoseFigure(Dt)){
+        for(auto& Part:DemoParts)Part->SetVisibility(false);
         return;
     }
     const double Speed=GetVelocity().Size2D();
@@ -1912,6 +2113,10 @@ void ASurvivalCharacter::DemoTick(float Dt)
     Ball({0,0,H+59},{19,19,21},Hide); Ball({2,0,H+72},{26,24,30},Hide);
     Ball({0,0,H+80},{30,28,21},Dark);
     Ball({-19,0,H+34},{18,35,42},Dark);
+    const bool WearingQuiver=BackQuiver->IsVisible() || BowCase->IsVisible();
+    if(BowCase->IsVisible())BowCase->SetWorldTransform(FTransform(Base.GetRotation()*FRotator(0,0,24).Quaternion()*FRotator(0,180,0).Quaternion(),Base.TransformPosition(FVector(-26,-4,H+28)),FVector(.85)));
+    DemoParts[Index-1]->SetVisibility(!WearingQuiver);
+    if(WearingQuiver) BackQuiver->SetWorldTransform(FTransform(Base.GetRotation()*FRotator(0,0,24).Quaternion()*FRotator(0,90,0).Quaternion(),Base.TransformPosition(FVector(-25,-4,H+31)),FVector(1)));
     for(int Side:{-1,1}){
         double Y=Side*11.;
         auto Step=SurvivalLegIK::Sample(DemoPhase,Side>0,26.,16.);
@@ -1933,6 +2138,7 @@ void ASurvivalCharacter::DemoTick(float Dt)
     };
     Layer({0,0,H+89},{26,24,5});
     Layer({-19,0,H+54},{17,31,5});
+    if(WearingQuiver) DemoParts[Index-1]->SetVisibility(false);
     for(int Side:{-1,1}) Layer({0,Side*19.,H+54},{17,15,5});
     const FName WetTag(TEXT("WetDemo"));
     if(DemoParts[0]->ComponentTags.Contains(WetTag)!=(DemoWet>.5)){
@@ -2346,7 +2552,33 @@ void ASurvivalCharacter::PlaceStrip()
     Inventory->ReportProgress(Inventory->Story.Built(BuildPiece));
 }
 
-/** The usual per-stack transfer still enforces pack mass and partial pickup. */
+/** One successful backpack insertion pays the entire regional recipe. */
+void ASurvivalCharacter::MakeRegional(){
+    if(!Workshop || !Atlas || !Valley.IsValid() || !Inventory || !Vitals ||
+        Vitals->GetVitals().Health<=0 || GetNetMode()!=NM_Standalone)return;
+    const int K=DzHabitat::Order[RecipeRank];
+    const auto Result=DzExpedition::make(LocalGoods,K,RecipeChoice,[this](SurvivalInventory::Item Product){
+        return Inventory->AddItem(static_cast<ESurvivalItem>(Product),1)==1;
+    });
+    if(Result==DzExpedition::Result::Done){
+        WorkshopNote=FString(TEXT("W plecaku   +1  "))+USurvivalInventoryComponent::ItemName(
+            static_cast<ESurvivalItem>(DzExpedition::Products[K][RecipeChoice]));
+        Inventory->SetNotice(WorkshopNote);
+    }else WorkshopNote=Result==DzExpedition::Result::Missing?TEXT("Brakuje składników"):TEXT("Brak miejsca w plecaku");
+}
+
+void ASurvivalCharacter::WorkshopInput(){
+    auto* PC=Cast<APlayerController>(Controller);
+    if(!PC)return;
+    const auto Press=[&](FKey KeyCode){return PC->WasInputKeyJustPressed(KeyCode);};
+    const int Dx=int(Press(EKeys::Right))-int(Press(EKeys::Left));
+    const int Dy=int(Press(EKeys::Down))-int(Press(EKeys::Up));
+    if(Dx || Dy)WorkshopNote.Reset();
+    RecipeRank=(RecipeRank+Dx+DzHabitat::Count)%DzHabitat::Count;
+    RecipeChoice=(RecipeChoice+Dy+DzExpedition::Recipes)%DzExpedition::Recipes;
+    if(Press(EKeys::Enter) && !PC->IsInputKeyDown(EKeys::LeftAlt) && !PC->IsInputKeyDown(EKeys::RightAlt))MakeRegional();
+}
+
 void ASurvivalCharacter::GatherLocal()
 {
     if(!Inventory || !Vitals || Vitals->GetVitals().Health<=0.f || RidingDemo || bClimbing) return;
@@ -2510,13 +2742,14 @@ void ASurvivalCharacter::CheckHeroProgress()
     if(Frame==45 && !Reload && Inventory->HeroStats().Field[3]==1)SaveWorld();
     // Exercise the real solo checkpoint in two isolated QA processes.
     if(Frame==44 && !Reload){
+        Exploration.explore(18200,5100);
         for(int K=0;K<DzHabitat::Count;++K){
             for(int N=0;N<DzLoot::Nodes;++N)LocalGoods.gather(K,N,N==0?0:99);
             for(int Roll:{0,50,75})LocalGoods.hunt(K,Roll);
         }
     }
     if(Frame==50){
-        bool LootOk=true;
+        bool LootOk=Exploration.visible(18200,5100) && !Exploration.visible(-47000,43000);
         for(int K=0;K<DzHabitat::Count;++K){
             for(int N=0;N<DzLoot::Nodes;++N){
                 const auto Spot=DzLoot::Spot(K,N);
@@ -2612,6 +2845,11 @@ void ASurvivalCharacter::FieldQA(int32 Frame)
     if(Frame==94)UE_LOG(LogTemp,Display,TEXT("FieldQA pin=%d"),MapChoice.Pin);
     if(Frame==95)Click(1030,465);
     if(Frame==97)UE_LOG(LogTemp,Display,TEXT("FieldQA survey=%d"),Survey);
+    // Exercise the same modifier as the player in both packaged QA sessions.
+    if(Frame==96)Event(EKeys::LeftShift,true);
+    if(Frame==99 && Atlas && PC->IsInputKeyDown(EKeys::LeftShift))
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("Sakwa.png"),false,false);
+    if(Frame==100)Event(EKeys::LeftShift,false);
     if(Frame==98 || Frame==100 || Frame==104){
         if(Frame==104){Atlas=true;FieldInput();}
         const FKey Key=Frame==98?EKeys::Right:Frame==100?EKeys::Enter:EKeys::Delete;

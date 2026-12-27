@@ -17,9 +17,9 @@ FieldQA moved=1
 FieldQA rejected=1
 LedgerQA pack=1 slot=0
 FieldQA swapped=1
-FieldQA pin=34
+FieldQA pin=98471
 FieldQA survey=4
-MapQA focus=35 pin=35 survey=4
+MapQA focus=98481 pin=98481 survey=4
 MapQA cleared=1 survey=4
 MarketQA sale boards=7 coins=12 food=6
 MarketQA buy boards=7 coins=9 food=7
@@ -34,7 +34,7 @@ class MapQA(unittest.TestCase):
         map_win64.verify(log(0), 0)
         map_win64.verify(log(1), 1)
         for bad in (log(1), log(0)+'Fatal error', log(0).replace('survey=4','survey=40'),
-                    log(0).replace('pin=35','pin=34'), log(0).replace('cleared=1','cleared=0'),
+                    log(0).replace('pin=98481','pin=98471'), log(0).replace('cleared=1','cleared=0'),
                     log(0).replace('MarketQA sale','MarketQA buy')):
             with self.assertRaises(ValueError):
                 map_win64.verify(bad, 0)

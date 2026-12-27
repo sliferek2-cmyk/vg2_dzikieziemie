@@ -1,5 +1,5 @@
 #pragma once
-#include "SurvivalLocalLoot.h"
+#include "SurvivalExpedition.h"
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
@@ -12,12 +12,15 @@
 #include "SurvivalLadderModel.h"
 #include "SurvivalCombatModel.h"
 #include "SurvivalBladeGuard.h"
+#include "SurvivalShieldGuard.h"
 #include "SurvivalEvasion.h"
+#include "SurvivalFootwork.h"
 #include "SurvivalPlayerFall.h"
 #include "SurvivalPackDuel.h"
 #include "SurvivalOrcVoice.h"
 #include "SurvivalMapSelection.h"
 #include "MiraState.h"
+#include "SurvivalArrowRecovery.h"
 #include "SurvivalCharacter.generated.h"
 
 class USceneComponent;
@@ -29,6 +32,7 @@ class ASurvivalPreviewActor;
 class ASurvivalMentorActor;
 class ASurvivalMineLadder;
 class UTextureRenderTarget2D;
+class UStaticMesh;
 class UStaticMeshComponent;
 class USkeletalMeshComponent;
 
@@ -37,7 +41,26 @@ UCLASS()
 class SURVIVALSTARTER_API ASurvivalCharacter : public ACharacter
 {
     GENERATED_BODY()
-    bool RidingDemo=false, WalkDemo=false;
+    bool RidingDemo=false, WalkDemo=false,SideView=false;
+    int32 PunchSide=-1;
+    bool ChainSettled=false,FigureChainSettled=false;
+    UPROPERTY(Transient) TObjectPtr<class UProceduralMeshComponent> FigureArmour;
+    UPROPERTY(Transient) TObjectPtr<class UProceduralMeshComponent> Figure;
+    UPROPERTY(Transient) TObjectPtr<class UProceduralMeshComponent> FigureWeapon;
+    UPROPERTY(Transient) TObjectPtr<class UProceduralMeshComponent> FigureArrow;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> FigureTool;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> FigureShield;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> FigureShaft;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> FigureUpper;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> FigureLower;
+    TArray<FVector> FigureRest,FigureNormals,FigurePos,FigureN;
+    TArray<FColor> FigureColors;
+    SurvivalAvatar::Profile FigureStyle;
+    FQuat FigureAlignment=FQuat::Identity;
+    int32 FigureItem=-1,FigurePlate=-1;
+    void HideFigure();
+    bool PoseFigure(float Dt);
+    bool OutsideView()const;
     double DemoPhase=0, DemoSnow=0, DemoWet=0;
     UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> DemoParts;
     UPROPERTY(Transient) TObjectPtr<class UProceduralMeshComponent> RiderMesh;
@@ -60,6 +83,12 @@ class SURVIVALSTARTER_API ASurvivalCharacter : public ACharacter
     TWeakObjectPtr<class ASurvivalSceneryActor> Valley;
     int32 Strip=1;
     DzLoot::Bag LocalGoods;
+    DzExpedition::Chart Exploration;
+    int32 LastChartPixel=-1,RecipeRank=0,RecipeChoice=0;
+    bool Workshop=false;
+    FString WorkshopNote;
+    void MakeRegional();
+    void WorkshopInput();
     float GoodsClock=0.f;
     bool Atlas=false;
     int Survey=0;
@@ -506,12 +535,18 @@ private:
     void UpdateHeldVisual();
     UPROPERTY() TObjectPtr<UStaticMeshComponent> HeldVisual;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> HeldFallback;
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> ForgeHeld;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> GripHand;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> GripSleeve;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> LeftFist;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> LeftSleeve;
     /** Aim the cuff away from the wrist toward a camera-local elbow. */
     void TrackWrist();
     /** Shield stays camera-relative while the right hand moves independently. */
     UPROPERTY() TObjectPtr<UStaticMeshComponent> OffhandShield;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> RegionalShield;
+    UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> FigureBuckler;
+    int32 FigureShieldId=-1;
     bool bShieldShown=false;
     int32 LastVisualItem=-1;
     bool bLastVisualVisible=false;
@@ -606,7 +641,8 @@ private:
     DzSword::Bash ShieldBash;
     TWeakObjectPtr<class ASurvivalBrood> PushedEnemy;
     FVector PushDirection=FVector::ZeroVector;
-    float ShieldExtension=0;
+    FVector ShieldRest=FVector::ZeroVector;
+    FQuat ShieldAlignment=FQuat::Identity;
     /** Interrupt the selected attacker and start swept displacement. */
     void PushWithShield(ASurvivalBrood* Enemy);
     /** Resolve shield contact and move the victim up to blocking geometry. */
@@ -632,6 +668,23 @@ private:
     float HitGear(ASurvivalBrood* Enemy,float Damage,int32 Stress);
     /** Retry nearby loot after freeing backpack space. */
     bool RetryGear();
+    TArray<TWeakObjectPtr<class ASurvivalBrood>> ArrowBodies;
+    class ASurvivalBrood* NearbyArrowBody()const;
+    FString RecoveryPrompt()const;
+    bool RetrieveArrows();
+    struct FWorldPin {
+        TWeakObjectPtr<USceneComponent> Shaft;
+        DzRecovery::Batch State;
+        double Expires=0;
+        double Tail=0;
+        FString Place;
+    };
+    TArray<FWorldPin> WorldPins;
+    void PinToWorld(USceneComponent* Support,FVector Point,FString Place);
+    void PruneWorldPins();
+    int32 NearbyWorldPin()const;
+    bool TakeWorldPin(int32 Index);
+    void StepWeapon(float Dt,SurvivalInventory::Item W);
     /** Track impact changes for the combat HUD and test log. */
     void GearMessage(const FString& Text);
     TArray<FString> GearHistory;
@@ -664,6 +717,12 @@ private:
     /** Restore movement, camera and the normal first-person presentation. */
     void EndPlayerFall();
     DzEvade::Motion Evasion;
+    DzFoot::Taps DodgeTaps;
+    DzFoot::Step AttackStep;
+    FVector StepAxis=FVector::ZeroVector;
+    DzFoot::Aim StrikeAim;
+    DzFoot::Aim ReadStrikeAim() const;
+    FVector StrikeForward=FVector::ForwardVector;
     FVector EvadeDirection=FVector::ZeroVector;
     /** Reserve stamina and lock camera-relative movement. */
     void StartEvasion(bool Roll);
@@ -683,10 +742,20 @@ private:
     DzFinish::Cut IncomingSector(const ASurvivalBrood* Enemy) const;
     /** Format a warning for solo and group encounters. */
     FString SectorWarning(const ASurvivalBrood* Enemy) const;
-    bool Guarding=false;
-    float GuardTime=0,ShieldLift=0,MissileLife=0,MissileDamage=0;
+    DzShield::Guard ShieldGuard;
+    float ShieldLift=0,MissileLife=0,MissileDamage=0;
     FVector MissileVelocity=FVector::ZeroVector;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> BowCase;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> DrawArrow;
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> FlyingArrow;
+    SurvivalInventory::Item FiredWith=SurvivalInventory::Item::None;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Missile;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> BackQuiver;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> NockedArrow;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> StringTop;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> StringBottom;
+    UPROPERTY() TObjectPtr<UStaticMesh> DrawStave;
+    UPROPERTY() TObjectPtr<UStaticMesh> RestBow;
     /** Swings the selected tool against a reachable node with a cooldown. */
     void SwingTool();
     /** Creates two test nodes on valid floors when no authored nodes exist. */

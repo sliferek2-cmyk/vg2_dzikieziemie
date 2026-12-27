@@ -1,4 +1,4 @@
-#include "SurvivalCombatModel.h"
+#include "SurvivalMelee.h"
 #include <cassert>
 #include <iostream>
 
@@ -10,15 +10,15 @@ void Weapons(){
     for(int I=0;I<=int(Item::Gold);++I){
         const Item W=Item(I);
         const auto S=Stats(W);
-        assert((S.Damage>0)==SurvivalInventory::IsWeapon(W));
+        assert((S.Damage>0)==(SurvivalInventory::IsWeapon(W) || W==Item::StoneAxe));
         if(S.Damage>0){assert(S.Cost>0 && S.Recovery>0);++Count;}
     }
-    assert(Count==9);
-    assert(!StrikeHits(Item::StoneKnife,175,1,true));
-    assert(StrikeHits(Item::StoneSpear,275,1,true));
-    assert(!StrikeHits(Item::StoneSpear,275,1,false));
-    assert(!StrikeHits(Item::WoodenSword,150,-1,true));
-    assert(!StrikeHits(Item::HuntingBow,0,1,true));
+    assert(Count==10);
+    assert(!DzMelee::damage(Item::StoneKnife,175,1,true));
+    assert(DzMelee::damage(Item::StoneSpear,275,1,true));
+    assert(!DzMelee::damage(Item::StoneSpear,275,1,false));
+    assert(!DzMelee::damage(Item::WoodenSword,150,-1,true));
+    assert(!DzMelee::damage(Item::HuntingBow,0,1,true));
 }
 /** Check grip direction, impact continuity, overshoot and recovery. */
 void Slash(){
@@ -115,7 +115,10 @@ void Duel(int Fps){
             Travel+=Speed(W,ArrowPower)*Dt;
             if(Travel>=Range){++Hits;Rewards+=S.Hurt(Impact(W,ArrowPower));ArrowPower=0;}
         }
-        if(Result==Event::Strike && StrikeHits(W,Range,1,true)){++Hits;Rewards+=S.Hurt(Stats(W).Damage);}
+        if(Result==Event::Strike){
+            const auto damage=DzMelee::damage(W,Range,1,true);
+            if(damage>0){++Hits;Rewards+=S.Hurt(damage);}
+        }
     }
     assert(S.Health==0 && Hits==3 && Parries==1 && Rewards==1);
     assert(Pack.Count(Item::Branch)==0 && Pack.Add(Item::Gold,Rewards)==1);
@@ -182,5 +185,5 @@ int main(){
     using namespace DuelTests;
     Roster();CheckFeedback();Weapons();Slash();Swing();Ranged();Guard();Evade();
     for(int Fps:{20,60,144}) Duel(Fps);
-    std::cout<<"Duel: 9 weapons, guard, dodge and 3 encounter rates PASS\n";
+    std::cout<<"Duel: 10 inventory weapons, guard, dodge and 3 encounter rates PASS\n";
 }

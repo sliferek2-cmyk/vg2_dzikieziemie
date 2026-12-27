@@ -1,6 +1,6 @@
 #pragma once
-#include "SurvivalLocalLoot.h"
 #include "MiraState.h"
+#include "SurvivalExpedition.h"
 #include "SurvivalStoryModel.h"
 #include "HousePlan.h"
 #include "SurvivalHero.h"
@@ -30,23 +30,36 @@ struct Stream {
 };
 /** Private model adapters keep the on-disk format independent of memory layout. */
 struct Codec {
+    static bool UsesShield(const Model& Pack,const SurvivalEquipment::Outfit& Gear){
+        for(int i=0;i<SurvivalInventory::Slots;++i)if(SurvivalInventory::LocalShield(Pack.Get(i).Type))return true;
+        return SurvivalInventory::LocalShield(Gear.Get(int(SurvivalEquipment::Slot::Shield)));
+    }
+    static bool UsesChain(const Model& Pack,const SurvivalEquipment::Outfit& Gear,const SurvivalStory::Model& Story){
+        if(Pack.Count(Item::WarChain) || Story.Learned[SurvivalEquipment::ChainRecipe])return true;
+        for(int i=0;i<SurvivalEquipment::Slots;++i)if(Gear.Get(i)==Item::WarChain)return true;
+        return false;
+    }
     /** Retain slot order, learned recipes, equipped gear and appearance. */
     static void Player(Stream& S,Model& Pack,SurvivalEquipment::Outfit& Gear,
-                       SurvivalStory::Model& Story,SurvivalAvatar::Profile& Look,int MaxStage=SurvivalStory::LastStage) {
+                       SurvivalStory::Model& Story,SurvivalAvatar::Profile& Look,int MaxStage=SurvivalStory::LastStage,int MaxItem=45) {
         for(auto& Stack:Pack.Data){
-            S.Field(Stack.Type,0,45); S.Field(Stack.Count,0,SurvivalInventory::StackLimit);
+            S.Field(Stack.Type,0,MaxItem); S.Field(Stack.Count,0,SurvivalInventory::StackLimit);
+            if(Stack.Type==Item::Fists)S.Good=false;
             if((Stack.Type==Item::None)!=(Stack.Count==0)) S.Good=false;
         }
         if(Pack.Weight()>SurvivalInventory::CapacityGrams) S.Good=false;
         int Index=0;
         for(auto& I:Gear.Worn){
-            S.Field(I,0,45);
+            S.Field(I,0,MaxItem);
             if(I!=Item::None && !SurvivalEquipment::CanEquipInSlot(I,static_cast<SurvivalEquipment::Slot>(Index))) S.Good=false;
             ++Index;
         }
         S.Field(Gear.StarterGranted,0,1);
         S.Field(Story.CurrentMode,1,2); S.Field(Story.Step,0,MaxStage);
-        for(auto& Known:Story.Learned) S.Field(Known,0,1);
+        // Preserve the exact layout of old checkpoints and network profiles.
+        for(int I=0;I<SurvivalEquipment::ChainRecipe;++I)S.Field(Story.Learned[I],0,1);
+        if(MaxItem>=76)S.Field(Story.Learned[SurvivalEquipment::ChainRecipe],0,1);
+        else if(S.Reading)Story.Learned[SurvivalEquipment::ChainRecipe]=false;
         // Later milestones cannot be restored without the required recipe knowledge.
         if(Story.Step>=SurvivalStory::Stage::CraftHammer && !Story.Learned[SurvivalStory::HammerRecipe]) S.Good=false;
         for(int I=0;I<SurvivalAvatar::Count;++I) S.Field(Look.Value[I],0,SurvivalAvatar::Options[I]-1);
@@ -278,6 +291,7 @@ struct Snapshot {
     DzHero::Progress Hero;
     FMiraState Mira; bool WithMira=false;
     DzLoot::Bag Goods;
+    DzExpedition::Chart Exploration;
     SurvivalAvatar::Profile Look;
     Pose Player;
     int Bars[4]{},Seconds=0;
@@ -285,18 +299,31 @@ struct Snapshot {
     bool BuilderKit=false;
     std::vector<Record> Objects[3];
     /** Reject wrong versions, unbounded allocations, truncation and trailing data. */
-    bool Save(Stream& S){
+    bool Save(Stream& S,bool MiraSlot=false){
         // Versions 1 and 2 retain identical layouts; v3 extends valid stage IDs only.
         // v4 persists damage per building. All earlier records are pristine.
-        int Version=Goods.empty()?9:10;
-        if(WithMira)Version=16;
+        int Version=Exploration.known?11:(Goods.empty()?9:10);
+        if(!S.Reading){
+            for(int i=0;i<SurvivalInventory::Slots;++i)if(SurvivalInventory::Grade(Pack.Get(i).Type)>=0)Version=12;
+            for(int i=0;i<SurvivalEquipment::Slots;++i)if(SurvivalInventory::Grade(Gear.Get(i))>=0)Version=12;
+        }
+        if(!S.Reading){
+            for(int i=0;i<SurvivalInventory::Slots;++i)if(SurvivalInventory::LocalBow(Pack.Get(i).Type))Version=13;
+            for(int i=0;i<SurvivalEquipment::Slots;++i)if(SurvivalInventory::LocalBow(Gear.Get(i)))Version=13;
+        }
+        if(!S.Reading && Codec::UsesChain(Pack,Gear,Story))Version=14;
+        if(!S.Reading && Codec::UsesShield(Pack,Gear))Version=15;
+        if(!S.Reading && WithMira)Version=16;
         S.Field(Version,1,16);
-        if(Version==11)return false;
-        WithMira=Version>=12;
+        // Only DZ_MiraBiomes used 12-15 for quests. Native slots use them for equipment.
+        const bool OldCampaign=S.Reading&&MiraSlot&&Version>=12&&Version<=15;
+        WithMira=OldCampaign||Version==16;
         if(WithMira)Mira.Save(S,Version);
+        else if(S.Reading)Mira=FMiraState{};
+        if(OldCampaign)Version=10; // no chart or chain recipe in the original campaign
         if(Version>=4) S.Field(BuilderKit,0,1);
         else BuilderKit=true;
-        Codec::Player(S,Pack,Gear,Story,Look,SurvivalStory::StageLimit(Version>=4?3:Version));
+        Codec::Player(S,Pack,Gear,Story,Look,SurvivalStory::StageLimit(Version>=4?3:Version),Version>=15?87:Version>=14?76:Version>=13?75:Version>=12?65:45);
         Player.Save(S);
         for(int& Value:Bars) S.Field(Value,0,100000);
         S.Field(Seconds,0,1000000000);
@@ -314,6 +341,8 @@ struct Snapshot {
         else Hero=DzHero::Progress{};
         if(Version>=10)Goods.transfer(S);
         else Goods=DzLoot::Bag{};
+        if(Version>=11)Exploration.transfer(S);
+        else Exploration=DzExpedition::Chart{};
         return S.Good && (!S.Reading || S.Offset==S.Words.size());
     }
 };

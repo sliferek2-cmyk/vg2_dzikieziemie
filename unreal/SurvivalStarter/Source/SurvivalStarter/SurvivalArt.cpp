@@ -36,6 +36,8 @@ UStaticMesh* SurvivalArt::FindEquipment(SurvivalInventory::Item Type)
 {
     const auto Def=SurvivalEquipmentVisual::Definition(Type);
     if(!Def.Mesh) return nullptr;
+    if(Type==SurvivalInventory::Item::HuntingBow)
+        if(auto* Bow=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/SurvivalArt/EquipmentLibrary/Lesnik/SM_HuntingBow_F4.SM_HuntingBow_F4"),nullptr,LOAD_NoWarn)) return Bow;
     const FString Name=UTF8_TO_TCHAR(Def.Mesh);
     // Prefer the item-specific mesh and retain the original catalogue as fallback.
     const FString VariantName=UTF8_TO_TCHAR(SurvivalEquipmentVisual::ForgeName(Type));
@@ -99,6 +101,10 @@ bool SurvivalArt::ApplyEquipment(UStaticMeshComponent& Component,SurvivalInvento
         MeshCenter+=Pose.Quaternion().RotateVector(FVector(2.*Grip.X,0,0));
     }
     Component.SetRelativeLocation(MeshCenter-Rotation.RotateVector(Bounds.Origin*Dimensions));
+    if(Mesh->GetName()==TEXT("SM_HuntingBow_F4")){
+        if(bHeld) Component.SetRelativeLocation(Center+Pose.Quaternion().RotateVector(FVector(-6,0,0)));
+        return true;
+    }
     const auto Names=Component.GetMaterialSlotNames();
     if(Def.Surface) for(int32 I=0;I<Component.GetNumMaterials();++I) {
         const FString Slot=Names.IsValidIndex(I)?Names[I].ToString():FString();
@@ -154,7 +160,7 @@ FQuat SurvivalArt::GladeRotation()
 bool SurvivalArt::FitGrip(UStaticMeshComponent& Hand,UStaticMeshComponent& Sleeve,const UStaticMeshComponent& Tool,SurvivalInventory::Item Type)
 {
     const auto Offset=SurvivalEquipmentVisual::GripFor(Type);
-    if(!Offset.Visible || !Tool.GetStaticMesh() || !Tool.GetStaticMesh()->GetName().EndsWith(TEXT("_F3"))) return false;
+    if(!Offset.Visible || !Tool.GetStaticMesh() || (!Tool.GetStaticMesh()->GetName().EndsWith(TEXT("_F3")) && Tool.GetStaticMesh()->GetName()!=TEXT("SM_HuntingBow_F4"))) return false;
     if(!ApplyGlade(Hand,TEXT("RightGrip_G1"),TEXT("Hide")) ||
        !ApplyGlade(Sleeve,TEXT("GripSleeve_G1"),TEXT("Hide"))) return false;
     const auto Names=Sleeve.GetMaterialSlotNames();

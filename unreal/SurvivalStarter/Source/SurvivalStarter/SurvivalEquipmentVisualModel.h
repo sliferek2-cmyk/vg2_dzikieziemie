@@ -60,6 +60,7 @@ namespace SurvivalEquipmentVisual
     }
     /** Keep the off hand free for two-handed items, gathering and construction. */
     inline bool AllowsShield(Item Type) {
+        if(SurvivalInventory::LocalWeapon(Type))return true;
         return Type==Item::StoneKnife || Type==Item::WoodenSword || Type==Item::WoodenClub ||
                Type==Item::StoneMace || Type==Item::BattleAxe;
     }

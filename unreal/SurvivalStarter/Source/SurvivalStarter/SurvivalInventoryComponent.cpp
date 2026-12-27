@@ -62,6 +62,10 @@ bool USurvivalInventoryComponent::MoveItem(int32 From,int32 To)
 /** Maps stable identifiers into readable labels. */
 FString USurvivalInventoryComponent::ItemName(ESurvivalItem Type)
 {
+    const auto Regional=static_cast<SurvivalInventory::Item>(Type);
+    if(SurvivalInventory::LocalShield(Regional))return UTF8_TO_TCHAR(SurvivalInventory::ShieldName(Regional));
+    if(SurvivalInventory::LocalBow(Regional))return UTF8_TO_TCHAR(SurvivalInventory::BowName(Regional));
+    if(SurvivalInventory::Grade(Regional)>=0)return UTF8_TO_TCHAR(SurvivalInventory::LocalName(Regional));
     switch(Type) {
         case ESurvivalItem::Food: return TEXT("Jagody");
         case ESurvivalItem::Water: return TEXT("Woda");
@@ -82,7 +86,8 @@ FString USurvivalInventoryComponent::ItemName(ESurvivalItem Type)
         case ESurvivalItem::Cloak: return TEXT("Płaszcz");
         case ESurvivalItem::WoodenClub: return TEXT("Pałka");
         case ESurvivalItem::WoodenShield: return TEXT("Tarcza");
-        case ESurvivalItem::StoneAxe: return TEXT("Topór");
+        case ESurvivalItem::StoneAxe: return TEXT("Kamienna siekiera");
+        case ESurvivalItem::WarChain: return TEXT("Łańcuch bojowy");
         case ESurvivalItem::StonePickaxe: return TEXT("Kilof");
         case ESurvivalItem::WoodenSword: return TEXT("Drewniany miecz");
         case ESurvivalItem::StoneSpear: return TEXT("Włócznia");

@@ -56,9 +56,15 @@ int main(){
     DzWorld::Stream Archive;assert(FinalSave.Save(Archive));Archive.Reading=true;
     DzWorld::Snapshot Restored;assert(Restored.Save(Archive));
     assert(Restored.Mira.Verdict==1&&Restored.Mira.AshCount()==31&&!Restored.Mira.AshEnding(1));
-    Data.Words.erase(Data.Words.begin()+1,Data.Words.begin()+42);
+    // Build an old campaign fixture using the original v10 body and the v15 story.
+    DzWorld::Stream OldBody,OldStory;
+    A.WithMira=false;
+    assert(A.Save(OldBody)&&OldBody.Words[0]==10);
+    A.Mira.Save(OldStory,15);
+    OldBody.Words.insert(OldBody.Words.begin()+1,OldStory.Words.begin(),OldStory.Words.end());
+    Data=OldBody;Data.Reading=true;
     Data.Words[0]=15;Data.Offset=0;
-    assert(B.Save(Data)&&B.Mira.AshCount()==0&&B.Mira.Debt[4].Step==4);
+    assert(B.Save(Data,true)&&B.Mira.AshCount()==0&&B.Mira.Debt[4].Step==4);
 
     for(int K=0;K<10;++K){
         auto& D=Cases.Debt[K];
@@ -80,11 +86,11 @@ int main(){
     Cases.DebtKill(4,20);assert(Cases.Debt[5].Progress==2);
     Cases.DebtKill(5,20);assert(Cases.Debt[5].Progress==0);
     for(int K=9;K>=0;--K)Data.Words.erase(Data.Words.begin()+1+10*K,Data.Words.begin()+5+10*K);
-    Data.Words[0]=14;Data.Offset=0;assert(B.Save(Data)&&B.Mira.DebtCount()==0&&B.Mira.Oath[1]==1);
+    Data.Words[0]=14;Data.Offset=0;assert(B.Save(Data,true)&&B.Mira.DebtCount()==0&&B.Mira.Oath[1]==1);
     B.Mira.OathKill(3,7);assert(!B.Mira.Defeated[3]);B.Mira.OathKill(3,8);assert(B.Mira.Defeated[3]==1);
     for(int K=9;K>=0;--K)Data.Words.erase(Data.Words.begin()+1+6*K,Data.Words.begin()+5+6*K);
-    Data.Words[0]=13;Data.Offset=0;assert(B.Save(Data)&&B.Mira.Oath[1]==0&&B.Mira.Trace[1]==1);
+    Data.Words[0]=13;Data.Offset=0;assert(B.Save(Data,true)&&B.Mira.Oath[1]==0&&B.Mira.Trace[1]==1);
     Data.Words.erase(Data.Words.begin()+1,Data.Words.begin()+21);Data.Words[0]=12;
-    Data.Offset=0;assert(B.Save(Data)&&B.Mira.Trace[1]==0&&B.Mira.Trophies[1]==2);
-    Data.Offset=0;Data.Words[1]=3;assert(!B.Save(Data));
+    Data.Offset=0;assert(B.Save(Data,true)&&B.Mira.Trace[1]==0&&B.Mira.Trophies[1]==2);
+    Data.Offset=0;Data.Words[1]=3;assert(!B.Save(Data,true));
 }

@@ -57,7 +57,7 @@ template<class Probe> void upright(M* a,Species form,const Stride& s,bool attack
     float base=0;
     for(int side=0;side<2;side++){
         int j=first+18*side;
-        V d=foot(s,p,side)*(attack?0.f:1.f);
+        V d=foot(s,p,side)*(attack?0.f:side==s.limp?.48f:1.f);
         V tip=Apply(a[j+3],bind[j+3])+d;
         float z=std::clamp(float(floor({tip.X,tip.Y,0})),-38.f,38.f)*(1-s.air);
         base+=z*.5f;
@@ -67,6 +67,12 @@ template<class Probe> void upright(M* a,Species form,const Stride& s,bool attack
     const float run=attack?0:s.run*(1-s.air);
     V pivot=Apply(a[1],bind[1]),shift=s.push*(recoil*9);
     shift.Z+=base-8*std::sin(s.land*3.141593f)-run*(4+4*wave*wave);
+    if(s.limp>=0){
+        const float side=s.limp==0?-1.f:1.f;
+        const float load=run*(.5f-.5f*side*std::sin(s.phase*6.283185f));
+        shift.Z-=8*load;
+        shift.Y-=side*5*load;
+    }
     M body=DzTarantula::Hinge(pivot,pivot+shift,1,0,p.lean*run+.21f*s.pitch+.24f*recoil);
     body=DzFall::Compose(body,DzTarantula::Hinge(pivot,pivot,0,1,-.19f*s.side*run-.23f*s.push.Y*recoil));
     for(int side=0;side<2;side++){
