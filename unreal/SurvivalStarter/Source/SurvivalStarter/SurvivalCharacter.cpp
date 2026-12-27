@@ -404,6 +404,20 @@ void ASurvivalCharacter::UpdateCameraZoom(float DeltaSeconds)
             return;
         }
         if(Training && DuelFrame>0 && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZGripQA"))){
+            int32 CarryView=-1;
+            if(FParse::Value(FCommandLine::Get(),TEXT("DZCarryQA="),CarryView) && CarryView>=0 && CarryView<4){
+                const bool ProfileShot=CarryView==0;
+                const bool FightShot=ProfileShot && DuelFrame>238 && (!KillFrame || DuelFrame<KillFrame+20);
+                const double CarryAngle=ProfileShot?90.:CarryView==1?136.:CarryView==2?38.:-137.;
+                const FVector FrameCentre=ProfileShot?FVector(FightShot?75.:15.,0,4):
+                    CarryView==1?FVector(11,-20,12):CarryView==2?FVector(-19,-15,33):FVector(18,0,23);
+                CameraBoom->SetWorldRotation(FRotator(ProfileShot?-6.:-12.,Facing.Yaw+CarryAngle,0));
+                CameraBoom->TargetOffset=Facing.RotateVector(FrameCentre);
+                CameraBoom->TargetArmLength=ProfileShot?411.f:CarryView==1?168.f:CarryView==2?191.f:250.f;
+                CameraBoom->bDoCollisionTest=false;
+                FollowCamera->SetFieldOfView(ProfileShot?60.f:52.f);
+                return;
+            }
             const bool BowView=FParse::Param(FCommandLine::Get(),TEXT("DZDrawQA"));
             const bool ProfileView=FParse::Param(FCommandLine::Get(),TEXT("DZProfileQA"));
             // Keep the entire shot in frame as the monster closes the gap.
