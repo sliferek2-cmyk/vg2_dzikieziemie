@@ -3,6 +3,8 @@
 #include "SurvivalAvatarView.h"
 #include "SurvivalForgeView.h"
 #include "SurvivalArt.h"
+#include "SurvivalHarness.h"
+#include "Materials/MaterialInterface.h"
 #include "SurvivalLegIK.h"
 #include "SurvivalMelee.h"
 #include "ProceduralMeshComponent.h"
@@ -89,6 +91,7 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
     }
     auto Look=Appearance;
     for(int I=0;I<6;++I)Look.Worn[I]=Inventory->GetWorn(I)!=ESurvivalItem::None;
+    if(SurvivalInventory::Harness(Item(Inventory->GetWorn(0))))Look.Set(SurvivalAvatar::Hair,0);
     const auto Plate=static_cast<Item>(Inventory->GetWorn(int32(SurvivalEquipment::Slot::Chest)));
     const double Unit=Look.Cm()/175.;
     bool Changed=FigureRest.IsEmpty() || FigurePlate!=int(Plate);
@@ -287,6 +290,73 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         FigurePos[I]=Pos;FigureN[I]=Normal;
     }
     Figure->UpdateMeshSection(0,FigurePos,FigureN,TArray<FVector2D>(),FigureColors,TArray<FProcMeshTangent>());
+    // One section per equipment slot. Topology changes only when the item changes.
+    for(int32 PartIndex=0;PartIndex<6;++PartIndex){
+        const auto GearItem=Item(Inventory->GetWorn(PartIndex));
+        const int32 Tier=SurvivalInventory::HarnessKind(GearItem);
+        const int32 Section=PartIndex+1;
+        if(Tier<0){
+            if(HarnessShown[PartIndex])Figure->ClearMeshSection(Section);
+            HarnessShown[PartIndex]=0;
+            continue;
+        }
+        const auto& Shape=DzHarness::model(Tier,PartIndex);
+        const bool Create=HarnessShown[PartIndex]!=int(GearItem);
+        const double FitWidth=1.+.021*(Look.Value[SurvivalAvatar::Build]-4);
+        const auto Place=[&](DzForge::V Q)->V{
+            if(PartIndex==5){
+                Q=DzHarness::drape(Q,Tier,Gait.clock,HarnessWind,Rate*(.38+.62*Gait.run),
+                    DemoWet,DemoSnow,Vel.Y*Rate);
+                const double Drop=FMath::Clamp((140.-Q.z)/70.,0.,1.);
+                V D=Spine(V(Q.x*FitWidth,Q.y,Q.z));
+                D.X-=Drop*(13.*Low+7.*Rate+5.*Land);
+                D.Z+=Drop*(17.*Low+8.*Land);
+                return D;
+            }
+            const V P(Q.x,Q.y,Q.z);
+            if(PartIndex==0)return NeckAt+Gaze.RotateVector(P-Neck);
+            if(PartIndex==1){
+                const V Adjusted(Q.x*FitWidth,Q.y*(FitWidth+.014*(Look.Value[SurvivalAvatar::Shoulders]-4)),Q.z);
+                return FMath::Lerp(BasePose(Adjusted),Spine(Adjusted),DzMelee::smooth((Q.z-83.)/39.));
+            }
+            const int32 SideId=Q.y>0?1:0;
+            const auto& Leg=Legs[SideId];
+            if(PartIndex==2)return Leg.start+Leg.upper.RotateVector(P-Leg.a);
+            if(PartIndex==3){
+                const V Boot=Leg.end+Leg.sole.RotateVector(P-Leg.c);
+                return FMath::Lerp(Boot,Leg.joint+Leg.lower.RotateVector(P-Leg.b),DzMelee::smooth((Q.z-9.)/14.));
+            }
+            const auto& Forearm=Arms[SideId];
+            const V LocalPoint(Q.x,Q.y-(SideId?10.:-10.),Q.z);
+            return Forearm.end+FQuat::FindBetweenNormals(V::UpVector,(Forearm.joint-Forearm.end).GetSafeNormal()).RotateVector(LocalPoint);
+        };
+        TArray<V> Vert,Norm;
+        TArray<FColor> Tint;
+        TArray<int32> Tris;
+        const int32 Num=int32(Shape.faces.size())*6;
+        Vert.Reserve(Num);Norm.Reserve(Num);Tint.Reserve(Num);
+        if(Create)Tris.Reserve(Num);
+        for(const auto& Face:Shape.faces){
+            const V A=Place(Face.a),B=Place(Face.b),C=Place(Face.c);
+            const V Nrm=V::CrossProduct(B-A,C-A).GetSafeNormal();
+            const auto Dye=Face.color;
+            const auto Surface=FLinearColor::FromSRGBColor(FColor((Dye>>16)&255,(Dye>>8)&255,Dye&255,255));
+            const float Frost=float(DemoSnow*FMath::Max(0.,Nrm.Z)*.78);
+            const auto Shaded=FLinearColor::LerpUsingHSV(Surface*float(1.-DemoWet*.39),FLinearColor(.8f,.9f,1.f),Frost);
+            FColor Paint=Shaded.ToFColor(false);Paint.A=255;
+            for(int32 Pass=0;Pass<2;++Pass){
+                const int32 Idx=Vert.Num();
+                Vert.Add(A);Vert.Add(B);Vert.Add(C);
+                for(int32 K=0;K<3;++K){Norm.Add(Pass?-Nrm:Nrm);Tint.Add(Paint);}
+                if(Create){Tris.Add(Idx);Tris.Add(Idx+(Pass?1:2));Tris.Add(Idx+(Pass?2:1));}
+            }
+        }
+        if(Create){
+            Figure->CreateMeshSection(Section,Vert,Tris,Norm,TArray<FVector2D>(),Tint,TArray<FProcMeshTangent>(),false);
+            Figure->SetMaterial(Section,SurvivalArt::Find(TEXT("AvatarV1")));
+            HarnessShown[PartIndex]=int(GearItem);
+        }else Figure->UpdateMeshSection(Section,Vert,Norm,TArray<FVector2D>(),Tint,TArray<FProcMeshTangent>());
+    }
     FigureArmour->SetVisibility(SurvivalInventory::LocalMail(Plate));
     FigureArmour->SetRelativeTransform(FTransform(Torso,Spine(V::ZeroVector),V(1./Unit)));
     if(FigureItem!=int(W)){
