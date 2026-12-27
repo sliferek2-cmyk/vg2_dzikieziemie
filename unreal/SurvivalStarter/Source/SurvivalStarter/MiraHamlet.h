@@ -80,6 +80,8 @@ private:
     UPROPERTY() TArray<TObjectPtr<AMiraResident>> Residents;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Details;
     UPROPERTY() TObjectPtr<class UPointLightComponent> Hearth;
+    UPROPERTY() TObjectPtr<class UPointLightComponent> TrapLight;
+    float TrapFlash=0.f;
     UPROPERTY() TObjectPtr<class UStaticMesh> Cube;
     void Piece(double X,double Y,double Z,double W,double D,double H,const TCHAR* Mat,double Roll=0,bool Solid=false,bool Change=false);
     void Decorate(int Phase,const MiraRoad::Journey& J);

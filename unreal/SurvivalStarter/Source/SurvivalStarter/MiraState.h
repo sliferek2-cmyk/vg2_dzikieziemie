@@ -39,6 +39,12 @@ struct FMiraState {
     // Each biome awards its herbalist contract once.
     // A repeat outing restocks the ward without paying the contract twice.
     // A garden contract is paid once per biome, regardless of later harvests.
+    // Count paid production quests, independent of the currently mounted module.
+    int WorkshopCount()const{
+        int Sum=0;
+        for(const auto& J:Convoy)Sum+=J.Pharmacy.Plot.WorkshopPaid;
+        return Sum;
+    }
     // One expansion reward per settlement.
     int UpgradeCount()const{
         int Sum=0;
@@ -177,8 +183,11 @@ struct FMiraState {
     int Made[8]{}, Harvested[56]{}, Regrow[56]{}, Accepted[35]{};
     template<class Stream> void Save(Stream& S,int Version){
         for(auto& J:Convoy){
-            if(Version>=38)J.Pharmacy.Plot.SaveRanks(S);
+            if(Version>=39)J.Pharmacy.Plot.SaveModules(S);
             else if(S.Reading)J.Pharmacy.Plot={};
+        }
+        for(auto& J:Convoy){
+            if(Version>=38)J.Pharmacy.Plot.SaveRanks(S);
         }
         for(auto& J:Convoy){
             if(Version>=37)J.Pharmacy.Plot.SaveWorks(S);

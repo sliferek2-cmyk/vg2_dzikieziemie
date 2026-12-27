@@ -557,6 +557,7 @@ void ASurvivalCharacter::TickMonster(float Dt,ASurvivalBrood* Enemy,bool Allowed
         Enemy->Brain.Delay=FMath::Max(0.f,Enemy->Brain.Delay-Dt);
         return;
     }
+    if(MiraTrapMove(Enemy,Dt))return;
     const FVector Gap=GetActorLocation()-Enemy->GetActorLocation();
     const FVector Dir=Gap.GetSafeNormal2D();
     if(!Enemy->Brain.Telegraph) Enemy->SetActorRotation(Dir.Rotation());

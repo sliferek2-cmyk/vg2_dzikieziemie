@@ -41,7 +41,7 @@ void AMiraHamlet::Arm(AMiraResident* Person,bool Bow,const MiraRoad::Defender& G
     }
 }
 
-bool ASurvivalCharacter::MiraSettlementHit(int K,int Id,FVector From,int Index){
+bool ASurvivalCharacter::MiraSettlementHit(int K,int Id,FVector From,int Index,int TrapDamage){
     if(!Wildlife)return false;
     auto& Unit=Mira.Convoy[K].Post;
     const bool Bow=Index==2;
@@ -51,7 +51,7 @@ bool ASurvivalCharacter::MiraSettlementHit(int K,int Id,FVector From,int Index){
     const bool Fighting=WildGroup.find(Id)>=0;
     auto& Animal=Wildlife->animals[Id];
     if(!Fighting&&!Animal.live())return false;
-    const float Damage=Index<0?float(Mira.Convoy[K].Pharmacy.Plot.SpikeDamage()):float(Unit.Power(Bow)+8*Unit.Crew[Index].Weapon+Enemy->Brain.Level/3);
+    const float Damage=Index<0?float(TrapDamage):float(Unit.Power(Bow)+8*Unit.Crew[Index].Weapon+Enemy->Brain.Level/3);
     const FVector Push=(Enemy->GetActorLocation()-From).GetSafeNormal();
     const bool Dead=Enemy->Brain.wound(Damage,Bow);
     if(!Fighting)Animal.brain=Enemy->Brain;

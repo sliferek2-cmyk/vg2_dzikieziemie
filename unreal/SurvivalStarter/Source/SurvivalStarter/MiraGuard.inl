@@ -567,7 +567,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 else if(Accept&&Plot.Claim(K)){MiraReward(60+Rank*3,3,Gardens[K]);PickM=Rank;}
                 return;
             }
-            if(GuardPick>=9&&GuardPick<=16){
+            if(GuardPick>=9&&GuardPick<=20){
                 static const TCHAR* DefenseNames[]={
                     TEXT("Skóra brzóz"),TEXT("Świece dla topielców"),TEXT("Ostatni dzwon"),TEXT("Ciernie pod językiem"),
                     TEXT("Nie budź śpiących"),TEXT("Wilczy głód"),TEXT("Głos spod stepu"),TEXT("Krew w bruździe"),
@@ -591,6 +591,56 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 TrackNode=-11;
                 const bool NearBeds=FVector::Dist2D(GetActorLocation(),MiraDestination())<=300.;
                 if(!Plot.Level){ChoiceM=TEXT("Najpierw załóż ogród przy lecznicy.");return;}
+                static const TCHAR* Devices[]={TEXT("Kolce"),TEXT("Zatrute kolce"),TEXT("Sidła"),TEXT("Pułapka ogniowa")};
+                if(GuardPick==20){
+                    static const TCHAR* TrapStories[]={
+                        TEXT("Jad na białej korze"),TEXT("Błędne ogniki"),TEXT("Oddech spod lodu"),TEXT("Pętla cierni"),
+                        TEXT("Noc żniwiarza"),TEXT("Żar pod korzeniami"),TEXT("Ślad na wietrze"),TEXT("Sad pod szubienicą"),
+                        TEXT("Niebieski płomień"),TEXT("Ostatnia łapanka")};
+                    static const TCHAR* Requests[]={
+                        TEXT("Brzozy znaczą szlak do lazaretu. Zatrzymaj tropiciela, zanim sprowadzi resztę stada."),
+                        TEXT("Topielcy niosą pochodnie pod wodą. Straż potrzebuje własnego światła i czegoś, co zatrzyma pogoń."),
+                        TEXT("Śnieg paruje nad norą pod ogrodem. Zielarka słyszała dziś pisk młodych."),
+                        TEXT("Z cierni wyciągnięto pusty płaszcz. Jego właściciel wciąż woła ze środka zarośli."),
+                        TEXT("W makach błyszczy sierp. Zatrzymaj żniwiarza i rozświetl skraj pola."),
+                        TEXT("Pod sosnami żarzą się ślepia. Przygotuj dwie pułapki na noc bez księżyca."),
+                        TEXT("Trawy kładą się pod ciężarem niewidzialnego stada. Zostaw mu niespodziankę."),
+                        TEXT("Na jabłoni huśta się pusty stryczek. Coś wielkiego zerwało się z niego o zmroku."),
+                        TEXT("W szczelinach iglic płonie zimne światło. Stamtąd wyszły bestie bez skóry."),
+                        TEXT("W popiele widać odciski dziecięcych dłoni. Każda ma siedem palców.")};
+                    const int FirstKind=1+K%3,SecondKind=1+(K+1)%3;
+                    TitleM=FString::Printf(TEXT("Produkcja   /   %s   •   %s"),TrapStories[K],*RegionName(K));
+                    HintM=Requests[K];
+                    SupplyM=FString::Printf(TEXT("%s %d/1   •   %s %d/1"),Devices[FirstKind],(Plot.Modules>>FirstKind)&1,
+                        Devices[SecondKind],(Plot.Modules>>SecondKind)&1);
+                    if(Plot.WorkshopPaid){ChoiceM=TEXT("Nagroda odebrana. Możesz dowolnie zmieniać wykonane moduły.");return;}
+                    ChoiceM=TEXT("Wykonaj oba rodzaje przy ogrodzie. Wybierz je na liście powyżej. Wystarczy jeden zestaw bazowy.");
+                    ActionM=TEXT("Odbierz nagrodę");
+                    if(Accept&&!NearBeds)MiraSay(TEXT("Podejdź do ogrodu na 3 m."));
+                    else if(Accept&&Plot.ClaimWorkshop(K)){MiraReward(70+Rank*3,3,TrapStories[K]);PickM=Rank;}
+                    else if(Accept)MiraSay(TEXT("Wykonaj oba wymagane moduły."));
+                    return;
+                }
+                if(GuardPick>=17){
+                    const int Device=GuardPick-16;
+                    const bool Owned=(Plot.Modules&(1<<Device))!=0;
+                    auto& GoodsHere=LocalGoods.stock[K][K%2];
+                    TitleM=FString::Printf(TEXT("%s   /   %s   •   Aktywne: %s"),Devices[Device],*RegionName(K),Devices[Plot.Kind]);
+                    HintM=Device==1?TEXT("Połowa siły kolców i pięć dawek jadu co sekundę. Osłona grządek przez 6 sekund."):
+                        Device==2?TEXT("Połowa siły kolców. Sidła zatrzymują bestię na 10 sekund."):
+                        TEXT("Siła kolców zwiększona o 35 obrażeń. Ogień daje tylko 3 sekundy osłony.");
+                    if(Plot.Trap!=1||Plot.Ruined()||J.Post.Active()){ChoiceM=TEXT("Po napadzie przygotuj ogród i uzbrój zwykłe pułapki.");return;}
+                    SupplyM=Owned?TEXT("Moduł gotowy. Wymiana bez opłat."):FString::Printf(TEXT("Sztabki %d/%d   •   Drut %d/%d   •   %s %d/%d"),
+                        Mira.Made[0],Device==3?2:1,Mira.Made[1],Device==2?2:1,*GoodsName(K,K%2),GoodsHere,Plot.RepairCost(K));
+                    ChoiceM=TEXT("Podejdź do grządek na 3 m. Działa tylko jeden rodzaj pułapki naraz.");
+                    ActionM=Plot.Kind==Device?TEXT("Wróć do zwykłych kolców"):Owned?TEXT("Zamontuj"):TEXT("Wykonaj i zamontuj");
+                    if(Accept){
+                        if(!NearBeds)MiraSay(TEXT("Podejdź do ogrodu."));
+                        else MiraSay(Plot.Assemble(Plot.Kind==Device?0:Device,K,J.Post,Mira.Made[0],Mira.Made[1],GoodsHere)?
+                            TEXT("Pułapka gotowa. Sprawdź Produkcję."):TEXT("Brak materiałów."));
+                    }
+                    return;
+                }
                 if(GuardPick==16){
                     static const TCHAR* ExpansionNames[]={
                         TEXT("Białe drzazgi"),TEXT("Płot dla utopców"),TEXT("Szczęki zimy"),TEXT("Cierniowa korona"),
@@ -656,13 +706,13 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                     const bool Built=(Snare?Plot.Trap:Plot.Fence)>=0;
                     const bool ReadyForUpgrade=Snare?Plot.Trap>0:Plot.Fence==Plot.FenceMax();
                     TitleM=FString::Printf(TEXT("%s   /   %s   •   %d/3"),Snare?TEXT("Pułapki"):TEXT("Ogrodzenie"),*RegionName(K),Built?Extra+1:0);
-                    HintM=Snare?FString::Printf(TEXT("Kolce zadają %d obrażeń przed redukcją i osłaniają ogród przez 6 sekund. Straż uzbraja je po walce."),Plot.SpikeDamage()):
+                    HintM=Snare?FString::Printf(TEXT("Aktywne: %s. Obrażenia początkowe %d. Straż uzbraja pułapki po walce."),Devices[Plot.Kind],Plot.Impact()):
                         FString::Printf(TEXT("Płot wytrzymuje %d sekund ataku. Stan %d%%. Po walce wolny włócznik może go naprawić."),Plot.FenceMax()/1000,100*FMath::Max(0,Plot.Fence)/Plot.FenceMax());
                     if(Plot.Ruined()||J.Post.Active()){ChoiceM=TEXT("Zakończ obronę i odbuduj zniszczony ogród.");return;}
                     if(ReadyForUpgrade){
                         if(Extra==2){ChoiceM=TEXT("Najwyższy poziom. Sprawdź zlecenie Umocnienia.");return;}
                         SupplyM=FString::Printf(TEXT("Belki %d/%d   •   Ciosy %d/%d   •   %s %d/%d"),Mira.Made[3],2+Extra,Mira.Made[7],1+Extra,*GoodsName(K,K%2),StockHere,Plot.UpgradeCost(K,Snare));
-                        ChoiceM=Snare?TEXT("Dodatkowy rząd ostrzy zwiększa obrażenia o 24. Podejdź na 3 m."):TEXT("Wzmocnienie wydłuża ochronę o 6 sekund. Podejdź na 3 m.");
+                        ChoiceM=Snare?TEXT("Ulepszenie zwiększa obrażenia i utrudnia obejście pułapki. Podejdź na 3 m."):TEXT("Wzmocnienie wydłuża ochronę o 6 sekund. Podejdź na 3 m.");
                         ActionM=Snare?TEXT("Ulepsz pułapki"):TEXT("Wzmocnij płot");
                         if(Accept){
                             if(!NearBeds)MiraSay(TEXT("Podejdź do ogrodu."));
@@ -721,7 +771,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 }
                 return;
             }
-            if(GuardPick==17){
+            if(GuardPick==21){
                 static const TCHAR* HuntNames[]={
                     TEXT("Nóż pod korą"),TEXT("Dzwon w torfie"),TEXT("Ciepły ślad"),TEXT("Zęby w koronie"),
                     TEXT("Wianek dla grabarza"),TEXT("Siedem nacięć"),TEXT("Rdza na języku"),TEXT("Pestka pod powieką"),
@@ -760,7 +810,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 }
                 return;
             }
-            if(GuardPick==18){
+            if(GuardPick==22){
                 static const TCHAR* AidNames[]={
                     TEXT("Podcięte korzenie"),TEXT("Ostatni pęcherzyk"),TEXT("Śnieg nad tętnicą"),TEXT("Żywa przynęta"),
                     TEXT("Cisza w makach"),TEXT("Ślad na żywicy"),TEXT("Tam, gdzie milknie trawa"),TEXT("Kołyska z gałęzi"),

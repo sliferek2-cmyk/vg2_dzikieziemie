@@ -472,6 +472,47 @@ struct HerbGarden {
         S.Field(Rails,0,2);S.Field(Spikes,0,2);S.Field(UpgradePaid,0,1);
     }
     int Fence=-1,Trap=-1,DelayMs=0,WorkMs=0,Secured=0;
+    // 0 standard, 1 venom, 2 snare, 3 fire. Built modules can be swapped for free.
+    int Kind=0,Modules=0,WorkshopPaid=0,PoisonMs=0,DetourMs=0,SideStep=0;
+    // Manufacture one module or mount an already owned one on an armed base.
+    bool Assemble(int Type,int K,const Outpost& Post,int& Iron,int& Wire,int& Goods){
+        if(!Level||Ruined()||Siege||Post.Active()||Trap!=1||Type<0||Type>3||Kind==Type)return false;
+        if(Type&&!(Modules&(1<<Type))){
+            const int Metal=Type==3?2:1,Coils=Type==2?2:1;
+            if(Iron<Metal||Wire<Coils||Goods<RepairCost(K))return false;
+            Iron-=Metal;Wire-=Coils;Goods-=RepairCost(K);Modules|=1<<Type;
+        }
+        Kind=Type;return true;
+    }
+    // A different pair of modules is commissioned in each region.
+    bool ClaimWorkshop(int K){
+        if(WorkshopPaid||!(Modules&(1<<(1+K%3)))||!(Modules&(1<<(1+(K+1)%3))))return false;
+        WorkshopPaid=1;return true;
+    }
+    // A single attempt per raid. 2 means the animal reached the flank, 3 means blocked.
+    bool Avoid(int Delta,int Roll,int Direction,bool Reached){
+        if(!Siege||Trap!=1||SideStep==2||SideStep==3)return false;
+        if(!SideStep)SideStep=Roll<45-10*Spikes?Direction:3;
+        if(SideStep==3)return false;
+        if(Reached){SideStep=2;return false;}
+        DetourMs+=Delta;
+        if(DetourMs>=2600){SideStep=3;DetourMs=2600;return false;}
+        return true;
+    }
+    // Return the combined damage for all elapsed one-second pulses.
+    int PoisonTick(int Delta){
+        if(!Siege||!PoisonMs||Delta<=0)return 0;
+        const int Before=(PoisonMs+999)/1000;
+        PoisonMs=std::max(0,PoisonMs-Delta);
+        return (Before-(PoisonMs+999)/1000)*(8+4*Spikes);
+    }
+    // Mechanical traps trade immediate damage for restraint or poison.
+    int Impact()const{return Kind==3?SpikeDamage()+35:Kind?SpikeDamage()/2:SpikeDamage();}
+    // Store module ownership, applied effects and the single avoidance attempt.
+    template<class Archive> void SaveModules(Archive& S){
+        S.Field(Kind,0,3);S.Field(Modules,0,14);S.Field(WorkshopPaid,0,1);
+        S.Field(PoisonMs,0,5000);S.Field(DetourMs,0,2600);S.Field(SideStep,-1,3);
+    }
 
     // Local fibre or stone anchors the snare. Only charge for a completed action.
     bool Fortify(bool Snare,int K,const Outpost& Post,int& Wood,int& Rock,int& Local){
@@ -508,7 +549,10 @@ struct HerbGarden {
     // Apply only time left after the snare and the rails absorb the attack.
     bool AttackBeds(int Delta,bool Protected){
         if(!Siege||Ruined()||Delta<=0)return false;
-        if(Trap==1){Trap=0;DelayMs=6000;}
+        if(Trap==1&&SideStep!=2){
+            Trap=0;DelayMs=Kind==2?10000:Kind==3?3000:6000;
+            if(Kind==1)PoisonMs=5000;
+        }
         const int Held=std::min(Delta,DelayMs);
         DelayMs-=Held;Delta-=Held;
         if(Fence>0){
@@ -519,7 +563,7 @@ struct HerbGarden {
     }
     // Five words per biome precede the v36 raid block.
     template<class Archive> void SaveWorks(Archive& S){
-        S.Field(Fence,-1,FenceMax());S.Field(Trap,-1,1);S.Field(DelayMs,0,6000);
+        S.Field(Fence,-1,FenceMax());S.Field(Trap,-1,1);S.Field(DelayMs,0,10000);
         S.Field(WorkMs,0,7999);S.Field(Secured,0,2);
     }
     XY Gate()const{return {575,200};}
@@ -532,7 +576,7 @@ struct HerbGarden {
     }
     bool BeginRaid(){
         if(!Level||Ruined()||Siege)return false;
-        Siege=1;Damage=WorkMs=DelayMs=0;return true;
+        Siege=1;Damage=WorkMs=DelayMs=PoisonMs=DetourMs=SideStep=0;return true;
     }
     // A defender in reach reduces trampling. Stored medicines and cuttings survive.
     bool Trample(int Delta,bool Protected){
@@ -543,7 +587,7 @@ struct HerbGarden {
     }
     bool EndRaid(bool Killed){
         if(!Siege)return false;
-        Siege=DelayMs=0;
+        Siege=DelayMs=PoisonMs=DetourMs=SideStep=0;
         if(Ruined())return false;
         Damage=0;
         if(!Killed||Defense)return false;

@@ -15,6 +15,7 @@
 #include "Components/PointLightComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
 
 namespace {
 FVector HamletPoint(const FVector& Origin,MiraRoad::Point P){
@@ -83,6 +84,11 @@ AMiraHamlet::AMiraHamlet(){
     Hearth->SetAttenuationRadius(560.f);
     Hearth->SetLightColor(FLinearColor(1.f,.39f,.09f));
     Hearth->SetVisibility(false);
+    TrapLight=CreateDefaultSubobject<UPointLightComponent>(TEXT("TrapLight"));
+    TrapLight->SetupAttachment(GetRootComponent());
+    TrapLight->SetCastShadows(false);
+    TrapLight->SetAttenuationRadius(480.f);
+    TrapLight->SetVisibility(false);
 }
 void AMiraHamlet::Piece(double X,double Y,double Z,double W,double D,double H,const TCHAR* Mat,double Roll,bool Solid,bool Change){
     if(!Cube)return;
@@ -334,8 +340,11 @@ void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const M
         Decorate(Phase,J);
     }
     const auto& Plot=J.Pharmacy.Plot;
+    TrapFlash=FMath::Max(0.f,TrapFlash-Dt);
+    TrapLight->SetVisibility(TrapFlash>0.f);
+    if(TrapFlash>0.f)TrapLight->SetIntensity(TrapFlash*6800.f);
     // A sprung trap must not respawn the staff or cancel an arrow in flight.
-    const int WorksStage=int(Plot.Fence>=0)+int(Plot.Fence>0)+3*(Plot.Trap+1)+9*Plot.Rails+27*Plot.Spikes;
+    const int WorksStage=int(Plot.Fence>=0)+int(Plot.Fence>0)+3*(Plot.Trap+1)+9*Plot.Rails+27*Plot.Spikes+81*Plot.Kind;
     if(WorksStage!=WorksView){
         WorksView=WorksStage;
         for(auto& Part:GardenWorks)if(IsValid(Part.Get()))Part->DestroyComponent();
@@ -356,6 +365,9 @@ void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const M
         }
         if(Plot.Trap>=0)for(int X:{475,690}){
             Piece(X,125,5,50,35,9,TEXT("Timber"),0,false,true);
+            if(Plot.Kind==1)Piece(X,125,16,10,12,25,TEXT("Cloth"),0,false,true);
+            if(Plot.Kind==2)for(int Sign:{-1,1})Piece(X,125+Sign*19,13,56,7,17,TEXT("Leather"),Sign*35,false,true);
+            if(Plot.Kind==3)Piece(X,125,18,23,23,32,TEXT("StoneWall"),0,false,true);
             for(int N=0;N<Plot.Spikes;++N)
                 Piece(X,101-12*N,Plot.Trap?17:5,53,7,Plot.Trap?30:6,TEXT("Brass"),Plot.Trap?32:0,false,true);
             for(int N=-1;N<=1;++N)for(int Sign:{-1,1})
@@ -544,6 +556,28 @@ void ASurvivalCharacter::MiraNightKill(int Slot){
         return;
     }
 }
+bool ASurvivalCharacter::MiraTrapMove(ASurvivalBrood* Enemy,float Dt){
+    if(!Valley.IsValid())return false;
+    for(int K=0;K<10;++K){
+        const auto& G=Mira.Convoy[K].Pharmacy.Plot;
+        if(!G.Siege||!Hamlets[K].IsValid()||Hamlets[K]->Raider.Get()!=Enemy)continue;
+        auto* Move=Enemy->GetCharacterMovement();
+        if(G.Kind==2&&G.DelayMs>0){
+            Move->StopMovementImmediately();
+            Enemy->Brain.decide(Dt,0.f,0.f,false);
+            Enemy->PoseLegs(Dt);return true;
+        }
+        if(!G.Trap||FMath::Abs(G.SideStep)!=1||Enemy->Brain.Telegraph||Enemy->Brain.Stunned)return false;
+        const auto Gate=G.Gate();
+        const auto Goal=HamletPoint(Valley->ValleyOrigin,MiraRoad::At(K,Gate.X+510*G.SideStep,Gate.Y-100));
+        const auto Dir=(Goal-Enemy->GetActorLocation()).GetSafeNormal2D();
+        Enemy->SetActorRotation(Dir.Rotation());
+        Move->MaxWalkSpeed=Enemy->Wounds.pace()*Enemy->Brain.speed(500.f);
+        Enemy->AddMovementInput(Dir,1.f,true);
+        Enemy->PoseLegs(Dt);return true;
+    }
+    return false;
+}
 void ASurvivalCharacter::MiraMigration(float Dt){
     const FVector Origin=Valley->ValleyOrigin,Viewer=GetActorLocation();
     const double Elapsed=MigrationFraction+FMath::Clamp(double(Dt),0.,1.)*1000.;
@@ -578,7 +612,7 @@ void ASurvivalCharacter::MiraMigration(float Dt){
             if(H.IsValid())H->Raider.Reset();
         }
         if(Delta>0&&Fort.Active()&&RaidRange>2500.&&H.IsValid()&&H->Raider.IsValid()){
-            if(Garden.Siege){Garden.AttackBeds(Garden.Durability()+Garden.FenceMax()+6000,false);Garden.EndRaid(false);}
+            if(Garden.Siege){Garden.AttackBeds(Garden.Durability()+Garden.FenceMax()+10000,false);Garden.EndRaid(false);}
             Fort.Hit(Fort.Strength);H->Raider.Reset();
             MiraSay(TEXT("Warta opuszczona. Osada splądrowana."));
         }
@@ -744,23 +778,48 @@ void ASurvivalCharacter::MiraMigration(float Dt){
         }
         if(NightWatch&&Fort.Active()){
             Fort.Warning=FMath::Max(0,Fort.Warning-Delta);
+            if(auto* Victim=H->Raider.Get()){
+                const int DotDamage=Garden.PoisonTick(Delta);
+                if(DotDamage){
+                    const int Id=WildActors.IndexOfByPredicate([Victim](const auto& Ref){return Ref.Get()==Victim;});
+                    if(MiraSettlementHit(K,Id,GardenPoint,-1,DotDamage))
+                        MiraSay(Fort.Active()?TEXT("Jad zabił bestię! Wracaj pod dom."):TEXT("Jad zabił bestię. Osada ocalała."));
+                }
+            }
             if(auto* Enemy=H->Raider.Get()){
                 const auto Beast=Enemy->GetActorLocation();
-                if(Enemy->Brain.Health>0&&Garden.Siege&&!Garden.Ruined()&&FVector::Dist2D(Beast,GardenPoint)<=700.){
+                const bool CloseToBeds=FVector::Dist2D(Beast,GardenPoint)<=700.;
+                bool Circling=false;
+                if(Garden.Siege&&Garden.Trap==1&&(CloseToBeds||FMath::Abs(Garden.SideStep)==1)){
+                    const int BeforeTurn=Garden.SideStep;
+                    const int Seed=(Fort.Night%100)*37+K*17+Enemy->Brain.Id*13;
+                    const int Flank=BeforeTurn?BeforeTurn:(Seed%2?1:-1);
+                    const auto Corner=HamletPoint(Origin,MiraRoad::At(K,Gate.X+510*Flank,Gate.Y-100));
+                    Circling=Garden.Avoid(Delta,Seed%100,Flank,FVector::Dist2D(Beast,Corner)<95.);
+                    if(!BeforeTurn&&Circling)MiraSay(TEXT("Bestia obchodzi pułapkę! Przetnij jej drogę."));
+                    if(BeforeTurn!=2&&Garden.SideStep==2)MiraSay(TEXT("Bestia ominęła pułapkę. Broń ogrodu!"));
+                }
+                if(!CloseToBeds&&Garden.Kind==2)Garden.DelayMs=FMath::Max(0,Garden.DelayMs-Delta);
+                if(Enemy->Brain.Health>0&&Garden.Siege&&!Garden.Ruined()&&CloseToBeds&&!Circling){
                     bool Protected=false;
                     for(int I=0;I<2;++I)if(I!=H->Responder&&Garden.Assigned(I)&&Fort.Ready(I)&&H->Watchmen[I].IsValid()){
                         const auto Guard=H->Watchmen[I]->GetActorLocation();
                         if(FVector::Dist2D(Guard,GardenPoint)<=450.&&
                            !GetWorld()->LineTraceTestByObjectType(Guard+FVector(0,0,90),Beast,FCollisionObjectQueryParams(ECC_WorldStatic)))Protected=true;
                     }
-                    const bool Armed=Garden.Trap==1,Standing=Garden.Fence>0;
+                    const bool Armed=Garden.Trap==1&&Garden.SideStep!=2,Standing=Garden.Fence>0;
                     const bool Lost=Garden.AttackBeds(Delta,Protected);
                     if(Armed){
-                        // AttackBeds consumes the charge before the hit, even on revival.
+                        if(Garden.Kind==1||Garden.Kind==3){
+                            H->TrapFlash=Garden.Kind==3?.85f:.45f;
+                            H->TrapLight->SetLightColor(Garden.Kind==3?FLinearColor(1.f,.14f,.02f):FLinearColor(.15f,.95f,.23f));
+                            H->TrapLight->SetWorldLocation(Beast+FVector(0,0,45));
+                        }
                         const int Slot=WildActors.IndexOfByPredicate([Enemy](const auto& Ref){return Ref.Get()==Enemy;});
-                        if(MiraSettlementHit(K,Slot,GardenPoint,-1))
-                            MiraSay(Fort.Active()?TEXT("Kolce zabiły bestię! Wracaj pod dom."):TEXT("Kolce zabiły bestię! Osada ocalała."));
-                        else MiraSay(TEXT("Pułapka zadziałała! Masz 6 sekund osłony."));
+                        if(MiraSettlementHit(K,Slot,GardenPoint,-1,Garden.Impact()))
+                            MiraSay(Fort.Active()?TEXT("Pułapka zabiła bestię! Wracaj pod dom."):TEXT("Pułapka zabiła bestię! Osada ocalała."));
+                        else MiraSay(Garden.Kind==1?TEXT("Jad działa przez 5 sekund."):Garden.Kind==2?TEXT("Sidła trzymają bestię przez 10 sekund."):
+                            Garden.Kind==3?TEXT("Ogień uderzył w bestię! 3 sekundy osłony."):TEXT("Kolce! Masz 6 sekund osłony."));
                     }
                     if(Standing&&!Garden.Fence)MiraSay(TEXT("Ogrodzenie pękło! Broń grządek."));
                     if(Lost)MiraSay(TEXT("Bestia stratowała ogród! Po napadzie odbuduj grządki przy lecznicy."));

@@ -464,7 +464,9 @@ private:
     int ConvoyAlert[10]{};
     void MiraGuard(bool Accept);
     // Shared hit, death and encounter cleanup for guards and garden traps.
-    bool MiraSettlementHit(int K,int Id,FVector From,int Index);
+    bool MiraSettlementHit(int K,int Id,FVector From,int Index,int TrapDamage=0);
+    // Override pursuit only for the current garden raider.
+    bool MiraTrapMove(class ASurvivalBrood* Enemy,float Dt);
     void MiraNightKill(int Slot);
     void MiraPatrol(int K,int Delta);
     void MiraGuardKill(int Region,const FVector& Death);
