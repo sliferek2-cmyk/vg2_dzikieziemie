@@ -608,6 +608,7 @@ private:
     DzCombat::Feedback DuelFeedback;
     TWeakObjectPtr<class ASurvivalBrood> DuelTarget;
     DzCombat::Action Attack;
+    float QueuedBowPower=-1.f;
     DzSword::Sweep SwordSweep;
     DzSword::Chain SwordChain;
     DzFinish::Cut SwordCut=DzFinish::Cut::Auto;

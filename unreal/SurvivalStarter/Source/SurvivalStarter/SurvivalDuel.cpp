@@ -1,6 +1,7 @@
 #include "SurvivalEcology.h"
 #include "SurvivalMelee.h"
 #include "SurvivalCharacter.h"
+#include "SurvivalNocking.h"
 #include "SurvivalBrood.h"
 #include "SurvivalHarvestActor.h"
 #include "SurvivalForgeView.h"
@@ -248,6 +249,7 @@ bool ASurvivalCharacter::TryCombat()
     }
     if(!Attack.Begin(W,Vitals->Vitals.Stamina)) Inventory->SetNotice(TEXT("Brak wytrzymałości"));
     else{
+        QueuedBowPower=-1.f;
         const FVector Input(int(CombatHeld(EKeys::W))-int(CombatHeld(EKeys::S)),int(CombatHeld(EKeys::D))-int(CombatHeld(EKeys::A)),0);
         StepAxis=FRotator(0,GetControlRotation().Yaw,0).RotateVector(Input.GetSafeNormal2D());
         AttackStep.start(W,bSprintHeld && !StepAxis.IsNearlyZero() && !bIsCrouched &&
@@ -1065,7 +1067,7 @@ void ASurvivalCharacter::StepWeapon(float Dt,SurvivalInventory::Item W){
             if(Block.bBlockingHit)AttackStep.active=false;
         }
     }
-    const auto Result=Attack.Step(Dt,W,CombatHeld(EKeys::LeftMouseButton),Ammo!=INDEX_NONE,Vitals->Vitals.Stamina);
+    const auto Result=DzNock::advance(Attack,QueuedBowPower,Dt,W,CombatHeld(EKeys::LeftMouseButton),Ammo!=INDEX_NONE,Vitals->Vitals.Stamina);
     if(Result==DzCombat::Event::Fire){FireMissile(Ammo);Vitals->OnVitalsUpdated.Broadcast();}
     if(!DuelTarget.IsValid())return;
     if(W!=SurvivalInventory::Item::WoodenSword || Attack.Mode==DzCombat::Phase::Idle)SwordSweep.open=false;
@@ -1140,7 +1142,9 @@ void ASurvivalCharacter::PoseCombat(float Dt)
     if(!DuelTarget.IsValid() && !SurvivalInventory::IsBow(Attack.Equipped)) return;
     const auto S=DzCombat::Stats(Attack.Equipped);
     if(Attack.Mode==DzCombat::Phase::Draw){
-        ToolRoot->AddRelativeLocation(FVector(-14,-16,11)*Attack.Power);return;
+        const double Tension=SurvivalInventory::IsBow(Attack.Equipped)?
+            DzNock::sample(Attack.Mode,Attack.Time,Attack.Power,S.Recovery).pull:Attack.Power;
+        ToolRoot->AddRelativeLocation(FVector(-14,-16,11)*Tension);return;
     }
     if(S.Reach<=0) return;
     const auto Frame=DzFoot::pose(Attack.Equipped,Attack.Mode,Attack.Time,1.,StrikeAim);
@@ -1176,7 +1180,9 @@ FString ASurvivalCharacter::DuelLabel() const
     if(Evasion.remaining>0)return Evasion.roll?TEXT("PRZEWRÓT"):TEXT("UNIK");
     const auto& Brain=DuelTarget->Brain;
     FString State=ShieldGuard.held?TEXT("TARCZA"):TEXT("LPM — atak");
-    if(Attack.Mode==DzCombat::Phase::Draw) State=FString::Printf(TEXT("Naciąg %d%%"),FMath::RoundToInt(100*Attack.Power));
+    if(Attack.Mode==DzCombat::Phase::Draw && SurvivalInventory::IsBow(Attack.Equipped) && Attack.Time<DzNock::Seat)
+        State=Attack.Time<.43f?TEXT("Wyciąganie strzały"):TEXT("Zakładanie strzały");
+    else if(Attack.Mode==DzCombat::Phase::Draw) State=FString::Printf(TEXT("Naciąg %d%%"),FMath::RoundToInt(100*Attack.Power));
     if(ShieldGuard.held){
         const float Cost=ShieldGuard.cost(Brain.profile());
         if(Vitals->GetVitals().Stamina<Cost)return TEXT("TARCZA • ZA MAŁO ENERGII");
