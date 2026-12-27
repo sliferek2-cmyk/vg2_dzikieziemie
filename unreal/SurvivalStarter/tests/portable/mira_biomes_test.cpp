@@ -6,6 +6,7 @@ int main(){
     A.Mira.Made[1]=7;
     A.Hero.Advance(310);
     for(int K=0;K<10;K++){
+        A.Mira.Ash[K].Step=K%6;A.Mira.Ash[K].Floor=K+1;A.Mira.Ash[K].Shelter=K%2;
         A.Mira.Debt[K].Step=K%7;A.Mira.Debt[K].Floor=K+1;
         A.Mira.Oath[K]=K%7;A.Mira.Seconds[K]=K+1;A.Mira.Threshold[K]=K+5;A.Mira.Trace[K]=K%9;A.Mira.Demand[K]=K%3+1;A.Mira.Contract[K]=1;
         A.Mira.Required[K]=3;
@@ -14,11 +15,12 @@ int main(){
         for(int N=0;N<8;N++)assert(A.Goods.gather(K,N,15));
         for(int R:{0,51,78})assert(A.Goods.hunt(K,R)>=0);
     }
-    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==15);
+    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==16);
     Data.Reading=true;
     DzWorld::Snapshot B;assert(B.Save(Data));
     assert(B.Hero.Level()==32&&B.Mira.Made[1]==7);
     for(int K=0;K<10;K++){
+        assert(B.Mira.Ash[K].Step==K%6&&B.Mira.Ash[K].Floor==K+1&&B.Mira.Ash[K].Shelter==K%2);
         assert(B.Mira.Debt[K].Step==K%7&&B.Mira.Debt[K].Floor==K+1);
         assert(B.Mira.Oath[K]==K%7&&B.Mira.Seconds[K]==K+1&&B.Mira.Threshold[K]==K+5);
         assert(B.Mira.Trace[K]==K%9&&B.Mira.Demand[K]==K%3+1);
@@ -27,6 +29,37 @@ int main(){
         for(int N=0;N<8;N++)assert(B.Goods.wait[K][N]==120);
     }
     FMiraState Cases;
+    assert(!Cases.AshEnding(0)&&!Cases.AshEnding(1));
+    Cases.Ash[4].Step=1;Cases.Ash[4].Floor=10;
+    Cases.AshKill(4,9);assert(!Cases.Ash[4].Kill);
+    Cases.AshKill(4,10);assert(Cases.Ash[4].Kill);
+    Cases.Ash[4].Step=3;Cases.Ash[4].Shelter=1;
+    assert(Cases.AshPrice(5,4)==2);
+    Cases.Ash[4].Step=4;assert(Cases.AshPrice(5,4)==1);
+    Cases.Oath[5]=5;assert(Cases.AshPrice(5,4)==0);
+    for(int Public=0;Public<=10;++Public)for(int Safe=0;Safe<=10;++Safe){
+        FMiraState Book;
+        for(int K=0;K<10;++K){
+            Book.Ash[K].Step=K<Public?4:5;
+            Book.Ash[K].Shelter=K<Safe;
+        }
+        assert(Book.AshSafe()==Safe&&Book.AshPublic()==Public&&Book.AshCount()==30);
+        assert(Book.AshEnding(0)==(Public>=6?1:5)+(Safe<5));
+        assert(Book.AshEnding(1)==3+(Safe<5));
+        Book.Verdict=Book.AshEnding(0);
+        assert(Book.AshCount()==31&&!Book.AshEnding(0)&&!Book.AshEnding(1));
+    }
+    DzWorld::Snapshot FinalSave;
+    FinalSave.Story.Begin();FinalSave.WithMira=true;
+    for(auto& Case:FinalSave.Mira.Ash){Case.Step=4;Case.Shelter=1;}
+    FinalSave.Mira.Verdict=FinalSave.Mira.AshEnding(0);
+    DzWorld::Stream Archive;assert(FinalSave.Save(Archive));Archive.Reading=true;
+    DzWorld::Snapshot Restored;assert(Restored.Save(Archive));
+    assert(Restored.Mira.Verdict==1&&Restored.Mira.AshCount()==31&&!Restored.Mira.AshEnding(1));
+    Data.Words.erase(Data.Words.begin()+1,Data.Words.begin()+42);
+    Data.Words[0]=15;Data.Offset=0;
+    assert(B.Save(Data)&&B.Mira.AshCount()==0&&B.Mira.Debt[4].Step==4);
+
     for(int K=0;K<10;++K){
         auto& D=Cases.Debt[K];
         for(int Step=0;Step<=6;++Step){

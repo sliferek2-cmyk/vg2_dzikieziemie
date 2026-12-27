@@ -10,7 +10,28 @@ struct FMiraDebt {
         return false;
     }
 };
+struct FMiraAsh {
+    // 0 dormant, 1 investigation, 2 witness, 3 archive, 4 public, 5 sealed.
+    int Step=0,Shelter=0,Kill=0,Floor=0;
+    int Count()const{return Step>=4?3:Step>=2?Step-1:0;}
+    bool Safe()const{return Step>=4&&Shelter==1;}
+};
 struct FMiraState {
+    FMiraAsh Ash[10]{};
+    int Verdict=0;
+    int AshClosed()const{int N=0;for(const auto& A:Ash)N+=A.Step>=4;return N;}
+    int AshSafe()const{int N=0;for(const auto& A:Ash)N+=A.Safe();return N;}
+    int AshPublic()const{int N=0;for(const auto& A:Ash)N+=A.Step==4;return N;}
+    int AshCount()const{int N=Verdict!=0;for(const auto& A:Ash)N+=A.Count();return N;}
+    int AshPrice(int K,int From)const{return 2-int(Oath[K]==5)-int(Ash[From].Safe());}
+    int AshEnding(int Burn)const{
+        if(Verdict||AshClosed()!=10)return 0;
+        const int Base=Burn?3:AshPublic()>=6?1:5;
+        return Base+int(AshSafe()<5);
+    }
+    void AshKill(int K,int Level){
+        if(K>=0&&K<10&&Ash[K].Step==1&&Level>=Ash[K].Floor)Ash[K].Kill=1;
+    }
     FMiraDebt Debt[10]{};
     int DebtCount()const{int Sum=0;for(const auto& D:Debt)Sum+=D.Count();return Sum;}
     void DebtKill(int K,int Level){
@@ -31,6 +52,14 @@ struct FMiraState {
     int Stage[7]{}, SideDone[7]{}, Local[35]{}, Race[7]{}, Cache[7]{}, Route[6]{}, Stock[8]{}, Power[4]{}, Item[4]{}, Grade[4]{};
     int Made[8]{}, Harvested[56]{}, Regrow[56]{}, Accepted[35]{};
     template<class Stream> void Save(Stream& S,int Version){
+        if(Version>=16){
+            S.Field(Verdict,0,6);
+            for(auto& A:Ash){
+                S.Field(A.Step,0,5);S.Field(A.Shelter,0,1);S.Field(A.Kill,0,1);S.Field(A.Floor,0,60);
+            }
+        }else{
+            Verdict=0;for(auto& A:Ash)A=FMiraAsh{};
+        }
         for(int I=0;I<10;++I){
             auto& D=Debt[I];
             if(Version>=15){
