@@ -4,7 +4,7 @@
 
 namespace SurvivalAvatar {
     enum Field { Body, Height, Build, Shoulders, Waist, Jaw, Face, Nose, Skin, Eyes, Hair, Dye, Beard, Tunic, Leather, Proportion, Chest, Bust, Cheeks, Thigh, Calf, Count };
-    constexpr int Options[]={2,11,9,9,9,9,9,9,6,6,4,6,2,6,6,9,9,9,9,9,9};
+    constexpr int Options[]={2,11,9,9,9,9,9,9,6,6,7,6,5,6,6,9,9,9,9,9,9};
     constexpr const char* Labels[]={"Body","Height","Build","Shoulders","Waist","Jaw","Face width","Nose","Skin","Eyes","Hair","Hair colour","Beard","Tunic","Leather","Legs / torso","Rib cage","Bust","Cheekbones","Thighs","Calves"};
     /** A local visual profile. All sliders use bounded integral steps. */
     struct Profile {
@@ -30,7 +30,7 @@ namespace SurvivalAvatar {
             if(M==10) return Value[Hair]!=0;
             if(M==11) return Value[Hair]==2;
             if(M==12) return Value[Hair]==3;
-            if(M==13) return Value[Beard]!=0;
+            if(M==13) return Value[Beard]==1;
             return true;
         }
     };
