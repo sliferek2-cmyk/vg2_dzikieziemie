@@ -12,7 +12,7 @@ void AMiraHamlet::DispatchMedic(MiraRoad::Journey& J,int Step,int Delta){
     const int Mode=M.Load>=0?6:Id;
     if(Mode!=MedicMode){MedicMode=Mode;MedicPlan=0;}
     const XY Goal=Mode==6||Id<0?XY{740,20}:J.Casualty(Id,Biome,Step);
-    const bool Wide=J.Inhabited();
+    const bool Wide=J.Inhabited()||!InLane(From);
     const FCollisionQueryParams Query(SCENE_QUERY_STAT(MiraMedic),false);
     const auto Capsule=FCollisionShape::MakeCapsule(26.f,76.f);
     auto Clear=[&](XY A,XY B){

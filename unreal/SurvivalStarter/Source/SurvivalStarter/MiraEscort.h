@@ -234,6 +234,45 @@ struct FieldMedic {
     int Job=0,Load=-1,X=7400,Y=200,Half=0;
     Defender Body{};
     int Cover=0,Protection=0,Covered=0;
+    // 0 alive, 1 loss, 2 and 3 hunts, 4 return, 5 paid. One vow per biome.
+    int Vigil=0,CarryHalf=0;
+    bool Evacuating=false;
+    // Only the hero's free stretcher can take a bleeding medic.
+    bool Lift(bool Litter,bool Busy){
+        if(!Litter||Busy||Evacuating||!Body.Bleed)return false;
+        Evacuating=true;return true;
+    }
+    // Preserve fractional milliseconds across repeated pickups.
+    bool Tick(int Delta){
+        if(Evacuating){
+            const int Total=Delta+CarryHalf;
+            CarryHalf=Total%2;Delta=Total/2;
+        }
+        if(!Body.Tick(Delta))return false;
+        Evacuating=false;Cover=CarryHalf=0;
+        if(!Vigil)Vigil=1;
+        return true;
+    }
+    // Both first aid and the healer release the litter.
+    void Recover(){
+        Body={};Body.Rest=8000;Evacuating=false;CarryHalf=0;
+    }
+    // The clinic shares its four-second cooldown across all patients.
+    bool Attend(int& Cooldown){
+        if(Cooldown||!Body.Bleed||Gap(Site(),Infirmary)>365.)return false;
+        Recover();Cooldown=4000;return true;
+    }
+    // The second hunt takes place on the opposite watch.
+    bool NeedsNight(int K)const{return (K%2==0)==(Vigil==2);}
+    bool Hunt(int K,bool Night){
+        if((Vigil!=2&&Vigil!=3)||Night!=NeedsNight(K))return false;
+        ++Vigil;return true;
+    }
+    // Only the clinic can start the hunt or pay out the reward.
+    bool Visit(){
+        if(Vigil!=1&&Vigil!=4)return false;
+        ++Vigil;return true;
+    }
     bool Active()const{return Job&&Body.Health>0;}
     bool Assigned(int I)const{return I>=0&&I<2&&(Cover&(1<<I));}
     bool Toggle(int I,const Outpost& Post){
@@ -249,7 +288,7 @@ struct FieldMedic {
         if(Bandages>0)--Bandages;
         else if(Potions>0)--Potions;
         else return false;
-        Body={};Body.Rest=8000;return true;
+        Recover();return true;
     }
     bool ClaimCover(){
         if(Protection!=1)return false;

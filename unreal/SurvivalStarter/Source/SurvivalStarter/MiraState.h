@@ -36,10 +36,12 @@ struct FMiraState {
         if(Convoy[K].Clinic||Made[3]<3||Made[7]<2||Bandages<2)return false;
         Made[3]-=3;Made[7]-=2;Bandages-=2;Convoy[K].Clinic=1;return true;
     }
+    // Settled medic vows are independent of replacement hires.
+    int VigilCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Medic.Vigil==5;return Sum;}
     int ProtectionCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Medic.Protection==2;return Sum;}
     int MedicCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Medic.Job==3;return Sum;}
     int GuardRevengeCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Post.Revenge==4;return Sum;}
-    bool Carrying()const{for(const auto& J:Convoy)if(J.Carried>=0||J.Post.Evac>=0)return true;return false;}
+    bool Carrying()const{for(const auto& J:Convoy)if(J.Medic.Evacuating||J.Carried>=0||J.Post.Evac>=0)return true;return false;}
     int RescueCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Post.Rescue==2;return Sum;}
     int RecruitmentCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Post.Enlist==3;return Sum;}
     int DefendedCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Post.Contract==2;return Sum;}
@@ -138,11 +140,18 @@ struct FMiraState {
     int Made[8]{}, Harvested[56]{}, Regrow[56]{}, Accepted[35]{};
     template<class Stream> void Save(Stream& S,int Version){
         for(auto& J:Convoy){
+            auto& M=J.Medic;
+            // Restore at the last safe ground point, as with guards.
+            if(S.Reading){M.Evacuating=false;M.CarryHalf=M.Vigil=0;}
+            if(Version>=29)S.Field(M.Vigil,0,5);
+        }
+        for(auto& J:Convoy){
             if(Version>=28)J.Medic.SaveCover(S);
             else if(S.Reading)J.Medic={};
         }
         for(auto& J:Convoy){
             if(Version>=27)J.Medic.Save(S);
+            if(S.Reading&&Version==28&&J.Medic.Body.Dead())J.Medic.Vigil=1;
         }
         for(auto& J:Convoy){
             if(S.Reading){J.Post.Evac=-1;J.Post.CarryHalf=J.Post.Fallen=J.Post.Revenge=0;}

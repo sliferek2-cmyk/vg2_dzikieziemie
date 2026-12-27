@@ -259,7 +259,7 @@ void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const M
         FortState=FortView;HasClinic=J.Clinic!=0;Restored=J.Repair==3;
         Decorate(Phase,J);
     }
-    const bool InUse=Litter&&(J.Carried>=0||J.Post.Evac>=0)&&GetOwner();
+    const bool InUse=Litter&&(J.Medic.Evacuating||J.Carried>=0||J.Post.Evac>=0)&&GetOwner();
     for(int I=0;I<3;++I)if(auto* Patient=Patients[I].Get()){
         const auto& D=J.Post.Crew[I];
         const auto Home=MiraRoad::Goal(Biome,Step);
@@ -292,6 +292,10 @@ void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const M
         }
     }
     ShowMedic(J,Dt);
+    if(InUse&&J.Medic.Evacuating&&FieldWorker.IsValid()){
+        const FRotator Pose(0,GetOwner()->GetActorRotation().Yaw,90);
+        FieldWorker->SetActorLocationAndRotation(Viewer+FVector(0,0,76)-Pose.RotateVector(FVector(0,0,90)),Pose);
+    }
 }
 void AMiraHamlet::EndPlay(const EEndPlayReason::Type Reason){
     if(FieldWorker.IsValid())FieldWorker->Destroy();
@@ -445,32 +449,42 @@ void ASurvivalCharacter::MiraMigration(float Dt){
             H=GetWorld()->SpawnActor<AMiraHamlet>(Site,FRotator::ZeroRotator,Args);
             if(H.IsValid())H->Open(K,Origin);
         }
-        if(Fort.Evac>=0&&Delta>0){
-            auto& Patient=Fort.Crew[Fort.Evac];
-            const FVector Last=HomePoint+FVector(Patient.X,Patient.Y,0);
+        auto& Medic=J.Medic;
+        if((Medic.Evacuating||Fort.Evac>=0)&&Delta>0){
+            const bool Worker=Medic.Evacuating;
+            auto& Patient=Worker?Medic.Body:Fort.Crew[Fort.Evac];
+            const FVector Last=Worker?HamletPoint(Origin,MiraRoad::At(K,Medic.Site().X,Medic.Site().Y)):
+                HomePoint+FVector(Patient.X,Patient.Y,0);
             const FVector PrevLocal=Last-Origin;
             const FVector Lift(0,0,94);
             const FVector From=Origin+FVector(PrevLocal.X,PrevLocal.Y,DzValley::SurfaceZ(PrevLocal.X,PrevLocal.Y))+Lift;
             const FCollisionQueryParams Query(SCENE_QUERY_STAT(MiraGuardCarry),false,this);
             bool Safe=false;
             if(Mira.Stretcher&&Patient.Bleed&&H.IsValid()&&Vitals&&Vitals->GetVitals().Health>0&&!bClimbing&&
-               HomeRange<4000.&&FVector::Dist2D(From,Viewer)<240.&&FMath::Abs(From.Z-Viewer.Z)<155.){
+               HomeRange<(Worker?4300.:4000.)&&FVector::Dist2D(From,Viewer)<240.&&FMath::Abs(From.Z-Viewer.Z)<155.){
                 for(int Turn:{180,90,-90,0}){
                     const FVector Local=Viewer-Origin+FRotator(0,GetActorRotation().Yaw+Turn,0).Vector()*78.;
                     const FVector To=Origin+FVector(Local.X,Local.Y,DzValley::SurfaceZ(Local.X,Local.Y))+Lift;
                     if(FMath::Abs(To.Z-Viewer.Z)>130.||
                        GetWorld()->SweepTestByChannel(From,To,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(28.f,77.f),Query))continue;
                     const FVector Offset=To-HomePoint;
-                    Patient.X=FMath::RoundToInt(Offset.X);Patient.Y=FMath::RoundToInt(Offset.Y);
+                    if(Worker){
+                        if(Offset.Size2D()>4180.)continue;
+                        const FVector D=To-Site;
+                        const double Angle=MiraRoad::Sites[K].Angle*UE_PI/180.;
+                        const double C=FMath::Cos(Angle),S=FMath::Sin(Angle);
+                        Medic.Move({D.X*C+D.Y*S,D.Y*C-D.X*S});
+                    }else{
+                        Patient.X=FMath::RoundToInt(Offset.X);Patient.Y=FMath::RoundToInt(Offset.Y);
+                    }
                     Safe=true;break;
                 }
             }
-            if(!Safe){Fort.Evac=-1;MiraSay(TEXT("Strażnik pozostał w ostatnim wolnym miejscu przy osadzie."));}
+            if(!Safe&&Worker){Medic.Evacuating=false;MiraSay(TEXT("Medyk został w ostatnim bezpiecznym miejscu."));}
+            else if(!Safe){Fort.Evac=-1;MiraSay(TEXT("Strażnik pozostał w ostatnim wolnym miejscu przy osadzie."));}
         }
-        auto& Medic=J.Medic;
-        if(Medic.Body.Tick(Delta)){
-            Medic.Cover=0;
-            MiraSay(FString::Printf(TEXT("%s   •   Medyk zmarł. Zatrudnij następcę przy lecznicy."),UTF8_TO_TCHAR(DzHabitat::Names[K])));
+        if(Medic.Tick(Delta)){
+            MiraSay(FString::Printf(TEXT("%s   •   Medyk zmarł. Sprawdź Żałobę przy lecznicy."),UTF8_TO_TCHAR(DzHabitat::Names[K])));
         }
         if(H.IsValid())H->DispatchMedic(J,Step,Delta);
         else J.Medic.Load=-1;
@@ -496,6 +510,7 @@ void ASurvivalCharacter::MiraMigration(float Dt){
         if(Delta>0&&J.Clinic&&H.IsValid()&&H->MedicReady()){
             const auto Ward=HamletPoint(Origin,MiraRoad::At(K,MiraRoad::Infirmary.X,MiraRoad::Infirmary.Y))-HomePoint;
             const int Saved=Fort.AttendGuard({Ward.X,Ward.Y},J.RestMs,Delta);
+            if(Medic.Attend(J.RestMs))MiraSay(TEXT("Uzdrowiciel uratował medyka. Medyk wraca do służby."));
             if(Saved>=0)MiraSay(J.Medic.Handover(3+Saved)?TEXT("Medyk dostarczył strażnika. Uzdrowiciel zatamował krwawienie."):TEXT("Uzdrowiciel uratował strażnika. Sprawdź Ratunek przy domu."));
         }
         for(int I=0;I<3;++I)if(Fort.TickGuard(I,J.Medic.Elapsed(I+3,Delta))){

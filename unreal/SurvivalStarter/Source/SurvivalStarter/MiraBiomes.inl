@@ -63,7 +63,11 @@ void ASurvivalCharacter::MiraHunt(int K,int EnemyLevel){
     if(K>=0&&K<10){
         auto& Unit=Mira.Convoy[K].Post;
         const int Before=Unit.Revenge;
-        Unit.Hunt(WildClock.IsValid()&&DzEco::night(WildClock->GetClimate().Hour));
+        const bool Night=WildClock.IsValid()&&DzEco::night(WildClock->GetClimate().Hour);
+        Unit.Hunt(Night);
+        auto& Medic=Mira.Convoy[K].Medic;
+        if(WildClock.IsValid()&&Medic.Hunt(K,Night))
+            MiraSay(FString::Printf(TEXT("Żałoba   •   %s   %d/2"),*MiraBook::RegionName(K),Medic.Vigil-2));
         if(Before!=Unit.Revenge)MiraSay(FString::Printf(TEXT("Odwet straży   •   %s   %d/2"),*MiraBook::RegionName(K),Unit.Revenge-1));
     }
     if(K>=0&&K<10&&Mira.Convoy[K].Vow==1){
