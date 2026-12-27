@@ -489,12 +489,52 @@ struct HerbGarden {
         if(WorkshopPaid||!(Modules&(1<<(1+K%3)))||!(Modules&(1<<(1+(K+1)%3))))return false;
         WorkshopPaid=1;return true;
     }
-    // A single attempt per raid. 2 means the animal reached the flank, 3 means blocked.
+    // Knowledge belongs to the local pack, separately for each mounted trap.
+    int Familiar[4]{},HiddenTrap=0,MaskJob=0,BrokenTrap=0,BreakMs=0;
+    // Cover an armed trap once outside combat. Changing the insert preserves the cover.
+    bool Conceal(int K,const Outpost& Post,int& Goods){
+        if(!Level||Ruined()||Trap!=1||HiddenTrap||Siege||Post.Active()||Goods<RepairCost(K))return false;
+        Goods-=RepairCost(K);HiddenTrap=1;return true;
+    }
+    // A successful concealed hit qualifies once, even if the monster survives.
+    bool ClaimMask(){
+        if(MaskJob!=1)return false;
+        MaskJob=2;return true;
+    }
+    // Experienced packs recognise an exposed design more often, up to three observations.
+    int Recognition()const{
+        return std::max(5,45-10*Spikes+15*Familiar[Kind]-40*HiddenTrap);
+    }
+    // Reach the trap before breaking it. A blocked or interrupted approach times out.
+    bool Sabotage(int Delta,bool InReach){
+        if(!Siege||SideStep!=4||Trap!=1||Delta<=0)return false;
+        const int Slice=std::min(Delta,6000-DetourMs);
+        DetourMs+=Slice;
+        BreakMs=InReach?BreakMs+Slice:0;
+        if(BreakMs>=1500){
+            BrokenTrap=1;Trap=HiddenTrap=DelayMs=SideStep=BreakMs=DetourMs=0;
+            return true;
+        }
+        if(DetourMs>=6000){SideStep=3;BreakMs=DetourMs=0;}
+        return false;
+    }
+    // Eight words before the v39 block. Never reroll an encounter on load.
+    template<class Archive> void SaveMask(Archive& S){
+        for(int& Value:Familiar)S.Field(Value,0,3);
+        S.Field(HiddenTrap,0,1);S.Field(MaskJob,0,2);S.Field(BrokenTrap,0,1);S.Field(BreakMs,0,1499);
+    }
+    // One decision per raid. 2 bypassed, 3 triggered or blocked, 4 attacking the trap.
     bool Avoid(int Delta,int Roll,int Direction,bool Reached){
         if(!Siege||Trap!=1||SideStep==2||SideStep==3)return false;
-        if(!SideStep)SideStep=Roll<45-10*Spikes?Direction:3;
+        if(!SideStep){
+            const int Chance=Recognition();
+            const int Prior=Familiar[Kind];
+            Familiar[Kind]=std::min(3,Prior+1);
+            SideStep=Roll>=Chance?3:Prior&&Roll<Chance/2?4:Direction;
+        }
+        if(SideStep==4)return true;
         if(SideStep==3)return false;
-        if(Reached){SideStep=2;return false;}
+        if(Reached){SideStep=2;HiddenTrap=0;return false;}
         DetourMs+=Delta;
         if(DetourMs>=2600){SideStep=3;DetourMs=2600;return false;}
         return true;
@@ -511,7 +551,7 @@ struct HerbGarden {
     // Store module ownership, applied effects and the single avoidance attempt.
     template<class Archive> void SaveModules(Archive& S){
         S.Field(Kind,0,3);S.Field(Modules,0,14);S.Field(WorkshopPaid,0,1);
-        S.Field(PoisonMs,0,5000);S.Field(DetourMs,0,2600);S.Field(SideStep,-1,3);
+        S.Field(PoisonMs,0,5000);S.Field(DetourMs,0,5999);S.Field(SideStep,-1,4);
     }
 
     // Local fibre or stone anchors the snare. Only charge for a completed action.
@@ -522,7 +562,7 @@ struct HerbGarden {
         const int Goods=Snare?RepairCost(K):0;
         if((Snare?Trap>0:Fence==FenceMax())||Wood<Planks||Rock<Blocks||Local<Goods)return false;
         Wood-=Planks;Rock-=Blocks;Local-=Goods;
-        if(Snare)Trap=1;else Fence=FenceMax();
+        if(Snare){Trap=1;BrokenTrap=0;}else Fence=FenceMax();
         WorkMs=0;
         if(Fence>0&&Trap>0&&!Secured)Secured=1;
         return true;
@@ -542,7 +582,9 @@ struct HerbGarden {
         WorkMs+=Delta;
         if(WorkMs<8000)return false;
         WorkMs=0;
-        if(Fence>=0&&Fence<FenceMax())Fence=FenceMax();else Trap=1;
+        if(Fence>=0&&Fence<FenceMax())Fence=FenceMax();
+        else if(BrokenTrap)BrokenTrap=0;
+        else Trap=1;
         if(Fence>0&&Trap>0&&!Secured)Secured=1;
         return true;
     }
@@ -550,7 +592,8 @@ struct HerbGarden {
     bool AttackBeds(int Delta,bool Protected){
         if(!Siege||Ruined()||Delta<=0)return false;
         if(Trap==1&&SideStep!=2){
-            Trap=0;DelayMs=Kind==2?10000:Kind==3?3000:6000;
+            if(HiddenTrap&&!MaskJob)MaskJob=1;
+            HiddenTrap=0;Trap=0;DelayMs=Kind==2?10000:Kind==3?3000:6000;
             if(Kind==1)PoisonMs=5000;
         }
         const int Held=std::min(Delta,DelayMs);
@@ -576,7 +619,7 @@ struct HerbGarden {
     }
     bool BeginRaid(){
         if(!Level||Ruined()||Siege)return false;
-        Siege=1;Damage=WorkMs=DelayMs=PoisonMs=DetourMs=SideStep=0;return true;
+        Siege=1;Damage=WorkMs=DelayMs=PoisonMs=DetourMs=SideStep=BreakMs=0;return true;
     }
     // A defender in reach reduces trampling. Stored medicines and cuttings survive.
     bool Trample(int Delta,bool Protected){
@@ -587,7 +630,7 @@ struct HerbGarden {
     }
     bool EndRaid(bool Killed){
         if(!Siege)return false;
-        Siege=DelayMs=PoisonMs=DetourMs=SideStep=0;
+        Siege=DelayMs=PoisonMs=DetourMs=SideStep=BreakMs=0;
         if(Ruined())return false;
         Damage=0;
         if(!Killed||Defense)return false;

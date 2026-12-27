@@ -567,7 +567,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 else if(Accept&&Plot.Claim(K)){MiraReward(60+Rank*3,3,Gardens[K]);PickM=Rank;}
                 return;
             }
-            if(GuardPick>=9&&GuardPick<=20){
+            if(GuardPick>=9&&GuardPick<=21){
                 static const TCHAR* DefenseNames[]={
                     TEXT("Skóra brzóz"),TEXT("Świece dla topielców"),TEXT("Ostatni dzwon"),TEXT("Ciernie pod językiem"),
                     TEXT("Nie budź śpiących"),TEXT("Wilczy głód"),TEXT("Głos spod stepu"),TEXT("Krew w bruździe"),
@@ -592,6 +592,48 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 const bool NearBeds=FVector::Dist2D(GetActorLocation(),MiraDestination())<=300.;
                 if(!Plot.Level){ChoiceM=TEXT("Najpierw załóż ogród przy lecznicy.");return;}
                 static const TCHAR* Devices[]={TEXT("Kolce"),TEXT("Zatrute kolce"),TEXT("Sidła"),TEXT("Pułapka ogniowa")};
+                if(GuardPick==21){
+                    static const TCHAR* MaskNames[]={
+                        TEXT("Biel bez śladu"),TEXT("Pod kożuchem torfu"),TEXT("Cisza pod szronem"),TEXT("Ciernie na oczach"),
+                        TEXT("Wieniec dla żywych"),TEXT("Zapach żywicy"),TEXT("Trawa nad jamą"),TEXT("Opadłe jabłka"),
+                        TEXT("Odłamek nieba"),TEXT("Popiół po naszych")};
+                    static const TCHAR* MaskStories[]={
+                        TEXT("Wczoraj bestia wygrzebała kolce i ułożyła je na progu zielarki. Zgub jej trop wśród brzóz."),
+                        TEXT("W błocie widać łapy obchodzące sidła. Zakryj mechanizm, zanim stado dotrze do chat."),
+                        TEXT("W mrozie metal lśni jak ząb. Ostatni wartownik zginął, gdy stado ominęło zasiek."),
+                        TEXT("Bestie zostawiają wyrwane pułapki w cierniach. Następnej nie mogą zobaczyć."),
+                        TEXT("Między makami leży wieniec z dziecięcych wstążek. Pod nim znaleziono pogięty drut."),
+                        TEXT("Co noc coś rozkopuje igliwie i węszy przy grządkach. Ukryj ślad ludzkiej ręki."),
+                        TEXT("W wysokiej trawie stado wydeptało łuk wokół ogrodu. Zaskocz je, zanim wróci."),
+                        TEXT("Pod drzewem wiszą trzy puste obroże. Bestie z sadu znają już zapach żelaza."),
+                        TEXT("Nocą skały zdradzają każdy błysk metalu. Przerwij polowanie na strażników."),
+                        TEXT("Na popiele odcisnęły się łapy i ślad wleczonej pułapki. Ta noc musi skończyć się inaczej.")};
+                    TitleM=FString::Printf(TEXT("Maskowanie   /   %s   •   %s"),MaskNames[K],*RegionName(K));
+                    HintM=MaskStories[K];
+                    auto& CoverGoods=LocalGoods.stock[K][K%2];
+                    SupplyM=FString::Printf(TEXT("%s   •   Pamięć %d/3   •   Rozpoznanie %d%%   •   %s %d/%d"),
+                        Devices[Plot.Kind],Plot.Familiar[Plot.Kind],Plot.Recognition(),*GoodsName(K,K%2),CoverGoods,Plot.RepairCost(K));
+                    if(Plot.MaskJob==1){
+                        ChoiceM=TEXT("Bestia wpadła w zamaskowaną pułapkę. Podejdź do grządek na 3 m.");
+                        ActionM=TEXT("Odbierz nagrodę");
+                        if(Accept&&!NearBeds)MiraSay(TEXT("Podejdź do ogrodu."));
+                        else if(Accept&&Plot.ClaimMask()){MiraReward(75+Rank*3,3,MaskNames[K]);PickM=Rank;}
+                        return;
+                    }
+                    if(Plot.HiddenTrap){ChoiceM=Plot.MaskJob?TEXT("Pułapka ukryta. Nagroda odebrana."):TEXT("Pułapka ukryta. Podczas napadu bestia musi ją uruchomić. Obroń ogród.");return;}
+                    if(J.Post.Active()||Plot.Ruined()||Plot.Trap!=1){
+                        ChoiceM=Plot.BrokenTrap?TEXT("Bestia zniszczyła pułapkę. Po walce napraw ją lub poczekaj na straż."):
+                            TEXT("Po napadzie przygotuj ogród i uzbrój pułapkę.");return;
+                    }
+                    ChoiceM=Plot.MaskJob?TEXT("Nagroda odebrana. Możesz znów ukryć pułapkę."):
+                        TEXT("Ukryj pułapkę przy grządkach. Złap w nią nocnego napastnika i wróć po nagrodę.");
+                    ActionM=TEXT("Zamaskuj pułapkę");
+                    if(Accept){
+                        if(!NearBeds)MiraSay(TEXT("Podejdź do ogrodu na 3 m."));
+                        else MiraSay(Plot.Conceal(K,J.Post,CoverGoods)?TEXT("Pułapka ukryta."):TEXT("Brak miejscowego surowca."));
+                    }
+                    return;
+                }
                 if(GuardPick==20){
                     static const TCHAR* TrapStories[]={
                         TEXT("Jad na białej korze"),TEXT("Błędne ogniki"),TEXT("Oddech spod lodu"),TEXT("Pętla cierni"),
@@ -723,7 +765,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                     SupplyM=Snare?FString::Printf(TEXT("Belki %d/1   •   Ciosy %d/1   •   %s %d/%d"),Mira.Made[3],Mira.Made[7],*GoodsName(K,K%2),StockHere,Plot.RepairCost(K)):
                         FString::Printf(TEXT("Belki %d/%d   •   Ciosy %d/%d"),Mira.Made[3],Plot.Fence<0?3:1,Mira.Made[7],Plot.Fence<0?1:0);
                     ChoiceM=TEXT("Podejdź do grządek na 3 m. Samodzielna naprawa zużywa materiały.");
-                    ActionM=Snare?TEXT("Uzbrój pułapki"):Plot.Fence<0?TEXT("Postaw ogrodzenie"):TEXT("Napraw ogrodzenie");
+                    ActionM=Snare?(Plot.BrokenTrap?TEXT("Odbuduj pułapki"):TEXT("Uzbrój pułapki")):Plot.Fence<0?TEXT("Postaw ogrodzenie"):TEXT("Napraw ogrodzenie");
                     if(Accept){
                         if(!NearBeds)MiraSay(TEXT("Podejdź do ogrodu."));
                         else MiraSay(Plot.Fortify(Snare,K,J.Post,Mira.Made[3],Mira.Made[7],StockHere)?TEXT("Gotowe. Sprawdź Zabezpieczenie."):TEXT("Brak materiałów."));
@@ -771,7 +813,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 }
                 return;
             }
-            if(GuardPick==21){
+            if(GuardPick==22){
                 static const TCHAR* HuntNames[]={
                     TEXT("Nóż pod korą"),TEXT("Dzwon w torfie"),TEXT("Ciepły ślad"),TEXT("Zęby w koronie"),
                     TEXT("Wianek dla grabarza"),TEXT("Siedem nacięć"),TEXT("Rdza na języku"),TEXT("Pestka pod powieką"),
@@ -810,7 +852,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 }
                 return;
             }
-            if(GuardPick==22){
+            if(GuardPick==23){
                 static const TCHAR* AidNames[]={
                     TEXT("Podcięte korzenie"),TEXT("Ostatni pęcherzyk"),TEXT("Śnieg nad tętnicą"),TEXT("Żywa przynęta"),
                     TEXT("Cisza w makach"),TEXT("Ślad na żywicy"),TEXT("Tam, gdzie milknie trawa"),TEXT("Kołyska z gałęzi"),
