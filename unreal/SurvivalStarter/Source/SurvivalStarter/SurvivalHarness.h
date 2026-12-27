@@ -116,8 +116,8 @@ inline Mesh make(int kind,int slot){
             }
         }
     }else if(slot==1){
-        m.shell({3,0,75},{3,0,96},20.7,26,18,22,p.cloth,3);
-        m.rim({3,0,75},20.6,26,.76,p.edge,3);
+        m.shell({3,0,78},{3,0,96},23.8,29.3,18,22,p.cloth,4);
+        m.rim({3,0,78},23.7,29.3,.76,p.edge,4);
         m.shell({3,0,91},{3,0,137},17,20,20,23,p.cloth,0,1.6);
         for(int i=0;i<3;i++){
             const double z=100+5*i;
@@ -196,11 +196,11 @@ inline Mesh make(int kind,int slot){
     }else for(double s:{-1.,1.}){
         const double y=(slot==2?14.5:slot==3?17.:10.)*s;
         if(slot==2){
-            m.shell({5,y,48},{3,y,85},11,9,15,11,p.cloth,0,.65);
+            m.shell({5,y,48},{3,y,84},11,9,13,9.5,p.cloth,0,.65);
             for(int i=0;i<=kind;++i){
-                const double z=75.-9*i;
-                m.shell({5,y,z},{4,y,z+11},15.-i,11,14.-i,11,p.base,3,1.);
-                m.rim({5,y,z},15.-i,11,.66,p.edge,3);
+                const double z=69.-7*i;
+                m.shell({5,y,z},{4,y,z+10},14.-i,10,12.-i,9.3,p.base,2,.75);
+                m.rim({5,y,z},14.-i,10,.66,p.edge,2);
             }
             m.oval({14,y,48},{4,7.4,8.7},p.edge);
             m.oval({15.3,y,48},{3.6,6.6,7.8},kind?p.base:leather);
@@ -218,7 +218,7 @@ inline Mesh make(int kind,int slot){
                 return Vertex{{10-4*v+20.4*std::cos(a)*std::cos(b),y+9.4*std::sin(a)*std::cos(b),
                     5.5+10*std::sin(b)},kind?p.base:leather};
             });
-            m.oval({25,y,6.7},{6.7,7.7,5.8},kind?p.base:bronze);
+            m.oval({24,y,7.6},{8.5,8.7,6.8},kind?p.base:bronze);
         }else if(slot==4){
             m.shell({0,y,-4},{0,y,18},5.2,5.2,7.6,7.6,p.base,0,.42);
             for(int i=0;i<=kind+1;++i)m.rim({0,y,17.-i*6},7.6-i*.56,7.6-i*.56,.62,p.edge);
