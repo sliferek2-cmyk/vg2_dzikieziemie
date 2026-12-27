@@ -240,13 +240,13 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
     const auto& Sequence=CarryMotion;
     const auto BladeSize=DzCarry::sizing[HasBlade?ScabbardId:0];
     const double PullLength=BladeSize.tip-BladeSize.throat+3.;
-    const V SheathAxis=Pelvis.RotateVector(V(-.54,-.42,-.73+Low*.36).GetSafeNormal());
+    const V SheathAxis=Pelvis.RotateVector(V(-.47,-.37,-.80+Low*.36).GetSafeNormal());
     const FQuat SheathFrame=FRotationMatrix::MakeFromZY(SheathAxis,Pelvis.RotateVector(V::RightVector)).ToQuat();
-    const V BeltGrip=BasePose(V(14,-22,106));
+    const V BeltGrip=BasePose(V(24,-23,108));
     const double Clearance=FMath::Min(54.,PullLength);
     const V CaseOrigin=BeltGrip+SheathAxis*((PullLength-Clearance)*Sequence.slide()*(1.-Sequence.turn()));
     const V DrawGrip=BeltGrip-SheathAxis*(Clearance*Sequence.slide());
-    const V RearGrip=Spine(V(-30,-9,127));
+    const V RearGrip=Spine(V(-25,-8,122));
     const auto CombatShield=FRotator(-8.*Brace+9.*Recoil-4.*Absorb,-46.*(1.-Brace)+12.*(Brace-Gait.shield),-5.*Recoil).Quaternion();
     const double LiftShield=Sequence.shieldLift();
     const auto BackFrame=Torso*FRotator(0,-180.,0).Quaternion();
@@ -315,7 +315,7 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         }
         if(!J && bShieldShown){
             const double Approach=Sequence.shieldReach();
-            const V FreeHand=BasePose(V(6+10*ArmDrive,-37,85+6*Rate));
+            const V FreeHand=BasePose(V(10+10*ArmDrive,-40,85+6*Rate));
             const V OnGrip=FMath::Lerp(FreeHand,RearGrip,Approach)+V(-10,-26,10)*(4*Approach*(1.-Approach));
             Goal=FMath::Lerp(OnGrip-V(0,0,Bob),Goal,LiftShield)+V(-3,-34,14)*(4*LiftShield*(1.-LiftShield));
         }
@@ -325,9 +325,15 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         // Lift the drawing elbow into the plane of the arrow. A lateral
         // pole keeps the forearm clear of the cheek at full draw.
         const double OverShoulder=Feeding?1.-Feed.carry:Feed.rest;
-        const V ElbowPole=Bow && J?FMath::Lerp(Aim.RotateVector(V(-1.,1.15,.12+.17*ArchPose.pull/34.)),
+        V ElbowPole=Bow && J?FMath::Lerp(Aim.RotateVector(V(-1.,1.15,.12+.17*ArchPose.pull/34.)),
             V(-.42,1.3,-.48),OverShoulder):
             V(-.5-.85*Rate*Gait.run-.4*YieldArm,S*(.76-.35*Rate*Gait.run+.3*YieldArm),-1.);
+        // The sword arm crosses in front of the cuirass. Keep the elbow
+        // forward until the blade clears the mouth of the scabbard.
+        if(J && HasBlade)
+            ElbowPole=FMath::Lerp(ElbowPole,V(1.42,.85,-.44),Sequence.at(.02,.18)*(1.-Sequence.turn()));
+        if(!J && bShieldShown)
+            ElbowPole=FMath::Lerp(ElbowPole,V(-.32,-1.7,-.54),Sequence.shieldReach()*(1.-LiftShield));
         Arms[J].solve(Arm,V(5,40*S,Male?116.:113.),V(Male?31.:27.,Male?53*S:50*S,Male?101.:99.),
             Spine(Arm)+V(-2.*YieldArm,0,LiftArm+2.*YieldArm),Goal+V(0,0,Bob),ElbowPole);
     }
