@@ -214,6 +214,8 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
     // Both views prefer the same profile. Keep the skeletal mesh as a material fallback.
     auto Style=Character.AvatarStyle();
     for(int32 Slot=0;Slot<6;++Slot) Style.Worn[Slot]=Inventory.GetWorn(Slot)!=ESurvivalItem::None;
+    const bool Editing=Character.AvatarRow()>=0;
+    if(Editing)Style.Worn[1]=Style.Worn[2]=Style.Worn[3]=true;
     const bool Custom=SurvivalAvatar::Rebuild(*Avatar,Style);
     if(!Custom && !bProxy) {
         Skeletal->SetSkeletalMeshAsset(Source->GetSkeletalMeshAsset());
@@ -226,8 +228,9 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
     for(auto& C:Body) C->SetVisibility(bProxy && !Custom);
     SetClothes(Inventory,(bProxy || Custom) && Character.AvatarRow()<0);
     if(Custom) {
-        FitPlayerKit(*Avatar,Style,static_cast<SurvivalInventory::Item>(Inventory.GetWorn(int32(SurvivalEquipment::Slot::Chest))));
-        DzForge::Armour(*Avatar,4,static_cast<SurvivalInventory::Item>(Inventory.GetWorn(1)),Style);
+        const auto ChestGear=Editing?SurvivalInventory::Item::None:static_cast<SurvivalInventory::Item>(Inventory.GetWorn(1));
+        FitPlayerKit(*Avatar,Style,ChestGear);
+        DzForge::Armour(*Avatar,4,ChestGear,Style);
         const auto GuardItem=Character.AvatarRow()<0?static_cast<SurvivalInventory::Item>(Inventory.GetWorn(7)):SurvivalInventory::Item::None;
         DzForge::Shield(*Avatar,7,GuardItem,FVector(30,-39,98),.76);
         if(SurvivalInventory::LocalShield(GuardItem)){
@@ -235,7 +238,7 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
             ImportedEquipment[4]->SetVisibility(false);
         }
         for(int32 Side=0;Side<2;++Side){
-            const auto Gear=static_cast<SurvivalInventory::Item>(Inventory.GetWorn(Side?11:6));
+            const auto Gear=Editing?SurvivalInventory::Item::None:static_cast<SurvivalInventory::Item>(Inventory.GetWorn(Side?11:6));
             DzForge::Weapon(*Avatar,5+Side,Gear,FVector(15,Side?-55.:55.,72),.76);
             if(SurvivalInventory::LocalWeapon(Gear) || SurvivalInventory::LocalBow(Gear) || Gear==SurvivalInventory::Item::WarChain){
                 for(int32 Index:{Side?16:9,Side?19:17,Side?20:18})Clothing[Index]->SetVisibility(false);
