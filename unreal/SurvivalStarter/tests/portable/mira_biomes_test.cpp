@@ -16,7 +16,7 @@ int main(){
         for(int N=0;N<8;N++)assert(A.Goods.gather(K,N,15));
         for(int R:{0,51,78})assert(A.Goods.hunt(K,R)>=0);
     }
-    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==35);
+    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==36);
     Data.Reading=true;
     DzWorld::Snapshot B;assert(B.Save(Data));
     assert(B.Hero.Level()==32&&B.Mira.Made[1]==7);
@@ -339,6 +339,7 @@ int main(){
     assert(Transport.TickGuard(2,120000)&&!Town.Carrying());
     Transport.Crew[2].X=0;
     DzWorld::Stream LegacyWard;assert(FinalSave.Save(LegacyWard));
+    LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+51);
     LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+71);
     LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+31);
     LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+101);
@@ -695,7 +696,49 @@ int main(){
         Beds.Save(PaidPlots,35);
         assert(Beds.GardenCount()==10&&Beds.Convoy[0].Pharmacy.Plot.Strong==12);
     }
+    {
+        FMiraState SiegeCases;
+        for(int K=0;K<10;++K){
+            auto& Family=SiegeCases.Convoy[K];
+            auto& Beds=Family.Pharmacy.Plot;
+            assert(!Beds.BeginRaid());
+            Beds.Level=1+K%3;Beds.Planted=1;Beds.Strong=4;
+            assert(!Beds.Toggle(0,Family.Post));
+            Family.Post.Guards=2;
+            assert(Beds.Toggle(0,Family.Post)&&Beds.Toggle(1,Family.Post)&&!Beds.Toggle(2,Family.Post));
+            assert(Family.Post.Start(1)&&Beds.BeginRaid());
+            assert(!Beds.Trample(2000,true)&&Beds.Damage==1000);
+        }
+        DzWorld::Stream DamageSave;SiegeCases.Save(DamageSave,36);DamageSave.Reading=true;
+        FMiraState Back;Back.Save(DamageSave,36);
+        assert(DamageSave.Good&&DamageSave.Offset==DamageSave.Words.size());
+        for(int K=0;K<10;++K){
+            auto& Family=Back.Convoy[K];
+            auto& Beds=Family.Pharmacy.Plot;
+            auto& Watch=Family.Post;
+            assert(Beds.Siege&&Beds.Cover==3&&Beds.Damage==1000);
+            assert(Beds.EndRaid(true)&&Beds.ClaimDefense()&&!Beds.ClaimDefense());
+            int Wood=20,Rock=20,Local=0;
+            assert(Beds.BeginRaid()&&!Beds.Build(true,Wood,Rock));
+            Beds.Growth=500;Beds.Process=300;
+            assert(!Beds.Trample(Beds.Durability()-1,false)&&Beds.Trample(1,false));
+            assert(!Beds.EndRaid(true)&&Beds.Ruined()&&!Beds.BeginRaid());
+            assert(!Beds.Growth&&!Beds.Process&&Beds.Strong==4&&Beds.Planted);
+            assert(!Beds.Build(true,Wood,Rock)&&!Beds.Repair(K,Watch,Wood,Rock,Local));
+            Watch.Dawn();
+            assert(!Beds.Repair(K,Watch,Wood,Rock,Local)&&Wood==20&&Rock==20);
+            Local=10;
+            assert(Beds.Repair(K,Watch,Wood,Rock,Local)&&Beds.ClaimRepair()&&!Beds.ClaimRepair());
+            assert(Wood==19-Beds.Level&&Rock==20-Beds.Level&&Local==10-Beds.RepairCost(K));
+            assert(Beds.BeginRaid()&&Beds.Trample(30000,false)&&!Beds.EndRaid(false));
+            assert(Beds.Repair(K,Watch,Wood,Rock,Local)&&!Beds.ClaimRepair()&&!Beds.Ruined());
+        }
+        assert(Back.GardenRaidCount()==20);
+    }
     auto PriorWard=Vows;
+    PriorWard.Words.erase(PriorWard.Words.begin()+1,PriorWard.Words.begin()+51);
+    PriorWard.Offset=0;PriorWard.Words[0]=35;
+    assert(Restored.Save(PriorWard)&&!Restored.Mira.GardenRaidCount());
     PriorWard.Words.erase(PriorWard.Words.begin()+1,PriorWard.Words.begin()+71);
     PriorWard.Offset=0;PriorWard.Words[0]=34;
     Restored.Mira.Convoy[0].Pharmacy.Plot.Level=3;
@@ -722,6 +765,7 @@ int main(){
     assert(Victim.Site().X==-450&&Restored.Mira.VigilCount()==10);
     assert(Victim.Tick(60000)&&Victim.Vigil==5&&!Victim.Visit());
     DzWorld::Stream OldMedic;assert(Restored.Save(OldMedic));
+    OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+51);
     OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+71);
     OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+31);
     OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+101);
@@ -731,6 +775,7 @@ int main(){
     OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+11);
     OldMedic.Words[0]=28;OldMedic.Reading=true;
     assert(Restored.Save(OldMedic)&&Victim.Vigil==1&&!Restored.Mira.VigilCount());
+    FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+51);
     FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+71);
     FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+31);
     FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+101);
@@ -742,6 +787,7 @@ int main(){
     FieldSave.Offset=0;FieldSave.Words[0]=27;
     assert(Restored.Save(FieldSave)&&Restored.Mira.MedicCount()==10&&!Restored.Mira.ProtectionCount());
     assert(Restored.Mira.Convoy[0].Medic.Load==4&&Restored.Mira.Convoy[0].Medic.Body.Health==100);
+    Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+51);
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+71);
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+31);
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+101);
@@ -762,6 +808,7 @@ int main(){
     Clinics.Offset=0;Clinics.Words[0]=23;
     assert(Restored.Save(Clinics)&&!Restored.Mira.RecruitmentCount()&&Restored.Mira.DefendedCount()==10);
     for(const auto& Family:Restored.Mira.Convoy)assert(!Family.Post.Guards&&!Family.Post.Drill&&Family.Post.Fort==3);
+    Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+51);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+71);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+31);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+101);

@@ -39,6 +39,14 @@ struct FMiraState {
     // Each biome awards its herbalist contract once.
     // A repeat outing restocks the ward without paying the contract twice.
     // A garden contract is paid once per biome, regardless of later harvests.
+    int GardenRaidCount()const{
+        int Sum=0;
+        for(const auto& J:Convoy){
+            const auto& P=J.Pharmacy.Plot;
+            Sum+=int(P.Defense==2)+int(P.Rebuild==2);
+        }
+        return Sum;
+    }
     int GardenCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Pharmacy.Plot.Paid;return Sum;}
     int HerbVengeanceCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Pharmacy.Trail.Vengeance==5;return Sum;}
     int HerbRescueCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Pharmacy.Trail.Rescue==2;return Sum;}
@@ -156,6 +164,10 @@ struct FMiraState {
     int Stage[7]{}, SideDone[7]{}, Local[35]{}, Race[7]{}, Cache[7]{}, Route[6]{}, Stock[8]{}, Power[4]{}, Item[4]{}, Grade[4]{};
     int Made[8]{}, Harvested[56]{}, Regrow[56]{}, Accepted[35]{};
     template<class Stream> void Save(Stream& S,int Version){
+        for(auto& J:Convoy){
+            if(Version>=36)J.Pharmacy.Plot.SaveRaid(S);
+            else if(S.Reading)J.Pharmacy.Plot={};
+        }
         for(auto& J:Convoy){
             if(Version>=35)J.Pharmacy.Plot.Save(S);
             else if(S.Reading)J.Pharmacy.Plot={};

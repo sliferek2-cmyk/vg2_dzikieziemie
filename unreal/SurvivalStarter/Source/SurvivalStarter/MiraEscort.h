@@ -440,27 +440,77 @@ struct HerbTrail {
 };
 // Growth is stored as progress, so an upgrade never discards a partial crop.
 struct HerbGarden {
+    // Siege lasts until the garden raider dies, the settlement falls or dawn breaks.
+    int Siege=0,Damage=0,Cover=0,Defense=0,Rebuild=0;
+    XY Gate()const{return {575,200};}
+    int Durability()const{return (12+4*Level)*1000;}
+    bool Ruined()const{return Level&&Damage>=Durability();}
+    bool Assigned(int I)const{return I>=0&&I<2&&(Cover&(1<<I));}
+    bool Toggle(int I,const Outpost& Post){
+        if(!Level||I<0||I>=2||(!Assigned(I)&&!Post.Ready(I)))return false;
+        Cover^=1<<I;return true;
+    }
+    bool BeginRaid(){
+        if(!Level||Ruined()||Siege)return false;
+        Siege=1;Damage=0;return true;
+    }
+    // A defender in reach reduces trampling. Stored medicines and cuttings survive.
+    bool Trample(int Delta,bool Protected){
+        if(!Siege||Ruined()||Delta<=0)return false;
+        Damage=std::min(Durability(),Damage+(Protected?(Delta+1)/2:Delta));
+        if(!Ruined())return false;
+        Growth=Process=0;return true;
+    }
+    bool EndRaid(bool Killed){
+        if(!Siege)return false;
+        Siege=0;
+        if(Ruined())return false;
+        Damage=0;
+        if(!Killed||Defense)return false;
+        Defense=1;return true;
+    }
+    bool ClaimDefense(){
+        if(Defense!=1)return false;
+        Defense=2;return true;
+    }
+    // All repairs use local materials, only the first one pays a contract.
+    int RepairCost(int K)const{return 1+K%3;}
+    bool Repair(int K,const Outpost& Post,int& Timber,int& Stone,int& Local){
+        if(!Ruined()||Siege||Post.Active()||Timber<Level+1||Stone<Level||Local<RepairCost(K))return false;
+        Timber-=Level+1;Stone-=Level;Local-=RepairCost(K);
+        Damage=0;
+        if(!Rebuild)Rebuild=1;
+        return true;
+    }
+    bool ClaimRepair(){
+        if(Rebuild!=1)return false;
+        Rebuild=2;return true;
+    }
+    template<class Archive> void SaveRaid(Archive& S){
+        S.Field(Siege,0,1);S.Field(Damage,0,24000);S.Field(Cover,0,3);
+        S.Field(Defense,0,2);S.Field(Rebuild,0,2);
+    }
     int Level=0,Planted=0,Growth=0,Process=0,Strong=0,Produced=0,Paid=0;
     // Raised beds, irrigation, then a drying rack. Pay only for a complete upgrade.
     bool Build(bool Clinic,int& Timber,int& Stone){
-        if(!Clinic||Level>=3||Timber<2+Level||Stone<1+Level)return false;
+        if(!Clinic||Siege||Ruined()||Level>=3||Timber<2+Level||Stone<1+Level)return false;
         Timber-=2+Level;Stone-=1+Level;++Level;return true;
     }
     int Cost(int K)const{return 2+K%3;}
     int Target(int K)const{return 2+(K/2)%3;}
     // The first successful outing supplies permanent cuttings of the local species.
     bool Sow(int K,bool Staffed,bool Cuttings,int& Local){
-        if(!Level||Planted||!Staffed||!Cuttings||Local<Cost(K))return false;
+        if(!Level||Siege||Ruined()||Planted||!Staffed||!Cuttings||Local<Cost(K))return false;
         Local-=Cost(K);Planted=1;return true;
     }
     int YieldCount()const{return Level==3?2:1;}
     int GrowMs()const{return (72000-Growth+Level)/(Level+1);}
     bool Full()const{return Strong+2*YieldCount()>12;}
-    bool Working()const{return Planted&&Growth==72000&&!Full();}
+    bool Working()const{return !Ruined()&&Planted&&Growth==72000&&!Full();}
     // Return the milliseconds available for ordinary brewing. A batch uses six
     // seconds to harvest and six to distill. Strong counts individual treatments.
     int Advance(int Delta){
-        if(!Planted||Delta<=0)return Delta;
+        if(!Planted||Ruined()||Delta<=0)return Delta;
         int Free=0;
         while(Delta>0){
             const int Grow=std::min(Delta,GrowMs());
@@ -523,7 +573,7 @@ struct Dispensary {
     // Wall-clock estimate in unpaused gameplay, rounded up.
     int SecondsLeft()const{
         int Until=(3-Herbs)*6000-Work;
-        if(Plot.Planted&&Plot.GrowMs()<Until)Until=Plot.GrowMs()+12000-Plot.Process;
+        if(Plot.Planted&&!Plot.Ruined()&&Plot.GrowMs()<Until)Until=Plot.GrowMs()+12000-Plot.Process;
         return (Until+999)/1000;
     }
     // Walk from the still to each bed and back before the next stage.

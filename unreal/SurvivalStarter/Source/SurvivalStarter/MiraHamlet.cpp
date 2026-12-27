@@ -185,6 +185,12 @@ void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
         for(int Row=0;Row<Plot.Level;++Row){
             const double Y=230+100*Row;
             Piece(627,Y,12,52,84,24,TEXT("Leather"),0,false,true);
+            if(Plot.Ruined()){
+                Piece(631,Y,19,7,89,9,TEXT("Timber"),26,false,true);
+                Piece(614,Y,16,6,56,11,TEXT("Timber"),-29,false,true);
+                Piece(648,Y+21,13,16,34,13,TEXT("StoneWall"),0,false,true);
+                continue;
+            }
             for(int Sign:{-1,1}){
                 Piece(627+Sign*25,Y,17,5,92,32,TEXT("Timber"),0,false,true);
                 Piece(627,Y+Sign*44,17,48,5,32,TEXT("Timber"),0,false,true);
@@ -196,11 +202,11 @@ void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
                 GardenPlants.Add(Details.Last());
             }
         }
-        if(Plot.Level>=2){
+        if(!Plot.Ruined()&&Plot.Level>=2){
             Piece(657,333,28,6,284,7,TEXT("Brass"),0,false,true);
             Piece(637,500,36,49,43,72,TEXT("Timber"),0,false,true);
         }
-        if(Plot.Level==3){
+        if(!Plot.Ruined()&&Plot.Level==3){
             for(int Sign:{-1,1})Piece(627+Sign*24,460,98,6,7,170,TEXT("Timber"),0,false,true);
             Piece(627,460,180,69,7,7,TEXT("Timber"),0,false,true);
             for(int N=-1;N<=1;++N)Piece(627+N*15,460,155,9,13,45,TEXT("Cloth"),N*9,false,true);
@@ -321,7 +327,7 @@ void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
 void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const MiraRoad::Journey& J,bool Afraid,bool Litter){
     const int Phase=Ms==0?0:Ms<MiraRoad::EndMs?1:Step;
     const int FortView=J.Post.Fort+4*J.Post.Breach+8*J.Post.Guards+32*J.Post.Appearance();
-    const int WardStage=J.Expansion+3*J.Delivery+9*J.Pharmacy.Hired+18*J.Pharmacy.Trail.Patch+54*int(J.Pharmacy.Trail.Vengeance!=0)+108*J.Pharmacy.Plot.Level;
+    const int WardStage=J.Expansion+3*J.Delivery+9*J.Pharmacy.Hired+18*J.Pharmacy.Trail.Patch+54*int(J.Pharmacy.Trail.Vengeance!=0)+108*J.Pharmacy.Plot.Level+432*int(J.Pharmacy.Plot.Ruined());
     if(WardView!=WardStage||Phase!=State||FortState!=FortView||Graves!=J.Lost()||HasClinic!=bool(J.Clinic)||Restored!=(J.Repair==3)){
         WardView=WardStage;
         FortState=FortView;HasClinic=J.Clinic!=0;Restored=J.Repair==3;
@@ -502,7 +508,9 @@ void ASurvivalCharacter::MiraNightKill(int Slot){
         H->Raider.Reset();
         auto& Fort=Mira.Convoy[K].Post;
         if(Fort.Night==MiraRoad::Outpost::Date(Time.Year,Time.DayOfYear,Time.Hour)&&Fort.Kill()){
-            MiraSay(Fort.Active()?TEXT("Pierwsza fala odparta. Wracaj pod dom!"):TEXT("Osada ocalała. Sprawdź Wartę na stronie 27."));
+            const bool SavedGarden=Mira.Convoy[K].Pharmacy.Plot.EndRaid(true);
+            if(SavedGarden)MiraSay(Fort.Active()?TEXT("Ogród ocalał! Druga fala pod domem."):TEXT("Ogród i osada ocalały. Odbierz nagrodę w Obronie ogrodu."));
+            else MiraSay(Fort.Active()?TEXT("Pierwsza fala odparta. Wracaj pod dom!"):TEXT("Osada ocalała. Sprawdź Wartę na stronie 27."));
         }
         return;
     }
@@ -531,11 +539,17 @@ void ASurvivalCharacter::MiraMigration(float Dt){
         auto& Fort=J.Post;
         const auto HomePoint=HamletPoint(Origin,MiraRoad::Goal(K,Step));
         const double HomeRange=FVector::Dist2D(Viewer,HomePoint);
+        auto& Garden=J.Pharmacy.Plot;
+        const auto Gate=Garden.Gate();
+        const auto GardenPoint=HamletPoint(Origin,MiraRoad::At(K,Gate.X,Gate.Y));
+        const double GardenRange=FVector::Dist2D(Viewer,GardenPoint);
+        const double RaidRange=Garden.Siege?FMath::Min(HomeRange,GardenRange):HomeRange;
         if(Delta>0&&WildClock.IsValid()&&Fort.Active()&&Fort.Night!=NightId){
-            Fort.Dawn();
+            Garden.EndRaid(false);Fort.Dawn();
             if(H.IsValid())H->Raider.Reset();
         }
-        if(Delta>0&&Fort.Active()&&HomeRange>2500.&&H.IsValid()&&H->Raider.IsValid()){
+        if(Delta>0&&Fort.Active()&&RaidRange>2500.&&H.IsValid()&&H->Raider.IsValid()){
+            if(Garden.Siege){Garden.Trample(Garden.Durability(),false);Garden.EndRaid(false);}
             Fort.Hit(Fort.Strength);H->Raider.Reset();
             MiraSay(TEXT("Warta opuszczona. Osada splądrowana."));
         }
@@ -626,6 +640,7 @@ void ASurvivalCharacter::MiraMigration(float Dt){
             if(Saved>=0&&!J.Pharmacy.Available())MiraSay(TEXT("Zużyto ostatnią porcję. Uzupełnij zapasy lecznicy na str. 27."));
         }
         for(int I=0;I<3;++I)if(Fort.TickGuard(I,J.Medic.Elapsed(I+3,Delta))){
+            Garden.Cover&=~(1<<I);
             Medic.Cover&=~(1<<I);
             J.Pharmacy.Trail.Cover&=~(1<<I);
             MiraSay(FString::Printf(TEXT("Strażnik poległ. %s   •   Odwet na str. 27."),UTF8_TO_TCHAR(DzHabitat::Names[K])));
@@ -693,29 +708,41 @@ void ASurvivalCharacter::MiraMigration(float Dt){
             MiraSay(TEXT("Eskorta rozpoczęta. Trzymaj się rodziny. Strona 27 w dzienniku."));
         }
         const bool NightWatch=Delta>0&&NightId&&J.Inhabited()&&Ms==MiraRoad::EndMs;
-        if(NightWatch&&HomeRange<=1050.&&Wildlife&&Vitals&&Vitals->GetVitals().Health>0&&Fort.Start(NightId)){
+        if(NightWatch&&(HomeRange<=1050.||(Garden.Level&&!Garden.Ruined()&&GardenRange<=1050.))&&Wildlife&&Vitals&&Vitals->GetVitals().Health>0&&Fort.Start(NightId)){
             H->Raider.Reset();
-            MiraSay(Fort.Ready(2)?TEXT("Strażnik odparł pierwszą falę! Druga idzie traktem."):TEXT("Nocny napad! Zostań przy domu i odeprzyj dwie fale."));
+            if(Garden.BeginRaid())MiraSay(TEXT("Nocny napad na ogród! Broń grządek przy lecznicy."));
+            else MiraSay(Fort.Ready(2)?TEXT("Strażnik odparł pierwszą falę! Druga idzie traktem."):TEXT("Nocny napad! Zostań przy domu i odeprzyj dwie fale."));
         }
         if(NightWatch&&Fort.Active()){
             Fort.Warning=FMath::Max(0,Fort.Warning-Delta);
             if(auto* Enemy=H->Raider.Get()){
-                if(Enemy->Brain.Health>0&&FVector::Dist2D(Enemy->GetActorLocation(),HomePoint)<=900.&&Fort.Hit(Delta)){
-                    H->Raider.Reset();
+                const auto Beast=Enemy->GetActorLocation();
+                if(Enemy->Brain.Health>0&&Garden.Siege&&!Garden.Ruined()&&FVector::Dist2D(Beast,GardenPoint)<=700.){
+                    bool Protected=false;
+                    for(int I=0;I<2;++I)if(I!=H->Responder&&Garden.Assigned(I)&&Fort.Ready(I)&&H->Watchmen[I].IsValid()){
+                        const auto Guard=H->Watchmen[I]->GetActorLocation();
+                        if(FVector::Dist2D(Guard,GardenPoint)<=450.&&
+                           !GetWorld()->LineTraceTestByObjectType(Guard+FVector(0,0,90),Beast,FCollisionObjectQueryParams(ECC_WorldStatic)))Protected=true;
+                    }
+                    if(Garden.Trample(Delta,Protected))MiraSay(TEXT("Bestia stratowała ogród! Po napadzie odbuduj grządki przy lecznicy."));
+                }
+                if(Enemy->Brain.Health>0&&(!Garden.Siege||Garden.Ruined())&&FVector::Dist2D(Beast,HomePoint)<=900.&&Fort.Hit(Delta)){
+                    Garden.EndRaid(false);H->Raider.Reset();
                     MiraSay(TEXT("Potwory splądrowały osadę. Napraw wyłom na stronie 27."));
                 }
             }
         }
-        const bool Assault=NightWatch&&Fort.Active()&&!Fort.Warning&&!H->Raider.IsValid()&&HomeRange<=1200.;
+        const bool Assault=NightWatch&&Fort.Active()&&!Fort.Warning&&!H->Raider.IsValid()&&(HomeRange<=1200.||(Garden.Siege&&GardenRange<=1200.));
         const bool Escort=J.Stage==1&&!J.Raid&&J.Moving()&&J.Urgent()<0&&Ms>=4200+K%4*650;
         // Reserve only a real local animal. Retries after load never grant credit for a missing actor.
         H->RaidRetryMs=FMath::Max(0,H->RaidRetryMs-Delta);
         if(Delta>0&&!H->RaidRetryMs&&(Assault||Escort)&&
            Wildlife&&WildGroup.count==0&&!DuelTarget.IsValid()&&Vitals&&Vitals->GetVitals().Health>0&&
            !MenuVisible&&!bInventoryOpen&&!bBuildMode&&!bClimbing&&Attack.Mode==DzCombat::Phase::Idle){
-            const auto Lead=Assault?MiraRoad::XY{double(MiraRoad::Direction(Step)*MiraRoad::Span),0}:J.Get(J.Leader());
+            const bool GardenAttack=Assault&&Garden.Siege;
+            const auto Lead=GardenAttack?Gate:Assault?MiraRoad::XY{double(MiraRoad::Direction(Step)*MiraRoad::Span),0}:J.Get(J.Leader());
             const auto Anchor=HamletPoint(Origin,MiraRoad::At(K,Lead.X,Lead.Y));
-            if(FVector::Dist2D(Viewer,Anchor)<=1200.){
+            if(GardenAttack||FVector::Dist2D(Viewer,Anchor)<=1200.){
                 H->RaidRetryMs=800;
                 int Slot=-1;
                 for(int N=0;N<DzHabitat::Groups&&Slot<0;++N){
@@ -728,11 +755,11 @@ void ASurvivalCharacter::MiraMigration(float Dt){
                     }
                 }
                 if(Slot>=0)for(int Offset:{320,-320,40,-160}){
-                    const auto P=Assault?MiraRoad::At(K,Lead.X-(645+Offset)*MiraRoad::Direction(Step),-126.):
+                    const auto P=GardenAttack?MiraRoad::At(K,Gate.X+Offset,-165.):Assault?MiraRoad::At(K,Lead.X-(645+Offset)*MiraRoad::Direction(Step),-126.):
                         MiraRoad::At(K,Lead.X+Offset*MiraRoad::Direction(Step),-435.);
                     const FVector Ambush=HamletPoint(Origin,P)+FVector(0,0,90);
                     const double Gap=FVector::Dist2D(Viewer,Ambush);
-                    if(Gap<330.||Gap>1500.||GetWorld()->OverlapBlockingTestByChannel(Ambush,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(48.f,84.f)))continue;
+                    if(Gap<330.||Gap>(GardenAttack?4000.:1500.)||GetWorld()->OverlapBlockingTestByChannel(Ambush,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(48.f,84.f)))continue;
                     auto& A=Wildlife->animals[Slot];
                     const auto Home=A.pos;
                     A.pos={float(P.X),float(P.Y)};
@@ -741,7 +768,7 @@ void ASurvivalCharacter::MiraMigration(float Dt){
                     if(Hunter&&WildGroup.find(Slot)>=0){
                         if(Assault){
                             H->Raider=Hunter;
-                            MiraSay(TEXT("Napastnik przy domu! Pokonaj go, zanim obrona padnie."));
+                            MiraSay(GardenAttack?TEXT("Bestia przy grządkach! Odciągnij ją na ponad 7 m lub zabij."):TEXT("Napastnik przy domu! Pokonaj go, zanim obrona padnie."));
                             break;
                         }
                         J.Raid=1;Threats.Add(Hunter->GetActorLocation());

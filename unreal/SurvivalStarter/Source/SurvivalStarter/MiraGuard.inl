@@ -466,6 +466,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
         HintM=Omens[K];
         SupplyM=FString::Printf(TEXT("Poziom %d/3   •   Fale %d/2   •   Obrona %d/%d s"),Fort.Fort,Fort.Repelled,(Fort.Strength+999)/1000,Fort.Capacity()/1000);
         if(Fort.Active()){
+            if(J.Pharmacy.Plot.Siege){TrackNode=-11;ChoiceM=TEXT("Bestia w ogrodzie! Broń grządek, potem sprawdź Wartę.");return;}
             ChoiceM=Fort.Warning?TEXT("Nadciągają bestie! Zamknij dziennik i stań przy domu."):TEXT("Zabij napastnika. Odciągnięcie go na ponad 9 m zatrzymuje szkody. Nie opuszczaj osady.");
             return;
         }
@@ -502,6 +503,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 TitleM=FString::Printf(TEXT("Ogród zielarski   /   %s   •   %d/3"),*RegionName(K),Plot.Level);
                 HintM=TEXT("Ogród powstaje obok zwykłych grządek. Pierwsza udana wyprawa dostarcza sadzonki. Wybierz Uprawę, aby je posadzić.");
                 SupplyM=FString::Printf(TEXT("Mocne porcje %d/12   •   Zwykłe %d   •   Mikstura wystarcza na 2 zabiegi"),Plot.Strong,Store.Doses);
+                if(Plot.Ruined()||Plot.Siege){ChoiceM=TEXT("Rozbudowa wstrzymana. Sprawdź Obronę i Odbudowę ogrodu.");return;}
                 if(Plot.Level==3){ChoiceM=TEXT("Suszarnia gotowa. Zielarz przygotuje dwie mocne mikstury z jednego zbioru.");return;}
                 ChoiceM=FString::Printf(TEXT("Belki %d/%d   •   Ciosy kamienne %d/%d   •   Podejdź do lecznicy na 3 m."),Mira.Made[3],2+Plot.Level,Mira.Made[7],1+Plot.Level);
                 ActionM=Plot.Level==0?TEXT("Załóż ogród"):Plot.Level==1?TEXT("Doprowadź wodę"):TEXT("Postaw suszarnię");
@@ -534,6 +536,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 TitleM=FString::Printf(TEXT("Uprawa   /   %s   •   %s"),Gardens[K],*RegionName(K));
                 HintM=Lore[K];
                 if(!Plot.Level){ChoiceM=TEXT("Najpierw załóż ogród w zakładce Ogród.");return;}
+                if((Plot.Ruined()||Plot.Siege)&&Plot.Produced<Plot.Target(K)){ChoiceM=TEXT("Sprawdź Obronę i Odbudowę ogrodu.");return;}
                 if(!Plot.Planted){
                     const int Ingredient=K%2;
                     auto& Local=LocalGoods.stock[K][Ingredient];
@@ -564,7 +567,72 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 else if(Accept&&Plot.Claim(K)){MiraReward(60+Rank*3,3,Gardens[K]);PickM=Rank;}
                 return;
             }
-            if(GuardPick==9){
+            if(GuardPick>=9&&GuardPick<=12){
+                static const TCHAR* DefenseNames[]={
+                    TEXT("Skóra brzóz"),TEXT("Świece dla topielców"),TEXT("Ostatni dzwon"),TEXT("Ciernie pod językiem"),
+                    TEXT("Nie budź śpiących"),TEXT("Wilczy głód"),TEXT("Głos spod stepu"),TEXT("Krew w bruździe"),
+                    TEXT("Pęknięcie w srebrze"),TEXT("Dym nad kołyską")};
+                static const TCHAR* RepairNames[]={
+                    TEXT("Blizny w korze"),TEXT("Grządka nad grobem"),TEXT("Oddech pod lodem"),TEXT("Całun z ostu"),
+                    TEXT("Len dla bezsennych"),TEXT("Żywica na rany"),TEXT("Węzły z ostnicy"),TEXT("Drzazgi z sadu"),
+                    TEXT("Kwarcowy dren"),TEXT("Co zostało po ogniu")};
+                static const TCHAR* Threats[]={
+                    TEXT("Bestie zdarły korę z brzóz. Dziś zwęszyły blady korzeń pod oknem chorej."),
+                    TEXT("W wodzie widać o jedno światło za dużo. Coś idzie po bagienne świece."),
+                    TEXT("Szronowe dzwonki dźwięczą tylko przy zmarłych. Dziś słychać cały ogród."),
+                    TEXT("Zerwany cierń zostawia w ustach smak krwi. Za płotem już słychać mlaskanie."),
+                    TEXT("Dzieci zasnęły po wywarze z maku. Bez następnej dawki wrócą nocne krzyki."),
+                    TEXT("W paprociach znaleziono obrożę z ludzkich włosów. Wilki wrócą po zmroku."),
+                    TEXT("Spod mlecznika woła zaginiony pasterz. Nie idź za głosem. Pilnuj grządek."),
+                    TEXT("Ruta odcina zapach krwi z sadu. Jeśli padnie, bestie poczują rannych."),
+                    TEXT("Iglice odbijają kroki stada. Tylko przy srebrnicy słychać prawdziwe pazury."),
+                    TEXT("Czarna szałwia oczyszcza oddech niemowląt. Popiół tłumi kroki bestii.")};
+                auto& Plot=Store.Plot;
+                TrackNode=-11;
+                const bool NearBeds=FVector::Dist2D(GetActorLocation(),MiraDestination())<=300.;
+                if(!Plot.Level){ChoiceM=TEXT("Najpierw załóż ogród przy lecznicy.");return;}
+                if(GuardPick>=11){
+                    const int Slot=GuardPick-11;
+                    TitleM=FString::Printf(TEXT("Warta w ogrodzie   /   %s   •   %s"),Slot?TEXT("II"):TEXT("I"),*RegionName(K));
+                    HintM=TEXT("Podczas ataku włócznik opuszcza eskortę i biegnie do grządek. Ratowanie rannych ma pierwszeństwo.");
+                    SupplyM=J.Post.Ready(Slot)?TEXT("Włócznik gotowy"):TEXT("Brak zdrowego włócznika. Sprawdź Zaciąg i Ratunek.");
+                    ChoiceM=TEXT("Straż przy grządkach zmniejsza szkody o połowę. Drugi włócznik pomaga w walce.");
+                    ActionM=Plot.Assigned(Slot)?TEXT("Odwołaj z warty"):TEXT("Przydziel do ogrodu");
+                    if(Accept)MiraSay(!Plot.Toggle(Slot,J.Post)?TEXT("Włócznik niedostępny."):Plot.Assigned(Slot)?TEXT("Warta przydzielona."):TEXT("Warta odwołana."));
+                    return;
+                }
+                if(GuardPick==9){
+                    TitleM=FString::Printf(TEXT("Obrona ogrodu   /   %s   •   %s"),DefenseNames[K],*RegionName(K));
+                    HintM=Threats[K];
+                    SupplyM=FString::Printf(TEXT("Warta I %s   •   II %s   •   Stan grządek %d%%"),Plot.Assigned(0)?TEXT("+"):TEXT("–"),
+                        Plot.Assigned(1)?TEXT("+"):TEXT("–"),100-100*Plot.Damage/Plot.Durability());
+                    if(Plot.Defense==1){
+                        ChoiceM=TEXT("Grządki ocalały. Podejdź do ogrodu na 3 m.");
+                        ActionM=TEXT("Odbierz nagrodę");
+                        if(Accept&&!NearBeds)MiraSay(TEXT("Podejdź do ogrodu."));
+                        else if(Accept&&Plot.ClaimDefense()){MiraReward(60+Rank*3,3,DefenseNames[K]);PickM=Rank;}
+                    }else ChoiceM=Plot.Defense?TEXT("Nagroda odebrana. Kolejne napady nadal zagrażają grządkom."):
+                        Plot.Ruined()?TEXT("Odbuduj ogród przed następną nocą."):!J.Inhabited()?TEXT("Najpierw zasiedl osadę."):
+                        J.Post.Breach?TEXT("Napraw wyłom w zakładce Buduj."):TEXT("Nocą stań przy ogrodzie. Zabij napastnika, zanim stratuje grządki. Straż może cię wyręczyć.");
+                    return;
+                }
+                TitleM=FString::Printf(TEXT("Odbudowa ogrodu   /   %s   •   %s"),RepairNames[K],*RegionName(K));
+                HintM=TEXT("Pod połamanymi deskami ocalały sadzonki. Odtwórz grządki przy ogrodzie. Poziom ulepszeń zostanie zachowany.");
+                auto& Local=LocalGoods.stock[K][K%2];
+                SupplyM=FString::Printf(TEXT("Belki %d/%d   •   Ciosy %d/%d   •   %s %d/%d"),Mira.Made[3],Plot.Level+1,Mira.Made[7],Plot.Level,*GoodsName(K,K%2),Local,Plot.RepairCost(K));
+                if(!Plot.Ruined()){ChoiceM=Plot.Rebuild?TEXT("Ogród odbudowany. Nagroda odebrana."):TEXT("Ogród stoi. Zlecenie dostępne po zniszczeniu.");return;}
+                if(J.Post.Active()){ChoiceM=TEXT("Najpierw odeprzyj napad.");return;}
+                ChoiceM=Plot.Rebuild?TEXT("Kolejna naprawa bez nagrody."):TEXT("Za pierwszą odbudowę otrzymasz nagrodę.");
+                ActionM=TEXT("Odbuduj ogród");
+                if(Accept){
+                    if(!NearBeds)MiraSay(TEXT("Podejdź do ogrodu na 3 m."));
+                    else if(!Plot.Repair(K,J.Post,Mira.Made[3],Mira.Made[7],Local))MiraSay(TEXT("Brak materiałów."));
+                    else if(Plot.ClaimRepair()){MiraReward(55+Rank*3,3,RepairNames[K]);PickM=Rank;}
+                    else MiraSay(TEXT("Ogród odbudowany."));
+                }
+                return;
+            }
+            if(GuardPick==13){
                 static const TCHAR* HuntNames[]={
                     TEXT("Nóż pod korą"),TEXT("Dzwon w torfie"),TEXT("Ciepły ślad"),TEXT("Zęby w koronie"),
                     TEXT("Wianek dla grabarza"),TEXT("Siedem nacięć"),TEXT("Rdza na języku"),TEXT("Pestka pod powieką"),
@@ -603,7 +671,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 }
                 return;
             }
-            if(GuardPick==10){
+            if(GuardPick==14){
                 static const TCHAR* AidNames[]={
                     TEXT("Podcięte korzenie"),TEXT("Ostatni pęcherzyk"),TEXT("Śnieg nad tętnicą"),TEXT("Żywa przynęta"),
                     TEXT("Cisza w makach"),TEXT("Ślad na żywicy"),TEXT("Tam, gdzie milknie trawa"),TEXT("Kołyska z gałęzi"),

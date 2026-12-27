@@ -11,7 +11,7 @@ void AMiraHamlet::GuideHerbalist(MiraRoad::Journey& J,int Step,int Delta,FVector
     const auto Start=WorldPoint(Store.Position())+Up;
     bool Staffed=false,Close=false;
     for(int I=0;I<2;++I){
-        if(!T.Assigned(I)||!J.Post.Ready(I)||!Watchmen[I].IsValid()||J.Medic.Carrier==I)continue;
+        if((Store.Plot.Siege&&Store.Plot.Assigned(I))||!T.Assigned(I)||!J.Post.Ready(I)||!Watchmen[I].IsValid()||J.Medic.Carrier==I)continue;
         if(J.Medic.Assigned(I)&&(J.Medic.Load>=0||J.Dispatch(Biome,Step)>=0))continue;
         Staffed=true;
         const auto Point=Watchmen[I]->GetActorLocation()+Up;
