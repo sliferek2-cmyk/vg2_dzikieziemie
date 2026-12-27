@@ -172,6 +172,7 @@ namespace SurvivalStory
     inline Skill RequiredForRecipe(int Index)
     {
         if(Index<0 || Index>=SurvivalEquipment::Recipes) return Skill::Count;
+        if(Index>=SurvivalEquipment::HarnessRecipe && Index<SurvivalEquipment::HarnessRecipe+6)return Skill::Tailoring;
         if(Index==0 || Index==1) return Skill::FiberCraft;
         if((Index>=3 && Index<=8) || (Index>=23 && Index<=25)) return Skill::Tailoring;
         return Skill::AdvancedCraft;

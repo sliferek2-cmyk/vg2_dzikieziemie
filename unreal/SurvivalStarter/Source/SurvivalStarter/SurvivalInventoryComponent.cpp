@@ -63,6 +63,8 @@ bool USurvivalInventoryComponent::MoveItem(int32 From,int32 To)
 FString USurvivalInventoryComponent::ItemName(ESurvivalItem Type)
 {
     const auto Regional=static_cast<SurvivalInventory::Item>(Type);
+    if(SurvivalInventory::Harness(Regional))return FString::Printf(TEXT("%s (%d%%)"),
+        UTF8_TO_TCHAR(SurvivalInventory::HarnessName(Regional)),SurvivalInventory::Protection(Regional));
     if(SurvivalInventory::LocalShield(Regional))return UTF8_TO_TCHAR(SurvivalInventory::ShieldName(Regional));
     if(SurvivalInventory::LocalBow(Regional))return UTF8_TO_TCHAR(SurvivalInventory::BowName(Regional));
     if(SurvivalInventory::Grade(Regional)>=0)return UTF8_TO_TCHAR(SurvivalInventory::LocalName(Regional));

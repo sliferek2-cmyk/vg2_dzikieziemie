@@ -30,6 +30,12 @@ struct Stream {
 };
 /** Private model adapters keep the on-disk format independent of memory layout. */
 struct Codec {
+    static bool UsesHarness(const Model& Pack,const SurvivalEquipment::Outfit& Gear,const SurvivalStory::Model& Story){
+        for(int i=0;i<SurvivalInventory::Slots;++i)if(SurvivalInventory::Harness(Pack.Get(i).Type))return true;
+        for(int i=0;i<6;++i)if(SurvivalInventory::Harness(Gear.Get(i)))return true;
+        for(int i=SurvivalEquipment::HarnessRecipe;i<SurvivalEquipment::Recipes;++i)if(Story.Learned[i])return true;
+        return false;
+    }
     static bool UsesShield(const Model& Pack,const SurvivalEquipment::Outfit& Gear){
         for(int i=0;i<SurvivalInventory::Slots;++i)if(SurvivalInventory::LocalShield(Pack.Get(i).Type))return true;
         return SurvivalInventory::LocalShield(Gear.Get(int(SurvivalEquipment::Slot::Shield)));
@@ -60,6 +66,10 @@ struct Codec {
         for(int I=0;I<SurvivalEquipment::ChainRecipe;++I)S.Field(Story.Learned[I],0,1);
         if(MaxItem>=76)S.Field(Story.Learned[SurvivalEquipment::ChainRecipe],0,1);
         else if(S.Reading)Story.Learned[SurvivalEquipment::ChainRecipe]=false;
+        for(int i=SurvivalEquipment::HarnessRecipe;i<SurvivalEquipment::Recipes;++i){
+            if(MaxItem>=105)S.Field(Story.Learned[i],0,1);
+            else if(S.Reading)Story.Learned[i]=false;
+        }
         // Later milestones cannot be restored without the required recipe knowledge.
         if(Story.Step>=SurvivalStory::Stage::CraftHammer && !Story.Learned[SurvivalStory::HammerRecipe]) S.Good=false;
         for(int I=0;I<SurvivalAvatar::Count;++I) S.Field(Look.Value[I],0,SurvivalAvatar::Options[I]-1);
@@ -313,17 +323,18 @@ struct Snapshot {
         }
         if(!S.Reading && Codec::UsesChain(Pack,Gear,Story))Version=14;
         if(!S.Reading && Codec::UsesShield(Pack,Gear))Version=15;
-        if(!S.Reading && WithMira)Version=41;
-        S.Field(Version,1,41);
-        // Only DZ_MiraBiomes used 12-15 for quests. Native slots use them for equipment.
+        if(!S.Reading && Codec::UsesHarness(Pack,Gear,Story))Version=16;
+        if(!S.Reading && WithMira)Version=42;
+        S.Field(Version,1,42);
+        // Versions 12-16 overlap native equipment slots. Only Mira 12-15 predate the chart.
         const bool OldCampaign=S.Reading&&MiraSlot&&Version>=12&&Version<=15;
-        WithMira=OldCampaign||Version>=16;
+        WithMira=OldCampaign||Version>=17||(Version==16&&S.Reading&&MiraSlot);
         if(WithMira)Mira.Save(S,Version);
         else if(S.Reading)Mira=FMiraState{};
-        if(OldCampaign)Version=10; // no chart or chain recipe in the original campaign
+        if(OldCampaign)Version=10;
         if(Version>=4) S.Field(BuilderKit,0,1);
         else BuilderKit=true;
-        Codec::Player(S,Pack,Gear,Story,Look,SurvivalStory::StageLimit(Version>=4?3:Version),Version>=15?87:Version>=14?76:Version>=13?75:Version>=12?65:45);
+        Codec::Player(S,Pack,Gear,Story,Look,SurvivalStory::StageLimit(Version>=4?3:Version),(Version>=42||(!WithMira&&Version==16))?105:Version>=15?87:Version>=14?76:Version>=13?75:Version>=12?65:45);
         Player.Save(S);
         for(int& Value:Bars) S.Field(Value,0,100000);
         S.Field(Seconds,0,1000000000);

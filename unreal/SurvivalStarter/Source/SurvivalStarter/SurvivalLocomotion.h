@@ -28,14 +28,16 @@ inline bool launch(DzNight::Enemy& b,float gap,bool clear){
 inline void advance(Stride& s,Species form,float dt,float speed,float lateral,float vertical,bool falling){
     const float prior=s.phase;
     s.tick(dt,speed,lateral,vertical,falling);
-    s.phase=std::fmod(prior+dt*speed/pattern(form).cycle,1.f);
+    const auto p=pattern(form);
+    const float fast=Ease((speed-p.cycle)/(form==Species::Warden?95.f:185.f));
+    s.pace+=(fast-s.pace)*(1-std::exp(-dt*11.f));
+    s.stretch=1+s.pace*(form==Species::Hound?.55f:form==Species::Spider?.39f:.33f);
+    s.plant=.58f-.24f*s.pace;
+    s.phase=std::fmod(prior+dt*speed/(p.cycle*s.stretch),1.f);
 }
 /** Alternate planted and lifted half cycles with a lateral component for evasion. */
 inline V foot(const Stride& s,Pattern p,int side){
-    const float t=std::fmod(s.phase+.5f*side,1.f);
-    const float x=p.cycle*(t<.5f?.25f-t:.5f*Ease(2*t-1)-.25f);
-    const float z=t<.5f?0:p.lift*std::sin((t-.5f)*6.283185f);
-    return V{x*std::sqrt(std::max(0.f,1-s.side*s.side)),x*s.side,z}*(s.run*(1-s.air));
+    return track(s,s.phase+.5f*side,p.cycle*s.stretch,p.lift*(.63f+.54f*s.pace),s.plant);
 }
 /** Preserve thigh, shin and hock lengths while targeting the moving support. */
 inline void leg(M* a,const V* bind,int j,M torso,V shift){
@@ -49,37 +51,49 @@ inline void leg(M* a,const V* bind,int j,M torso,V shift){
     }
 }
 /** Bank, absorb landing and recoil in local space, with counter-swing from each shoulder. */
-template<class Probe> void upright(M* a,Species form,const Stride& s,bool attack,Probe floor){
+template<class Probe> void upright(M* a,Species form,const Stride& s,bool attack,Probe floor,float phase=0,float lead=1){
     const auto p=pattern(form);
     const V* bind=Bind[int(form)-1];
     const int first=form==Species::Hound?9:7,count=form==Species::Wraith?43:49;
+    const float weight=attack?Ease(phase/.20f)*(1-Ease((phase-.69f)/.31f)):0;
+    const float thrust=Ease((phase-.28f)/.29f)*(1-Ease((phase-.57f)/.43f));
+    const float coil=weight*(1-Ease((phase-.28f)/.29f));
+    const float effort=form==Species::Warden?1.15f:form==Species::Wraith?.65f:1.f;
     V delta[2]{};
     float base=0;
     for(int side=0;side<2;side++){
         int j=first+18*side;
-        V d=foot(s,p,side)*(attack?0.f:side==s.limp?.48f:1.f);
+        V d=foot(s,p,side)*((1-weight)*(side==s.limp?.48f:1.f));
         V tip=Apply(a[j+3],bind[j+3])+d;
         float z=std::clamp(float(floor({tip.X,tip.Y,0})),-38.f,38.f)*(1-s.air);
         base+=z*.5f;
         delta[side]=d+V{side?11.f:-12.f,0,side?27.f:14.f}*s.air+V{0,0,z};
     }
     const float recoil=std::sin(s.shock*3.141593f),wave=std::cos(s.phase*6.283185f);
-    const float run=attack?0:s.run*(1-s.air);
+    const float run=(1-weight)*s.run*(1-s.air);
+    const float loadSide=std::cos((s.phase-.5f*s.plant)*6.283185f);
     V pivot=Apply(a[1],bind[1]),shift=s.push*(recoil*9);
-    shift.Z+=base-8*std::sin(s.land*3.141593f)-run*(4+4*wave*wave);
+    shift.X+=effort*(10*thrust-6*coil);
+    shift.Y+=lead*(4*coil-5*thrust)-run*loadSide*(4-2*s.pace);
+    shift.Z+=base-8*std::sin(s.land*3.141593f)-effort*(5*coil+3*thrust)
+        -run*(5+2*s.pace+(5*s.pace-2.6f)*(2*loadSide*loadSide-1));
     if(s.limp>=0){
         const float side=s.limp==0?-1.f:1.f;
         const float load=run*(.5f-.5f*side*std::sin(s.phase*6.283185f));
         shift.Z-=8*load;
         shift.Y-=side*5*load;
     }
-    M body=DzTarantula::Hinge(pivot,pivot+shift,1,0,p.lean*run+.21f*s.pitch+.24f*recoil);
+    M body=DzTarantula::Hinge(pivot,pivot+shift,1,0,p.lean*run*(.5f+.65f*s.pace)+.10f*coil-.14f*thrust+.21f*s.pitch+.24f*recoil);
     body=DzFall::Compose(body,DzTarantula::Hinge(pivot,pivot,0,1,-.19f*s.side*run-.23f*s.push.Y*recoil));
+    const float yaw=lead*(.22f*coil-.27f*thrust)+.115f*wave*run;
+    const float c=std::cos(yaw),sn=std::sin(yaw);
+    M twist{{c,-sn,0,pivot.X*(1-c)+sn*pivot.Y,sn,c,0,pivot.Y*(1-c)-sn*pivot.X,0,0,1,0}};
+    body=DzFall::Compose(body,twist);
     for(int side=0;side<2;side++){
         const int j=first+18*side;
         leg(a,bind,j,body,delta[side]);
         V shoulder=Apply(a[j+5],bind[j+5]);
-        M arm=DzTarantula::Hinge(shoulder,shoulder,1,0,(side?1:-1)*p.swing*wave*run+(attack?0:.45f*s.air));
+        M arm=DzTarantula::Hinge(shoulder,shoulder,1,0,(side?1:-1)*p.swing*wave*run*(.63f+.58f*s.pace)+(attack?0:.45f*s.air));
         for(int i=j+5;i<j+18;i++)a[i]=DzFall::Compose(arm,a[i]);
     }
     for(int i=0;i<count;i++){
@@ -88,11 +102,11 @@ template<class Probe> void upright(M* a,Species form,const Stride& s,bool attack
     }
 }
 /** Apply exactly one rig overlay, retaining native attacks except for the paired sickles. */
-template<class Probe> void animate(M* a,int id,const Stride& s,Drive drive,bool attack,Probe floor){
+template<class Probe> void animate(M* a,int id,const Stride& s,Drive drive,bool attack,Probe floor,float phase=0,float lead=1){
     const auto form=DzNight::rig(id);
-    if(form!=Species::Spider){upright(a,form,s,attack,floor);return;}
+    if(form!=Species::Spider){upright(a,form,s,attack,floor,phase,lead);return;}
     if(id==Id)pose(a,drive);
-    else drive.weight=attack?1.f:0.f;
+    else drive.weight=attack?Ease(phase/.22f)*(1-Ease((phase-.82f)/.18f)):0.f;
     stride(a,s,drive,floor);
 }
 /** Mirror a skin transform around the sagittal plane, including its translation. */
@@ -113,7 +127,9 @@ inline void armStrike(M* a,const V* bind,int j,float side,bool active,bool high,
     const V wind{4,side*39,high?42.f:-26.f};
     const V reach{upper+lower,side*(-28.f),high?-12.f:-35.f};
     const V offset=active?wind+(reach-wind)*t:V{15,side*12,-46};
+    const float arc=4*t*(1-t);
     V goal=hand+(root+offset-hand)*w;
+    if(active)goal=goal+V{6,side*14,high?11.f:-6.f}*(w*arc);
     V bent=solve(root,goal,(elbow-root)*(1-w)+V{-15,side*27,-20}*w,upper,lower);
     M top=aim(elbow-root,bent-root,root,root);
     M bottom=aim(hand-elbow,goal-bent,elbow, bent);

@@ -2,6 +2,14 @@
 #include "MiraRoad.h"
 #include "SurvivalNight.h"
 #include <cassert>
+// Recreate the v41 equipment layout before stripping older campaign blocks.
+static void StripHarness(DzWorld::Stream& Data){
+    FMiraState Legacy;
+    DzWorld::Stream Header;Legacy.Save(Header,41);
+    const auto First=Data.Words.begin()+Header.Words.size()+2+2*SurvivalInventory::Slots+
+        SurvivalEquipment::Slots+3+SurvivalEquipment::HarnessRecipe;
+    Data.Words.erase(First,First+SurvivalEquipment::Recipes-SurvivalEquipment::HarnessRecipe);
+}
 int main(){
     DzWorld::Snapshot A;
     A.Story.Begin();A.WithMira=true;
@@ -17,7 +25,7 @@ int main(){
         for(int N=0;N<8;N++)assert(A.Goods.gather(K,N,15));
         for(int R:{0,51,78})assert(A.Goods.hunt(K,R)>=0);
     }
-    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==41);
+    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==42);
     Data.Reading=true;
     DzWorld::Snapshot B;assert(B.Save(Data));
     assert(B.Hero.Level()==32&&B.Mira.Made[1]==7);
@@ -340,6 +348,7 @@ int main(){
     assert(Transport.TickGuard(2,120000)&&!Town.Carrying());
     Transport.Crew[2].X=0;
     DzWorld::Stream LegacyWard;assert(FinalSave.Save(LegacyWard));
+    StripHarness(LegacyWard); // v42
     LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+51); // v41
     LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+81); // v40
     LegacyWard.Words.erase(LegacyWard.Words.begin()+1,LegacyWard.Words.begin()+61); // v39
@@ -921,6 +930,9 @@ int main(){
         assert(!Blank.AttackBeds(100,false)&&!Blank.ClaimLure());
     }
     auto PriorWard=Vows;
+    StripHarness(PriorWard); // v42
+    PriorWard.Offset=0;PriorWard.Words[0]=41;
+    assert(Restored.Save(PriorWard)&&Restored.WithMira);
     PriorWard.Words.erase(PriorWard.Words.begin()+1,PriorWard.Words.begin()+51); // v41
     PriorWard.Offset=0;PriorWard.Words[0]=40;
     assert(Restored.Save(PriorWard)&&!Restored.Mira.LureCount());
@@ -970,6 +982,7 @@ int main(){
     assert(Victim.Site().X==-450&&Restored.Mira.VigilCount()==10);
     assert(Victim.Tick(60000)&&Victim.Vigil==5&&!Victim.Visit());
     DzWorld::Stream OldMedic;assert(Restored.Save(OldMedic));
+    StripHarness(OldMedic); // v42
     OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+51); // v41
     OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+81); // v40
     OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+61); // v39
@@ -985,6 +998,7 @@ int main(){
     OldMedic.Words.erase(OldMedic.Words.begin()+1,OldMedic.Words.begin()+11);
     OldMedic.Words[0]=28;OldMedic.Reading=true;
     assert(Restored.Save(OldMedic)&&Victim.Vigil==1&&!Restored.Mira.VigilCount());
+    StripHarness(FieldSave); // v42
     FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+51); // v41
     FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+81); // v40
     FieldSave.Words.erase(FieldSave.Words.begin()+1,FieldSave.Words.begin()+61); // v39
@@ -1002,6 +1016,7 @@ int main(){
     FieldSave.Offset=0;FieldSave.Words[0]=27;
     assert(Restored.Save(FieldSave)&&Restored.Mira.MedicCount()==10&&!Restored.Mira.ProtectionCount());
     assert(Restored.Mira.Convoy[0].Medic.Load==4&&Restored.Mira.Convoy[0].Medic.Body.Health==100);
+    StripHarness(Clinics); // v42
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+51); // v41
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+81); // v40
     Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+61); // v39
@@ -1028,6 +1043,7 @@ int main(){
     Clinics.Offset=0;Clinics.Words[0]=23;
     assert(Restored.Save(Clinics)&&!Restored.Mira.RecruitmentCount()&&Restored.Mira.DefendedCount()==10);
     for(const auto& Family:Restored.Mira.Convoy)assert(!Family.Post.Guards&&!Family.Post.Drill&&Family.Post.Fort==3);
+    StripHarness(Archive); // v42
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+51); // v41
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+81); // v40
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+61); // v39
@@ -1066,7 +1082,15 @@ int main(){
     assert(Restored.Save(Archive)&&Restored.Mira.RoadMs[9]==0&&Restored.Mira.Verdict==1);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+32);
     Archive.Offset=0;Archive.Words[0]=16;
-    assert(Restored.Save(Archive)&&Restored.Mira.Verdict==1&&!Restored.Mira.AfterCount());
+    assert(Restored.Save(Archive,true)&&Restored.Mira.Verdict==1&&!Restored.Mira.AfterCount());
+    {
+        DzWorld::Snapshot Native;
+        Native.Story.Begin();Native.Story.Learned[SurvivalEquipment::HarnessRecipe]=true;
+        DzWorld::Stream Equipment;assert(Native.Save(Equipment)&&Equipment.Words[0]==16);
+        Equipment.Reading=true;
+        DzWorld::Snapshot Returned;
+        assert(Returned.Save(Equipment)&&!Returned.WithMira&&Returned.Story.Learned[SurvivalEquipment::HarnessRecipe]);
+    }
     // Build an old campaign fixture using the original v10 body and the v15 story.
     DzWorld::Stream OldBody,OldStory;
     A.WithMira=false;

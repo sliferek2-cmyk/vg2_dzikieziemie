@@ -8,6 +8,25 @@ namespace LocTest {
 using namespace DzLocomotion;
 /** Check stride phase, lateral motion and airborne support release. */
 void steps(Species form){
+    for(float dt:{1.f/30,1.f/60,1.f/120})for(float speed:{90.f,315.f}){
+        Stride g;
+        for(int i=0;i<240;i++)advance(g,form,dt,speed,0,0,false);
+        int supports=0;
+        auto sample=[&](){return form==Species::Spider?step(g,0,false):foot(g,pattern(form),0);};
+        for(int i=0;i<180;i++){
+            const auto before=sample();
+            advance(g,form,dt,speed,0,0,false);
+            const auto after=sample();
+            assert(after.Z>=0 && std::isfinite(after.X));
+            if(before.Z==0 && after.Z==0){
+                assert(std::abs(after.X-before.X+speed*dt)<.02f);
+                ++supports;
+            }
+        }
+        assert(supports>0);
+        for(int i=0;i<120;i++)advance(g,form,dt,0,0,0,false);
+        assert(length(sample())<.001f);
+    }
     auto p=pattern(form);Stride s;
     advance(s,form,.25f,p.cycle,p.cycle,0,false);
     assert(std::abs(s.phase-.25f)<.001f);
@@ -90,7 +109,7 @@ void replay(int id,const DzBestiary::Mesh& source){
         bool attack=i>=25 && i<45 && id!=Id;
         mesh.Sample(attack?2:0,attack?(i-25)/20.f:i/60.f,bones);
         int samples=0;
-        animate(bones,id,s,{},attack,[&](V x){++samples;return x.X*.32f+5*std::sin(x.Y*.08f);});
+        animate(bones,id,s,{},attack,[&](V x){++samples;return x.X*.32f+5*std::sin(x.Y*.08f);},attack?(i-25)/20.f:0.f,i%2?1.f:-1.f);
         assert(samples==(form==Species::Spider?8:2));
         if(form!=Species::Spider)continuity(bones,form);
         for(unsigned j=0;j<mesh.Bones;j++)for(float v:bones[j].M)assert(std::isfinite(v));
