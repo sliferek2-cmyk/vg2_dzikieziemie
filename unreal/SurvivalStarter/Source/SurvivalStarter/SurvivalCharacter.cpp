@@ -384,6 +384,15 @@ void ASurvivalCharacter::UpdateCameraZoom(float DeltaSeconds)
     CameraBoom->SocketOffset=FVector::ZeroVector;
     if(Lateral){
         const auto Facing=FRotator(0,GetControlRotation().Yaw,0);
+        if(MotionFrame>=15 && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZHarnessQA"))){
+            const double Orbit=FMath::SmoothStep(18.,106.,double((MotionFrame-15)%120));
+            CameraBoom->SetWorldRotation(FRotator(-6.,Facing.Yaw+158.-182.*Orbit,0));
+            CameraBoom->TargetOffset=FVector(0,0,4);
+            CameraBoom->TargetArmLength=375.f;
+            CameraBoom->bDoCollisionTest=false;
+            FollowCamera->SetFieldOfView(57.f);
+            return;
+        }
         // Frame the approach from the flank, then widen to include the player.
         if(Training && DuelFrame>0 && GetNetMode()==NM_Standalone &&
             FParse::Param(FCommandLine::Get(),TEXT("DZBeastFilm"))){
@@ -2104,6 +2113,12 @@ void ASurvivalCharacter::DemoTick(float Dt)
     const bool Ride=RidingDemo;
     FName Sky;
     for(TActorIterator<ASurvivalClimateDirector> It(GetWorld());It;++It){Sky=It->GetClimate().Weather;break;}
+    if(MotionFrame>0 && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZHarnessQA"))){
+        const int32 ReviewSet=(MotionFrame-15)/120;
+        Sky=ReviewSet==0?TEXT("wind"):ReviewSet==1?TEXT("rain"):TEXT("snow");
+    }
+    const double Breeze=Sky==TEXT("wind")?1.:Sky==TEXT("rain")?.62:Sky==TEXT("snow")?.48:.12;
+    HarnessWind+=(Breeze-HarnessWind)*(1.-FMath::Exp(-3.*Dt));
     const bool Snowing=Sky==TEXT("snow"), Raining=Sky==TEXT("rain");
     DemoSnow=FMath::Clamp(DemoSnow+Dt*(Snowing?.16:Raining?-.34:-.18),0.,1.);
     DemoWet=FMath::Clamp(DemoWet+Dt*(Raining?.28:-.12),0.,1.);
@@ -3184,6 +3199,32 @@ void ASurvivalCharacter::CheckMotion()
         Appearance.Set(SurvivalAvatar::Hair,4);
         Appearance.Set(SurvivalAvatar::Dye,2);
         UpdateCameraZoom(GetWorld()->GetDeltaSeconds());
+    }
+    if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZHarnessQA"))){
+        if(T<15)return;
+        if(T>=375){FPlatformMisc::RequestExit(false);return;}
+        const int32 ReviewSet=(T-15)/120,ReviewFrame=(T-15)%120;
+        if(ReviewFrame==0){
+            int32 EquippedParts=0;
+            for(int32 PartId=0;PartId<6;++PartId){
+                const auto PieceId=SurvivalInventory::HarnessAt(ReviewSet,PartId);
+                if(Inventory->AddItem(ESurvivalItem(PieceId),1)!=1)continue;
+                for(int32 I=0;I<SurvivalInventory::Slots;++I){
+                    if(Inventory->GetSlot(I).Type==PieceId && Inventory->EquipTo(I,PartId)){
+                        ++EquippedParts;
+                        break;
+                    }
+                }
+                // Remove the previous test sample after a successful swap.
+                if(ReviewSet>0)for(int32 I=0;I<SurvivalInventory::Slots;++I)
+                    if(Inventory->GetSlot(I).Type==SurvivalInventory::HarnessAt(ReviewSet-1,PartId))
+                        Inventory->RemoveItem(I,1);
+            }
+            UE_LOG(LogTemp,Display,TEXT("HarnessQA tier=%d equipped=%d"),ReviewSet,EquippedParts);
+        }
+        if(ReviewFrame>=36 && ReviewFrame<86)MoveForward(.42f);
+        if(ReviewFrame>=5)FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Kit-%d-%03d.png"),ReviewSet,ReviewFrame),false,false);
+        return;
     }
     if(T==160)StartSprint();
     if(T==250)StopSprint();
