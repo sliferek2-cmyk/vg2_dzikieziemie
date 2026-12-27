@@ -493,6 +493,32 @@ struct HerbGarden {
     int Familiar[4]{},HiddenTrap=0,MaskJob=0,BrokenTrap=0,BreakMs=0;
     // 0 waiting, 1 approaching the dummy, 2 following the trail, 3 failed, 4 reached.
     int Bait=0,Decoy=0,LurePhase=0,LureMs=0,LureJob=0;
+    // Separate pack memories and reusable designs for scent and dummy.
+    int SeenLure[2]{},LureTier[2]{},TrickJob=0,TrickAttempt=0;
+    // Improve the placed lure and all future copies in this settlement.
+    bool RefineLure(bool Fake,int K,const Outpost& Post,int& Material,int& Goods){
+        int& Tier=LureTier[int(Fake)];
+        if(!Level||Ruined()||Siege||Post.Active()||Trap!=1||!HiddenTrap||!(Fake?Decoy:Bait)||Tier>=2)return false;
+        const int Need=RepairCost(K)+Tier;
+        if(Material<2+Tier||Goods<Need)return false;
+        Material-=2+Tier;Goods-=Need;++Tier;return true;
+    }
+    // A repeat encounter costs fifteen points. Better designs recover ten per tier.
+    int Appeal(bool Fake)const{
+        const int I=int(Fake);
+        return (Fake?60:75)+10*LureTier[I]-15*SeenLure[I];
+    }
+    // Only a successful hit with the requested familiar lure qualifies.
+    bool ClaimTrick(){
+        if(TrickJob!=1)return false;
+        TrickJob=2;return true;
+    }
+    // Keep mid-approach eligibility across saves without learning a second time.
+    template<class Archive> void SaveTrick(Archive& S){
+        for(int& Value:SeenLure)S.Field(Value,0,3);
+        for(int& Value:LureTier)S.Field(Value,0,2);
+        S.Field(TrickJob,0,2);S.Field(TrickAttempt,0,1);
+    }
     // Craft and place a single-use lure without charging twice for an occupied spot.
     bool PrepareLure(bool Fake,int K,const Outpost& Post,int& Material,int& Goods){
         int& Placed=Fake?Decoy:Bait;
@@ -500,13 +526,21 @@ struct HerbGarden {
         --Material;Goods-=RepairCost(K);Placed=1;return true;
     }
     // A visible dummy draws attention away from the hidden pressure plate.
-    int Attraction()const{return Bait?(Decoy?100:75):(Decoy?60:0);}
+    int Attraction()const{
+        if(!Bait||!Decoy)return Bait?Appeal(false):Decoy?Appeal(true):0;
+        const int A=Appeal(false),B=Appeal(true);
+        return std::min(100,std::max(A,B)+std::min(A,B)/2);
+    }
     // The two destinations correspond to the visible prop and the concealed trap.
     XY LurePoint()const{return LurePhase==1?XY{420,-65}:XY{475,125};}
     // One roll on first approach. A failed lure falls back to normal recognition.
-    bool Scent(int Roll){
+    bool Scent(int Roll,int K=0){
         if(!Siege||Trap!=1||!HiddenTrap||SideStep||LurePhase||!Attraction())return false;
-        if(Roll>=Attraction()){LurePhase=3;Bait=Decoy=0;return false;}
+        const int Chance=Attraction(),Required=K%2;
+        TrickAttempt=(Required?Decoy:Bait)&&SeenLure[Required]>0&&LureTier[Required]>0;
+        if(Bait)SeenLure[0]=std::min(3,SeenLure[0]+1);
+        if(Decoy)SeenLure[1]=std::min(3,SeenLure[1]+1);
+        if(Roll>=Chance){LurePhase=3;Bait=Decoy=TrickAttempt=0;return false;}
         LurePhase=Decoy?1:2;return true;
     }
     // Require physical arrival at each destination. A blocked animal resumes its attack.
@@ -514,7 +548,7 @@ struct HerbGarden {
         if(!Siege||Delta<=0||(LurePhase!=1&&LurePhase!=2))return false;
         LureMs+=Delta;
         if(LureMs>=6000){
-            Bait=Decoy=LureMs=0;LurePhase=3;return false;
+            Bait=Decoy=LureMs=TrickAttempt=0;LurePhase=3;return false;
         }
         if(!Reached)return true;
         if(LurePhase==1){Decoy=0;LurePhase=2;return true;}
@@ -633,7 +667,11 @@ struct HerbGarden {
     bool AttackBeds(int Delta,bool Protected){
         if(!Siege||Ruined()||Delta<=0)return false;
         if(Trap==1&&SideStep!=2){
-            if(HiddenTrap&&LurePhase==4&&!LureJob)LureJob=1;
+            if(HiddenTrap&&LurePhase==4){
+                if(!LureJob)LureJob=1;
+                if(TrickAttempt&&!TrickJob)TrickJob=1;
+            }
+            TrickAttempt=0;
             if(HiddenTrap&&!MaskJob)MaskJob=1;
             Bait=Decoy=0;
             HiddenTrap=0;Trap=0;DelayMs=Kind==2?10000:Kind==3?3000:6000;
@@ -662,7 +700,7 @@ struct HerbGarden {
     }
     bool BeginRaid(){
         if(!Level||Ruined()||Siege)return false;
-        Siege=1;Damage=WorkMs=DelayMs=PoisonMs=DetourMs=SideStep=BreakMs=LureMs=LurePhase=0;return true;
+        Siege=1;Damage=WorkMs=DelayMs=PoisonMs=DetourMs=SideStep=BreakMs=LureMs=LurePhase=TrickAttempt=0;return true;
     }
     // A defender in reach reduces trampling. Stored medicines and cuttings survive.
     bool Trample(int Delta,bool Protected){
@@ -674,7 +712,7 @@ struct HerbGarden {
     bool EndRaid(bool Killed){
         if(!Siege)return false;
         if(LurePhase)Bait=Decoy=0;
-        Siege=DelayMs=PoisonMs=DetourMs=SideStep=BreakMs=LureMs=LurePhase=0;
+        Siege=DelayMs=PoisonMs=DetourMs=SideStep=BreakMs=LureMs=LurePhase=TrickAttempt=0;
         if(Ruined())return false;
         Damage=0;
         if(!Killed||Defense)return false;

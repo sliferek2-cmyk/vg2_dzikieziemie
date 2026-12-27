@@ -567,7 +567,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 else if(Accept&&Plot.Claim(K)){MiraReward(60+Rank*3,3,Gardens[K]);PickM=Rank;}
                 return;
             }
-            if(GuardPick>=9&&GuardPick<=24){
+            if(GuardPick>=9&&GuardPick<=25){
                 static const TCHAR* DefenseNames[]={
                     TEXT("Skóra brzóz"),TEXT("Świece dla topielców"),TEXT("Ostatni dzwon"),TEXT("Ciernie pod językiem"),
                     TEXT("Nie budź śpiących"),TEXT("Wilczy głód"),TEXT("Głos spod stepu"),TEXT("Krew w bruździe"),
@@ -592,6 +592,38 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 const bool NearBeds=FVector::Dist2D(GetActorLocation(),MiraDestination())<=300.;
                 if(!Plot.Level){ChoiceM=TEXT("Najpierw załóż ogród przy lecznicy.");return;}
                 static const TCHAR* Devices[]={TEXT("Kolce"),TEXT("Zatrute kolce"),TEXT("Sidła"),TEXT("Pułapka ogniowa")};
+                if(GuardPick==25){
+                    static const TCHAR* TrickNames[]={
+                        TEXT("Zapach po zmarłym"),TEXT("Drugi topielec"),TEXT("Głód pod lodem"),TEXT("Kłamstwo cierni"),
+                        TEXT("Ostatni podwieczorek"),TEXT("Drewniany strażnik"),TEXT("Ślad bez jeźdźca"),TEXT("Strach na głodnych"),
+                        TEXT("Echo oddechu"),TEXT("Żelazo spod popiołu")};
+                    static const TCHAR* TrickStories[]={
+                        TEXT("Bestie omijają jadło po drwalu. Jego córka wciąż nosi je pod brzozę. Zmień zapach, zanim pójdą za nią."),
+                        TEXT("Coś z bagna rozebrało drewniane szczęki i wrzuciło je do studni. Pokaż mu lepszą kopię."),
+                        TEXT("Stado wyczuwa stary susz nawet pod śniegiem. Dziś pod oknem lecznicy znaleziono ślady pazurów."),
+                        TEXT("Bestia rozpoznaje atrapę po cieniu. Zmień jej kształt, nim wróci po ostatniego zielarza."),
+                        TEXT("Dzieci zostały w domach. Na łące leży nietknięta porcja. Wywab z trawy to, co czeka na ich powrót."),
+                        TEXT("Na pniu ktoś wydrapał kształt naszej fałszywej pułapki. Stado zna już każdy jej ząb."),
+                        TEXT("Koń wrócił bez jeźdźca. Stado nie tknęło sakwy z suszem. Przygotuj nową woń na noc."),
+                        TEXT("Rano przy atrapie leżały wszystkie odgryzione palce sadownika. Bestia nauczyła się nas zwodzić."),
+                        TEXT("Głód wyciąga stado z rozpadlin, lecz znajomy zapach je płoszy. Zmień przynętę."),
+                        TEXT("W popiele znaleziono odbicie każdej deski atrapy. Niech następna wygląda inaczej.")};
+                    const int Required=K%2;
+                    TitleM=FString::Printf(TEXT("Podstęp   /   %s   •   %s"),TrickNames[K],*RegionName(K));
+                    HintM=TrickStories[K];
+                    SupplyM=FString::Printf(TEXT("%s   •   Pamięć %d/3   •   Poziom %d/3   •   Szansa zestawu %d%%"),
+                        Required?TEXT("Atrapa"):TEXT("Przynęta"),Plot.SeenLure[Required],Plot.LureTier[Required]+1,Plot.Attraction());
+                    if(Plot.TrickJob==1){
+                        ChoiceM=TEXT("Stado dało się oszukać. Podejdź do grządek na 3 m.");
+                        ActionM=TEXT("Odbierz nagrodę");
+                        if(Accept&&!NearBeds)MiraSay(TEXT("Podejdź do ogrodu."));
+                        else if(Accept&&Plot.ClaimTrick()){MiraReward(85+Rank*3,3,TrickNames[K]);PickM=Rank;}
+                    }else ChoiceM=Plot.TrickJob?TEXT("Nagroda odebrana. Stado nadal pamięta wabiki."):
+                        !Plot.SeenLure[Required]?TEXT("Najpierw pokaż stadu wskazany wabik podczas nocnego napadu."):
+                        !Plot.LureTier[Required]?TEXT("Ustaw wskazany wabik i ponownie naciśnij V, aby ulepszyć go do poziomu II."):
+                        TEXT("Zwab bestię ulepszonym wabikiem do zamaskowanej pułapki. Musi uruchomić mechanizm.");
+                    return;
+                }
                 if(GuardPick==24){
                     static const TCHAR* LureNames[]={
                         TEXT("Uczta pod brzozą"),TEXT("Druga paszcza"),TEXT("Ciepły trop"),TEXT("Głód cierni"),
@@ -624,18 +656,23 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                     const bool Dummy=GuardPick==23;
                     auto& IngredientStock=LocalGoods.stock[K][K%2];
                     auto& MaterialStock=Mira.Made[Dummy?3:5];
-                    TitleM=FString::Printf(TEXT("%s   /   %s"),Dummy?TEXT("Fałszywa pułapka"):TEXT("Przynęta"),*RegionName(K));
-                    HintM=Dummy?TEXT("Widoczna atrapa odciąga uwagę od prawdziwego mechanizmu. Sama przyciąga bestię w 60% przypadków."):
-                        TEXT("Zapach suszu prowadzi do ukrytej pułapki. Sama przynęta przyciąga bestię w 75% przypadków.");
-                    SupplyM=FString::Printf(TEXT("%s %d/1   •   %s %d/%d"),Dummy?TEXT("Belka"):TEXT("Susz owocowy"),MaterialStock,
-                        *GoodsName(K,K%2),IngredientStock,Plot.RepairCost(K));
+                    const int Tier=Plot.LureTier[int(Dummy)];
+                    const bool Placed=Dummy?Plot.Decoy:Plot.Bait;
+                    TitleM=FString::Printf(TEXT("%s   /   %s   •   %d/3"),Dummy?TEXT("Fałszywa pułapka"):TEXT("Przynęta"),*RegionName(K),Tier+1);
+                    HintM=FString::Printf(TEXT("Pamięć stada %d/3   •   Sam wabik %d%%   •   Ustawiony zestaw %d%%"),
+                        Plot.SeenLure[int(Dummy)],Plot.Appeal(Dummy),Plot.Attraction());
                     if(J.Post.Active()){ChoiceM=TEXT("Zaczekaj na koniec napadu.");return;}
                     if(!Plot.HiddenTrap||Plot.Trap!=1||Plot.Ruined()){ChoiceM=TEXT("Przygotuj ogród, uzbrój i zamaskuj pułapkę.");return;}
-                    if(Dummy?Plot.Decoy:Plot.Bait){ChoiceM=TEXT("Wabik ustawiony. Sprawdź Wabienie.");return;}
-                    ChoiceM=TEXT("Podejdź na 3 m. Oba wabiki razem zawsze przyciągają uwagę, ale bestia musi jeszcze dojść do celu.");
-                    ActionM=Dummy?TEXT("Wykonaj i ustaw atrapę"):TEXT("Przygotuj i wyłóż przynętę");
+                    if(Placed&&Tier==2){ChoiceM=TEXT("Wabik ustawiony. Osiągnięto poziom III. Sprawdź Podstęp.");return;}
+                    SupplyM=FString::Printf(TEXT("%s %d/%d   •   %s %d/%d"),Dummy?TEXT("Belki"):TEXT("Susz owocowy"),MaterialStock,Placed?2+Tier:1,
+                        *GoodsName(K,K%2),IngredientStock,Plot.RepairCost(K)+(Placed?Tier:0));
+                    ChoiceM=Placed?TEXT("Ulepszenie zwiększa szansę o 10 punktów i obejmuje wszystkie przyszłe egzemplarze w tej osadzie."):
+                        TEXT("Podejdź na 3 m. Po ustawieniu ponownie naciśnij V, aby ulepszyć wabik.");
+                    ActionM=Placed?(Dummy?TEXT("Ulepsz atrapę"):TEXT("Ulepsz przynętę")):
+                        Dummy?TEXT("Wykonaj i ustaw atrapę"):TEXT("Przygotuj i wyłóż przynętę");
                     if(Accept){
                         if(!NearBeds)MiraSay(TEXT("Podejdź do ogrodu."));
+                        else if(Placed)MiraSay(Plot.RefineLure(Dummy,K,J.Post,MaterialStock,IngredientStock)?TEXT("Ulepszono wabik. Sprawdź Podstęp."):TEXT("Brak materiałów."));
                         else MiraSay(Plot.PrepareLure(Dummy,K,J.Post,MaterialStock,IngredientStock)?TEXT("Wabik gotowy. Sprawdź Wabienie."):TEXT("Brak materiałów."));
                     }
                     return;
@@ -861,7 +898,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 }
                 return;
             }
-            if(GuardPick==25){
+            if(GuardPick==26){
                 static const TCHAR* HuntNames[]={
                     TEXT("Nóż pod korą"),TEXT("Dzwon w torfie"),TEXT("Ciepły ślad"),TEXT("Zęby w koronie"),
                     TEXT("Wianek dla grabarza"),TEXT("Siedem nacięć"),TEXT("Rdza na języku"),TEXT("Pestka pod powieką"),
@@ -900,7 +937,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 }
                 return;
             }
-            if(GuardPick==26){
+            if(GuardPick==27){
                 static const TCHAR* AidNames[]={
                     TEXT("Podcięte korzenie"),TEXT("Ostatni pęcherzyk"),TEXT("Śnieg nad tętnicą"),TEXT("Żywa przynęta"),
                     TEXT("Cisza w makach"),TEXT("Ślad na żywicy"),TEXT("Tam, gdzie milknie trawa"),TEXT("Kołyska z gałęzi"),

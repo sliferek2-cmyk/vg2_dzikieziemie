@@ -344,7 +344,8 @@ void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const M
     TrapLight->SetVisibility(TrapFlash>0.f);
     if(TrapFlash>0.f)TrapLight->SetIntensity(TrapFlash*6800.f);
     // A sprung trap must not respawn the staff or cancel an arrow in flight.
-    const int WorksStage=int(Plot.Fence>=0)+int(Plot.Fence>0)+3*(Plot.Trap+1)+9*Plot.Rails+27*Plot.Spikes+81*Plot.Kind+324*Plot.HiddenTrap+648*Plot.BrokenTrap+1296*Plot.Bait+2592*Plot.Decoy;
+    const int WorksStage=int(Plot.Fence>=0)+int(Plot.Fence>0)+3*(Plot.Trap+1)+9*Plot.Rails+27*Plot.Spikes+81*Plot.Kind+324*Plot.HiddenTrap+648*Plot.BrokenTrap+1296*Plot.Bait+2592*Plot.Decoy
+        +5184*(Plot.LureTier[0]+3*Plot.LureTier[1]);
     if(WorksStage!=WorksView){
         WorksView=WorksStage;
         for(auto& Part:GardenWorks)if(IsValid(Part.Get()))Part->DestroyComponent();
@@ -367,10 +368,14 @@ void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const M
             Piece(420,-65,7,60,45,12,TEXT("Timber"),0,false,true);
             for(int N=-1;N<=1;++N)Piece(420+N*19,-65,24,7,9,38,TEXT("Timber"),N*14,false,true);
             Piece(420,-65,30,58,4,7,TEXT("Brass"),0,false,true);
+            for(int N=0;N<Plot.LureTier[1];++N)
+                Piece(420,-81+32*N,17,59,5,12,TEXT("Brass"),0,false,true);
         }
         if(Plot.Bait){
             Piece(475,125,17,29,25,17,TEXT("Cloth"),0,false,true);
             Piece(475,125,27,15,12,8,TEXT("Leather"),0,false,true);
+            for(int N=0;N<Plot.LureTier[0];++N)
+                Piece(456+38*N,125,14,12,15,14,TEXT("Cloth"),0,false,true);
         }
         if(Plot.Trap>=0)for(int X:{475,690}){
             if(Plot.BrokenTrap){
@@ -817,8 +822,8 @@ void ASurvivalCharacter::MiraMigration(float Dt){
                 if(Garden.Siege&&Garden.Trap==1&&Enemy->Brain.Health>0){
                     if(CloseToBeds&&!Garden.LurePhase&&Garden.Attraction()){
                         const int Roll=((Fort.Night%100)*53+K*29+Enemy->Brain.Id*7)%100;
-                        if(Garden.Scent(Roll))MiraSay(Garden.Decoy?TEXT("Bestia ruszyła na atrapę!"):TEXT("Bestia poczuła przynętę!"));
-                        else if(Garden.LurePhase==3)MiraSay(TEXT("Bestia zignorowała wabik."));
+                        if(Garden.Scent(Roll,K))MiraSay(Garden.Decoy?TEXT("Bestia ruszyła na atrapę!"):TEXT("Bestia poczuła przynętę!"));
+                        else if(Garden.LurePhase==3)MiraSay(TEXT("Bestia rozpoznała podstęp! Zmień lub ulepsz wabik."));
                     }
                     if(Garden.LurePhase==1||Garden.LurePhase==2){
                         const auto P=Garden.LurePoint();

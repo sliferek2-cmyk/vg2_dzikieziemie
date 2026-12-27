@@ -2,7 +2,7 @@
 Unreal Engine 5.9   •   Win64   •   baza GitHub main a685f38816e1ee9cf5baba77d56cb0950d63959d
 
 Wypakuj cały ZIP. Uruchom START-Dzikie-Ziemie.bat. Rozpocznij grę solo w dużej Dolinie.
-Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Projekt przewiduje odczyt zapisów Mira i Biomy (v12), Ślady (v13), Przysięgi (v14), Długi zmarłych (v15), Księga popiołu (v16), Cena wyroku (v17), Przesiedlenia (v18), Eskorta (v19), Rany (v20), Ratunek (v21) i Odbudowa (v22). Nowy zapis ma wersję 41. Przed zapisem wykonaj kopię, jeśli planujesz wrócić do starszej wersji. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
+Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Projekt przewiduje odczyt zapisów Mira i Biomy (v12), Ślady (v13), Przysięgi (v14), Długi zmarłych (v15), Księga popiołu (v16), Cena wyroku (v17), Przesiedlenia (v18), Eskorta (v19), Rany (v20), Ratunek (v21) i Odbudowa (v22). Nowy zapis ma wersję 43. Przed zapisem wykonaj kopię, jeśli planujesz wrócić do starszej wersji. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
 
 PIERWSZE KROKI
 G otwiera dziennik. Od pierwszej strony PgUp prowadzi kolejno do Eskorty, Epilogu, Ceny wyroku, Wyroku, Księgi popiołu, Długów zmarłych, Przysiąg, Śladów, Łowów i warsztatu. PgDn wraca do następnej strony. T zmienia wybór, V zatwierdza. Zamknij panel klawiszem G, aby ruszyć dalej. Świat w tym czasie nie zatrzymuje się.
@@ -33,21 +33,28 @@ STRONY
 
 27   Eskorta i obrona. G i PgUp z pierwszej strony. T zmienia biom, V przy rodzinie rozpoczyna wyprawę po zapasy lub odbiera nagrodę.
 
+PODSTĘP • v43
+G → strona 27 → Lecznica. Od Rozbudowy naciśnij ↑ trzy razy do Podstępu. T wybiera biom. Dziennik wskazuje, czy trzeba oszukać stado zapachem przynęty, czy wyglądem atrapy.
+• Najpierw podczas napadu pokaż stadu wskazany wabik. Nawet jeśli bestia go zignoruje, zapamięta go. Pamięć każdego rodzaju jest osobna w każdej osadzie. Trzy pierwsze spotkania zmniejszają szansę o 15 punktów procentowych każde.
+• Zamaskuj uzbrojoną pułapkę. Przy ogrodzie ustaw wabik klawiszem V i naciśnij V ponownie, by ulepszyć go do poziomu II lub III. Każdy poziom dodaje 10 punktów. Poziom II kosztuje dwie porcje suszu lub dwie belki i 1–3 sztuki miejscowego surowca. Poziom III wymaga trzech porcji lub belek i 2–4 sztuk surowca. Poziom zostaje w osadzie po zużyciu wabika.
+• Ustawienie obu wabików dodaje do wyższej szansy połowę niższej, do 100%. Dziennik pokazuje aktualne szanse. Aby zdobyć nagrodę, zwab bestię znanym jej wabikiem na poziomie co najmniej II i doprowadź do uruchomienia zamaskowanej pułapki. Każdy biom ma osobne zlecenie i jednorazową nagrodę.
+• Starsze zapisy zachowują ustawione wabiki. Stada zaczynają bez wiedzy o nich, a wabiki na poziomie I. Od v42 zapis kampanii uwzględnia również nowe receptury wyposażenia.
+
 WABIENIE • v41
-G → strona 27 → Lecznica. Od Rozbudowy naciśnij ↑ sześć razy do Maskowania, pięć do Przynęty, cztery do Fałszywej pułapki lub trzy do Wabienia. T wybiera biom. V przy ogrodzie w promieniu 3 m przygotowuje i od razu ustawia wabik.
+G → strona 27 → Lecznica. Od Rozbudowy naciśnij ↑ siedem razy do Maskowania, sześć do Przynęty, pięć do Fałszywej pułapki lub cztery do Wabienia. T wybiera biom. V przy ogrodzie w promieniu 3 m przygotowuje i od razu ustawia wabik.
 • Poza napadem uzbrój i zamaskuj pułapkę. Przynęta kosztuje jedną porcję suszu owocowego, atrapa jedną belkę. Każdy wabik zużywa dodatkowo 1–3 sztuki miejscowego surowca. Na każdą noc możesz przygotować oba rodzaje.
-• Sam zapach przyciąga uwagę w 75% przypadków, sama atrapa w 60%. Razem zawsze przyciągają uwagę. Bestia kieruje się do atrapy, jeśli ją ustawiono, a następnie do ukrytego mechanizmu. Ma na to łącznie 6 sekund. Jeśli zgubi trop lub zignoruje wabik, wraca do zwykłego rozpoznawania pułapek.
+• Przy pierwszym spotkaniu na poziomie I sam zapach przyciąga uwagę w 75% przypadków, sama atrapa w 60%, a oba wabiki w 100%. Bestia kieruje się do atrapy, jeśli ją ustawiono, a następnie do ukrytego mechanizmu. Ma na to łącznie 6 sekund. Jeśli zgubi trop lub zignoruje wabik, wraca do zwykłego rozpoznawania pułapek.
 • Wabiki są jednorazowe. Aby zaliczyć zadanie, zwabiona bestia musi dotrzeć do pułapki i ją uruchomić. W każdym biomie możesz odebrać jedną nagrodę w Wabieniu. Trafienie może też zaliczyć Maskowanie. Zapis przechowuje etap wabienia i czas podejścia. Starsze zapisy zaczynają bez wabików.
 
 MASKOWANIE • v40
-G → strona 27 → Lecznica. Od Rozbudowy naciśnij ↑ sześć razy do Maskowania. T wybiera biom. Poza napadem podejdź do ogrodu na 3 m i naciśnij V. Potrzebujesz uzbrojonej pułapki i 1–3 sztuk miejscowego surowca. Maskowanie działa na wszystkie cztery rodzaje. Wymiana wkładu zachowuje osłonę.
+G → strona 27 → Lecznica. Od Rozbudowy naciśnij ↑ siedem razy do Maskowania. T wybiera biom. Poza napadem podejdź do ogrodu na 3 m i naciśnij V. Potrzebujesz uzbrojonej pułapki i 1–3 sztuk miejscowego surowca. Maskowanie działa na wszystkie cztery rodzaje. Wymiana wkładu zachowuje osłonę.
 • W każdym biomie złap napastnika w zamaskowaną pułapkę. Po jej uruchomieniu odbierz nagrodę w Maskowaniu. Kolejne maskowania są dostępne bez ponownej nagrody. Obejście lub zniszczenie pułapki zużywa osłonę i nie zalicza celu.
 • Stado zapamiętuje każdy wariant osobno w danym biomie. Pierwsze trzy spotkania zwiększają rozpoznanie o 15 punktów procentowych każde. Maskowanie obniża je o 40 punktów, do minimum 5%. Dziennik pokazuje aktualny poziom wiedzy i szansę rozpoznania przy następnym spotkaniu.
 • Gdy bestia rozpozna znany mechanizm, może go obejść albo próbować zniszczyć. Ma 6 sekund na dojście i atak. Musi utrzymać się przy pułapce przez 1,5 sekundy. Odciągnij ją lub ogłusz. Przy braku drogi ryzykuje uruchomienie mechanizmu.
 • Po zniszczeniu strażnik najpierw odbudowuje mechanizm, a potem go uzbraja. Każdy etap trwa 8 sekund. Możesz też odbudować zestaw w Pułapkach. Ulepszenia i wykonane moduły zostają. Starsze zapisy startują bez pamięci stada i maskowania.
 
 PRODUKCJA PUŁAPEK • v39
-G → strona 27 → Lecznica. Od Rozbudowy naciśnij ↑ dziesięć razy do Zatrutych kolców, dziewięć do Sideł, osiem do Pułapki ogniowej albo siedem do Produkcji. T zmienia biom. V przy ogrodzie w promieniu 3 m wykonuje moduł i od razu go zakłada.
+G → strona 27 → Lecznica. Od Rozbudowy naciśnij ↑ jedenaście razy do Zatrutych kolców, dziesięć do Sideł, dziewięć do Pułapki ogniowej albo osiem do Produkcji. T zmienia biom. V przy ogrodzie w promieniu 3 m wykonuje moduł i od razu go zakłada.
 Najpierw postaw zwykłe pułapki. Każdy moduł kosztuje sztabki, drut i miejscowy surowiec zgodnie z dziennikiem. Po wykonaniu zamieniaj je bez opłat poza napadem na uzbrojonym zestawie. V na aktywnym module przywraca zwykłe kolce. Straż uzbraja ponownie wybrany wariant. Każdy biom ma osobne zlecenie na dwa moduły i jednorazową nagrodę.
 • Zatrute kolce zadają połowę zwykłych obrażeń oraz 8, 12 lub 16 obrażeń na sekundę przez 5 sekund. Osłaniają ogród przez 6 sekund.
 • Sidła zadają połowę zwykłych obrażeń i zatrzymują bestię na 10 sekund.
@@ -55,14 +62,14 @@ Najpierw postaw zwykłe pułapki. Każdy moduł kosztuje sztabki, drut i miejsco
 Bestia może raz spróbować obejść pułapkę. Ma 2,6 sekundy na dotarcie do boku ogrodu. Udane obejście pozostawia pułapkę uzbrojoną. Wyższe poziomy pułapki zmniejszają szansę podjęcia próby. Starsze zapisy zachowują zwykłe kolce i dotychczasowe ulepszenia.
 
 ROZBUDOWA UMOCNIEŃ • v38
-G → strona 27 → Lecznica. Od Rozbudowy naciśnij ↑ jedenaście razy do zlecenia Umocnienia. T wybiera biom. W każdym biomie odbierz jedną nagrodę za osiągnięcie obu wymaganych poziomów.
+G → strona 27 → Lecznica. Od Rozbudowy naciśnij ↑ dwanaście razy do zlecenia Umocnienia. T wybiera biom. W każdym biomie odbierz jedną nagrodę za osiągnięcie obu wymaganych poziomów.
 • Wybierz Ogrodzenie albo Pułapki przy ogrodzie. V buduje, naprawia lub ulepsza sprawne zabezpieczenie. Podczas napadu prace są wstrzymane. Wymagany dystans do 3 m.
 • Poziom II kosztuje 2 belki, 1 cios i 1–3 sztuki miejscowego surowca. Poziom III wymaga 3 belek, 2 ciosów i 2–4 sztuk surowca. Dziennik pokazuje dokładne koszty.
 • Płot wytrzymuje 12, 18 lub 24 sekundy naporu. Pułapka przy pierwszym ataku na grządki zadaje 22, 46 lub 70 obrażeń przed redukcją i daje 6 sekund osłony. Zabity napastnik zalicza obronę, o ile nie odrodzi się dzięki własnej zdolności.
 • Straż przywraca pełną wytrzymałość i uzbraja kolce na zakupionym poziomie. Zapis v37 zachowuje szkody i stan uzbrojenia na poziomie I.
 
 UMOCNIENIA OGRODÓW • v37
-G → strona 27 → Lecznica. T zmienia biom. Od Rozbudowy naciśnij ↑ czternaście razy do Ogrodzenia, trzynaście do Pułapek lub dwanaście do Zabezpieczenia. Podejdź do ogrodu na 3 m i zatwierdź klawiszem V poza napadem.
+G → strona 27 → Lecznica. T zmienia biom. Od Rozbudowy naciśnij ↓ trzynaście razy do Ogrodzenia, czternaście do Pułapek lub piętnaście do Zabezpieczenia. Podejdź do ogrodu na 3 m i zatwierdź klawiszem V poza napadem.
 • Płot kosztuje 3 belki i 1 cios kamienny. Wytrzymuje 12 sekund ataku. Od strony wejścia zostaje przejście. Uszkodzenia pozostają po walce.
 • Komplet pułapek kosztuje 1 belkę, 1 cios i 1–3 sztuki miejscowego surowca. Przy pierwszym ataku w zasięgu grządek kolce osłaniają ogród przez 6 sekund naporu. Potem bestia niszczy płot, a na końcu grządki.
 • Po walce wolny włócznik podchodzi do ogrodu. Przez 8 sekund naprawia płot, przez kolejne 8 sekund uzbraja zużyte pułapki. Straż wykorzystuje ocalałe części. Samodzielna naprawa płotu kosztuje 1 belkę, ponowne uzbrojenie kosztuje tyle co nowy komplet. Najpierw odbuduj zrujnowane grządki.
@@ -195,7 +202,7 @@ G, PgUp z pierwszej strony, T wybiera biom. Na stronie 27 strzałkami w lewo i p
 • Bandaże. Dwie sztuki pierwszego surowca wybranego biomu dają jeden bandaż.
 • Mikstury. Jedna sztuka pierwszego surowca i dwie drugiego dają jedną miksturę. U zbiera surowce w terenie. Torba mieści 99 sztuk każdego wyrobu. Zapasy są wspólne dla wszystkich biomów.
 • Podaj miksturę. V do 3 m leczy niesionego lub najpilniej potrzebującego pomocy. Pozostałym rannym w rodzinie przywraca 45 s na ratunek.
-• Zemsta. Po stracie choćby jednej osoby złóż przysięgę przy krzyżu do 3 m od znacznika. Pokonaj w tym biomie po jednej miejscowej bestii za każdą osobę zmarłą do chwili przysięgi. Wróć po nagrodę do grobu. Możesz złożyć jedną przysięgę na biom, także po utracie całej rodziny. Zemsta nie przywraca zmarłych. 10 tych historii wchodzi do 502 zadań pobocznych. Przejście bez ofiar pozostawia je zamknięte.
+• Zemsta. Po stracie choćby jednej osoby złóż przysięgę przy krzyżu do 3 m od znacznika. Pokonaj w tym biomie po jednej miejscowej bestii za każdą osobę zmarłą do chwili przysięgi. Wróć po nagrodę do grobu. Możesz złożyć jedną przysięgę na biom, także po utracie całej rodziny. Zemsta nie przywraca zmarłych. 10 tych historii wchodzi do 512 zadań pobocznych. Przejście bez ofiar pozostawia je zamknięte.
 Zapis v21 przechowuje zapasy medyczne, postęp przysiąg i położenie rannego na drodze. W starszych zapisach torba jest pusta, a dawne groby umożliwiają podjęcie zemsty.
 
 ZASADZKI I RANY • v20
@@ -276,7 +283,7 @@ Orientacja — Szronowy Bór, Sosnowa Knieja, Błękitne Iglice.
 
 ŚLADY
 Zbadaj dwa wskazane miejsca przy złotych pędach. Na miejscu wciśnij G i V, a następnie zdaj raport przy stole obok łuku. Nie musisz zbierać roślin, żeby zbadać trop. W drugim zadaniu zbierz surowiec podstawowy i rzadki składnik z pędów w tym biomie. W trzecim potrzebujesz łupu z jego patroli. W obu przypadkach wykonaj wyrób i oddaj go przy stole przez G i V na stronie 20. Można wykorzystać wcześniej zdobyte materiały. Każde z trzech zadań ma własną nagrodę. Liczba potrzebnych sztuk jest ustalana przy przyjęciu i nie rośnie przy awansie.
-Wczytanie starszego zapisu z wersji Mira i Biomy pozostawia nowe historie dostępne od początku. Ślady są wliczane do 502 zadań pobocznych.
+Wczytanie starszego zapisu z wersji Mira i Biomy pozostawia nowe historie dostępne od początku. Ślady są wliczane do 512 zadań pobocznych.
 
 ŁOWY MIRY
 Na mapie M znajdź biom. Wskaż sektor i przytrzymaj lewy Shift, aby obejrzeć sakwę. Przy złotych pędach naciśnij U. Potrzeba po jednej sztuce dwóch podstawowych dóbr z danego biomu.

@@ -39,6 +39,12 @@ struct FMiraState {
     // Each biome awards its herbalist contract once.
     // A repeat outing restocks the ward without paying the contract twice.
     // A garden contract is paid once per biome, regardless of later harvests.
+    // Count claimed deception contracts independently from basic lure jobs.
+    int TrickCount()const{
+        int Sum=0;
+        for(const auto& J:Convoy)Sum+=int(J.Pharmacy.Plot.TrickJob==2);
+        return Sum;
+    }
     // Count each paid lure contract once.
     int LureCount()const{
         int Sum=0;
@@ -195,8 +201,11 @@ struct FMiraState {
     int Made[8]{}, Harvested[56]{}, Regrow[56]{}, Accepted[35]{};
     template<class Stream> void Save(Stream& S,int Version){
         for(auto& J:Convoy){
-            if(Version>=41)J.Pharmacy.Plot.SaveLure(S);
+            if(Version>=43)J.Pharmacy.Plot.SaveTrick(S);
             else if(S.Reading)J.Pharmacy.Plot={};
+        }
+        for(auto& J:Convoy){
+            if(Version>=41)J.Pharmacy.Plot.SaveLure(S);
         }
         for(auto& J:Convoy){
             if(Version>=40)J.Pharmacy.Plot.SaveMask(S);
