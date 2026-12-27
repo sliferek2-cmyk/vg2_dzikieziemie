@@ -36,6 +36,7 @@ struct FMiraState {
         if(Convoy[K].Clinic||Made[3]<3||Made[7]<2||Bandages<2)return false;
         Made[3]-=3;Made[7]-=2;Bandages-=2;Convoy[K].Clinic=1;return true;
     }
+    int DefendedCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Post.Contract==2;return Sum;}
     int RestoredCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Repair==3;return Sum;}
     bool Rebuild(int K,int* StockRow){
         auto& J=Convoy[K];
@@ -130,6 +131,10 @@ struct FMiraState {
     int Stage[7]{}, SideDone[7]{}, Local[35]{}, Race[7]{}, Cache[7]{}, Route[6]{}, Stock[8]{}, Power[4]{}, Item[4]{}, Grade[4]{};
     int Made[8]{}, Harvested[56]{}, Regrow[56]{}, Accepted[35]{};
     template<class Stream> void Save(Stream& S,int Version){
+        for(auto& J:Convoy){
+            if(Version>=23)J.Post.Save(S);
+            else if(S.Reading)J.Post={};
+        }
         for(auto& J:Convoy){
             if(S.Reading)J.Clinic=J.Repair=J.RestMs=J.HalfTick=0;
             if(Version>=22){S.Field(J.Clinic,0,1);S.Field(J.Repair,0,3);S.Field(J.RestMs,0,4000);}

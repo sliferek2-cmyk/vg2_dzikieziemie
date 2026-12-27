@@ -457,6 +457,7 @@ private:
     void MiraMigration(float Dt);
     int ConvoyAlert[10]{};
     void MiraGuard(bool Accept);
+    void MiraNightKill();
     void MiraGuardKill(int Region,const FVector& Death);
     void ClearMiraHamlets();
     TWeakObjectPtr<class AMiraHamlet> Hamlets[10];

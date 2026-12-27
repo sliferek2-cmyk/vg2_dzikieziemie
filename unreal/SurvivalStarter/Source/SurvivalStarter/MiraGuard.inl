@@ -15,6 +15,7 @@ static const FWatchStory Watches[]={
 }
 void ASurvivalCharacter::MiraGuardKill(int Region,const FVector& Death){
     if(!MiraBuilt||!Valley.IsValid())return;
+    MiraNightKill();
     for(int K=0;K<10;++K){
         auto& J=Mira.Convoy[K];
         if(J.Lost()==3||!J.Stage||J.Stage==5||J.Score>=2)continue;
@@ -39,6 +40,57 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
     TitleM=FString::Printf(TEXT("%s   /   %s   •   %d/2"),Label,*RegionName(K),J.Stage>=4?2:1);
     GoalM=18;
     HintM=W.Threat;
+    if(GuardTab==9||GuardTab==10){
+        static const TCHAR* Calls[]={
+            TEXT("Poroże pod bramą"),TEXT("Drugi brzeg milczy"),TEXT("Ślady w popiele pieca"),TEXT("Klucz pod językiem"),
+            TEXT("Rój po zmroku"),TEXT("Nie odpowiadaj na gwizd"),TEXT("Dzwon z łusek"),TEXT("Sznury biją o dach"),
+            TEXT("Noc bez odbicia"),TEXT("Alarm pod ziemią")};
+        static const TCHAR* Omens[]={
+            TEXT("Na pniach wiszą płaty skóry. Złotorożce ostrzą rogi przed nocą."),
+            TEXT("Spod pomostu ktoś liczy śpiących. Nie pozwól bestiom wejść do domów."),
+            TEXT("O świcie znaleziono w piecu tropy. Dziś mieszkańcy boją się rozpalić ogień."),
+            TEXT("W pysku zabitej bestii tkwił klucz do bramy. Reszta stada zna drogę."),
+            TEXT("Pszczoły ucichły. Coś wielkiego rozrywa ule i węszy pod drzwiami."),
+            TEXT("Gwizd dochodzi spod ziemi. Ogary zbiegają się pod oknami śpiących."),
+            TEXT("Straż związała łuski drutem. Jeśli zadzwonią, stado jest już przy drodze."),
+            TEXT("Wiatr nie wieje, a pętle na jabłoniach kołyszą się jak wahadła."),
+            TEXT("W lodzie zniknęła osada. Zostały tylko setki oczu patrzących na bramę."),
+            TEXT("Zasypany szyb znów oddycha. Psy wychodzą, gdy gaśnie ostatnia lampa.")};
+        auto& Fort=J.Post;
+        TitleM=FString::Printf(TEXT("%s   /   %s"),GuardTab==9?TEXT("Rozbudowa"):Calls[K],*RegionName(K));
+        if(!J.Inhabited()){HintM=TEXT("Doprowadź rodzinę do celu lub odbuduj osadę po utracie wszystkich mieszkańców.");return;}
+        TrackBiome=K;TrackNode=-5;
+        const bool Here=FVector::Dist2D(GetActorLocation(),MiraDestination())<=300.;
+        if(GuardTab==9){
+            HintM=TEXT("Magazyn zwiększa zapasy. Palisada daje więcej czasu na obronę. Strażnik z wieży ostrzega wcześniej i odpiera pierwszą falę.");
+            if(Fort.Active()){ChoiceM=TEXT("Trwa napad. Otwórz Wartę i obroń dom.");return;}
+            if(!Fort.Breach&&Fort.Fort==3){ChoiceM=TEXT("Magazyn, palisada i wieża gotowe. Straż pełni nocną wartę.");return;}
+            SupplyM=FString::Printf(TEXT("Poziom %d/3   •   Belki %d/%d   •   Ciosy kamienne %d/%d"),Fort.Fort,Mira.Made[3],Fort.Beams(),Mira.Made[7],Fort.Stone());
+            ChoiceM=TEXT("Podejdź do domu na 3 m. Materiały przygotuj w warsztacie na str. 18.");
+            ActionM=Fort.Breach?TEXT("Napraw wyłom"):Fort.Fort==0?TEXT("Postaw magazyn"):Fort.Fort==1?TEXT("Wznieś palisadę"):TEXT("Zbuduj wieżę strażniczą");
+            if(Accept){
+                if(!Here)MiraSay(TEXT("Podejdź do domu."));
+                else MiraSay(Fort.Build(Mira.Made[3],Mira.Made[7])?TEXT("Prace zakończone."):TEXT("Brakuje materiałów."));
+            }
+            return;
+        }
+        HintM=Omens[K];
+        SupplyM=FString::Printf(TEXT("Poziom %d/3   •   Fale %d/2   •   Obrona %d/%d s"),Fort.Fort,Fort.Repelled,(Fort.Strength+999)/1000,Fort.Capacity()/1000);
+        if(Fort.Active()){
+            ChoiceM=Fort.Warning?TEXT("Nadciągają bestie! Zamknij dziennik i stań przy domu."):TEXT("Zabij napastnika. Odciągnięcie go na ponad 9 m zatrzymuje szkody. Nie opuszczaj osady.");
+            return;
+        }
+        if(Fort.Contract==1){
+            ChoiceM=TEXT("Podejdź do domu na 3 m po nagrodę za pierwszą skuteczną obronę.");
+            ActionM=TEXT("Odbierz nagrodę");
+            if(Accept&&Here&&Fort.Claim()){MiraReward(45+Rank*3,3,Calls[K]);PickM=Rank;}
+            return;
+        }
+        ChoiceM=Fort.Breach?TEXT("Osada splądrowana. Napraw wyłom w zakładce Buduj."):Fort.Contract==2?
+            TEXT("Nagroda odebrana. Potwory mogą wrócić kolejnej nocy."):
+            TEXT("Bądź przy domu od 19 do 6. Odeprzyj dwie fale jednej nocy. Warta zaczyna się automatycznie.");
+        return;
+    }
     if(GuardTab==6){
         TitleM=TEXT("Nosze ratunkowe");
         HintM=TEXT("Belki wykonasz w warsztacie na str. 18. Bandaże zrobisz w zakładce Bandaż na tej stronie.");

@@ -32,15 +32,16 @@ public:
     void Guide(MiraRoad::Journey& J,int Step,int& Ms,int Delta,const FVector& Viewer,const TArray<FVector>& Threats,int& Alert);
     void Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const MiraRoad::Journey& J,bool Afraid,bool Litter);
     bool MedicReady()const{return HasClinic&&Staff.Num()>0&&IsValid(Staff[0].Get());}
+    TWeakObjectPtr<class ASurvivalBrood> Raider;
     int RaidRetryMs=0;
     void ResetRoute(){for(int& T:Replan)T=0;}
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 private:
-    int Biome=0,State=-1,Graves=0;
+    int Biome=0,State=-1,Graves=0,FortState=-1;
     bool HasClinic=false,Restored=false;
     UPROPERTY() TArray<TObjectPtr<AMiraResident>> Staff;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> StretcherParts;
-    void PlaceResident(int Style,double X,double Y);
+    void PlaceResident(int Style,double X,double Y,double Lift=0);
     MiraRoad::XY Waypoint[3]{};
     int Replan[3]{};
     bool Stalled[3]{};

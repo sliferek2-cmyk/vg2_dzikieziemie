@@ -2,7 +2,7 @@
 Unreal Engine 5.9   •   Win64   •   baza GitHub main a685f38816e1ee9cf5baba77d56cb0950d63959d
 
 Wypakuj cały ZIP. Uruchom START-Dzikie-Ziemie.bat. Rozpocznij grę solo w dużej Dolinie.
-Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Projekt przewiduje odczyt zapisów Mira i Biomy (v12), Ślady (v13), Przysięgi (v14), Długi zmarłych (v15), Księga popiołu (v16), Cena wyroku (v17), Przesiedlenia (v18), Eskorta (v19), Rany (v20) i Ratunek (v21). Nowy zapis ma wersję 22. Przed zapisem wykonaj kopię, jeśli planujesz wrócić do starszej wersji. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
+Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Projekt przewiduje odczyt zapisów Mira i Biomy (v12), Ślady (v13), Przysięgi (v14), Długi zmarłych (v15), Księga popiołu (v16), Cena wyroku (v17), Przesiedlenia (v18), Eskorta (v19), Rany (v20), Ratunek (v21) i Odbudowa (v22). Nowy zapis ma wersję 23. Przed zapisem wykonaj kopię, jeśli planujesz wrócić do starszej wersji. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
 
 PIERWSZE KROKI
 G otwiera dziennik. Od pierwszej strony PgUp prowadzi kolejno do Eskorty, Epilogu, Ceny wyroku, Wyroku, Księgi popiołu, Długów zmarłych, Przysiąg, Śladów, Łowów i warsztatu. PgDn wraca do następnej strony. T zmienia wybór, V zatwierdza. Zamknij panel klawiszem G, aby ruszyć dalej. Świat w tym czasie nie zatrzymuje się.
@@ -33,6 +33,16 @@ STRONY
 
 27   Eskorta i obrona. G i PgUp z pierwszej strony. T zmienia biom, V przy rodzinie rozpoczyna wyprawę po zapasy lub odbiera nagrodę.
 
+FORTYFIKACJE I NOCNA WARTA • v23
+G, PgUp z pierwszej strony. Na stronie 27 naciśnij lewo raz, aby zobaczyć Wartę, dwa razy, aby otworzyć Buduj. T wybiera biom, V zatwierdza w promieniu 3 m od domu. Najpierw doprowadź rodzinę do celu lub odbuduj dom po utracie całej rodziny.
+W warsztacie na str. 18 przygotuj materiały. Kolejne etapy rozbudowy są osobne dla każdej osady.
+• Magazyn kosztuje 2 belki i 1 cios kamienny. Zapas obrony rośnie z 30 do 45 s.
+• Palisada kosztuje 4 belki i 1 cios. Zapas rośnie do 75 s. Wejście od strony starego domu zostaje otwarte.
+• Wieża kosztuje 3 belki i 3 ciosy. Zapas rośnie do 90 s. Strażnik odpiera pierwszą falę i daje 9 sekund ostrzeżenia zamiast 3.
+Między 19.00 a 6.00 podejdź do zamieszkanego domu na 10,5 m. Warta zaczyna się automatycznie raz na noc. Miejscowy patrol wysyła po jednej bestii na falę, jeśli jest dostępna i droga jest wolna. W razie braku celu wróć na 12 m od domu. Tylko zabicie napastnika zalicza falę. Potwór w promieniu 9 m wyczerpuje obronę. Możesz go odciągać, ale odejście od domu na ponad 25 m podczas walki oznacza utratę osady na tę noc.
+Po wyczerpaniu obrony lub ucieczce napraw szkody jedną belką w zakładce Buduj. Świt zamyka nieukończoną wartę bez nagrody. Pierwszą udaną obronę w każdym biomie rozlicz przy domu w zakładce Warta. Kolejne noce pozostają groźne. Każde z 10 zadań ma jedną nagrodę.
+Zapis v23 zachowuje poziom osady, noc, fale, ostrzeżenie, wytrzymałość, wyłom i odbiór nagrody. Po odczycie trwającej warty gra szuka dostępnego napastnika dla niedokończonej fali. Starsze zapisy zaczynają z podstawowym domem.
+
 NOSZE, LECZNICE I ODBUDOWA • v22
 Strona 27. Strzałki wybierają zakładkę, T zmienia biom, V zatwierdza. Belki i ciosy kamienne wykonasz w warsztacie na stronie 18, bandaże na stronie 27.
 • Nosze. Zmontuj wielorazowy komplet z 2 belek i 2 bandaży. W zakładce Noś podnieś rannego jak dotąd. Nosze włączają się automatycznie i spowalniają krwawienie niesionej osoby o połowę. Po odłożeniu lub wczytaniu czas znów płynie normalnie.
@@ -47,7 +57,7 @@ G, PgUp z pierwszej strony, T wybiera biom. Na stronie 27 strzałkami w lewo i p
 • Bandaże. Dwie sztuki pierwszego surowca wybranego biomu dają jeden bandaż.
 • Mikstury. Jedna sztuka pierwszego surowca i dwie drugiego dają jedną miksturę. U zbiera surowce w terenie. Torba mieści 99 sztuk każdego wyrobu. Zapasy są wspólne dla wszystkich biomów.
 • Podaj miksturę. V do 3 m leczy niesionego lub najpilniej potrzebującego pomocy. Pozostałym rannym w rodzinie przywraca 45 s na ratunek.
-• Zemsta. Po stracie choćby jednej osoby złóż przysięgę przy krzyżu do 3 m od znacznika. Pokonaj w tym biomie po jednej miejscowej bestii za każdą osobę zmarłą do chwili przysięgi. Wróć po nagrodę do grobu. Możesz złożyć jedną przysięgę na biom, także po utracie całej rodziny. Zemsta nie przywraca zmarłych. 10 tych historii wchodzi do 302 zadań pobocznych. Przejście bez ofiar pozostawia je zamknięte.
+• Zemsta. Po stracie choćby jednej osoby złóż przysięgę przy krzyżu do 3 m od znacznika. Pokonaj w tym biomie po jednej miejscowej bestii za każdą osobę zmarłą do chwili przysięgi. Wróć po nagrodę do grobu. Możesz złożyć jedną przysięgę na biom, także po utracie całej rodziny. Zemsta nie przywraca zmarłych. 10 tych historii wchodzi do 312 zadań pobocznych. Przejście bez ofiar pozostawia je zamknięte.
 Zapis v21 przechowuje zapasy medyczne, postęp przysiąg i położenie rannego na drodze. W starszych zapisach torba jest pusta, a dawne groby umożliwiają podjęcie zemsty.
 
 ZASADZKI I RANY • v20
@@ -128,7 +138,7 @@ Orientacja — Szronowy Bór, Sosnowa Knieja, Błękitne Iglice.
 
 ŚLADY
 Zbadaj dwa wskazane miejsca przy złotych pędach. Na miejscu wciśnij G i V, a następnie zdaj raport przy stole obok łuku. Nie musisz zbierać roślin, żeby zbadać trop. W drugim zadaniu zbierz surowiec podstawowy i rzadki składnik z pędów w tym biomie. W trzecim potrzebujesz łupu z jego patroli. W obu przypadkach wykonaj wyrób i oddaj go przy stole przez G i V na stronie 20. Można wykorzystać wcześniej zdobyte materiały. Każde z trzech zadań ma własną nagrodę. Liczba potrzebnych sztuk jest ustalana przy przyjęciu i nie rośnie przy awansie.
-Wczytanie starszego zapisu z wersji Mira i Biomy pozostawia nowe historie dostępne od początku. Ślady są wliczane do 302 zadań pobocznych.
+Wczytanie starszego zapisu z wersji Mira i Biomy pozostawia nowe historie dostępne od początku. Ślady są wliczane do 312 zadań pobocznych.
 
 ŁOWY MIRY
 Na mapie M znajdź biom. Wskaż sektor i przytrzymaj lewy Shift, aby obejrzeć sakwę. Przy złotych pędach naciśnij U. Potrzeba po jednej sztuce dwóch podstawowych dóbr z danego biomu.

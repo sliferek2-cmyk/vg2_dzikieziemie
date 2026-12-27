@@ -43,7 +43,52 @@ template<class Passable> XY Detour(XY Start,XY Goal,Passable Clear){
     return Start;
 }
 constexpr XY Infirmary{825,120};
+struct Outpost {
+    // Fort: home, storehouse, stockade, watchtower. Contract: open, won, paid.
+    int Fort=0,Contract=0,Night=0,Repelled=0,Strength=0,Warning=0,Breach=0;
+    static int Date(int Year,int Day,float Hour){
+        return (Year-1)*40+Day+1-int(Hour<6.f);
+    }
+    int Capacity()const{return (Fort==3?90:Fort==2?75:Fort==1?45:30)*1000;}
+    bool Active()const{return Night>0&&Repelled<2&&Strength>0&&!Breach;}
+    void Dawn(){Strength=Warning=0;}
+    bool Start(int DateId){
+        if(DateId<=0||Night==DateId||Breach)return false;
+        Night=DateId;Repelled=Fort==3?1:0;Strength=Capacity();Warning=Fort==3?9000:3000;
+        return true;
+    }
+    bool Hit(int Delta){
+        if(!Active()||Delta<=0)return false;
+        Strength=std::max(0,Strength-Delta);
+        if(Strength)return false;
+        Breach=1;Warning=0;return true;
+    }
+    bool Kill(){
+        if(!Active()||Warning)return false;
+        if(++Repelled<2){Warning=3000;return true;}
+        if(!Contract)Contract=1;
+        return true;
+    }
+    bool Claim(){
+        if(Contract!=1)return false;
+        Contract=2;return true;
+    }
+    int Beams()const{return Breach?1:Fort==0?2:Fort==1?4:3;}
+    int Stone()const{return Breach?0:Fort==2?3:1;}
+    bool Build(int& Wood,int& Rock){
+        if(Active()||(!Breach&&Fort>=3)||Wood<Beams()||Rock<Stone())return false;
+        Wood-=Beams();Rock-=Stone();
+        if(Breach)Breach=0;else ++Fort;
+        return true;
+    }
+    template<class Archive> void Save(Archive& S){
+        S.Field(Fort,0,3);S.Field(Contract,0,2);S.Field(Night,0,1000000000);
+        S.Field(Repelled,0,2);S.Field(Strength,0,90000);S.Field(Warning,0,9000);S.Field(Breach,0,1);
+    }
+};
 struct Journey {
+    Outpost Post{};
+    bool Inhabited()const{return (Stage>=3&&Lost()<People)||Repair==3;}
     int Clinic=0,Repair=0,RestMs=0;
     int HalfTick=0;
     // Treatment is local to the clinic. A patient on the road elsewhere cannot block it.

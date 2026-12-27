@@ -16,7 +16,7 @@ int main(){
         for(int N=0;N<8;N++)assert(A.Goods.gather(K,N,15));
         for(int R:{0,51,78})assert(A.Goods.hunt(K,R)>=0);
     }
-    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==22);
+    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==23);
     Data.Reading=true;
     DzWorld::Snapshot B;assert(B.Save(Data));
     assert(B.Hero.Level()==32&&B.Mira.Made[1]==7);
@@ -215,9 +215,40 @@ int main(){
         Town.Made[3]=J.Lost();Town.Made[7]=1;
         assert(Town.Rebuild(K,Goods)&&!Town.Rebuild(K,Goods)&&J.Lost()==1+K%3);
     }
+    using WatchModel=MiraRoad::Outpost;
+    assert(WatchModel::Date(1,40,23)==WatchModel::Date(2,1,1));
+    assert(WatchModel::Date(2,1,19)!=WatchModel::Date(2,1,5));
+    for(auto& Family:Town.Convoy){
+        assert(Family.Inhabited());
+        auto& Watch=Family.Post;
+        int Wood=1,Rock=5;
+        assert(!Watch.Build(Wood,Rock)&&Wood==1&&Rock==5);
+        assert(Watch.Start(1)&&!Watch.Kill());
+        Watch.Warning=0;assert(Watch.Kill()&&!Watch.Kill()&&!Watch.Claim());
+        Watch.Dawn();assert(!Watch.Active()&&!Watch.Start(1));
+        assert(Watch.Start(2));Watch.Warning=0;
+        assert(!Watch.Hit(29999)&&Watch.Hit(1)&&Watch.Breach&&!Watch.Kill());
+        assert(!Watch.Start(3)&&Watch.Build(Wood,Rock)&&!Watch.Breach&&!Wood);
+        Wood=9;
+        for(int Level=1;Level<=3;++Level)assert(Watch.Build(Wood,Rock)&&Watch.Fort==Level);
+        assert(!Wood&&!Rock&&!Watch.Build(Wood,Rock));
+        assert(Watch.Start(3)&&Watch.Repelled==1&&Watch.Warning==9000);
+        Watch.Warning=0;assert(Watch.Kill()&&!Watch.Kill()&&Watch.Claim()&&!Watch.Claim());
+        assert(Watch.Start(4));Watch.Warning=0;assert(Watch.Kill()&&!Watch.Claim());
+        assert(Watch.Start(5));Watch.Warning=0;assert(!Watch.Hit(12345));
+    }
+    assert(Town.DefendedCount()==10);
     DzWorld::Stream Clinics;assert(FinalSave.Save(Clinics));Clinics.Reading=true;
     assert(Restored.Save(Clinics)&&Restored.Mira.RestoredCount()==10&&Restored.Mira.Stretcher);
     for(const auto& Family:Restored.Mira.Convoy)assert(Family.Clinic&&Family.RestMs==4000);
+    assert(Restored.Mira.DefendedCount()==10);
+    for(const auto& Family:Restored.Mira.Convoy){
+        const auto& Watch=Family.Post;
+        assert(Watch.Active()&&Watch.Strength==77655&&Watch.Repelled==1&&!Watch.Breach&&Watch.Night==5);
+    }
+    Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+71);
+    Archive.Offset=0;Archive.Words[0]=22;
+    assert(Restored.Save(Archive)&&!Restored.Mira.DefendedCount()&&!Restored.Mira.Convoy[0].Post.Active());
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+32);
     Archive.Offset=0;Archive.Words[0]=21;
     assert(Restored.Save(Archive)&&!Restored.Mira.Stretcher&&!Restored.Mira.RestoredCount());

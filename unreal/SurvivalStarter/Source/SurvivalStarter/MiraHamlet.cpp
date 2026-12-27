@@ -1,4 +1,5 @@
 #include "MiraHamlet.h"
+#include "SurvivalClimateDirector.h"
 #include "SurvivalEcology.h"
 #include "SurvivalBrood.h"
 #include "CollisionShape.h"
@@ -125,9 +126,9 @@ void AMiraHamlet::Open(int K,const FVector& Origin){
         if(Person)Person->Dress(K,J);
     }
 }
-void AMiraHamlet::PlaceResident(int Style,double X,double Y){
+void AMiraHamlet::PlaceResident(int Style,double X,double Y,double Lift){
     FActorSpawnParameters Args;Args.Owner=this;Args.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-    const auto Site=HamletPoint(Base,MiraRoad::At(Biome,X,Y));
+    const auto Site=HamletPoint(Base,MiraRoad::At(Biome,X,Y))+FVector(0,0,Lift);
     auto* Person=GetWorld()->SpawnActor<AMiraResident>(Site,FRotator(0,MiraRoad::Sites[Biome].Angle-90,0),Args);
     if(Person){Person->Dress((Biome+4)%10,Style);Staff.Add(Person);}
 }
@@ -160,6 +161,42 @@ void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
     }
     const bool Settled=Phase==5||Phase==6;
     const double X=Settled?MiraRoad::Direction(Phase)*MiraRoad::Span:0.;
+    const auto& Outpost=Family.Post;
+    const int Side=MiraRoad::Direction(Phase);
+    if(Settled&&Outpost.Fort>=1){
+        const double Shed=X+Side*404;
+        Piece(Shed,302,58,248,172,184,TEXT("Timber"),0,true,true);
+        Piece(Shed,302,169,282,211,21,TEXT("Leather"),-8,false,true);
+        for(int I=-1;I<=1;++I)Piece(Shed+I*72,201,52,54,24,124,TEXT("Brass"),0,false,true);
+    }
+    if(Settled&&Outpost.Fort>=2){
+        // Keep the approach from the old home and an exit opposite the beds open.
+        for(int I=-10;I<=10;++I){
+            if(I>=-2&&I<=2)continue;
+            Piece(X+I*50,-527,70,53,33,210+(I%2)*18,TEXT("Timber"),0,true,true);
+            Piece(X+I*50,521,70,53,33,213,TEXT("Timber"),0,true,true);
+        }
+        for(int I=-9;I<=9;++I){
+            if(Outpost.Breach&&FMath::Abs(I)<3)continue;
+            Piece(X+Side*559,I*52,73,34,54,224+(I%2)*17,TEXT("Timber"),0,true,true);
+        }
+        for(int Sign:{-1,1})Piece(X+Sign*325,-505,115,390,18,20,TEXT("Leather"),0,false,true);
+    }
+    if(Settled&&Outpost.Fort==3){
+        const double Tower=X-Side*395;
+        for(int A:{-1,1})for(int B:{-1,1})
+            Piece(Tower+A*83,-320+B*76,145,22,22,375,TEXT("Timber"),0,true,true);
+        Piece(Tower,-320,328,213,201,26,TEXT("Timber"),0,true,true);
+        for(int Sign:{-1,1}){
+            for(int Edge:{-1,1})Piece(Tower+Sign*92,-320+Edge*81,434,12,12,236,TEXT("Timber"),0,false,true);
+            Piece(Tower+Sign*98,-320,386,14,195,99,TEXT("Timber"),0,true,true);
+            Piece(Tower,-320+Sign*62,568,255,150,20,TEXT("Leather"),Sign*25,false,true);
+        }
+        PlaceResident(2,Tower,-320,341);
+    }
+    if(Settled&&Outpost.Breach){
+        for(int I=0;I<4;++I)Piece(X+I*38,-146,20,19,135,22,TEXT("Timber"),I*9,false,true);
+    }
     if(Phase!=0){
         for(int J=0;J<3;++J)Piece(0,145,46+J*48,139,14,22,TEXT("Timber"),0,false,true);
         Piece(-140,-255,23,105,66,34,TEXT("Timber"),57,false,true);
@@ -188,13 +225,14 @@ void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
         Piece(X,-399,120,604,24,22,TEXT("Timber"),0,false,true);
     }
     Hearth->SetVisibility((Restored||Losses<3)&&(Phase==0||Settled));
-    Hearth->SetIntensity(Phase==6?550.f:3300.f);
+    Hearth->SetIntensity(Outpost.Breach?125.f:Phase==6?550.f:3300.f);
     Hearth->SetWorldLocation(HamletPoint(Base,MiraRoad::At(Biome,X,83))+FVector(0,0,148));
 }
 void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const MiraRoad::Journey& J,bool Afraid,bool Litter){
     const int Phase=Ms==0?0:Ms<MiraRoad::EndMs?1:Step;
-    if(Phase!=State||Graves!=J.Lost()||HasClinic!=bool(J.Clinic)||Restored!=(J.Repair==3)){
-        HasClinic=J.Clinic!=0;Restored=J.Repair==3;
+    const int FortView=J.Post.Fort+4*J.Post.Breach;
+    if(Phase!=State||FortState!=FortView||Graves!=J.Lost()||HasClinic!=bool(J.Clinic)||Restored!=(J.Repair==3)){
+        FortState=FortView;HasClinic=J.Clinic!=0;Restored=J.Repair==3;
         Decorate(Phase,J);
     }
     const bool InUse=Litter&&J.Carried>=0&&GetOwner();
@@ -320,10 +358,27 @@ void AMiraHamlet::Guide(MiraRoad::Journey& J,int Step,int& Ms,int Delta,const FV
         for(int& DelayMs:Replan)DelayMs=0;
     }
 }
+void ASurvivalCharacter::MiraNightKill(){
+    if(!WildActors.IsValidIndex(WildDuel)||!WildActors[WildDuel].IsValid()||!WildClock.IsValid())return;
+    const auto Time=WildClock->GetClimate();
+    if(!DzEco::night(Time.Hour))return;
+    for(int K=0;K<10;++K){
+        auto& H=Hamlets[K];
+        if(!H.IsValid()||H->Raider.Get()!=WildActors[WildDuel].Get())continue;
+        H->Raider.Reset();
+        auto& Fort=Mira.Convoy[K].Post;
+        if(Fort.Night==MiraRoad::Outpost::Date(Time.Year,Time.DayOfYear,Time.Hour)&&Fort.Kill()){
+            MiraSay(Fort.Active()?TEXT("Pierwsza fala odparta. Wracaj pod dom!"):TEXT("Osada ocalała. Sprawdź Wartę na stronie 27."));
+        }
+        return;
+    }
+}
 void ASurvivalCharacter::MiraMigration(float Dt){
     const FVector Origin=Valley->ValleyOrigin,Viewer=GetActorLocation();
     const double Elapsed=MigrationFraction+FMath::Clamp(double(Dt),0.,1.)*1000.;
     const int Delta=FMath::FloorToInt(Elapsed);MigrationFraction=Elapsed-Delta;
+    const auto Time=WildClock.IsValid()?WildClock->GetClimate():FSurvivalClimateView{};
+    const int NightId=DzEco::night(Time.Hour)?MiraRoad::Outpost::Date(Time.Year,Time.DayOfYear,Time.Hour):0;
     TArray<FVector> Threats;
     for(const auto& Ref:WildActors)if(const auto* Beast=Ref.Get()){
         if(Beast->Brain.Health>0)Threats.Add(Beast->GetActorLocation());
@@ -338,6 +393,17 @@ void ASurvivalCharacter::MiraMigration(float Dt){
         const int Step=Mira.After[K].Step;
         const int Prior=ConvoyAlert[K];
         ConvoyAlert[K]=J.Moving()?1:0;
+        auto& Fort=J.Post;
+        const auto HomePoint=HamletPoint(Origin,MiraRoad::Goal(K,Step));
+        const double HomeRange=FVector::Dist2D(Viewer,HomePoint);
+        if(Delta>0&&WildClock.IsValid()&&Fort.Active()&&Fort.Night!=NightId){
+            Fort.Dawn();
+            if(H.IsValid())H->Raider.Reset();
+        }
+        if(Delta>0&&Fort.Active()&&HomeRange>2500.&&H.IsValid()&&H->Raider.IsValid()){
+            Fort.Hit(Fort.Strength);H->Raider.Reset();
+            MiraSay(TEXT("Warta opuszczona. Osada splądrowana."));
+        }
         if(Range>11500.&&H.IsValid()){H->Destroy();H.Reset();}
         if(!H.IsValid()&&Range<9600.){
             FActorSpawnParameters Args;Args.Owner=this;Args.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -406,12 +472,28 @@ void ASurvivalCharacter::MiraMigration(float Dt){
             J.Begin(Step,Ms);
             MiraSay(TEXT("Eskorta rozpoczęta. Trzymaj się rodziny. Strona 27 w dzienniku."));
         }
-        // Borrow one off-screen animal from a local patrol. EngageWild handles combat and rewards.
+        const bool NightWatch=Delta>0&&NightId&&J.Inhabited()&&Ms==MiraRoad::EndMs;
+        if(NightWatch&&HomeRange<=1050.&&Wildlife&&Vitals&&Vitals->GetVitals().Health>0&&Fort.Start(NightId)){
+            H->Raider.Reset();
+            MiraSay(Fort.Fort==3?TEXT("Strażnik odparł pierwszą falę! Druga idzie traktem."):TEXT("Nocny napad! Zostań przy domu i odeprzyj dwie fale."));
+        }
+        if(NightWatch&&Fort.Active()){
+            Fort.Warning=FMath::Max(0,Fort.Warning-Delta);
+            if(auto* Enemy=H->Raider.Get()){
+                if(Enemy->Brain.Health>0&&FVector::Dist2D(Enemy->GetActorLocation(),HomePoint)<=900.&&Fort.Hit(Delta)){
+                    H->Raider.Reset();
+                    MiraSay(TEXT("Potwory splądrowały osadę. Napraw wyłom na stronie 27."));
+                }
+            }
+        }
+        const bool Assault=NightWatch&&Fort.Active()&&!Fort.Warning&&!H->Raider.IsValid()&&HomeRange<=1200.;
+        const bool Escort=J.Stage==1&&!J.Raid&&J.Moving()&&J.Urgent()<0&&Ms>=4200+K%4*650;
+        // Reserve only a real local animal. Retries after load never grant credit for a missing actor.
         H->RaidRetryMs=FMath::Max(0,H->RaidRetryMs-Delta);
-        if(Delta>0&&!H->RaidRetryMs&&J.Stage==1&&!J.Raid&&J.Moving()&&J.Urgent()<0&&Ms>=4200+K%4*650&&
+        if(Delta>0&&!H->RaidRetryMs&&(Assault||Escort)&&
            Wildlife&&WildGroup.count==0&&!DuelTarget.IsValid()&&Vitals&&Vitals->GetVitals().Health>0&&
            !MenuVisible&&!bInventoryOpen&&!bBuildMode&&!bClimbing&&Attack.Mode==DzCombat::Phase::Idle){
-            const auto Lead=J.Get(J.Leader());
+            const auto Lead=Assault?MiraRoad::XY{double(MiraRoad::Direction(Step)*MiraRoad::Span),0}:J.Get(J.Leader());
             const auto Anchor=HamletPoint(Origin,MiraRoad::At(K,Lead.X,Lead.Y));
             if(FVector::Dist2D(Viewer,Anchor)<=1200.){
                 H->RaidRetryMs=800;
@@ -426,7 +508,8 @@ void ASurvivalCharacter::MiraMigration(float Dt){
                     }
                 }
                 if(Slot>=0)for(int Offset:{320,-320,40,-160}){
-                    const auto P=MiraRoad::At(K,Lead.X+Offset*MiraRoad::Direction(Step),-435.);
+                    const auto P=Assault?MiraRoad::At(K,Lead.X-(645+Offset)*MiraRoad::Direction(Step),-126.):
+                        MiraRoad::At(K,Lead.X+Offset*MiraRoad::Direction(Step),-435.);
                     const FVector Ambush=HamletPoint(Origin,P)+FVector(0,0,90);
                     const double Gap=FVector::Dist2D(Viewer,Ambush);
                     if(Gap<330.||Gap>1500.||GetWorld()->OverlapBlockingTestByChannel(Ambush,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(48.f,84.f)))continue;
@@ -436,6 +519,11 @@ void ASurvivalCharacter::MiraMigration(float Dt){
                     auto* Hunter=CreateWildActor(Slot);
                     if(Hunter)EngageWild(Slot);
                     if(Hunter&&WildGroup.find(Slot)>=0){
+                        if(Assault){
+                            H->Raider=Hunter;
+                            MiraSay(TEXT("Napastnik przy domu! Pokonaj go, zanim obrona padnie."));
+                            break;
+                        }
                         J.Raid=1;Threats.Add(Hunter->GetActorLocation());
                         MiraSay(TEXT("Zasadzka! Odciągnij bestię od rodziny. Rannych opatrz na str. 27."));
                         break;
