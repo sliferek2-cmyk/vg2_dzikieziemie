@@ -16,7 +16,7 @@ int main(){
         for(int N=0;N<8;N++)assert(A.Goods.gather(K,N,15));
         for(int R:{0,51,78})assert(A.Goods.hunt(K,R)>=0);
     }
-    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==18);
+    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==19);
     Data.Reading=true;
     DzWorld::Snapshot B;assert(B.Save(Data));
     assert(B.Hero.Level()==32&&B.Mira.Made[1]==7);
@@ -102,6 +102,40 @@ int main(){
     DzWorld::Stream Later;assert(FinalSave.Save(Later));Later.Reading=true;
     assert(Restored.Save(Later)&&Restored.Mira.LegacyEnd==1&&Restored.Mira.AfterCount()==31);
     for(int K=0;K<10;++K)assert(Restored.Mira.RoadMs[K]==K*1000);
+    for(int K=0;K<10;++K){
+        auto& J=FinalSave.Mira.Convoy[K];
+        J.Begin(5,K==0?MiraRoad::EndMs:8000);
+        assert(J.Stage==(K==0?2:1)&&!J.Claim());
+        J.Credit(K%2==0);J.Put(0,{-83.7,-212.4});
+    }
+    DzWorld::Stream Moving;assert(FinalSave.Save(Moving));Moving.Reading=true;
+    assert(Restored.Save(Moving));
+    for(int K=0;K<10;++K){
+        auto& J=Restored.Mira.Convoy[K];
+        assert(J.X[0]==-837&&J.Y[0]==-2124&&J.Score==(K%2?1:2));
+        J.Stage=3;assert(J.Claim()==1);
+        if(K%2){assert(!J.Claim());J.Credit(false);}
+        assert(J.Claim()==2&&!J.Claim());
+    }
+    assert(Restored.Mira.GuardCount()==20);
+    assert(MiraRoad::Journey::Reaction(429,true)==3);
+    assert(MiraRoad::Journey::Reaction(430,false)==2);
+    assert(MiraRoad::Journey::Reaction(850,true)==1);
+    assert(MiraRoad::Journey::Reaction(850,false)==0);
+    MiraRoad::Journey Pending;
+    Pending.Credit(true);assert(Pending.Score==0);
+    Pending.Begin(6,0);Pending.Credit(true);assert(!Pending.Claim()&&Pending.Score==2);
+    Pending.Stage=3;assert(Pending.Claim()==1&&Pending.Claim()==2&&!Pending.Claim());
+    const MiraRoad::XY From{0,0},To{500,0};
+    const auto Bypass=MiraRoad::Detour(From,To,[](auto P,auto Q){
+        return MiraRoad::SegmentGap(P,Q,{200,0})>80;
+    });
+    assert(MiraRoad::Gap(Bypass,From)>0&&MiraRoad::Gap(Bypass,To)>0);
+    const auto Stop=MiraRoad::Detour(From,To,[](auto,auto){return false;});
+    assert(MiraRoad::Gap(Stop,From)==0);
+    Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+81);
+    Archive.Offset=0;Archive.Words[0]=18;
+    assert(Restored.Save(Archive)&&Restored.Mira.GuardCount()==0&&Restored.Mira.Verdict==1);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+11);
     Archive.Offset=0;Archive.Words[0]=17;
     assert(Restored.Save(Archive)&&Restored.Mira.RoadMs[9]==0&&Restored.Mira.Verdict==1);

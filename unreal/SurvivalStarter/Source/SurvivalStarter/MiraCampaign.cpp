@@ -115,6 +115,7 @@ void ASurvivalCharacter::MiraReward(int Points,int Factor,const FString& Outcome
 #include "MiraDebt.inl"
 #include "MiraAsh.inl"
 #include "MiraAfter.inl"
+#include "MiraGuard.inl"
 #include "MiraWorkshop.inl"
 void ASurvivalCharacter::MiraAction(bool Accept){
     using namespace MiraBook;
@@ -136,6 +137,7 @@ void ASurvivalCharacter::MiraAction(bool Accept){
     auto Choice=[&](int Count){return PickM%Count;};
     GoalM=0; HintM.Reset();ChoiceM.Reset();ActionM.Reset();SupplyM.Reset();RecipeM=-1;BatchM=0;
     TrackBiome=TrackNode=-1;
+    if(P==26){MiraGuard(Accept);return;}
     if(P==25){MiraLegacyEnd(Accept);return;}
     if(P==24){MiraAfter(Accept);return;}
     if(P==23){MiraVerdict(Accept);return;}
@@ -372,7 +374,7 @@ void ASurvivalCharacter::MiraTick(float Dt){
     if(Key(EKeys::G)) MiraOpen=!MiraOpen;
     if(MiraOpen){
         int D=int(Key(EKeys::PageDown))-int(Key(EKeys::PageUp));
-        if(D){PageM=(PageM+26+D)%26;OathChoice=0;PickM=PageM>=18?MiraBook::BestRegion(Inventory->HeroStats().Level()):0;}
+        if(D){PageM=(PageM+27+D)%27;OathChoice=0;PickM=PageM>=18?MiraBook::BestRegion(Inventory->HeroStats().Level()):0;}
         if(Key(EKeys::T)&&PageM!=23&&PageM!=25){PickM=(PickM+1)%840;OathChoice=0;}
         if(PageM>=20&&(Key(EKeys::Left)||Key(EKeys::Right)))OathChoice=1-OathChoice;
         if(Key(EKeys::V)) MiraAction(true);
@@ -447,15 +449,15 @@ void ASurvivalHUD::DrawMira(const ASurvivalCharacter& C){
     Box(0,0,880,568,Ink); Box(0,0,880,4,Gold);
     Line(FString(TEXT("LISTY MIRY    /    "))+Realm[R],30,19,1.65f,Gold,500);
     Line(FString::Printf(TEXT("Poz. %d      %d PD      %d złota"),C.Inventory->HeroStats().Level(),C.Inventory->HeroStats().Total(),M.Gold),575,23,1.23f,Paper,280);
-    int Total=0,Extras=M.Completed()+M.DebtCount()+M.AshCount()+M.AfterCount();
+    int Total=0,Extras=M.Completed()+M.DebtCount()+M.AshCount()+M.AfterCount()+M.GuardCount();
     for(int I=0;I<7;I++){Total+=M.Stage[I];Extras+=M.SideDone[I]+M.Cache[I]+int(M.Race[I]>0);}
     for(int I:M.Local)Extras+=I;
     for(int I:M.Trace)Extras+=int(I>=4)+int(I>=6)+int(I>=8);
     for(int I:M.Route)Extras+=int(I==3);
     int Hunts=0;for(int Done:M.Contract)Hunts+=int(Done==2);
-    Line(FString::Printf(TEXT("Główne %d/58     Poboczne %d/262    Łowy %d/10    Pieczęć %d/%d%s"),Total,Extras,Hunts,M.Stage[R],Limit(R),*Air),30,60,1.12f,Mint);
-    const TCHAR* Category=P==0?TEXT("Fabuła"):P==1?TEXT("Listy"):P<7?TEXT("Osady"):P==7?TEXT("Bieg"):P==8?TEXT("Skrytka"):P==9?TEXT("Portal"):P<16?TEXT("Wyprawy"):P==16?TEXT("Sprzęt"):P==17?TEXT("Warsztat"):P==18?TEXT("Łowy"):P==19?TEXT("Ślady"):P==20?TEXT("Przysięgi"):P==21?TEXT("Długi zmarłych"):P==22?TEXT("Księga popiołu"):P==23?TEXT("Wyrok"):P==24?TEXT("Cena wyroku"):TEXT("Epilog");
-    Line(FString::Printf(TEXT("%02d / 26    %s    •    %s"),P+1,Category,*C.TitleM),30,99,1.42f,Paper);
+    Line(FString::Printf(TEXT("Główne %d/58     Poboczne %d/282    Łowy %d/10    Pieczęć %d/%d%s"),Total,Extras,Hunts,M.Stage[R],Limit(R),*Air),30,60,1.12f,Mint);
+    const TCHAR* Category=P==0?TEXT("Fabuła"):P==1?TEXT("Listy"):P<7?TEXT("Osady"):P==7?TEXT("Bieg"):P==8?TEXT("Skrytka"):P==9?TEXT("Portal"):P<16?TEXT("Wyprawy"):P==16?TEXT("Sprzęt"):P==17?TEXT("Warsztat"):P==18?TEXT("Łowy"):P==19?TEXT("Ślady"):P==20?TEXT("Przysięgi"):P==21?TEXT("Długi zmarłych"):P==22?TEXT("Księga popiołu"):P==23?TEXT("Wyrok"):P==24?TEXT("Cena wyroku"):P==25?TEXT("Epilog"):TEXT("Eskorta i obrona");
+    Line(FString::Printf(TEXT("%02d / 27    %s    •    %s"),P+1,Category,*C.TitleM),30,99,1.42f,Paper);
     Wrap(C.HintM,141,91,Paper);
     if(P==0&&R==6&&M.Stage[R]==8){
         for(int I=0;I<25;I++)Line(FString::Chr(I==C.KiteM?'@':Sky[I/5][I%5]),605+(I%5)*30,215+I/5*22,1.32f,I==C.KiteM?Gold:Mint);
@@ -481,11 +483,11 @@ void ASurvivalHUD::DrawMira(const ASurvivalCharacter& C){
     Line(C.ActionM.IsEmpty()?FString():FString(TEXT("V    "))+C.ActionM,455,355,1.32f,Gold,390);
     if(C.NoteTimeM>0)Wrap(C.NoteM,401,92,Gold);
     if(P>=20){
-        Line(TEXT("19 Łowy   20 Ślady   21 Przysięgi   22 Długi   23 Księga   24 Wyrok   25 Cena wyroku   26 Epilog"),30,487,1.14f,Mint);
+        Line(TEXT("19 Łowy   20 Ślady   21 Przysięgi   22 Długi   23 Księga   24 Wyrok   25 Cena wyroku   26 Epilog   27 Eskorta"),30,487,1.14f,Mint);
         Line(TEXT("PgUp / PgDn   Strony       T   Biom       Lewo / prawo   Wybór       V   Potwierdź       G   Zamknij"),30,526,1.14f,Paper);
         return;
     }
-    Line(TEXT("1 Fabuła     2 Listy     3–7 Zlecenia    8 Bieg    9 Skrytka    10 Portal    11–16 Wyprawy    17 Sprzęt    18 Warsztat    19–26 Historie biomów"),30,487,1.04f,Mint);
+    Line(TEXT("1 Fabuła     2 Listy     3–7 Zlecenia    8 Bieg    9 Skrytka    10 Portal    11–16 Wyprawy    17 Sprzęt    18 Warsztat    19–27 Historie biomów"),30,487,1.04f,Mint);
     Line(TEXT("PgUp / PgDn   Strony       T   Wybór       V   Wykonaj       G   Zamknij       F5   Zapis"),30,526,1.16f,Paper);
 }
 #include "Components/CapsuleComponent.h"

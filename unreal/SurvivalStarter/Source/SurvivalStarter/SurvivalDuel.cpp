@@ -394,6 +394,7 @@ void ASurvivalCharacter::HitMonster(float Damage,const FVector& Impulse,bool Pro
         Region=DzLoot::Territory(Wildlife->dens[WildDuel/DzEco::Slots].biome,Here.X,Here.Y,There.X,There.Y);
         RegionalFight=DzHabitat::At(There.X,There.Y)>=0 || DzHabitat::At(Here.X,Here.Y)>=0;
     }
+    if(Wild&&MiraBuilt)MiraGuardKill(Region,DuelTarget->GetActorLocation());
     if(Region>=0&&MiraBuilt)MiraHunt(Region,Brain.Level);
     LeaveWild(true);
     DuelTarget->Defeat(Impulse,Damage);

@@ -2,10 +2,10 @@
 Unreal Engine 5.9   •   Win64   •   baza GitHub main a685f38816e1ee9cf5baba77d56cb0950d63959d
 
 Wypakuj cały ZIP. Uruchom START-Dzikie-Ziemie.bat. Rozpocznij grę solo w dużej Dolinie.
-Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Projekt przewiduje odczyt zapisów Mira i Biomy (v12), Ślady (v13), Przysięgi (v14), Długi zmarłych (v15), Księga popiołu (v16) i Cena wyroku (v17). Nowy zapis ma wersję 18. Przed zapisem wykonaj kopię, jeśli planujesz wrócić do starszej wersji. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
+Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Projekt przewiduje odczyt zapisów Mira i Biomy (v12), Ślady (v13), Przysięgi (v14), Długi zmarłych (v15), Księga popiołu (v16), Cena wyroku (v17) i Przesiedlenia (v18). Nowy zapis ma wersję 19. Przed zapisem wykonaj kopię, jeśli planujesz wrócić do starszej wersji. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
 
 PIERWSZE KROKI
-G otwiera dziennik. Od pierwszej strony PgUp prowadzi kolejno do Epilogu, Ceny wyroku, Wyroku, Księgi popiołu, Długów zmarłych, Przysiąg, Śladów, Łowów i warsztatu. PgDn wraca do następnej strony. T zmienia wybór, V zatwierdza. Zamknij panel klawiszem G, aby ruszyć dalej. Świat w tym czasie nie zatrzymuje się.
+G otwiera dziennik. Od pierwszej strony PgUp prowadzi kolejno do Eskorty, Epilogu, Ceny wyroku, Wyroku, Księgi popiołu, Długów zmarłych, Przysiąg, Śladów, Łowów i warsztatu. PgDn wraca do następnej strony. T zmienia wybór, V zatwierdza. Zamknij panel klawiszem G, aby ruszyć dalej. Świat w tym czasie nie zatrzymuje się.
 Prolog zaczyna się w Grocie Korzeni. Wejdź między podpory, podejdź do pulpitu, zabierz zwój klawiszem E. Zbieraj przy mosiężnych proporcach, przerabiaj składniki na stole przy łuku i oddawaj gotowe wyroby. Przy czerwonej chorągwi E przyjmuje zlecenie. W plecaku sprawdzisz zasoby podstawowe, na stronie 18 wyroby i surowce Miry.
 
 STRONY
@@ -23,18 +23,31 @@ STRONY
 
 21   Przysięgi. Dziesięć niezależnych wątków po cztery zadania. T zmienia biom, strzałki w lewo i w prawo przełączają odpowiedzi, drogę pomocy i zakończenie. V potwierdza wybór.
 
-22   Długi zmarłych. G i pięć razy PgUp z pierwszej strony. T zmienia biom. V podejmuje trop lub potwierdza działanie. Strzałki lewo i prawo przełączają siłę uderzenia albo decyzję przy drugim znaku. Przy kucaniu trzymaj klawisz do zatwierdzenia.
+22   Długi zmarłych. G i sześć razy PgUp z pierwszej strony. T zmienia biom. V podejmuje trop lub potwierdza działanie. Strzałki lewo i prawo przełączają siłę uderzenia albo decyzję przy drugim znaku. Przy kucaniu trzymaj klawisz do zatwierdzenia.
 
-23   Księga popiołu. G i cztery razy PgUp z pierwszej strony. T zmienia biom, strzałki lewo i prawo przełączają wybór, V zatwierdza.
-24   Wyrok. G i trzy razy PgUp z pierwszej strony. Widać tu postęp śledztwa. Po dziesięciu sprawach przy stole obok łuku podejmij ostateczną decyzję.
+23   Księga popiołu. G i pięć razy PgUp z pierwszej strony. T zmienia biom, strzałki lewo i prawo przełączają wybór, V zatwierdza.
+24   Wyrok. G i cztery razy PgUp z pierwszej strony. Widać tu postęp śledztwa. Po dziesięciu sprawach przy stole obok łuku podejmij ostateczną decyzję.
 
-25   Cena wyroku. G i dwa razy PgUp z pierwszej strony. T zmienia biom, strzałki zmieniają decyzję, V zatwierdza.
-26   Epilog. G i PgUp z pierwszej strony. Tutaj odczytasz swój tytuł, bilans spraw i skutki decyzji.
+25   Cena wyroku. G i trzy razy PgUp z pierwszej strony. T zmienia biom, strzałki zmieniają decyzję, V zatwierdza.
+26   Epilog. G i dwa razy PgUp z pierwszej strony. Tutaj odczytasz swój tytuł, bilans spraw i skutki decyzji.
+
+27   Eskorta i obrona. G i PgUp z pierwszej strony. T zmienia biom, V przy rodzinie rozpoczyna wyprawę po zapasy lub odbiera nagrodę.
 
 PRZESIEDLENIA W DOLINIE SOLO
-W każdym z dziesięciu biomów jest jedna trzyosobowa rodzina. Przed rozstrzygnięciem mieszka w środkowej chacie. Po ukończeniu trzeciego zadania Ceny wyroku wybierz ten biom na stronie 25 (G i dwa razy PgUp z pierwszej strony, T zmienia biom). Wskaźnik prowadzi teraz do rodziny. Zbliż się na 38 metrów do domu, by uruchomić wymarsz. Trzy osoby ruszają kolejno, co 0,9 sekundy. Cała droga trwa 16,8 sekundy czasu rozgrywki. Rozpoczęty marsz trwa także po oddaleniu się bohatera.
-Po ratunku rodzina zajmuje schronienie z lampą i praniem. Po wydaniu nakazu przechodzi do obozu za palisadą. W obu przypadkach stary dom zostaje zabity deskami. Na odkrytej części mapy M złota kropka oznacza rodzinę przed decyzją, zielona ocaloną, czerwona wydaną. Na stronie 25 można śledzić postęp. Po dotarciu rodziny do celu podejdź do środka grupy na mniej niż 2,7 m i na stronie 25 naciśnij V, aby usłyszeć jej historię. Rozmowa jest tekstowa.
-Zapis v18 przechowuje czas marszu. Przy odczycie starszej kampanii zakończone sprawy zachowują swój wynik, a rodziny wyruszą przy pierwszej wizycie. Trasy są ustalone. Mieszkańcy nie prowadzą walki i nie omijają dynamicznie przeszkód.
+Po ukończeniu trzech zadań Ceny wyroku w biomie wybierz go na stronie 27. Podejdź do środkowej osoby na mniej niż 8 m, by rozpocząć eskortę trzech mieszkańców. Jeśli rodzina już dotarła w wersji v18, zatwierdź V obok niej. Wrócicie razem do starej chaty po zapasy, potem do miejsca osiedlenia. Ratunek prowadzi do schronienia z lampą i praniem, a wydanie rodziny do obozu za palisadą. Na odkrytej części mapy M złota kropka oznacza rodzinę przed decyzją, zielona ocaloną, czerwona wydaną. Pomarańczowa obwódka ostrzega przed potworem.
+Idź obok rodziny w promieniu 12 m od środkowej osoby. Po oddaleniu grupa czeka. Mieszkańcy szukają obejścia na drodze między budynkami. Nie stawaj na miejscu, do którego zmierzają. Przy pełnej blokadzie usuń przeszkodę lub zwolnij przejście. Widoczna w świecie bestia w odległości poniżej 8,5 m wstrzymuje marsz. Poniżej 4,3 m zagrożone osoby próbują się wycofać. Potwory można odciągnąć, mieszkańcy sami nie walczą.
+Obrona liczy się od rozpoczęcia eskorty. Pokonanie dzikiego potwora do 12 m od dowolnego członka rodziny daje 2 punkty. Za inne zwycięstwo nad miejscowym patrolem otrzymasz 1 punkt, jeśli ty i przeciwnik jesteście w jego macierzystym biomie. Potrzeba 2 punktów. Możesz dopełnić obronę po przybyciu rodziny. Po dojściu wszystkich odbierz nagrodę za eskortę na stronie 27 przez V do 3 m od środka grupy. Ponownie użyj V po spełnieniu celu obrony. Rozmowa tekstowa pozostaje na stronie 25 w promieniu 2,7 m. Zapis v19 przechowuje pozycje, etap i punkty. Przy odczycie v18 rodzina w drodze zaczyna od zapisanego miejsca.
+
+Złota Brzezina — Nosze z brzozy / Rzeźnik pod korą
+Wierzbowe Moczary — Przed ostatnim promem / Głosy w trzcinach
+Szronowy Bór — Pochód odmrożonych / Biały trop
+Cierniowe Uroczysko — Przez cierniową bramę / Straż z kości
+Kwietne Łąki — Całuny na wietrze / Głód pod ulami
+Sosnowa Knieja — Bez ognia i gwizdka / Czwarty sygnał
+Miedziany Step — Milcząca kolumna / Rogi pod ziemią
+Rubinowy Sad — Między pustymi pętlami / Łowca spod jabłoni
+Błękitne Iglice — Ścieżka bez odbić / Tkacz za szybą
+Popielisko — Dzieci czarnego deszczu / Psy z dolnej zmiany
 
 CENA WYROKU
 Wydaj wyrok na stronie 24. W każdym biomie podejmij sprawę przez V. Ocalony świadek spotka cię w terenie, po wydanym pozostały ślady w grocie. Wyrok wpływa na sposób zdobycia informacji. Otrzymasz zadanie z pieczęcią, skradaniem albo nocnym spotkaniem z możliwością przekupienia straży.
@@ -92,7 +105,7 @@ Orientacja — Szronowy Bór, Sosnowa Knieja, Błękitne Iglice.
 
 ŚLADY
 Zbadaj dwa wskazane miejsca przy złotych pędach. Na miejscu wciśnij G i V, a następnie zdaj raport przy stole obok łuku. Nie musisz zbierać roślin, żeby zbadać trop. W drugim zadaniu zbierz surowiec podstawowy i rzadki składnik z pędów w tym biomie. W trzecim potrzebujesz łupu z jego patroli. W obu przypadkach wykonaj wyrób i oddaj go przy stole przez G i V na stronie 20. Można wykorzystać wcześniej zdobyte materiały. Każde z trzech zadań ma własną nagrodę. Liczba potrzebnych sztuk jest ustalana przy przyjęciu i nie rośnie przy awansie.
-Wczytanie starszego zapisu z wersji Mira i Biomy pozostawia nowe historie dostępne od początku. Ślady są wliczane do 262 zadań pobocznych.
+Wczytanie starszego zapisu z wersji Mira i Biomy pozostawia nowe historie dostępne od początku. Ślady są wliczane do 282 zadań pobocznych.
 
 ŁOWY MIRY
 Na mapie M znajdź biom. Wskaż sektor i przytrzymaj lewy Shift, aby obejrzeć sakwę. Przy złotych pędach naciśnij U. Potrzeba po jednej sztuce dwóch podstawowych dóbr z danego biomu.

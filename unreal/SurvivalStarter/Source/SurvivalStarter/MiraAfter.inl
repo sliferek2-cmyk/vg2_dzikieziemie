@@ -121,10 +121,10 @@ void ASurvivalCharacter::MiraAfter(bool Accept){
         SupplyM=FString::Printf(TEXT("Ocalone wspólnoty %d/10     Racja %d złota     Premia do wypłat +%d"),Mira.Havens(),Mira.FoodPrice(),Mira.Bounty());
         TrackBiome=K;
         const int TimeMs=Mira.RoadMs[K];
-        if(!TimeMs)ChoiceM=TEXT("Podejdź do domów na 38 m, by zobaczyć wymarsz. T zmienia biom.");
-        else if(TimeMs<MiraRoad::EndMs)ChoiceM=FString::Printf(TEXT("Rodzina w drodze   •   %s   •   %d%%"),D.Step==5?TEXT("schronienie"):TEXT("obóz poborcy"),TimeMs*100/MiraRoad::EndMs);
+        if(!TimeMs)ChoiceM=TEXT("Podejdź do grupy na 8 m. Strona 27 pokazuje eskortę i obronę.");
+        else if(TimeMs<MiraRoad::EndMs||Mira.Convoy[K].Moving())ChoiceM=ConvoyAlert[K]==2?TEXT("Bestie przy rodzinie! Osłoń mieszkańców."):TEXT("Eskorta   •   trzymaj się do 12 m od grupy. Szczegóły na str. 27.");
         else ChoiceM=D.Step==5?TEXT("Trzy osoby w schronieniu. Szukaj prania przy lampie."):TEXT("Trzy osoby w obozie poborcy. Szukaj palisady.");
-        if(TimeMs==MiraRoad::EndMs&&FVector::Dist2D(GetActorLocation(),MiraDestination())<=270.){
+        if(TimeMs==MiraRoad::EndMs&&!Mira.Convoy[K].Moving()&&FVector::Dist2D(GetActorLocation(),MiraDestination())<=270.){
             static const TCHAR* Voices[10][2]={
                 {TEXT("Wdowa dała nam deski na łóżka. Nie pytaj, co wyrzeźbiła pod spodem."),TEXT("Syn wdowy pobiera opłatę za opał. Nawet za drewno z naszych domów.")},
                 {TEXT("Chłopiec liczy nas po każdym kursie. Tym razem nikogo nie brakuje."),TEXT("Straż zabrała wiosła. Przez noc słychać uderzenia pod pomostem.")},

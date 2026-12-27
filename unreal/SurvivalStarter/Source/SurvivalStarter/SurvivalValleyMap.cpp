@@ -234,9 +234,10 @@ void ASurvivalHUD::DrawValley(const ASurvivalCharacter& Hero)
     if(Hero.MiraBuilt){
         for(int K=0;K<DzHabitat::Count;++K){
             const int Step=Hero.Mira.After[K].Step;
-            const auto Place=MiraRoad::Party(K,Step,Hero.Mira.RoadMs[K]);
+            const auto Place=MiraRoad::Position(Hero.Mira.Convoy[K],K,Step,Hero.Mira.RoadMs[K],1);
             const FVector LocalParty(Place.X,Place.Y,Place.Z);
             const FLinearColor Mark=Step==5?FLinearColor(.29f,.95f,.50f):Step==6?FLinearColor(.98f,.23f,.16f):Gold;
+            if(Hero.ConvoyAlert[K]==2)Dot(LocalParty,8,FLinearColor(1.f,.23f,.03f));
             Dot(LocalParty,5,Ink);Dot(LocalParty,3,Mark);
         }
         const auto Aim=Hero.MiraDestination()-Land->ValleyOrigin;

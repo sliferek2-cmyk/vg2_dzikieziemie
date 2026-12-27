@@ -1,0 +1,80 @@
+#pragma once
+#include "MiraRoad.h"
+#include <cmath>
+
+namespace MiraRoad {
+struct XY { double X=0,Y=0; };
+inline double Gap(XY A,XY B){return std::hypot(A.X-B.X,A.Y-B.Y);}
+inline XY Stop(int DirectionSign,int I){
+    return {double(Span*DirectionSign+(I-1)*122),double((I-1)*82-34)};
+}
+inline bool InLane(XY A){return std::abs(A.X)<=1920&&A.Y>=-490&&A.Y<=125;}
+inline double SegmentGap(XY A,XY B,XY P){
+    const double X=B.X-A.X,Y=B.Y-A.Y;
+    const double T=std::clamp(((P.X-A.X)*X+(P.Y-A.Y)*Y)/std::max(.001,X*X+Y*Y),0.,1.);
+    return Gap({A.X+T*X,A.Y+T*Y},P);
+}
+// Search from the actual position. A fresh sweep checks every edge, including the last partial step.
+template<class Passable> XY Detour(XY Start,XY Goal,Passable Clear){
+    if(Clear(Start,Goal))return Goal;
+    // A blocked endpoint cannot be reached by any detour. Retry when it clears.
+    if(!Clear(Goal,Goal))return Start;
+    constexpr int W=65,H=21,N=W*H,Mid=N/2;
+    int Queue[N],First[N]{};
+    int Head=0,Tail=1;
+    Queue[0]=Mid;First[Mid]=Mid;
+    auto Cell=[&](int Id){return XY{Start.X+(Id%W-W/2)*62.,Start.Y+(Id/W-H/2)*62.};};
+    const int Sign=Goal.X>=Start.X?1:-1;
+    // Cache blocked cells for this query only. Dynamic obstacles may move between queries.
+    bool Blocked[N]{};
+    while(Head<Tail){
+        const int U=Queue[Head++];
+        const XY A=Cell(U);
+        if(U!=Mid&&Gap(A,Goal)<95.&&Clear(A,Goal))return Cell(First[U]);
+        for(int Move:{Sign,-W,W,-Sign}){
+            const int V=U+Move;
+            if(V<0||V>=N||First[V]||Blocked[V]||std::abs(V%W-U%W)>1)continue;
+            const XY B=Cell(V);
+            if(!InLane(B)){Blocked[V]=true;continue;}
+            if(!Clear(A,B)){Blocked[V]=!Clear(B,B);continue;}
+            Queue[Tail++]=V;First[V]=U==Mid?V:First[U];
+        }
+    }
+    return Start;
+}
+struct Journey {
+    // 0 not started, 1 to shelter/camp, 2 return for supplies, 3 arrived, 4 escort paid, 5 both paid.
+    int Stage=0,Score=0;
+    int X[People]{},Y[People]{};
+    bool Moving()const{return Stage==1||Stage==2;}
+    int Done()const{return Stage>=4?Stage-3:0;}
+    static int Reaction(double Nearest,bool Far){
+        return Nearest<430.?3:Nearest<850.?2:Far?1:0;
+    }
+    XY Get(int I)const{return {X[I]*.1,Y[I]*.1};}
+    void Put(int I,XY P){X[I]=int(std::round(P.X*10));Y[I]=int(std::round(P.Y*10));}
+    void Begin(int Step,int Time){
+        if(Stage||!Direction(Step))return;
+        Stage=Time>=EndMs?2:1;
+        for(int I=0;I<People;++I){
+            XY P=Stop(0,I);P.X+=Distance(Time,I)*Direction(Step);Put(I,P);
+        }
+    }
+    void Credit(bool NearFamily){
+        if(Stage>0&&Stage<5)Score=std::min(2,Score+(NearFamily?2:1));
+    }
+    int Claim(){
+        if(Stage==3){Stage=4;return 1;}
+        if(Stage==4&&Score==2){Stage=5;return 2;}
+        return 0;
+    }
+    template<class Archive> void Save(Archive& S){
+        S.Field(Stage,0,5);S.Field(Score,0,2);
+        for(int I=0;I<People;++I){S.Field(X[I],-19200,19200);S.Field(Y[I],-4900,1250);}
+    }
+};
+inline Point Position(const Journey& J,int K,int Step,int Ms,int I){
+    if(!J.Stage)return Walker(K,Step,Ms,I);
+    const XY P=J.Get(I);return At(K,P.X,P.Y);
+}
+}

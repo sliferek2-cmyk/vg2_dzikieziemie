@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "MiraEscort.h"
 #include "MiraHamlet.generated.h"
 
 class UProceduralMeshComponent;
@@ -13,12 +14,12 @@ class SURVIVALSTARTER_API AMiraResident : public AActor
 public:
     AMiraResident();
     void Dress(int K,int Index);
-    void Follow(int K,int Step,int Ms,int Index,const FVector& Origin,const FVector& Viewer,float Dt);
+    void Follow(int K,int Step,int Ms,int Index,const FVector& Origin,const FVector& Viewer,float Dt,const MiraRoad::Journey& J,bool Afraid);
 private:
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Figure;
     TArray<FVector> Rest,RestNormals,Positions,Normals;
     TArray<double> Arms;
-    double Clock=0,Delay=0,Blend=0;
+    double Clock=0,Delay=0,Blend=0,Travelled=0;
 };
 
 UCLASS()
@@ -28,10 +29,15 @@ class SURVIVALSTARTER_API AMiraHamlet : public AActor
 public:
     AMiraHamlet();
     void Open(int K,const FVector& Origin);
-    void Refresh(int Step,int Ms,const FVector& Viewer,float Dt);
+    void Guide(MiraRoad::Journey& J,int Step,int& Ms,int Delta,const FVector& Viewer,const TArray<FVector>& Threats,int& Alert);
+    void Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const MiraRoad::Journey& J,bool Afraid);
+    void ResetRoute(){for(int& T:Replan)T=0;}
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 private:
     int Biome=0,State=-1;
+    MiraRoad::XY Waypoint[3]{};
+    int Replan[3]{};
+    bool Stalled[3]{};
     FVector Base=FVector::ZeroVector;
     UPROPERTY() TArray<TObjectPtr<AMiraResident>> Residents;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Details;

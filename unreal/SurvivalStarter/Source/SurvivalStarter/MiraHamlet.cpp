@@ -1,4 +1,6 @@
 #include "MiraHamlet.h"
+#include "SurvivalBrood.h"
+#include "CollisionShape.h"
 #include "MiraRoad.h"
 #include "SurvivalCharacter.h"
 #include "SurvivalSceneryActor.h"
@@ -47,13 +49,15 @@ void AMiraResident::Dress(int K,int Index){
         Positions.SetNumUninitialized(Rest.Num());Normals.SetNumUninitialized(Rest.Num());
     }
 }
-void AMiraResident::Follow(int K,int Step,int Ms,int Index,const FVector& Origin,const FVector& Viewer,float Dt){
-    const auto Site=HamletPoint(Origin,MiraRoad::Walker(K,Step,Ms,Index));
-    const double Run=MiraRoad::Distance(Ms,Index);
-    const int Dir=MiraRoad::Direction(Step);
-    const bool Walking=Dir&&Run>0&&Run<MiraRoad::Span;
+void AMiraResident::Follow(int K,int Step,int Ms,int Index,const FVector& Origin,const FVector& Viewer,float Dt,const MiraRoad::Journey& J,bool Afraid){
+    const auto Site=HamletPoint(Origin,MiraRoad::Position(J,K,Step,Ms,Index));
+    const auto Offset=Site-GetActorLocation();
+    const double Len=Offset.Size2D();
+    const bool Walking=Len>.01&&Len<30.&&Dt>0;
+    if(Walking)Travelled+=Len;
+    const double Run=Travelled;
     const double Range=FVector::Dist2D(Site,Viewer);
-    const double Yaw=Walking?MiraRoad::Sites[K].Angle+(Dir<0?180.:0.):
+    const double Yaw=Walking?Offset.Rotation().Yaw:
         Range<380?(Viewer-Site).Rotation().Yaw:MiraRoad::Sites[K].Angle+90.+(Index-1)*32.;
     const double Facing=Dt<=0.?Yaw:SurvivalMentor::Turn(GetActorRotation().Yaw,Yaw,Dt);
     SetActorLocationAndRotation(Site,FRotator(0,Facing,0));
@@ -61,7 +65,7 @@ void AMiraResident::Follow(int K,int Step,int Ms,int Index,const FVector& Origin
     Blend=FMath::Clamp(Blend+(Walking?1.:-1.)*Dt*6.,0.,1.);
     if(Delay>0||Range>5600||Rest.IsEmpty()||Rest.Num()!=Arms.Num())return;
     Delay=Range>2200?.1:1./24.;
-    const double Hunched=Step==6&&Ms>0?.6:0.;
+    const double Hunched=Afraid?1.:Step==6&&Ms>0?.6:0.;
     const double Wave=Step==5&&Ms==MiraRoad::EndMs&&Range<380?.7:0.;
     SurvivalMentor::PoseWalker(Figure.Get(),Rest,RestNormals,Positions,Normals,Arms,Run,Clock,Blend,Hunched,Wave,.05*FMath::Sin(Clock));
 }
@@ -146,11 +150,11 @@ void AMiraHamlet::Decorate(int Phase){
     Hearth->SetIntensity(Phase==6?550.f:3300.f);
     Hearth->SetWorldLocation(HamletPoint(Base,MiraRoad::At(Biome,X,83))+FVector(0,0,148));
 }
-void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt){
+void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const MiraRoad::Journey& J,bool Afraid){
     const int Phase=Ms==0?0:Ms<MiraRoad::EndMs?1:Step;
     if(Phase!=State)Decorate(Phase);
     for(int I=0;I<Residents.Num();++I)if(IsValid(Residents[I].Get()))
-        Residents[I]->Follow(Biome,Step,Ms,I,Base,Viewer,Dt);
+        Residents[I]->Follow(Biome,Step,Ms,I,Base,Viewer,Dt,J,Afraid);
 }
 void AMiraHamlet::EndPlay(const EEndPlayReason::Type Reason){
     for(auto& Person:Residents)if(IsValid(Person.Get()))Person->Destroy();
@@ -159,23 +163,133 @@ void AMiraHamlet::EndPlay(const EEndPlayReason::Type Reason){
 void ASurvivalCharacter::ClearMiraHamlets(){
     for(auto& H:Hamlets){if(H.IsValid())H->Destroy();H.Reset();}
 }
+void AMiraHamlet::Guide(MiraRoad::Journey& J,int Step,int& Ms,int Delta,const FVector& Viewer,
+    const TArray<FVector>& Threats,int& Alert){
+    using namespace MiraRoad;
+    Alert=0;
+    if(!J.Moving()||!Delta)return;
+    const auto WorldPoint=[&](XY P){return HamletPoint(Base,At(Biome,P.X,P.Y));};
+    const auto Centre=WorldPoint(J.Get(1));
+    const bool Waiting=FVector::Dist2D(Centre,Viewer)>1200.;
+    const double Angle=Sites[Biome].Angle*UE_PI/180.;
+    const double C=FMath::Cos(Angle),S=FMath::Sin(Angle);
+    TArray<XY> Danger;
+    for(const FVector& Site:Threats){
+        const auto D=Site-GetActorLocation();
+        const XY P{D.X*C+D.Y*S,D.Y*C-D.X*S};
+        for(int I=0;I<People;++I)if(J.Reaction(Gap(P,J.Get(I)),false)>=2){
+            Danger.Add(P);break;
+        }
+    }
+    const bool Afraid=!Danger.IsEmpty();
+    if(Afraid)Alert=2;
+    else if(Waiting){Alert=1;return;}
+    const int Dir=J.Stage==2?0:Direction(Step);
+    // Stagger expensive path searches. All walkers still check their next step every frame.
+    bool Planned=false;
+    const int TickMs=FMath::Min(Delta,100);
+    if(!Afraid)Ms=FMath::Min(EndMs-1,Ms+TickMs);
+    bool Arrived=!Afraid;
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(MiraWalker),false);
+    const FCollisionShape Capsule=FCollisionShape::MakeCapsule(28.f,77.f);
+    for(int I=0;I<People;++I){
+        XY P=J.Get(I);
+        const XY Goal=Stop(Dir,I);
+        if(!Afraid&&Gap(P,Goal)<.2)continue;
+        Arrived=false;
+        if(!Afraid&&Ms<900*I)continue;
+        const auto Clear=[&](XY A,XY B){
+            if(!InLane(B))return false;
+            for(int Other=0;Other<People;++Other)if(I!=Other){
+                const XY Peer=J.Get(Other);
+                if(SegmentGap(A,B,Peer)<55.&&Gap(B,Peer)<=FMath::Max(55.,Gap(A,Peer)))return false;
+            }
+            const FVector From=WorldPoint(A),To=WorldPoint(B);
+            if(FMath::Abs(From.Z-To.Z)>28.+.38*Gap(A,B))return false;
+            const FVector Lift(0,0,94);
+            return !GetWorld()->SweepTestByChannel(From+Lift,To+Lift,FQuat::Identity,ECC_Pawn,Capsule,Query);
+        };
+        Replan[I]-=TickMs;
+        XY Next=P;
+        if(Afraid){
+            Replan[I]=0;
+            auto Safety=[&](XY A){
+                double Closest=851.;
+                for(const XY& Prowler:Danger)Closest=FMath::Min(Closest,Gap(A,Prowler));
+                return Closest;
+            };
+            double Best=Safety(P);
+            if(J.Reaction(Best,false)==3)for(int N=0;N<12;++N){
+                const double Yaw=N*UE_PI/6.;
+                const XY Try{P.X+65.*FMath::Cos(Yaw),P.Y+65.*FMath::Sin(Yaw)};
+                const double Safe=Safety(Try);
+                if(Safe>Best&&Clear(P,Try)){Best=Safe;Next=Try;}
+            }
+        }else{
+            if(Replan[I]<=0||Gap(Waypoint[I],P)<.2){
+                if(Replan[I]>0&&Stalled[I]){Alert=3;continue;}
+                if(Clear(P,Goal))Waypoint[I]=Goal;
+                else{
+                    if(Planned)continue;
+                    Planned=true;
+                    Waypoint[I]=Detour(P,Goal,Clear);
+                }
+                Stalled[I]=Gap(Waypoint[I],P)<.2;
+                Replan[I]=Stalled[I]?650:950;
+            }
+            Next=Waypoint[I];
+        }
+        const double Len=Gap(P,Next);
+        if(Len<.2){if(!Afraid)Alert=3;continue;}
+        const double Fraction=FMath::Min(1.,TickMs*(Afraid?.165:.104)/Len);
+        const XY To{P.X+(Next.X-P.X)*Fraction,P.Y+(Next.Y-P.Y)*Fraction};
+        if(Clear(P,To))J.Put(I,To);
+        else{Replan[I]=0;if(!Afraid)Alert=3;}
+    }
+    if(Arrived){
+        J.Stage=J.Stage==2?1:3;
+        Ms=J.Stage==3?EndMs:1;
+        for(int& DelayMs:Replan)DelayMs=0;
+    }
+}
 void ASurvivalCharacter::MiraMigration(float Dt){
     const FVector Origin=Valley->ValleyOrigin,Viewer=GetActorLocation();
     const double Elapsed=MigrationFraction+FMath::Clamp(double(Dt),0.,1.)*1000.;
     const int Delta=FMath::FloorToInt(Elapsed);MigrationFraction=Elapsed-Delta;
+    TArray<FVector> Threats;
+    for(const auto& Ref:WildActors)if(const auto* Beast=Ref.Get()){
+        if(Beast->Brain.Health>0)Threats.Add(Beast->GetActorLocation());
+    }
+    if(DuelTarget.IsValid()&&DuelTarget->Brain.Health>0)Threats.AddUnique(DuelTarget->GetActorLocation());
     for(int K=0;K<10;++K){
         auto& H=Hamlets[K];
         const FVector Site=HamletPoint(Origin,MiraRoad::At(K,0,0));
         const double Range=FVector::Dist2D(Viewer,Site);
         auto& Ms=Mira.RoadMs[K];
+        auto& J=Mira.Convoy[K];
         const int Step=Mira.After[K].Step;
-        Ms=MiraRoad::Advance(Step,Ms,Delta,Range<3800.);
+        const int Prior=ConvoyAlert[K];
+        ConvoyAlert[K]=J.Moving()?1:0;
         if(Range>11500.&&H.IsValid()){H->Destroy();H.Reset();}
         if(!H.IsValid()&&Range<9600.){
             FActorSpawnParameters Args;Args.Owner=this;Args.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
             H=GetWorld()->SpawnActor<AMiraHamlet>(Site,FRotator::ZeroRotator,Args);
             if(H.IsValid())H->Open(K,Origin);
         }
-        if(H.IsValid())H->Refresh(Step,Ms,Viewer,Dt);
+        if(!H.IsValid())continue;
+        if(!J.Stage&&MiraRoad::Direction(Step)&&Ms<MiraRoad::EndMs&&Delta>0&&
+            FVector::Dist2D(Viewer,HamletPoint(Origin,MiraRoad::Party(K,Step,Ms)))<800.){
+            J.Begin(Step,Ms);
+            MiraSay(TEXT("Eskorta rozpoczęta. Trzymaj się rodziny. Strona 27 w dzienniku."));
+        }
+        const int Before=J.Stage;
+        if(!Delta)H->ResetRoute();
+        H->Guide(J,Step,Ms,Delta,Viewer,Threats,ConvoyAlert[K]);
+        if(Before!=J.Stage)MiraSay(J.Stage==3?TEXT("Rodzina dotarła. Odbierz nagrodę na stronie 27."):TEXT("Zapasy zabrane. Odprowadź rodzinę z powrotem."));
+        else if(Prior!=ConvoyAlert[K]&&Delta>0){
+            if(ConvoyAlert[K]==2)MiraSay(TEXT("Bestia przy mieszkańcach! Odciągnij ją lub pokonaj."));
+            if(ConvoyAlert[K]==1)MiraSay(TEXT("Rodzina czeka. Wróć na odległość 12 m."));
+        }
+        H->Refresh(Step,Ms,Viewer,Dt,J,ConvoyAlert[K]==2);
     }
 }

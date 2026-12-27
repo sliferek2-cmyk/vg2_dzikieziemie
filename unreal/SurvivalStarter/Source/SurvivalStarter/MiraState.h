@@ -1,4 +1,5 @@
 #pragma once
+#include "MiraEscort.h"
 struct FMiraDebt {
     // 0 rumour, 1 investigation, 2 decision, 3/4 cave or seal, 5/6 remembered ending.
     int Step=0,Progress=0,Timer=0,Floor=0;
@@ -25,6 +26,8 @@ struct FMiraState {
     FMiraAfter After[10]{};
     int LegacyEnd=0;
     int RoadMs[10]{};
+    MiraRoad::Journey Convoy[10]{};
+    int GuardCount()const{int Sum=0;for(const auto& J:Convoy)Sum+=J.Done();return Sum;}
     int Havens()const{int N=0;for(const auto& D:After)N+=D.Step==5;return N;}
     int AfterClosed()const{int N=0;for(const auto& D:After)N+=D.Step>=5;return N;}
     int AfterCount()const{int N=LegacyEnd!=0;for(const auto& D:After)N+=D.Count();return N;}
@@ -84,6 +87,10 @@ struct FMiraState {
     int Stage[7]{}, SideDone[7]{}, Local[35]{}, Race[7]{}, Cache[7]{}, Route[6]{}, Stock[8]{}, Power[4]{}, Item[4]{}, Grade[4]{};
     int Made[8]{}, Harvested[56]{}, Regrow[56]{}, Accepted[35]{};
     template<class Stream> void Save(Stream& S,int Version){
+        for(auto& J:Convoy){
+            if(Version>=19)J.Save(S);
+            else J=MiraRoad::Journey{};
+        }
         for(int& Ms:RoadMs){
             if(Version>=18)S.Field(Ms,0,16800);
             else Ms=0;
