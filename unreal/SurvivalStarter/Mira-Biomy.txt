@@ -2,7 +2,7 @@
 Unreal Engine 5.9   •   Win64   •   baza GitHub main a685f38816e1ee9cf5baba77d56cb0950d63959d
 
 Wypakuj cały ZIP. Uruchom START-Dzikie-Ziemie.bat. Rozpocznij grę solo w dużej Dolinie.
-Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Projekt przewiduje odczyt zapisów Mira i Biomy (v12), Ślady (v13), Przysięgi (v14), Długi zmarłych (v15), Księga popiołu (v16), Cena wyroku (v17) i Przesiedlenia (v18). Nowy zapis ma wersję 19. Przed zapisem wykonaj kopię, jeśli planujesz wrócić do starszej wersji. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
+Enter zatwierdza postać, F5 zapisuje, F6 w kreatorze wczytuje. Połączona wersja używa własnych plików DZ_MiraBiomes. Projekt przewiduje odczyt zapisów Mira i Biomy (v12), Ślady (v13), Przysięgi (v14), Długi zmarłych (v15), Księga popiołu (v16), Cena wyroku (v17) i Przesiedlenia (v18). Nowy zapis ma wersję 20. Przed zapisem wykonaj kopię, jeśli planujesz wrócić do starszej wersji. Zachowaj starsze zapisy w ich dotychczasowych wersjach. Kampania nie działa w LAN.
 
 PIERWSZE KROKI
 G otwiera dziennik. Od pierwszej strony PgUp prowadzi kolejno do Eskorty, Epilogu, Ceny wyroku, Wyroku, Księgi popiołu, Długów zmarłych, Przysiąg, Śladów, Łowów i warsztatu. PgDn wraca do następnej strony. T zmienia wybór, V zatwierdza. Zamknij panel klawiszem G, aby ruszyć dalej. Świat w tym czasie nie zatrzymuje się.
@@ -33,10 +33,16 @@ STRONY
 
 27   Eskorta i obrona. G i PgUp z pierwszej strony. T zmienia biom, V przy rodzinie rozpoczyna wyprawę po zapasy lub odbiera nagrodę.
 
+ZASADZKI I RANY • v20
+W drodze do celu może zaatakować jedna bestia z dostępnego patrolu biomu. Walka i leczenie odbywają się w czasie rzeczywistym. Odciągaj potwory od zdrowych osób. Cztery sekundy ciągłego zagrożenia w promieniu 4,75 m mogą zranić jedną z nich. Kolejny atak na grupę wymaga co najmniej 12 sekund.
+Ranny krwawi 45 sekund, również po odejściu gracza. Strona 27, T wybiera biom, znacznik prowadzi do najpilniejszego przypadku. Podejdź na 3 m i naciśnij V. Rodzina ma jeden opatrunek. Kolejne zabiegi zużywają po jednej miejscowej roślinie. Przed drogą zbierz zapas klawiszem U.
+Zmarli pozostają w zapisie. Przy starej chacie stoją krzyże, w nowym domu ubywa łóżek. Strona 25 opisuje żałobę. Śmierć całej rodziny wygasza lampę i przekreśla obie nagrody. Pusta osada nie liczy się do ocalonych wspólnot przy wyborze epilogu ani do premii poborcy. Już wybrany epilog pozostaje w mocy.
+Zapis v20 zachowuje stan zasadzki, opatrunku, zagrożenia i czas krwawienia. Rodziny z v19 zaczynają zdrowe.
+
 PRZESIEDLENIA W DOLINIE SOLO
 Po ukończeniu trzech zadań Ceny wyroku w biomie wybierz go na stronie 27. Podejdź do środkowej osoby na mniej niż 8 m, by rozpocząć eskortę trzech mieszkańców. Jeśli rodzina już dotarła w wersji v18, zatwierdź V obok niej. Wrócicie razem do starej chaty po zapasy, potem do miejsca osiedlenia. Ratunek prowadzi do schronienia z lampą i praniem, a wydanie rodziny do obozu za palisadą. Na odkrytej części mapy M złota kropka oznacza rodzinę przed decyzją, zielona ocaloną, czerwona wydaną. Pomarańczowa obwódka ostrzega przed potworem.
-Idź obok rodziny w promieniu 12 m od środkowej osoby. Po oddaleniu grupa czeka. Mieszkańcy szukają obejścia na drodze między budynkami. Nie stawaj na miejscu, do którego zmierzają. Przy pełnej blokadzie usuń przeszkodę lub zwolnij przejście. Widoczna w świecie bestia w odległości poniżej 8,5 m wstrzymuje marsz. Poniżej 4,3 m zagrożone osoby próbują się wycofać. Potwory można odciągnąć, mieszkańcy sami nie walczą.
-Obrona liczy się od rozpoczęcia eskorty. Pokonanie dzikiego potwora do 12 m od dowolnego członka rodziny daje 2 punkty. Za inne zwycięstwo nad miejscowym patrolem otrzymasz 1 punkt, jeśli ty i przeciwnik jesteście w jego macierzystym biomie. Potrzeba 2 punktów. Możesz dopełnić obronę po przybyciu rodziny. Po dojściu wszystkich odbierz nagrodę za eskortę na stronie 27 przez V do 3 m od środka grupy. Ponownie użyj V po spełnieniu celu obrony. Rozmowa tekstowa pozostaje na stronie 25 w promieniu 2,7 m. Zapis v19 przechowuje pozycje, etap i punkty. Przy odczycie v18 rodzina w drodze zaczyna od zapisanego miejsca.
+Idź obok rodziny w promieniu 12 m od oznaczonej osoby. Po oddaleniu grupa czeka. Mieszkańcy szukają obejścia na drodze między budynkami. Nie stawaj na miejscu, do którego zmierzają. Przy pełnej blokadzie usuń przeszkodę lub zwolnij przejście. Widoczna w świecie bestia w odległości poniżej 8,5 m wstrzymuje marsz. Poniżej 4,3 m zagrożone osoby próbują się wycofać. Potwory można odciągnąć, mieszkańcy sami nie walczą.
+Obrona liczy się od rozpoczęcia eskorty. Pokonanie dzikiego potwora do 12 m od dowolnego członka rodziny daje 2 punkty. Za inne zwycięstwo nad miejscowym patrolem otrzymasz 1 punkt, jeśli ty i przeciwnik jesteście w jego macierzystym biomie. Potrzeba 2 punktów. Możesz dopełnić obronę po przybyciu rodziny. Po dojściu ocalałych odbierz nagrodę za eskortę na stronie 27 przez V do 3 m od oznaczonej osoby. Ponownie użyj V po spełnieniu celu obrony. Rozmowa tekstowa pozostaje na stronie 25 w promieniu 2,7 m. Zapis od v19 przechowuje pozycje, etap i punkty. Przy odczycie v18 rodzina w drodze zaczyna od zapisanego miejsca.
 
 Złota Brzezina — Nosze z brzozy / Rzeźnik pod korą
 Wierzbowe Moczary — Przed ostatnim promem / Głosy w trzcinach

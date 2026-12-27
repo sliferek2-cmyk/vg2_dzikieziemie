@@ -46,7 +46,37 @@ struct Journey {
     // 0 not started, 1 to shelter/camp, 2 return for supplies, 3 arrived, 4 escort paid, 5 both paid.
     int Stage=0,Score=0;
     int X[People]{},Y[People]{};
-    bool Moving()const{return Stage==1||Stage==2;}
+    // Zero is healthy, positive is remaining bleed time, -1 is permanent loss.
+    int Bleed[People]{},Raid=0,Dressing=1,Exposure=0;
+    int Lost()const{int N=0;for(int B:Bleed)N+=B<0;return N;}
+    int Urgent()const{
+        int Id=-1;
+        for(int I=0;I<People;++I)if(Bleed[I]>0&&(Id<0||Bleed[I]<Bleed[Id]))Id=I;
+        return Id;
+    }
+    int Leader()const{
+        const int W=Urgent();
+        return W>=0?W:Bleed[1]>=0?1:Bleed[0]>=0?0:2;
+    }
+    bool Moving()const{return Lost()<People&&(Stage==1||Stage==2);}
+    void Risk(int Delta,int Target){
+        if(!Moving()||Delta<=0)return;
+        for(int& B:Bleed)if(B>0)B=B<=Delta?-1:B-Delta;
+        if(Target<0||Target>=People||Bleed[Target]!=0){Exposure=std::min(0,Exposure+Delta);return;}
+        if((Exposure+=Delta)>=4000){Bleed[Target]=45000;Exposure=-8000;}
+    }
+    template<class Count> bool Treat(Count& Stock){
+        const int I=Urgent();
+        if(I<0)return false;
+        if(Dressing)--Dressing;
+        else if(Stock>0)--Stock;
+        else return false;
+        Bleed[I]=0;Exposure=-8000;return true;
+    }
+    template<class Archive> void SaveRisk(Archive& S){
+        for(int& B:Bleed)S.Field(B,-1,45000);
+        S.Field(Raid,0,1);S.Field(Dressing,0,1);S.Field(Exposure,-8000,3999);
+    }
     int Done()const{return Stage>=4?Stage-3:0;}
     static int Reaction(double Nearest,bool Far){
         return Nearest<430.?3:Nearest<850.?2:Far?1:0;
@@ -61,9 +91,10 @@ struct Journey {
         }
     }
     void Credit(bool NearFamily){
-        if(Stage>0&&Stage<5)Score=std::min(2,Score+(NearFamily?2:1));
+        if(Lost()<People&&Stage>0&&Stage<5)Score=std::min(2,Score+(NearFamily?2:1));
     }
     int Claim(){
+        if(Lost()==People)return 0;
         if(Stage==3){Stage=4;return 1;}
         if(Stage==4&&Score==2){Stage=5;return 2;}
         return 0;

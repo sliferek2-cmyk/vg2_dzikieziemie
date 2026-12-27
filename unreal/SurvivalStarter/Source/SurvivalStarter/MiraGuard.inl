@@ -17,9 +17,10 @@ void ASurvivalCharacter::MiraGuardKill(int Region,const FVector& Death){
     if(!MiraBuilt||!Valley.IsValid())return;
     for(int K=0;K<10;++K){
         auto& J=Mira.Convoy[K];
-        if(!J.Stage||J.Stage==5||J.Score>=2)continue;
+        if(J.Lost()==3||!J.Stage||J.Stage==5||J.Score>=2)continue;
         bool Close=false;
         for(int I=0;I<MiraRoad::People;++I){
+            if(J.Bleed[I]<0)continue;
             const auto P=MiraRoad::Position(J,K,Mira.After[K].Step,Mira.RoadMs[K],I);
             if(FVector::Dist2D(Death-Valley->ValleyOrigin,FVector(P.X,P.Y,P.Z))<=1200.)Close=true;
         }
@@ -39,9 +40,22 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
     GoalM=18;
     HintM=W.Threat;
     if(Step<5){ChoiceM=TEXT("Zakończ Cenę wyroku w tym biomie na str. 25. T zmienia biom.");return;}
+    if(J.Lost()==3){ChoiceM=TEXT("Eskorta i obrona nieudane. Trzy krzyże przy starym domu. Nikt nie rozpalił ognia.");return;}
     TrackBiome=K;
     const double Range=FVector::Dist2D(GetActorLocation(),MiraDestination());
     SupplyM=FString::Printf(TEXT("%s   •   Eskorta %d/1   •   Obrona %d/2"),Step==5?TEXT("Schronienie"):TEXT("Obóz poborcy"),int(J.Stage>=4),J.Score);
+    if(J.Lost())HintM=FString::Printf(TEXT("Przeżyło %d/3. Przy starym domu stoją krzyże. Strona 25 zawiera relację ocalałych."),3-J.Lost());
+    if(const int I=J.Urgent();I>=0){
+        auto& Herbs=LocalGoods.stock[K][0];
+        SupplyM=FString::Printf(TEXT("Ranny %d   •   %d s   •   %.1f m   •   opatrunek %d   •   %s %d"),I+1,(J.Bleed[I]+999)/1000,Range/100.,J.Dressing,*GoodsName(K,0),int(Herbs));
+        ChoiceM=TEXT("Podejdź na 3 m i naciśnij V. Po zużyciu opatrunku każda pomoc kosztuje jedną miejscową roślinę.");
+        ActionM=TEXT("Zatamuj krwawienie");
+        if(Accept){
+            if(Range>300.)MiraSay(TEXT("Podejdź bliżej rannego."));
+            else MiraSay(J.Treat(Herbs)?TEXT("Krwawienie ustało."):TEXT("Brak rośliny. Zbierz ją klawiszem U."));
+        }
+        return;
+    }
     if(!J.Stage){
         ChoiceM=Mira.RoadMs[K]==MiraRoad::EndMs?TEXT("Rodzina już dotarła. Wyruszcie po zapasy do starego domu i wróćcie razem."):TEXT("Podejdź do rodziny na 8 m. Po drodze trzymaj się w odległości do 12 m.");
         ActionM=TEXT("Rozpocznij eskortę");
@@ -56,7 +70,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
         ChoiceM=ConvoyAlert[K]==2?TEXT("Zagrożenie! Odciągnij bestię lub pokonaj ją przy rodzinie."):
             ConvoyAlert[K]==1?TEXT("Rodzina czeka. Wróć na odległość 12 m."):
             ConvoyAlert[K]==3?TEXT("Droga zablokowana. Zejdź z trasy lub usuń przeszkodę."):
-            J.Stage==2?TEXT("Osłaniaj powrót do starego domu po zapasy."):TEXT("Idź obok rodziny. Zostań w promieniu 12 m od środkowej osoby.");
+            J.Stage==2?TEXT("Osłaniaj powrót do starego domu po zapasy."):TEXT("Idź obok rodziny. Zostań w promieniu 12 m od oznaczonej osoby.");
         return;
     }
     if(J.Stage==5){ChoiceM=TEXT("Rodzina pod ochroną. T wybiera kolejną osadę.");return;}

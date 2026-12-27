@@ -1,4 +1,5 @@
 #include "MiraHamlet.h"
+#include "SurvivalEcology.h"
 #include "SurvivalBrood.h"
 #include "CollisionShape.h"
 #include "MiraRoad.h"
@@ -50,6 +51,8 @@ void AMiraResident::Dress(int K,int Index){
     }
 }
 void AMiraResident::Follow(int K,int Step,int Ms,int Index,const FVector& Origin,const FVector& Viewer,float Dt,const MiraRoad::Journey& J,bool Afraid){
+    SetActorHiddenInGame(J.Bleed[Index]<0);
+    if(J.Bleed[Index]<0)return;
     const auto Site=HamletPoint(Origin,MiraRoad::Position(J,K,Step,Ms,Index));
     const auto Offset=Site-GetActorLocation();
     const double Len=Offset.Size2D();
@@ -65,7 +68,7 @@ void AMiraResident::Follow(int K,int Step,int Ms,int Index,const FVector& Origin
     Blend=FMath::Clamp(Blend+(Walking?1.:-1.)*Dt*6.,0.,1.);
     if(Delay>0||Range>5600||Rest.IsEmpty()||Rest.Num()!=Arms.Num())return;
     Delay=Range>2200?.1:1./24.;
-    const double Hunched=Afraid?1.:Step==6&&Ms>0?.6:0.;
+    const double Hunched=(Afraid||J.Bleed[Index]>0)?1.:Step==6&&Ms>0?.6:0.;
     const double Wave=Step==5&&Ms==MiraRoad::EndMs&&Range<380?.7:0.;
     SurvivalMentor::PoseWalker(Figure.Get(),Rest,RestNormals,Positions,Normals,Arms,Run,Clock,Blend,Hunched,Wave,.05*FMath::Sin(Clock));
 }
@@ -122,9 +125,15 @@ void AMiraHamlet::Open(int K,const FVector& Origin){
         if(Person)Person->Dress(K,J);
     }
 }
-void AMiraHamlet::Decorate(int Phase){
+void AMiraHamlet::Decorate(int Phase,int Losses){
     for(auto& Prop:Details)if(IsValid(Prop.Get()))Prop->DestroyComponent();
-    Details.Reset();State=Phase;
+    Details.Reset();State=Phase;Graves=Losses;
+    for(int I=0;I<Losses;++I){
+        const int Memorial=-390-I*80;
+        Piece(Memorial,245,21,64,100,55,TEXT("StoneWall"),0,false,true);
+        Piece(Memorial,245,80,11,14,113,TEXT("Timber"),0,false,true);
+        Piece(Memorial,245,106,52,15,10,TEXT("Timber"),0,false,true);
+    }
     const bool Settled=Phase==5||Phase==6;
     const double X=Settled?MiraRoad::Direction(Phase)*MiraRoad::Span:0.;
     if(Phase!=0){
@@ -132,7 +141,7 @@ void AMiraHamlet::Decorate(int Phase){
         Piece(-140,-255,23,105,66,34,TEXT("Timber"),57,false,true);
     }
     if(Phase==0||Settled){
-        for(int J=-1;J<=1;++J){
+        for(int J=-1;J<=1-Losses;++J){
             Piece(X+J*139,-294,16,110,174,38,TEXT("Timber"),0,false,true);
             Piece(X+J*139,-294,46,95,162,20,Phase==6?TEXT("Leather"):TEXT("Cloth"),0,false,true);
         }
@@ -146,13 +155,13 @@ void AMiraHamlet::Decorate(int Phase){
         for(int J=-5;J<=5;++J)Piece(X+J*54,-398,61,24,25,178,TEXT("Timber"),0,false,true);
         Piece(X,-399,120,604,24,22,TEXT("Timber"),0,false,true);
     }
-    Hearth->SetVisibility(Phase==0||Settled);
+    Hearth->SetVisibility(Losses<3&&(Phase==0||Settled));
     Hearth->SetIntensity(Phase==6?550.f:3300.f);
     Hearth->SetWorldLocation(HamletPoint(Base,MiraRoad::At(Biome,X,83))+FVector(0,0,148));
 }
 void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const MiraRoad::Journey& J,bool Afraid){
     const int Phase=Ms==0?0:Ms<MiraRoad::EndMs?1:Step;
-    if(Phase!=State)Decorate(Phase);
+    if(Phase!=State||Graves!=J.Lost())Decorate(Phase,J.Lost());
     for(int I=0;I<Residents.Num();++I)if(IsValid(Residents[I].Get()))
         Residents[I]->Follow(Biome,Step,Ms,I,Base,Viewer,Dt,J,Afraid);
 }
@@ -169,7 +178,7 @@ void AMiraHamlet::Guide(MiraRoad::Journey& J,int Step,int& Ms,int Delta,const FV
     Alert=0;
     if(!J.Moving()||!Delta)return;
     const auto WorldPoint=[&](XY P){return HamletPoint(Base,At(Biome,P.X,P.Y));};
-    const auto Centre=WorldPoint(J.Get(1));
+    const auto Centre=WorldPoint(J.Get(J.Leader()));
     const bool Waiting=FVector::Dist2D(Centre,Viewer)>1200.;
     const double Angle=Sites[Biome].Angle*UE_PI/180.;
     const double C=FMath::Cos(Angle),S=FMath::Sin(Angle);
@@ -177,12 +186,13 @@ void AMiraHamlet::Guide(MiraRoad::Journey& J,int Step,int& Ms,int Delta,const FV
     for(const FVector& Site:Threats){
         const auto D=Site-GetActorLocation();
         const XY P{D.X*C+D.Y*S,D.Y*C-D.X*S};
-        for(int I=0;I<People;++I)if(J.Reaction(Gap(P,J.Get(I)),false)>=2){
+        for(int I=0;I<People;++I)if(J.Bleed[I]>=0&&J.Reaction(Gap(P,J.Get(I)),false)>=2){
             Danger.Add(P);break;
         }
     }
     const bool Afraid=!Danger.IsEmpty();
     if(Afraid)Alert=2;
+    else if(J.Urgent()>=0){Alert=4;return;}
     else if(Waiting){Alert=1;return;}
     const int Dir=J.Stage==2?0:Direction(Step);
     // Stagger expensive path searches. All walkers still check their next step every frame.
@@ -193,6 +203,7 @@ void AMiraHamlet::Guide(MiraRoad::Journey& J,int Step,int& Ms,int Delta,const FV
     const FCollisionQueryParams Query(SCENE_QUERY_STAT(MiraWalker),false);
     const FCollisionShape Capsule=FCollisionShape::MakeCapsule(28.f,77.f);
     for(int I=0;I<People;++I){
+        if(J.Bleed[I]!=0)continue;
         XY P=J.Get(I);
         const XY Goal=Stop(Dir,I);
         if(!Afraid&&Gap(P,Goal)<.2)continue;
@@ -200,7 +211,7 @@ void AMiraHamlet::Guide(MiraRoad::Journey& J,int Step,int& Ms,int Delta,const FV
         if(!Afraid&&Ms<900*I)continue;
         const auto Clear=[&](XY A,XY B){
             if(!InLane(B))return false;
-            for(int Other=0;Other<People;++Other)if(I!=Other){
+            for(int Other=0;Other<People;++Other)if(I!=Other&&J.Bleed[Other]>=0){
                 const XY Peer=J.Get(Other);
                 if(SegmentGap(A,B,Peer)<55.&&Gap(B,Peer)<=FMath::Max(55.,Gap(A,Peer)))return false;
             }
@@ -276,18 +287,82 @@ void ASurvivalCharacter::MiraMigration(float Dt){
             H=GetWorld()->SpawnActor<AMiraHamlet>(Site,FRotator::ZeroRotator,Args);
             if(H.IsValid())H->Open(K,Origin);
         }
+        const bool AlreadyRaided=J.Raid!=0;
+        const int Deaths=J.Lost();
+        const int Patient=J.Urgent();
+        if(J.Moving()&&Delta>0){
+            // Only sustained, unobstructed contact can wound a healthy villager.
+            int Target=-1;
+            double Closest=475.;
+            for(int I=0;I<MiraRoad::People;++I){
+                if(J.Bleed[I])continue;
+                const auto P=HamletPoint(Origin,MiraRoad::Position(J,K,Step,Ms,I));
+                for(const auto& Beast:Threats){
+                    const double Gap=FVector::Dist2D(P,Beast);
+                    if(Gap>=Closest||FMath::Abs(P.Z+80.-Beast.Z)>170.)continue;
+                    if(GetWorld()->LineTraceTestByObjectType(P+FVector(0,0,85),Beast,FCollisionObjectQueryParams(ECC_WorldStatic)))continue;
+                    Target=I;Closest=Gap;
+                }
+            }
+            J.Risk(Delta,Target);
+            if(J.Lost()>Deaths){
+                if(J.Lost()==MiraRoad::People)Ms=MiraRoad::EndMs;
+                MiraSay(J.Lost()==3?TEXT("Nikt nie przeżył. Eskorta i obrona przepadły."):TEXT("Ktoś z rodziny zmarł. Przy starym domu stanie krzyż."));
+            }else if(Patient<0&&J.Urgent()>=0){
+                MiraSay(TEXT("Ranny! Masz 45 s. Podejdź na 3 m, otwórz Eskortę (str. 27), wybierz biom i wciśnij V."));
+            }
+        }
         if(!H.IsValid())continue;
         if(!J.Stage&&MiraRoad::Direction(Step)&&Ms<MiraRoad::EndMs&&Delta>0&&
             FVector::Dist2D(Viewer,HamletPoint(Origin,MiraRoad::Party(K,Step,Ms)))<800.){
             J.Begin(Step,Ms);
             MiraSay(TEXT("Eskorta rozpoczęta. Trzymaj się rodziny. Strona 27 w dzienniku."));
         }
+        // Borrow one off-screen animal from a local patrol. EngageWild handles combat and rewards.
+        H->RaidRetryMs=FMath::Max(0,H->RaidRetryMs-Delta);
+        if(Delta>0&&!H->RaidRetryMs&&J.Stage==1&&!J.Raid&&J.Moving()&&J.Urgent()<0&&Ms>=4200+K%4*650&&
+           Wildlife&&WildGroup.count==0&&!DuelTarget.IsValid()&&Vitals&&Vitals->GetVitals().Health>0&&
+           !MenuVisible&&!bInventoryOpen&&!bBuildMode&&!bClimbing&&Attack.Mode==DzCombat::Phase::Idle){
+            const auto Lead=J.Get(J.Leader());
+            const auto Anchor=HamletPoint(Origin,MiraRoad::At(K,Lead.X,Lead.Y));
+            if(FVector::Dist2D(Viewer,Anchor)<=1200.){
+                H->RaidRetryMs=800;
+                int Slot=-1;
+                for(int N=0;N<DzHabitat::Groups&&Slot<0;++N){
+                    const int Den=Wildlife->patrols[K][(4+N)%DzHabitat::Groups];
+                    if(Den<0)continue;
+                    for(int I=Den*DzEco::Slots;I<Den*DzEco::Slots+Wildlife->dens[Den].count;++I){
+                        const auto& A=Wildlife->animals[I];
+                        if(WildActors.IsValidIndex(I)&&!WildActors[I].IsValid()&&Wildlife->ready(I)&&A.prey<0&&
+                           FVector::Dist2D(Viewer,WildSite(A.pos))>3200.){Slot=I;break;}
+                    }
+                }
+                if(Slot>=0)for(int Offset:{320,-320,40,-160}){
+                    const auto P=MiraRoad::At(K,Lead.X+Offset*MiraRoad::Direction(Step),-435.);
+                    const FVector Ambush=HamletPoint(Origin,P)+FVector(0,0,90);
+                    const double Gap=FVector::Dist2D(Viewer,Ambush);
+                    if(Gap<330.||Gap>1500.||GetWorld()->OverlapBlockingTestByChannel(Ambush,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(48.f,84.f)))continue;
+                    auto& A=Wildlife->animals[Slot];
+                    const auto Home=A.pos;
+                    A.pos={float(P.X),float(P.Y)};
+                    auto* Hunter=CreateWildActor(Slot);
+                    if(Hunter)EngageWild(Slot);
+                    if(Hunter&&WildGroup.find(Slot)>=0){
+                        J.Raid=1;Threats.Add(Hunter->GetActorLocation());
+                        MiraSay(TEXT("Zasadzka! Odciągnij bestię od rodziny. Rannych opatrz na str. 27."));
+                        break;
+                    }
+                    if(Hunter)Hunter->Destroy();
+                    WildActors[Slot].Reset();A.pos=Home;
+                }
+            }
+        }
         const int Before=J.Stage;
         if(!Delta)H->ResetRoute();
         H->Guide(J,Step,Ms,Delta,Viewer,Threats,ConvoyAlert[K]);
         if(Before!=J.Stage)MiraSay(J.Stage==3?TEXT("Rodzina dotarła. Odbierz nagrodę na stronie 27."):TEXT("Zapasy zabrane. Odprowadź rodzinę z powrotem."));
         else if(Prior!=ConvoyAlert[K]&&Delta>0){
-            if(ConvoyAlert[K]==2)MiraSay(TEXT("Bestia przy mieszkańcach! Odciągnij ją lub pokonaj."));
+            if(ConvoyAlert[K]==2&&AlreadyRaided==bool(J.Raid)&&J.Urgent()<0)MiraSay(TEXT("Bestia przy mieszkańcach! Odciągnij ją lub pokonaj."));
             if(ConvoyAlert[K]==1)MiraSay(TEXT("Rodzina czeka. Wróć na odległość 12 m."));
         }
         H->Refresh(Step,Ms,Viewer,Dt,J,ConvoyAlert[K]==2);

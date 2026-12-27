@@ -16,7 +16,7 @@ int main(){
         for(int N=0;N<8;N++)assert(A.Goods.gather(K,N,15));
         for(int R:{0,51,78})assert(A.Goods.hunt(K,R)>=0);
     }
-    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==19);
+    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==20);
     Data.Reading=true;
     DzWorld::Snapshot B;assert(B.Save(Data));
     assert(B.Hero.Level()==32&&B.Mira.Made[1]==7);
@@ -133,6 +133,30 @@ int main(){
     assert(MiraRoad::Gap(Bypass,From)>0&&MiraRoad::Gap(Bypass,To)>0);
     const auto Stop=MiraRoad::Detour(From,To,[](auto,auto){return false;});
     assert(MiraRoad::Gap(Stop,From)==0);
+    for(int K=0;K<10;++K){
+        auto& Family=FinalSave.Mira.Convoy[K];
+        Family.Raid=1;
+        Family.Risk(3999,1);assert(Family.Urgent()<0);
+        Family.Risk(1,1);assert(Family.Urgent()==1);
+        int Plants=0;
+        assert(Family.Treat(Plants)&&!Family.Dressing&&!Family.Treat(Plants));
+        Family.Risk(12000,0);assert(!Family.Treat(Plants));
+        Plants=1;assert(Family.Treat(Plants)&&Plants==0);
+        Family.Risk(12000,1);Family.Risk(12000,2);
+        Family.Risk(33000,-1);
+        assert(Family.Lost()==1&&Family.Leader()==2&&Family.Bleed[2]==12000);
+    }
+    DzWorld::Stream Hurt;assert(FinalSave.Save(Hurt));Hurt.Reading=true;
+    assert(Restored.Save(Hurt));
+    for(auto& Family:Restored.Mira.Convoy){
+        assert(Family.Raid&&!Family.Dressing&&Family.Lost()==1&&Family.Bleed[2]==12000);
+        Family.Risk(12000,0);Family.Risk(45000,-1);
+        assert(!Family.Moving()&&Family.Lost()==3&&!Family.Claim());
+    }
+    assert(Restored.Mira.Havens()==0&&Restored.Mira.Bounty()==0);
+    Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+61);
+    Archive.Offset=0;Archive.Words[0]=19;
+    assert(Restored.Save(Archive)&&Restored.Mira.Convoy[0].Dressing==1&&!Restored.Mira.Convoy[0].Lost());
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+81);
     Archive.Offset=0;Archive.Words[0]=18;
     assert(Restored.Save(Archive)&&Restored.Mira.GuardCount()==0&&Restored.Mira.Verdict==1);

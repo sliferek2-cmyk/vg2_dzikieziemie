@@ -120,7 +120,27 @@ void ASurvivalCharacter::MiraAfter(bool Accept){
         HintM=D.Step==5?Story.Saved:Story.Sold;
         SupplyM=FString::Printf(TEXT("Ocalone wspólnoty %d/10     Racja %d złota     Premia do wypłat +%d"),Mira.Havens(),Mira.FoodPrice(),Mira.Bounty());
         TrackBiome=K;
+        const auto& Family=Mira.Convoy[K];
+        if(Family.Lost()==3){TrackBiome=-1;ChoiceM=TEXT("Dom wygasł. Trzy krzyże przy drodze. Nikt nie odpowiada.");return;}
         const int TimeMs=Mira.RoadMs[K];
+        if(Family.Urgent()>=0){ChoiceM=TEXT("Ktoś krwawi! Strona 27, podejdź na 3 m i użyj V.");return;}
+        if(Family.Lost()&&!Family.Moving()){
+            static const TCHAR* Mourning[]={
+                TEXT("Wdowa wycięła imię w brzozie. Z nacięcia sączy się ciepła krew."),
+                TEXT("Przewoźnik wciąż zostawia miejsce. Z mgły ktoś podaje mu monetę."),
+                TEXT("Na śniegu co rano widać ślady. Prowadzą od grobu pod nasze drzwi."),
+                TEXT("Dozorca doliczył zmarłych do stanu celi. Każe nam za nich odpowiadać."),
+                TEXT("Oblepiliśmy ule kirem. W środku ktoś woła o pomoc."),
+                TEXT("Łowczy zakazał gwizdać po zmroku. Umarli znają nasz sygnał."),
+                TEXT("Z drutu spletliśmy wieniec. Gdy stado biegnie, słyszymy krzyk."),
+                TEXT("Na grobie wyrosła jabłoń. Nikt nie odważył się zerwać owocu."),
+                TEXT("W lodzie nadal idziemy we troje. Nie patrzymy już w dół."),
+                TEXT("Z szybu wróciły same lampy. Jedna wciąż pali się pod ziemią.")
+            };
+            ChoiceM=FString::Printf(TEXT("Ocaleni %d/3   •   %s"),3-Family.Lost(),Mourning[K]);
+            if(Accept&&FVector::Dist2D(GetActorLocation(),MiraDestination())<=270.)MiraSay(Mourning[K]);
+            return;
+        }
         if(!TimeMs)ChoiceM=TEXT("Podejdź do grupy na 8 m. Strona 27 pokazuje eskortę i obronę.");
         else if(TimeMs<MiraRoad::EndMs||Mira.Convoy[K].Moving())ChoiceM=ConvoyAlert[K]==2?TEXT("Bestie przy rodzinie! Osłoń mieszkańców."):TEXT("Eskorta   •   trzymaj się do 12 m od grupy. Szczegóły na str. 27.");
         else ChoiceM=D.Step==5?TEXT("Trzy osoby w schronieniu. Szukaj prania przy lampie."):TEXT("Trzy osoby w obozie poborcy. Szukaj palisady.");
