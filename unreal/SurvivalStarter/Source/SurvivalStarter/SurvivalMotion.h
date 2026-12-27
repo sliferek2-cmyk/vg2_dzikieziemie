@@ -18,11 +18,17 @@ struct Step {
 struct Motion {
     double phase=0,clock=0,weight=0,run=0,cycle=125,contact=.58;
     double forward=0,side=0,crouch=0,guard=0,battle=0,impact=0;
+    double pace=0,drive=0,settle=0;
     void advance(double dt,double speed,double unit,double x,double y,bool low,bool fighting,double raised,double recoil){
         if(!std::isfinite(dt+speed+unit+x+y+raised+recoil) || dt<=0 || unit<=0)return;
         dt=std::min(dt,.1);
         clock=std::fmod(clock+dt,60.);
         const double v=std::max(0.,speed)/unit;
+        // Velocity lag gives the body time to lean into starts and sit back on stops.
+        const double along=v*x;
+        pace=approach(pace,along,dt,6.);
+        drive=approach(drive,std::clamp((along-pace)/210.,-1.,1.),dt,14.);
+        settle=approach(settle,impact,dt,9.);
         const double target=ease((v-3.)/85.);
         const double blend=low?0.:ease((v-175.)/295.);
         const double prev=weight;
@@ -47,13 +53,21 @@ struct Motion {
         const double p=std::fmod(phase+(right?.5:0.),1.);
         const double half=.5*cycle*contact;
         const double arm=-std::cos(Tau*(p-.5*contact+.25));
-        if(p<=contact)return {weight*(half-cycle*p),0.,0.,weight*arm,true};
+        const double heel=11.-8.*run, toe=19.+12.*run;
+        if(p<=contact){
+            const double t=p/contact;
+            const double roll=heel*(1.-ease(t/.23))-toe*ease((t-.68)/.32);
+            return {weight*(half-cycle*p),0.,weight*roll,weight*arm,true};
+        }
         const double u=(p-contact)/(1.-contact);
         const double arch=16.*u*u*(1.-u)*(1.-u);
         // Hermite return matches the ground speed at release and touchdown.
         const double x=cycle*(ease(u)-u*(1.-contact)) - half;
         const double lift=(10.+24.*run)*(1.-.4*crouch)*arch*(1.+.62*run*(1.-2.*u));
-        return {weight*x,weight*lift,weight*arch*((42.+32.*run)*u-28.-31.*run),weight*arm,false};
+        return {weight*x,weight*lift,weight*(-toe+(toe+heel)*ease((u-.24)/.7)-arch*(9.+15.*run)*(1.-u)),weight*arm,false};
+    }
+    double ready()const{
+        return battle*(1.-weight)*(1.-guard)*std::sin(Tau*clock*.6);
     }
     double sway()const{return -weight*(2.5-1.25*run)*std::cos(Tau*(phase-contact*.5));}
     double bounce()const{
