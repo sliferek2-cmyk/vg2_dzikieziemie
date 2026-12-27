@@ -406,6 +406,17 @@ void ASurvivalCharacter::UpdateCameraZoom(float DeltaSeconds)
         if(Training && DuelFrame>0 && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZGripQA"))){
             const bool BowView=FParse::Param(FCommandLine::Get(),TEXT("DZDrawQA"));
             const bool ProfileView=FParse::Param(FCommandLine::Get(),TEXT("DZProfileQA"));
+            // Keep the entire shot in frame as the monster closes the gap.
+            if(BowView && DuelTarget.IsValid() && FParse::Param(FCommandLine::Get(),TEXT("DZBowFightQA"))){
+                const bool ImpactView=FParse::Param(FCommandLine::Get(),TEXT("DZBowImpactQA"));
+                const FVector TargetDelta=DuelTarget->GetActorLocation()-GetActorLocation();
+                CameraBoom->SetWorldRotation(FRotator(ImpactView?-10.:-7.,Facing.Yaw-(ImpactView?65.:90.),0));
+                CameraBoom->TargetOffset=TargetDelta*(ImpactView?.95:.5)+FVector(0,0,ImpactView?0.:22.);
+                CameraBoom->TargetArmLength=ImpactView?395.f:float(TargetDelta.Size2D()*.88+165.);
+                CameraBoom->bDoCollisionTest=false;
+                FollowCamera->SetFieldOfView(63.f);
+                return;
+            }
             if(BowView && FParse::Param(FCommandLine::Get(),TEXT("DZQuiverQA"))){
                 CameraBoom->SetWorldRotation(FRotator(-14.,Facing.Yaw-43.,0));
                 CameraBoom->TargetOffset=Facing.RotateVector(FVector(-7,12,58));
