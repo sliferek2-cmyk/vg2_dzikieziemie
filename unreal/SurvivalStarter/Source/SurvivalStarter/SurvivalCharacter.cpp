@@ -405,11 +405,11 @@ void ASurvivalCharacter::UpdateCameraZoom(float DeltaSeconds)
         if(Training && DuelFrame>0 && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZGripQA"))){
             const bool LeftView=FParse::Param(FCommandLine::Get(),TEXT("DZLeftGrip"));
             const double Orbit=FMath::SmoothStep(185.,340.,double(DuelFrame));
-            CameraBoom->SetWorldRotation(FRotator(LeftView?-39.:-17.,Facing.Yaw+(LeftView?26.-47.*Orbit:-66.-71.*Orbit),0));
+            CameraBoom->SetWorldRotation(FRotator(LeftView?-21.:-17.,LeftView?GripShieldYaw-53.-24.*Orbit:Facing.Yaw-66.-71.*Orbit,0));
             CameraBoom->TargetOffset=GripFocus;
-            CameraBoom->TargetArmLength=72.f;
+            CameraBoom->TargetArmLength=LeftView?26.f:64.f;
             CameraBoom->bDoCollisionTest=false;
-            FollowCamera->SetFieldOfView(39.f);
+            FollowCamera->SetFieldOfView(LeftView?59.f:39.f);
             return;
         }
         // Frame the approach from the flank, then widen to include the player.

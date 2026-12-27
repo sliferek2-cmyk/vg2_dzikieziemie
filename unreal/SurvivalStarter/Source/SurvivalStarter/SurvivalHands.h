@@ -39,8 +39,24 @@ inline void build(Mesh& m,double curl,int tier,Dye skin,const DzForge::Palette& 
     const Dye base=glove?finish.cloth:skin;
     const Dye cap=glove?finish.base:((skin&0xfefefe)>>1)+0x7f7069;
     const double extra=glove?.09:0.;
-    m.oval({-4.65,.55*curl,0},{3.55,2.38+extra,3.8},base);
-    m.oval({-1.85,2.63*curl,0},{3.34,1.42+extra,4.52},base);
+    // Continuous heel, metacarpals and knuckle line. The palm arches
+    // around the shaft while its base blends into the forearm.
+    m.grid(20,21,true,[&](double u,double v){
+        const auto ease=[](double t){
+            t=std::max(0.,std::min(1.,t));
+            return t*t*(3.-2.*t);
+        };
+        const double x=-10.+11.1*v;
+        const double knuckle=ease((x+7.)/6.);
+        const double arch=ease((x+6.6)/5.5);
+        const double end=std::sqrt(1.-.999*std::pow(ease((x-.1)),2));
+        const double heel=.58+.42*ease(v*7.);
+        const double a=DzForge::Tau*u;
+        const double z=(2.7+1.68*knuckle+extra)*std::sin(a)*end*heel;
+        const double pad=.08*std::cos((z-1.12)*DzForge::Tau/2.24)*knuckle;
+        const double y=2.76*curl*arch+(2.12-.91*arch+extra+pad)*std::cos(a)*end*heel;
+        return Vertex{{x,y,z},base};
+    });
     if(glove)m.oval({-2.,2.52*curl+1.01,0},{3.18,.74,4.08},cap);
     const double lengths[]={7.6,8.35,7.88,6.45};
     for(int j=0;j<4;++j){

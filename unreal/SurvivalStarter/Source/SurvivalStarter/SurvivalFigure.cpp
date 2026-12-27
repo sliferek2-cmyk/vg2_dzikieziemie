@@ -283,6 +283,7 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
     }
     if(Training && DuelFrame>0 && GetNetMode()==NM_Standalone){
         const int32 FocusSide=FParse::Param(FCommandLine::Get(),TEXT("DZLeftGrip"))?0:1;
+        GripShieldYaw=(Figure->GetComponentQuat()*TiltShield).Rotator().Yaw;
         GripFocus=Figure->GetComponentTransform().TransformPosition(Arms[FocusSide].end)-GetActorLocation();
     }
     for(int I=0;I<FigureRest.Num();++I){
@@ -306,7 +307,7 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
             const auto& ArmPose=Arms[J];
             const V Along=(ArmPose.end-ArmPose.joint).GetSafeNormal();
             const auto Tip=V::DotProduct(Pos-ArmPose.end,Along);
-            if(Tip>-9.)Pos=FMath::Lerp(Pos,ArmPose.end-Along*5.,DzMelee::smooth((Tip+9.)/5.));
+            if(Tip>-13.)Pos=FMath::Lerp(Pos,ArmPose.end-Along*7.7,DzMelee::smooth((Tip+13.)/5.));
         }
         FigurePos[I]=Pos;FigureN[I]=Normal;
     }
@@ -353,7 +354,7 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
                 for(auto K=First;K<Digits.vertices.size();++K){
                     auto& Q=Digits.vertices[K].pos;
                     const V Offset=X*Q.x+Y*Q.y+Z*Q.z;
-                    const V Wrist=FMath::Lerp(Offset,Offset+(X-D)*6.,DzMelee::smooth((-Q.x-3.)/4.));
+                    const V Wrist=FMath::Lerp(Offset,D*Q.x+V::VectorPlaneProject(Y*Q.y+Z*Q.z,D),DzMelee::smooth((-Q.x-2.5)/6.));
                     const V Point=LimbPose.end+Wrist;
                     Q={Point.X,Point.Y,Point.Z};
                 }

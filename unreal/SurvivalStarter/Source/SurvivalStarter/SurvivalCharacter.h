@@ -63,6 +63,7 @@ class SURVIVALSTARTER_API ASurvivalCharacter : public ACharacter
     bool OutsideView()const;
     DzMotion::Motion FigureMotion;
     int32 MotionFrame=0;
+    double GripShieldYaw=0.;
     FVector GripFocus=FVector::ZeroVector;
     int32 HarnessShown[7]={};
     double HarnessWind=0;
