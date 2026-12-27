@@ -148,18 +148,20 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
     const double Load=Swing.load,Follow=Swing.follow;
     const double Reach=Hit+.34*Follow;
     const double Brace=Gait.guard,Recoil=Gait.impact;
-    const double Bob=Gait.bounce()-32.*Gait.crouch-18.*Dodge-2.*Gait.battle
+    const double Ready=Gait.ready();
+    const double Absorb=Gait.settle;
+    const double Bob=Gait.bounce()-2.5*FMath::Abs(Gait.drive)-2.*Absorb-.75*Ready*Ready-32.*Gait.crouch-18.*Dodge-2.*Gait.battle
         -3.*Load-2.6*Hit-2.*Brace-3.1*Recoil;
     const double Freedom=(1.-.75*Brace)*(1.-.8*FMath::Min(1.,Hit+Load+Follow));
     const double Twist=Bow?37.:TurnSide*(Load*29.-Hit*17.-Follow*27.)+
         Counter*Freedom*(6.+5.*Gait.run)-9.*Brace+7.*Recoil;
-    const double Lean=-6.*Hit-10.*Dodge-Rate*Vel.X*(4.+9.*Gait.run)-3.*Brace+6.*Recoil;
+    const double Lean=-5.5*Gait.drive-2.5*Absorb-2.*Follow-6.*Hit-10.*Dodge-Rate*Vel.X*(4.+9.*Gait.run)-3.*Brace+6.*Recoil;
     const double Bank=Rate*Vel.Y*8.+(Active?StrikeAim.side*Hit*6.:0.)-.68*Sway;
     const FQuat Torso=FRotator(Lean,Twist,Bank).Quaternion();
     const FQuat Pelvis=FRotator(0,-5.*Counter+TurnSide*(10.*Load-8.*Reach),.86*Sway).Quaternion();
     const V Hip(1,0,89);
-    const V Shift(5.*Reach-3.*Load-4.*Recoil+3.*ShieldBash.lift(),
-        Sway+TurnSide*(2.8*Load-2.4*Reach)-1.9*Brace,Bob);
+    const V Shift(7.*Reach-4.*Load-4.*Recoil-2.*Absorb+1.6*Ready+3.*ShieldBash.lift(),
+        Sway+1.6*Ready+TurnSide*(3.8*Load-3.4*Reach)-2.5*Brace+2.*Absorb,Bob);
     const auto BasePose=[&](V P){return Hip+Shift+Pelvis.RotateVector(P-Hip);};
     const auto Spine=[&](V P){return Hip+Shift+Torso.RotateVector(P-Hip)+V(0,0,Gait.breath());};
     const V Neck(3,0,148);
@@ -210,21 +212,30 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         V Foot=Ankle+Step.offset*Vel+V(0,0,Step.lift);
         Foot+=V(10.*S,4.*S,0)*(1.-Rate)*Gait.battle;
         Foot+=Stride*(S*(Stride.Y+.5*Stride.X)>=0?1.:-.45);
+        // Roll the shoe around the heel or toe instead of rotating through the floor.
+        const double Pitch=Step.pitch*Vel.X;
+        Legs[J].sole=FRotator(Pitch,0,-Step.pitch*Vel.Y*.35).Quaternion();
+        const V Fulcrum(Pitch<0?14.:-7.,0,-8.);
+        Foot+=Fulcrum-Legs[J].sole.RotateVector(Fulcrum);
         Legs[J].solve(Joint,V(4,10*S,46),Ankle,BasePose(Joint),Foot,V(1,S*.12,0));
-        Legs[J].sole=FRotator(Step.pitch*Vel.X,0,-Step.pitch*Vel.Y*.45).Quaternion();
         V Goal=J?R:L;
         const double ArmDrive=Step.arm*Freedom;
         if(Empty){
             const double Free=1.-Gait.battle;
-            Goal+=V(ArmDrive*(23.+11.*Gait.run)+10.*Rate*Gait.run,
-                -S*3.*ArmDrive,Rate*(6.+17.*Gait.run)+ArmDrive*7.)*Free;
+            const double Pump=Rate*Gait.run;
+            Goal+=V(ArmDrive*23.+16.*Pump,
+                -S*(3.*ArmDrive+4.*Pump),Rate*5.+26.*Pump+ArmDrive*(6.+9.*Gait.run))*Free;
         }else if(!Bow && Kind!=Style::Staff && Kind!=Style::Thrust){
             Goal+=V(ArmDrive*(J?8.:12.),-2.*S*ArmDrive,ArmDrive*4.+Rate*Gait.run*4.);
+        }
+        if(!Bow && Kind!=Style::Staff && Kind!=Style::Thrust){
+            if(J)Goal+=V(-3.*Brace,3.*Absorb,4.*Brace+2.*Ready);
+            else if(bShieldShown)Goal+=V(-4.*Follow,4.*Load,-3.*Absorb+2.*Ready);
         }
         Goal+=V(Shift.X*.55,Shift.Y*.7,Gait.breath());
         const V Arm(2,19*S,Male?139.:137.);
         Arms[J].solve(Arm,V(5,40*S,Male?116.:113.),V(Male?31.:27.,Male?53*S:50*S,Male?101.:99.),
-            Spine(Arm),Goal+V(0,0,Bob),V(-.5,S*.76,-1.));
+            Spine(Arm),Goal+V(0,0,Bob),V(-.5-.85*Rate*Gait.run,S*(.76-.35*Rate*Gait.run),-1.));
     }
     for(int I=0;I<FigureRest.Num();++I){
         const V P=FigureRest[I],N=FigureNormals[I];
@@ -278,10 +289,10 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
             FigureShieldId=int32(ShieldGuard.gear);
             DzForge::Shield(*FigureBuckler,0,ShieldGuard.gear);
         }
-        const auto TiltShield=FRotator(-8.*Brace,-46.*(1.-Brace),0).Quaternion();
+        const auto TiltShield=FRotator(-8.*Brace+9.*Recoil-4.*Absorb,-46.*(1.-Brace),-5.*Recoil).Quaternion();
         FigureBuckler->SetRelativeLocationAndRotation(LocalL+TiltShield.RotateVector(V(9,0,0)),TiltShield);
     }else if(bShieldShown && FigureShield->GetStaticMesh()){
-        const auto TiltShield=FRotator(-8.*Brace,-46.*(1.-Brace),0).Quaternion();
+        const auto TiltShield=FRotator(-8.*Brace+9.*Recoil-4.*Absorb,-46.*(1.-Brace),-5.*Recoil).Quaternion();
         const auto TurnShield=TiltShield*ShieldAlignment;
         const V Offset=FigureShield->GetStaticMesh()->GetBounds().Origin*FigureShield->GetRelativeScale3D();
         FigureShield->SetRelativeLocationAndRotation(LocalL+TiltShield.RotateVector(V(9,0,0))-TurnShield.RotateVector(Offset),TurnShield);
