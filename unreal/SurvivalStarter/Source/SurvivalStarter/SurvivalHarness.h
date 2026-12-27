@@ -5,103 +5,224 @@
 
 namespace DzHarness {
 using DzForge::V;
-using DzForge::Mesh;
 using DzForge::Dye;
 using DzForge::Tau;
-using SurvivalInventory::Item;
+
 constexpr DzForge::Palette colours[]={
-    {0x39725c,0xcba365,0xb0f2c4,0x184238},
-    {0x47647e,0xe1b76e,0x7ed7e4,0x203045},
-    {0x515362,0xf2c36d,0xff7150,0x791e2d}
+    {0x397863,0xd4ac70,0x88efc2,0x153e37},
+    {0x52769a,0xe6be76,0x74d9ff,0x1d385b},
+    {0x535469,0xe2af5a,0xff6452,0x781c34}
 };
-// Parts use the avatar's 175 cm reference space. Paired cuffs use a wrist-local axis.
+struct Vertex {V pos; Dye dye;};
+struct Mesh {
+    std::vector<Vertex> vertices;
+    std::vector<int> indices;
+    // Share vertices along curved panels, including the wrap seam.
+    template<class Surface> void grid(int cols,int rows,bool wrap,Surface surface){
+        const int base=int(vertices.size()),width=wrap?cols:cols+1;
+        for(int j=0;j<=rows;++j)for(int i=0;i<width;++i)
+            vertices.push_back(surface(double(i)/cols,double(j)/rows));
+        for(int j=0;j<rows;++j)for(int i=0;i<cols;++i){
+            const int a=base+j*width+i,b=base+j*width+(i+1)%width;
+            indices.insert(indices.end(),{a,b,b+width,a,b+width,a+width});
+        }
+    }
+    void oval(V centre,V radius,Dye dye,int sides=20){
+        grid(sides,10,true,[&](double u,double v){
+            const double a=u*Tau,b=(v-.5)*3.12;
+            return Vertex{centre+V{radius.x*std::cos(a)*std::cos(b),
+                radius.y*std::sin(a)*std::cos(b),radius.z*std::sin(b)},dye};
+        });
+    }
+    // A rolled lip follows the complete rim rather than a strip of flat triangles.
+    void shell(V a,V b,double x,double y,double X,double Y,Dye shade,double dip=0,double bulge=0){
+        grid(32,6,true,[&](double u,double v){
+            const double t=Tau*u,w=std::sin(v*Tau*.5)*bulge;
+            const double lip=(v==0 || v==1)?.48:0.;
+            return Vertex{a+(b-a)*v+V{(x+(X-x)*v+w-lip)*std::cos(t),
+                (y+(Y-y)*v+w-lip)*std::sin(t),-dip*std::cos(t)*std::cos(t)*(1-v)},shade};
+        });
+    }
+    void rim(V centre,double x,double y,double radius,Dye dye,double dip=0){
+        grid(32,6,true,[&](double u,double v){
+            const double a=Tau*u,b=Tau*v,c=std::cos(b)*radius;
+            return Vertex{centre+V{(x+c)*std::cos(a),(y+c)*std::sin(a),
+                radius*std::sin(b)-dip*std::cos(a)*std::cos(a)},dye};
+        });
+    }
+    // Parallel transport a round cord along a decorative seam.
+    template<class Path> void cord(Path path,double radius,Dye dye,int segments=12){
+        V axis{0,0,1},right{},up{};
+        grid(7,segments,true,[&](double u,double v){
+            if(u==0){
+                const V tangent=DzForge::norm(path(std::min(1.,v+.001))-path(std::max(0.,v-.001)));
+                if(DzForge::length(DzForge::cross(tangent,axis))<.02)axis={0,1,0};
+                right=DzForge::norm(DzForge::cross(tangent,axis));
+                up=DzForge::cross(right,tangent);
+                axis=up;
+            }
+            return Vertex{path(v)+(right*std::cos(Tau*u)+up*std::sin(Tau*u))*radius,dye};
+        });
+    }
+};
 inline Mesh make(int kind,int slot){
     Mesh m;
     const auto p=colours[kind];
-    const int n=16;
-    auto band=[&](V a,V b,double x,double y,double X,double Y,Dye shade,double scallop=0.){
-        auto at=[&](int i,bool top){
-            const double t=Tau*i/n;
-            return (top?b:a)+V{std::cos(t)*(top?X:x),std::sin(t)*(top?Y:y),top?0.:-scallop*(i%2)};
-        };
-        for(int i=0;i<n;++i)m.quad(at(i,false),at(i+1,false),at(i+1,true),at(i,true),shade);
-    };
+    const Dye leather=0x513428,bronze=0x95633c;
     if(slot==0){
-        // Open hood, ridged nasal helm and closed cheek guards.
-        const double r=12.5+kind*.45;
-        band({5,0,166},{4,0,174},r+1,r,11,9,p.base);
-        band({4,0,174},{3,0,179.+kind},11,9,.2,.2,p.base);
-        band({5,0,165},{5,0,167},r+1.6,r+.6,r+1.4,r+.4,p.edge);
+        const double r=12.4+.42*kind;
+        // A continuous curved crown, with a swept brow and a cutout around the face.
+        m.grid(40,12,true,[&](double u,double v){
+            const double a=u*Tau,b=v*1.56;
+            return Vertex{{4+(r+2.5)*std::cos(a)*std::cos(b),r*std::sin(a)*std::cos(b),
+                165+(13.5+kind)*std::sin(b)+1.4*std::cos(a)*std::cos(b)},p.base};
+        });
+        m.grid(32,8,false,[&](double u,double v){
+            const double cut=.79+.35*(1-v),a=cut+u*(Tau-2*cut);
+            const double back=.5-.5*std::cos(a);
+            return Vertex{{4+(r+2.6+back*(1-v))*std::cos(a),(r+1.2*(1-v))*std::sin(a),
+                153-9*back+(13+9*back+1.4*std::cos(a))*v},kind?p.base:p.cloth};
+        });
+        m.cord([&](double u){return V{4+(r+2.6)*std::cos(Tau*u),r*std::sin(Tau*u),
+            165.6+1.4*std::cos(Tau*u)};},.85,p.edge,40);
         for(double s:{-1.,1.}){
-            m.quad({-9,0,166},{4,s*r,166},{4,s*(r+1),148},{-11,0,144},kind?p.base:p.cloth);
-            m.quad({4,s*r,166},{14,s*10,166},{12,s*11,151},{4,s*(r+1),148},p.base);
-            m.rod({12,s*11,151},{14,s*10,166},.6,.6,p.edge);
-            if(kind==2)m.rod({0,s*12,166},{-9,s*18,180},2.4,.25,p.edge);
-        }
-        m.gem({19.5,0,167},2.3,3,p.stone,p.edge);
-        if(kind)m.rod({19,0,166},{20,0,156},1.6,1,p.edge);
-        if(kind==2){
-            for(double s:{-1.,1.})m.quad({20,0,148},{20,0,158},{14,s*11,158},{12,s*11,148},p.base);
-            for(double z:{151.,154.,157.})for(double s:{-1.,1.})m.rod({20.4,0,z},{14.5,s*10,z},.5,.5,p.edge);
-        }
-    }else if(slot==1){
-        band({3,0,89},{3,0,133},17,20,20,24,p.cloth);
-        const int rows=kind==1?7:kind==2?4:2;
-        for(int i=0;i<rows;++i){
-            const double f=double(i)/rows,z=97+37*f,h=37./rows;
-            band({3,0,z},{3,0,z+h+1},18+5*f,21+5*f,18+5*f,21+5*f,p.base,kind==1?3.:1.);
-            band({3,0,z-.5},{3,0,z+1},18.4+5*f,21.4+5*f,18.3+5*f,21.3+5*f,p.edge,kind==1?3.:1.);
-        }
-        band({3,0,134},{3,0,144},23,26,13,16,p.base);
-        band({3,0,143},{3,0,147},14,17,13,15,p.edge);
-        band({3,0,91},{3,0,99},19,22,18,21,0x462e23);
-        band({3,0,74},{3,0,94},20,26,18,22,p.cloth,3);
-        band({3,0,73},{3,0,75},20.4,26.4,20.2,26.2,p.edge,3);
-        m.gem({23,0,95},5,4,p.edge,p.base);
-        for(double s:{-1.,1.}){
-            m.rod({26,0,119},{19,s*16,136},1,1.2,p.edge);
-            for(int i=0;i<kind;++i){
-                const double z=143-i*6;
-                band({3,23*s,z-6},{3,21*s,z+4},13,10+kind*2,9,7,p.base,2);
-                band({3,23*s,z-7},{3,23*s,z-5},13.4,10.5+kind*2,13,10.+kind*2,p.edge,2);
+            m.cord([&](double v){const double a=.79+.35*(1-v),back=.5-.5*std::cos(a);
+                return V{4+(r+2.6+back*(1-v))*std::cos(a),s*(r+1.2*(1-v))*std::sin(a),
+                    153-9*back+(13+9*back+1.4*std::cos(a))*v};},.55,p.edge);
+            m.oval({5,s*r,161},{2.5,.9,2.5},p.edge,12);
+            if(kind==2){
+                m.grid(12,10,true,[&](double u,double v){
+                    double w=3.1*(1-v)+.18;
+                    return Vertex{{3-14*v*v+w*std::cos(Tau*u),s*(11+7*std::sin(v*2))+w*std::sin(Tau*u),
+                        166+17*v},v<.3?bronze:p.edge};
+                });
             }
         }
-        m.gem({26,0,123},4+kind,7+kind,p.stone,p.edge);
-    }else if(slot==5){
-        // Vertical pleats and a woven double border, anchored across the shoulders.
-        constexpr int cols=16,rows=22;
-        auto at=[&](int i,int j){
-            const double u=2.*i/cols-1,v=double(j)/rows;
-            return V{-15-10*v-3*std::sin(v*3.14)+2*std::cos(5*Tau*i/cols)*v,
-                u*(19+10*v),140-(64+12*kind)*v+u*u*7*v};
-        };
-        for(int j=0;j<rows;j++)for(int i=0;i<cols;i++){
-            const double mid=std::abs(i-7.5);
-            const bool crest=std::abs(mid+std::abs(j-9)*.5-3)<.52;
-            m.quad(at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1),
-                (i==0 || i==15 || j==20 || crest)?p.edge:(j==21 || mid<1?p.base:p.cloth));
+        if(kind){
+            m.cord([&](double v){double a=v*3.1;
+                return V{4+(r+2.7)*std::cos(a),0,165+(14.+kind)*std::sin(a)+1.4*std::cos(a)};},1.05,p.edge,22);
+            m.oval({19,0,162},{1.4,1.3,6.6},p.edge);
         }
+        m.oval({19.1,0,167.5},{1.25,2.2,2.75},bronze);
+        m.oval({20,0,167.5},{.9,1.55,2.05},p.stone);
+        if(kind==2){
+            m.grid(24,6,false,[&](double u,double v){
+                double a=(u-.5)*2.27;
+                return Vertex{{5+(14.5+v)*std::cos(a),13.3*std::sin(a),148+10*v+2*std::sin(a)*std::sin(a)},p.base};
+            });
+            for(int i=-3;i<=3;i++){
+                double a=i*.19;
+                m.cord([&](double v){return V{5+(15.+.65*v)*std::cos(a),13.55*std::sin(a),150+6*v+2*std::sin(a)*std::sin(a)};},.42,0x191d29,5);
+            }
+        }
+    }else if(slot==1){
+        m.shell({3,0,75},{3,0,96},20.7,26,18,22,p.cloth,3);
+        m.rim({3,0,75},20.6,26,.76,p.edge,3);
+        m.shell({3,0,91},{3,0,137},17,20,20,23,p.cloth,0,1.6);
+        for(int i=0;i<3;i++){
+            const double z=100+5*i;
+            m.shell({3,0,z},{3,0,z+7},18.5+i,21+i,18.+i,21.+i,kind?p.base:leather,2,.55);
+            m.rim({3,0,z},18.5+i,21+i,.54,kind?p.edge:bronze,2);
+        }
+        m.shell({3,0,94},{3,0,100},19.3,22.7,19,22,leather,0,.4);
+        m.oval({23,0,97},{1.3,5,3.8},p.edge);
+        m.oval({24,0,97},{1,3.6,2.4},bronze);
+        // Fitted breastplate and a high padded gorget.
+        m.grid(40,16,true,[&](double u,double v){
+            double a=Tau*u,dome=std::sin(3.14*v);
+            return Vertex{{3+(20-6*v+6.65*dome)*std::cos(a),(22-5*v+6*dome)*std::sin(a),
+                114+30*v-6*std::cos(a)*std::cos(a)*(1-v)},p.base};
+        });
+        m.rim({3,0,114},20,22,.95,p.edge,6);
+        m.shell({3,0,140},{3,0,148},16,18,13,15,p.cloth,0,1);
+        m.rim({3,0,147},13.4,15.4,.95,p.edge);
+        for(double s:{-1.,1.}){
+            for(int i=0;i<kind+1;i++){
+                double z=141.-i*4.6,x=10.4+kind*1.7-i*.7,y=7.8+kind*1.9-i*.7;
+                V centre{3,s*(21.5+kind),z-6};
+                m.grid(28,8,true,[&](double u,double v){
+                    const double a=Tau*u,b=1.55*v;
+                    return Vertex{centre+V{x*std::cos(a)*std::cos(b),y*std::sin(a)*std::cos(b),
+                        (9+kind)*std::sin(b)-2*std::cos(a)*std::cos(a)*(1-v)},kind?p.base:leather};
+                });
+                m.rim(centre,x,y,.74,p.edge,2);
+            }
+            for(int i=0;i<3;i++){
+                const double a=.64+i*.23;
+                m.oval({3+19.5*std::cos(a),s*22.6*std::sin(a),97},{.7,.7,.7},p.edge,8);
+            }
+            for(int i=0;i<=kind;++i)m.cord([&](double v){
+                const double t=.4+.44*v-.09*i,a=(.88+.09*i)*v;
+                const double d=std::sin(3.14*t);
+                return V{3+(20.4-6*t+6.65*d)*std::cos(a),s*(22.4-5*t+6*d)*std::sin(a),
+                    114+30*t-6*std::cos(a)*std::cos(a)*(1-t)};
+            },i?.43:.85,p.edge);
+        }
+        m.oval({26.9,0,123},{1.6,5.1,6.4},bronze);
+        m.oval({28,0,123},{1.25,4.2,5.45},p.edge);
+        m.oval({29,0,123},{1.15,3.1,4.2},p.stone);
+    }else if(slot==5){
+        const auto cloth=[&](double u,double v){
+            const double fold=std::cos(u*3.5*Tau);
+            return V{-16-11*v-4*std::sin(v*3.14)+fold*(1.15+1.6*v)+3*u*u,
+                u*(19+10*v),142-(66+12*kind)*v+u*u*(8*v-4)+.55*fold*v};
+        };
+        m.grid(48,24,false,[&](double u,double v){
+            return Vertex{cloth(u*2-1,v),p.cloth};
+        });
+        auto thread=[&](auto curve,double width,Dye tone,int steps){
+            m.grid(steps,1,false,[&](double u,double v){
+                V a=curve(std::max(0.,u-.001)),b=curve(std::min(1.,u+.001));
+                const double t=std::atan2(b.z-a.z,b.y-a.y);
+                const V q=curve(u);
+                const double dx=-std::sin(t)*(v-.5)*width,dy=std::cos(t)*(v-.5)*width;
+                return Vertex{cloth(q.y+dx/25,q.z+dy/78)+V{-.55,0,0},tone};
+            });
+        };
+        for(double s:{-1.,1.}){
+            for(double d:{.975,.89})thread([&](double v){return V{0,s*d,v*.963};},d>.9?1.2:.45,p.edge,30);
+            for(int i=0;i<3;i++){
+                thread([&](double v){
+                    double x=std::sin(v*1.57),y=std::sin(v*3.14);
+                    if(kind==0)return V{0,s*(.02+.46*x-.07*i),.57-.10*i-.17*v+.045*y};
+                    if(kind==1)return V{0,s*(.06+.60*v-.085*i),.44+.07*i-.21*v+.07*y};
+                    return V{0,s*(.02+.48*x-.08*i),.49-.09*i-.16*v+.09*y};
+                },1.65,p.edge,28);
+            }
+        }
+        for(double t:{.935,.969})thread([&](double u){return V{0,2*u-1,t};},t>.95?1.3:.52,p.edge,48);
+        thread([&](double v){return V{0,0,.18+v*.49};},1.6,p.edge,24);
+        thread([&](double v){return V{0,.146*std::sin(Tau*v),.34+.076*std::cos(Tau*v)};},1.1,p.stone,36);
     }else for(double s:{-1.,1.}){
         const double y=(slot==2?14.5:slot==3?17.:10.)*s;
         if(slot==2){
-            band({5,y,48},{3,y,85},11,9,15,11,p.cloth);
+            m.shell({5,y,48},{3,y,85},11,9,15,11,p.cloth,0,.65);
             for(int i=0;i<=kind;++i){
-                const double z=80-9*i;
-                band({5,y,z-6},{4,y,z+5},15.-i,11,14.-i,11,p.base,3);
-                band({5,y,z-7},{5,y,z-5},15.5-i,11.4,15.-i,11,p.edge,3);
+                const double z=75.-9*i;
+                m.shell({5,y,z},{4,y,z+11},15.-i,11,14.-i,11,p.base,3,1.);
+                m.rim({5,y,z},15.-i,11,.66,p.edge,3);
             }
-            m.gem({15,y,48},7,8,p.base,p.edge);
+            m.oval({14,y,48},{4,7.4,8.7},p.edge);
+            m.oval({15.3,y,48},{3.6,6.6,7.8},kind?p.base:leather);
         }else if(slot==3){
-            band({4,y,8},{3,y,42},10,8,12,10,p.base);
-            for(int i=0;i<=kind;++i)band({3,y,37.-i*8},{3,y,39.-i*8},12,10.3,12,10.3,p.edge);
-            band({10,y,.6},{10,y,10},20,9,19,8.8,p.cloth);
-            band({10,y,.5},{10,y,2.2},20.4,9.4,20.4,9.4,p.edge);
-            m.rod({8,y,8},{27,y,6.6},8,6.2,p.base,12);
-            m.rod({25,y,6.6},{30,y,6.},6.6,4.2,p.edge,12);
+            m.shell({4,y,8},{3,y,41},9,7.9,11.6,9.8,p.base,1,.6);
+            m.rim({3,y,41},11.7,9.8,.93,p.edge,1);
+            for(int i=0;i<=kind;++i){
+                double z=34.-8*i;
+                m.rim({3.4,y,z},11.9-.5*i,10.-i*.5,.68,kind?bronze:leather,2);
+            }
+            m.shell({10,y,.8},{10,y,6},20,9,20,9,leather,0,.5);
+            m.rim({10,y,2},20.2,9.2,.7,p.edge);
+            m.grid(30,8,true,[&](double u,double v){
+                const double a=Tau*u,b=1.56*v;
+                return Vertex{{10-4*v+20.4*std::cos(a)*std::cos(b),y+9.4*std::sin(a)*std::cos(b),
+                    5.5+10*std::sin(b)},kind?p.base:leather};
+            });
+            m.oval({25,y,6.7},{6.7,7.7,5.8},kind?p.base:bronze);
         }else if(slot==4){
-            band({0,y,-4},{0,y,18},5,5,7,7,p.base);
-            for(int i=0;i<=kind+1;++i)band({0,y,16.-i*6},{0,y,18.-i*6},7.3-i*.5,7.3-i*.5,7.3-i*.5,7.3-i*.5,p.edge);
-            m.rod({0,y,-2},{0,y,-9},5.6,4.2,p.cloth);
+            m.shell({0,y,-4},{0,y,18},5.2,5.2,7.6,7.6,p.base,0,.42);
+            for(int i=0;i<=kind+1;++i)m.rim({0,y,17.-i*6},7.6-i*.56,7.6-i*.56,.62,p.edge);
+            m.oval({0,y,-6},{5.45,5.45,6.25},kind?p.base:leather);
         }
     }
     return m;
