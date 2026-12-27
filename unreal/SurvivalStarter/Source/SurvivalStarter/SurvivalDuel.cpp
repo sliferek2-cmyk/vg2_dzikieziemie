@@ -1283,13 +1283,42 @@ void ASurvivalCharacter::DuelCheck()
     }
     if(T==55) Key(EKeys::LeftMouseButton,true);
     if(T==135) Key(EKeys::LeftMouseButton,false);
+    // Optional standalone DuelQA recording. Keep bow input and hit resolution unchanged.
+    int32 FilmRank=-1;
+    const bool FilmShield=FParse::Value(FCommandLine::Get(),TEXT("ShieldFilm="),FilmRank)
+        && FilmRank>=0 && FilmRank<10 && Training;
+    if(FilmShield && T==155){
+        const auto Gear=SurvivalInventory::ShieldAt(FilmRank);
+        const int32 TargetSlot=int32(SurvivalEquipment::Slot::Shield);
+        Inventory->AddItem(static_cast<ESurvivalItem>(Gear),1);
+        for(int32 I=0;I<SurvivalInventory::Slots;++I){
+            if(Inventory->GetSlot(I).Type==Gear && Inventory->EquipTo(I,TargetSlot))break;
+        }
+        if(Inventory->GetWorn(TargetSlot)!=static_cast<ESurvivalItem>(Gear)){
+            UE_LOG(LogTemp,Error,TEXT("ShieldFilm equip failed"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        UE_LOG(LogTemp,Display,TEXT("ShieldFilm equipped=%d"),FilmRank);
+    }
     if(T==165) Tap(EKeys::Seven);
+    if(FilmShield && T==170 && FParse::Param(FCommandLine::Get(),TEXT("ShieldSide"))){
+        WalkDemo=true;
+        SideView=true;
+        UpdateCameraZoom(GetWorld()->GetDeltaSeconds());
+    }
+    if(FilmShield && T>=180 && T%2==0 && !KillFrame){
+        const FString File=FString::Printf(TEXT("shield-%d-%04d.png"),FilmRank,T);
+        FScreenshotRequest::RequestScreenshot(FPaths::Combine(FPaths::ProjectSavedDir(),File),false,false);
+        if(ShieldGuard.held && ShieldGuard.gear==SurvivalInventory::ShieldAt(FilmRank))
+            UE_LOG(LogTemp,Display,TEXT("ShieldFilm guarding=%d frame=%d"),FilmRank,T);
+    }
     // Keep the approach visible, then use a sustained guard during the tell.
     if(!BlockConfirmed && !ShieldGuard.held && DuelTarget.IsValid() && DuelTarget->Brain.Telegraph)
         Key(EKeys::RightMouseButton,true);
     if(DuelTarget.IsValid()){
         const double Focus=T>170 && Variant>0?28.:0.;
-        const FVector Aim=DuelTarget->GetActorLocation()+FVector(0,0,Focus)-FollowCamera->GetComponentLocation();
+        const FVector Aim=DuelTarget->GetActorLocation()+FVector(0,0,Focus)-(FilmShield && SideView?GetPawnViewLocation():FollowCamera->GetComponentLocation());
         PC->SetControlRotation(Aim.Rotation());
     }
     const bool BowFinish=FParse::Param(FCommandLine::Get(),TEXT("DuelBowFinish"));
