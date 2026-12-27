@@ -16,7 +16,7 @@ int main(){
         for(int N=0;N<8;N++)assert(A.Goods.gather(K,N,15));
         for(int R:{0,51,78})assert(A.Goods.hunt(K,R)>=0);
     }
-    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==23);
+    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==24);
     Data.Reading=true;
     DzWorld::Snapshot B;assert(B.Save(Data));
     assert(B.Hero.Level()==32&&B.Mira.Made[1]==7);
@@ -238,14 +238,41 @@ int main(){
         assert(Watch.Start(5));Watch.Warning=0;assert(!Watch.Hit(12345));
     }
     assert(Town.DefendedCount()==10);
+    for(int K=0;K<10;++K){
+        auto& Unit=Town.Convoy[K].Post;
+        int Pay=88,Meals=2,Goods=6;
+        assert(!Unit.Hire(Pay,Meals)&&Meals==2&&Pay==88);
+        Unit.Dawn();
+        assert(!Unit.Train(Pay,Goods)&&!Unit.Prove()&&!Unit.PayRecruit());
+        int Empty=0;
+        assert(!Unit.Hire(Pay,Empty)&&Pay==88);
+        assert(Unit.Hire(Pay,Meals)&&Pay==76&&Meals==1&&!Unit.Prove());
+        assert(Unit.Hire(Pay,Meals)&&!Unit.Hire(Pay,Meals)&&Pay==56);
+        assert(!Unit.Train(Pay,Empty)&&Pay==56);
+        Pay+=4;
+        for(int Rank=1;Rank<=3;++Rank){
+            const int DelayBefore=Unit.Delay(true),PowerBefore=Unit.Power(false);
+            assert(Unit.Train(Pay,Goods)&&Unit.Drill==Rank);
+            assert(Unit.Delay(true)<DelayBefore&&Unit.Power(false)>PowerBefore);
+        }
+        assert(!Goods&&!Pay&&!Unit.Train(Pay,Goods));
+        assert(Unit.Prove()&&!Unit.Prove()&&Unit.PayRecruit()&&!Unit.PayRecruit());
+        assert(Unit.Start(6));Unit.Warning=0;assert(!Unit.Hit(12345));
+    }
+    assert(Town.RecruitmentCount()==10);
     DzWorld::Stream Clinics;assert(FinalSave.Save(Clinics));Clinics.Reading=true;
     assert(Restored.Save(Clinics)&&Restored.Mira.RestoredCount()==10&&Restored.Mira.Stretcher);
     for(const auto& Family:Restored.Mira.Convoy)assert(Family.Clinic&&Family.RestMs==4000);
     assert(Restored.Mira.DefendedCount()==10);
     for(const auto& Family:Restored.Mira.Convoy){
         const auto& Watch=Family.Post;
-        assert(Watch.Active()&&Watch.Strength==77655&&Watch.Repelled==1&&!Watch.Breach&&Watch.Night==5);
+        assert(Watch.Active()&&Watch.Strength==77655&&Watch.Repelled==1&&!Watch.Breach&&Watch.Night==6&&Watch.Guards==2&&Watch.Drill==3&&Watch.Enlist==3);
     }
+    Clinics.Words.erase(Clinics.Words.begin()+1,Clinics.Words.begin()+31);
+    Clinics.Offset=0;Clinics.Words[0]=23;
+    assert(Restored.Save(Clinics)&&!Restored.Mira.RecruitmentCount()&&Restored.Mira.DefendedCount()==10);
+    for(const auto& Family:Restored.Mira.Convoy)assert(!Family.Post.Guards&&!Family.Post.Drill&&Family.Post.Fort==3);
+    Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+31);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+71);
     Archive.Offset=0;Archive.Words[0]=22;
     assert(Restored.Save(Archive)&&!Restored.Mira.DefendedCount()&&!Restored.Mira.Convoy[0].Post.Active());

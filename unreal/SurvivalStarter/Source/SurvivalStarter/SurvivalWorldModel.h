@@ -313,8 +313,8 @@ struct Snapshot {
         }
         if(!S.Reading && Codec::UsesChain(Pack,Gear,Story))Version=14;
         if(!S.Reading && Codec::UsesShield(Pack,Gear))Version=15;
-        if(!S.Reading && WithMira)Version=23;
-        S.Field(Version,1,23);
+        if(!S.Reading && WithMira)Version=24;
+        S.Field(Version,1,24);
         // Only DZ_MiraBiomes used 12-15 for quests. Native slots use them for equipment.
         const bool OldCampaign=S.Reading&&MiraSlot&&Version>=12&&Version<=15;
         WithMira=OldCampaign||Version>=16;

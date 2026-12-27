@@ -126,16 +126,19 @@ void AMiraHamlet::Open(int K,const FVector& Origin){
         if(Person)Person->Dress(K,J);
     }
 }
-void AMiraHamlet::PlaceResident(int Style,double X,double Y,double Lift){
+AMiraResident* AMiraHamlet::PlaceResident(int Style,double X,double Y,double Lift){
     FActorSpawnParameters Args;Args.Owner=this;Args.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
     const auto Site=HamletPoint(Base,MiraRoad::At(Biome,X,Y))+FVector(0,0,Lift);
     auto* Person=GetWorld()->SpawnActor<AMiraResident>(Site,FRotator(0,MiraRoad::Sites[Biome].Angle-90,0),Args);
     if(Person){Person->Dress((Biome+4)%10,Style);Staff.Add(Person);}
+    return Person;
 }
 void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
     const int Losses=Family.Lost();
     for(auto& Person:Staff)if(IsValid(Person.Get()))Person->Destroy();
     Staff.Reset();
+    for(auto& Person:Watchmen)Person.Reset();
+    ShotTarget.Reset();Shaft.Reset();FlightEnd=0;
     for(auto& Prop:Details)if(IsValid(Prop.Get()))Prop->DestroyComponent();
     Details.Reset();State=Phase;Graves=Losses;
     for(int I=0;I<Losses;++I){
@@ -189,10 +192,18 @@ void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
         Piece(Tower,-320,328,213,201,26,TEXT("Timber"),0,true,true);
         for(int Sign:{-1,1}){
             for(int Edge:{-1,1})Piece(Tower+Sign*92,-320+Edge*81,434,12,12,236,TEXT("Timber"),0,false,true);
-            Piece(Tower+Sign*98,-320,386,14,195,99,TEXT("Timber"),0,true,true);
+            Piece(Tower+Sign*98,-320,354,14,195,32,TEXT("Timber"),0,true,true);
+            for(int Edge:{-1,1})Piece(Tower+Sign*98,-320+Edge*74,396,14,42,82,TEXT("Timber"),0,true,true);
             Piece(Tower,-320+Sign*62,568,255,150,20,TEXT("Leather"),Sign*25,false,true);
         }
-        PlaceResident(2,Tower,-320,341);
+        Watchmen[2]=PlaceResident(2,Tower,-320,341);
+        Arm(Watchmen[2].Get(),true);
+    }
+    if(Settled&&Family.Inhabited()){
+        for(int I=0;I<Outpost.Guards;++I){
+            Watchmen[I]=PlaceResident(I,X-Side*(275+I*335),I?10:-114);
+            Arm(Watchmen[I].Get(),false);
+        }
     }
     if(Settled&&Outpost.Breach){
         for(int I=0;I<4;++I)Piece(X+I*38,-146,20,19,135,22,TEXT("Timber"),I*9,false,true);
@@ -230,7 +241,7 @@ void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
 }
 void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const MiraRoad::Journey& J,bool Afraid,bool Litter){
     const int Phase=Ms==0?0:Ms<MiraRoad::EndMs?1:Step;
-    const int FortView=J.Post.Fort+4*J.Post.Breach;
+    const int FortView=J.Post.Fort+4*J.Post.Breach+8*J.Post.Guards;
     if(Phase!=State||FortState!=FortView||Graves!=J.Lost()||HasClinic!=bool(J.Clinic)||Restored!=(J.Repair==3)){
         FortState=FortView;HasClinic=J.Clinic!=0;Restored=J.Repair==3;
         Decorate(Phase,J);
@@ -358,13 +369,13 @@ void AMiraHamlet::Guide(MiraRoad::Journey& J,int Step,int& Ms,int Delta,const FV
         for(int& DelayMs:Replan)DelayMs=0;
     }
 }
-void ASurvivalCharacter::MiraNightKill(){
-    if(!WildActors.IsValidIndex(WildDuel)||!WildActors[WildDuel].IsValid()||!WildClock.IsValid())return;
+void ASurvivalCharacter::MiraNightKill(int Slot){
+    if(!WildActors.IsValidIndex(Slot)||!WildActors[Slot].IsValid()||!WildClock.IsValid())return;
     const auto Time=WildClock->GetClimate();
     if(!DzEco::night(Time.Hour))return;
     for(int K=0;K<10;++K){
         auto& H=Hamlets[K];
-        if(!H.IsValid()||H->Raider.Get()!=WildActors[WildDuel].Get())continue;
+        if(!H.IsValid()||H->Raider.Get()!=WildActors[Slot].Get())continue;
         H->Raider.Reset();
         auto& Fort=Mira.Convoy[K].Post;
         if(Fort.Night==MiraRoad::Outpost::Date(Time.Year,Time.DayOfYear,Time.Hour)&&Fort.Kill()){
@@ -542,5 +553,9 @@ void ASurvivalCharacter::MiraMigration(float Dt){
             if(ConvoyAlert[K]==1)MiraSay(TEXT("Rodzina czeka. Wróć na odległość 12 m."));
         }
         H->Refresh(Step,Ms,Viewer,Dt,J,ConvoyAlert[K]==2,Mira.Stretcher!=0);
+        if(Delta>0&&J.Inhabited()&&HomeRange<4800.&&Wildlife&&(Fort.Guards||Fort.Fort==3))
+            MiraPatrol(K,Delta);
     }
 }
+
+#include "MiraPatrol.inl"

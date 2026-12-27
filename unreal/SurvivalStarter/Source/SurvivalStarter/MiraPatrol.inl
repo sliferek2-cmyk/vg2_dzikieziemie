@@ -1,0 +1,165 @@
+// Settlement guards use the resident rig and the existing population slots.
+void AMiraResident::StandWatch(FVector Site,double Yaw,float Dt,double Swing){
+    const double Distance=FVector::Dist2D(Site,GetActorLocation());
+    SetActorLocationAndRotation(Site,FRotator(0,Yaw,0));
+    Clock+=Dt;Delay-=Dt;Travelled+=Distance;
+    if(Spear.IsValid()&&Tip.IsValid()){
+        const double Reach=38.*Swing;
+        Spear->SetRelativeLocation(FVector(44.+Reach,26,92));
+        Tip->SetRelativeLocation(FVector(128.+Reach,26,105));
+    }
+    Blend=FMath::Clamp(Blend+(Distance>.01?1.:-1.)*Dt*7.,0.,1.);
+    if(Delay>0||Rest.IsEmpty()||Rest.Num()!=Arms.Num())return;
+    Delay=1./24.;
+    SurvivalMentor::PoseWalker(Figure.Get(),Rest,RestNormals,Positions,Normals,Arms,Travelled,Clock,Blend,Swing*.5,Swing,0.);
+}
+
+void AMiraHamlet::Arm(AMiraResident* Person,bool Bow){
+    if(!Person||!Cube)return;
+    auto Equip=[&](FVector Size,FVector Local,double Tilt,const TCHAR* Mat){
+        Piece(0,0,0,Size.X,Size.Y,Size.Z,Mat,0,false,true);
+        auto* Part=Details.Last().Get();
+        Part->AttachToComponent(Person->GetRootComponent(),FAttachmentTransformRules::KeepRelativeTransform);
+        Part->SetRelativeLocationAndRotation(Local,FRotator(Tilt,0,0));
+    };
+    if(Bow){
+        for(int Sign:{-1,1})Equip({4,4,66},{30,-22,105.+Sign*31},Sign*22,TEXT("Timber"));
+        Equip({1,1,122},{18,-22,105},0,TEXT("Cloth"));
+        Piece(0,0,0,83,3,3,TEXT("Brass"),0,false,true);
+        Shaft=Details.Last().Get();Shaft->SetVisibility(false);
+    }else{
+        Equip({162,4,4},{44,26,92},9,TEXT("Timber"));
+        Person->Spear=Details.Last().Get();
+        Equip({23,7,7},{128,26,105},9,TEXT("Brass"));
+        Person->Tip=Details.Last().Get();
+        Equip({8,43,61},{21,-26,97},0,TEXT("Leather"));
+    }
+}
+
+void ASurvivalCharacter::MiraPatrol(int K,int Delta){
+    auto& H=*Hamlets[K].Get();
+    auto& Unit=Mira.Convoy[K].Post;
+    const auto Origin=Valley->ValleyOrigin;
+    const int Side=MiraRoad::Direction(Mira.After[K].Step);
+    const double HomeX=Side*MiraRoad::Span;
+    const auto Place=[&](double X,double Y){return HamletPoint(Origin,MiraRoad::At(K,X,Y));};
+    const FVector Centre=Place(HomeX,0);
+    const double Dt=FMath::Min(Delta,100)*.001;
+    const FCollisionObjectQueryParams Walls(ECC_WorldStatic);
+    const auto Clear=[&](FVector A,FVector B){
+        return !GetWorld()->LineTraceTestByObjectType(A,B,Walls);
+    };
+    auto Strike=[&](int Id,FVector From,bool Bow){
+        if(!WildActors.IsValidIndex(Id)||Id>=DzEco::Population)return;
+        auto* Enemy=WildActors[Id].Get();
+        if(!Enemy||Enemy->Brain.Health<=0)return;
+        const bool Fighting=WildGroup.find(Id)>=0;
+        auto& Animal=Wildlife->animals[Id];
+        if(!Fighting&&!Animal.live())return;
+        const float Damage=float(Unit.Power(Bow)+Enemy->Brain.Level/3);
+        const FVector Push=(Enemy->GetActorLocation()-From).GetSafeNormal();
+        const bool Dead=Enemy->Brain.wound(Damage,Bow);
+        if(!Fighting)Animal.brain=Enemy->Brain;
+        if(Unit.Prove())MiraSay(TEXT("Straż przeszła próbę. Odbierz nagrodę w zakładce Zaciąg."));
+        if(!Dead){Enemy->ReactToImpact(Push);return;}
+        MiraNightKill(Id);
+        if(Fighting){
+            const bool Focused=DuelTarget.Get()==Enemy;
+            ReleaseMember(Id,true);
+            if(Focused)DuelTarget.Reset();
+            RefreshPack();
+        }else{
+            Wildlife->die(Id,{float(Push.X),float(Push.Y)});
+            WildActors[Id].Reset();
+        }
+        Enemy->Defeat(Push,Damage);
+    };
+    // Trace short segments of the ballistic arc. The aim point is fixed when the bow fires.
+    if(H.FlightEnd>0&&H.Shaft.IsValid()){
+        auto At=[&](double T){return H.ShotStart+H.ShotVelocity*T-FVector(0,0,490*T*T);};
+        const double Until=FMath::Min(H.FlightEnd,H.Flight+Dt);
+        while(H.Flight<Until){
+            const FVector A=At(H.Flight);
+            H.Flight=FMath::Min(Until,H.Flight+.016);
+            const FVector B=At(H.Flight);
+            H.Shaft->SetWorldLocationAndRotation(B,(B-A).Rotation());
+            auto* Beast=H.ShotTarget.Get();
+            if(!Beast||!Clear(A,B)){H.FlightEnd=0;break;}
+            if(FMath::PointDistToSegment(Beast->GetActorLocation(),A,B)<68.){
+                const int Id=WildActors.IndexOfByKey(H.ShotTarget);
+                Strike(Id,H.ShotStart,true);
+                H.FlightEnd=0;break;
+            }
+        }
+        if(H.Flight>=H.FlightEnd){H.FlightEnd=0;H.Shaft->SetVisibility(false);H.ShotTarget.Reset();}
+    }
+    // A non-combat animal can be represented by an actor for a frame after death.
+    TArray<int> Nearby;
+    for(int Id=0;Id<FMath::Min(WildActors.Num(),int(DzEco::Population));++Id){
+        auto* Beast=WildActors[Id].Get();
+        if(Beast&&Beast->Brain.Health>0&&(Wildlife->animals[Id].live()||WildGroup.find(Id)>=0)&&
+           FVector::Dist2D(Centre,Beast->GetActorLocation())<1450.)
+            Nearby.Add(Id);
+    }
+    for(int I=0;I<3;++I){
+        auto* Guard=H.Watchmen[I].Get();
+        if(!Guard)continue;
+        const bool Bow=I==2;
+        H.Recovery[I]=FMath::Max(0,H.Recovery[I]-Delta);
+        const FVector Feet=Guard->GetActorLocation();
+        const FVector Hand=Feet+FVector(0,0,Bow?146:100);
+        int Target=-1;
+        double Best=Bow?1950.:1100.;
+        for(int Id:Nearby){
+            auto* Beast=WildActors[Id].Get();
+            if(!Beast)continue;
+            const auto Aim=Beast->GetActorLocation();
+            const double Gap=FVector::Dist(Hand,Aim);
+            if(Gap>Best||!Clear(Hand,Aim))continue;
+            Target=Id;Best=Gap;
+            if(Beast==H.Raider.Get())break;
+        }
+        FVector Dest=Feet;
+        if(Target>=0)Dest=WildActors[Target]->GetActorLocation();
+        else if(!Bow){
+            static constexpr double Path[][2]={{260,-115},{845,-115},{845,28},{260,28}};
+            int& N=H.Route[I];
+            Dest=Place(HomeX-Side*Path[N][0],Path[N][1]);
+            if(FVector::Dist2D(Feet,Dest)<24.)N=(N+1)%4;
+        }
+        const FVector Forward=(Dest-Feet).GetSafeNormal2D();
+        FVector Next=Feet;
+        if(!Bow&&(Target<0||Best>145.)){
+            const double Speed=Target<0?108.:240.+Unit.Drill*25.;
+            const FVector Up(0,0,92);
+            const FCollisionQueryParams Query(SCENE_QUERY_STAT(MiraPatrol),false);
+            for(int Turn:{0,55,-55,90,-90}){
+                const FVector Local=Feet+Forward.RotateAngleAxis(Turn,FVector::UpVector)*Speed*Dt-Origin;
+                const FVector Trial=Origin+FVector(Local.X,Local.Y,DzValley::SurfaceZ(Local.X,Local.Y));
+                if(FVector::Dist2D(Trial,Centre)>1350.||FMath::Abs(Trial.Z-Feet.Z)>28.)continue;
+                const auto* Partner=H.Watchmen[1-I].Get();
+                if(Partner&&FVector::Dist2D(Trial,Partner->GetActorLocation())<62.&&
+                   FVector::Dist2D(Trial,Partner->GetActorLocation())<=FVector::Dist2D(Feet,Partner->GetActorLocation()))continue;
+                if(GetWorld()->SweepTestByChannel(Feet+Up,Trial+Up,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(24.f,72.f),Query))continue;
+                Next=Trial;break;
+            }
+        }
+        if(Target>=0&&!H.Recovery[I]){
+            if(Bow&&H.Shaft.IsValid()&&H.FlightEnd<=0){
+                H.ShotStart=Hand;
+                H.Flight=0;H.FlightEnd=Best/2400.;
+                H.ShotVelocity=(Dest-Hand)/H.FlightEnd+FVector(0,0,490*H.FlightEnd);
+                H.ShotTarget=WildActors[Target];
+                H.Shaft->SetWorldLocationAndRotation(Hand,H.ShotVelocity.Rotation());
+                H.Shaft->SetVisibility(true);
+                H.Recovery[I]=Unit.Delay(true);
+            }else if(!Bow&&Best<=165.){
+                Strike(Target,Hand,false);
+                H.Recovery[I]=Unit.Delay(false);
+            }
+        }
+        const double Swing=FMath::Clamp((H.Recovery[I]-Unit.Delay(Bow)+400)/400.,0.,1.);
+        const auto Facing=Forward.IsNearlyZero()?Guard->GetActorRotation().Yaw:Forward.Rotation().Yaw;
+        Guard->StandWatch(Next,Facing,float(Dt),Swing);
+    }
+}

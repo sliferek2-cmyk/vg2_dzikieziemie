@@ -44,6 +44,30 @@ template<class Passable> XY Detour(XY Start,XY Goal,Passable Clear){
 }
 constexpr XY Infirmary{825,120};
 struct Outpost {
+    int Guards=0,Drill=0,Enlist=0;
+    int HirePrice()const{return 12+Guards*8;}
+    int DrillPrice()const{return 10+Drill*10;}
+    bool Hire(int& Coins,int& Meals){
+        if(Active()||Breach||Guards>=2||Coins<HirePrice()||Meals<1)return false;
+        Coins-=HirePrice();--Meals;++Guards;
+        if(!Enlist)Enlist=1;
+        return true;
+    }
+    bool Train(int& Coins,int& Supplies){
+        if(Active()||Breach||!Guards||Drill>=3||Coins<DrillPrice()||Supplies<Drill+1)return false;
+        Coins-=DrillPrice();Supplies-=Drill+1;++Drill;
+        return true;
+    }
+    bool Prove(){
+        if(Enlist!=1||!Guards||!Drill)return false;
+        Enlist=2;return true;
+    }
+    bool PayRecruit(){
+        if(Enlist!=2)return false;
+        Enlist=3;return true;
+    }
+    int Delay(bool Bow)const{return Bow?2700-Drill*350:1950-Drill*250;}
+    int Power(bool Bow)const{return (Bow?16:12)+Drill*6;}
     // Fort: home, storehouse, stockade, watchtower. Contract: open, won, paid.
     int Fort=0,Contract=0,Night=0,Repelled=0,Strength=0,Warning=0,Breach=0;
     static int Date(int Year,int Day,float Hour){

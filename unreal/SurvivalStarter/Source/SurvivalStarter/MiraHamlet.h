@@ -14,6 +14,8 @@ class SURVIVALSTARTER_API AMiraResident : public AActor
 public:
     AMiraResident();
     void Dress(int K,int Index);
+    TWeakObjectPtr<UStaticMeshComponent> Spear,Tip;
+    void StandWatch(FVector Site,double Yaw,float Dt,double Swing);
     void Follow(int K,int Step,int Ms,int Index,const FVector& Origin,const FVector& Viewer,float Dt,const MiraRoad::Journey& J,bool Afraid);
 private:
     UPROPERTY() TObjectPtr<UProceduralMeshComponent> Figure;
@@ -41,7 +43,15 @@ private:
     bool HasClinic=false,Restored=false;
     UPROPERTY() TArray<TObjectPtr<AMiraResident>> Staff;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> StretcherParts;
-    void PlaceResident(int Style,double X,double Y,double Lift=0);
+    friend class ASurvivalCharacter;
+    AMiraResident* PlaceResident(int Style,double X,double Y,double Lift=0);
+    void Arm(AMiraResident* Person,bool Bow);
+    TWeakObjectPtr<AMiraResident> Watchmen[3];
+    int Recovery[3]{},Route[2]{0,2};
+    TWeakObjectPtr<ASurvivalBrood> ShotTarget;
+    TWeakObjectPtr<UStaticMeshComponent> Shaft;
+    FVector ShotStart=FVector::ZeroVector,ShotVelocity=FVector::ZeroVector;
+    double Flight=0,FlightEnd=0;
     MiraRoad::XY Waypoint[3]{};
     int Replan[3]{};
     bool Stalled[3]{};

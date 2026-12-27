@@ -15,7 +15,7 @@ static const FWatchStory Watches[]={
 }
 void ASurvivalCharacter::MiraGuardKill(int Region,const FVector& Death){
     if(!MiraBuilt||!Valley.IsValid())return;
-    MiraNightKill();
+    MiraNightKill(WildDuel);
     for(int K=0;K<10;++K){
         auto& J=Mira.Convoy[K];
         if(J.Lost()==3||!J.Stage||J.Stage==5||J.Score>=2)continue;
@@ -40,6 +40,54 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
     TitleM=FString::Printf(TEXT("%s   /   %s   •   %d/2"),Label,*RegionName(K),J.Stage>=4?2:1);
     GoalM=18;
     HintM=W.Threat;
+    if(GuardTab==11||GuardTab==12){
+        static const TCHAR* Recruits[]={
+            TEXT("Bractwo zdartej kory"),TEXT("Warta ostatniej łodzi"),TEXT("Ślub na odmrożone dłonie"),TEXT("Klucznicy bez cel"),
+            TEXT("Dym nad pasieką"),TEXT("Ci, co nie gwiżdżą"),TEXT("Kompania pękniętej łuski"),TEXT("Straż pustych pętli"),
+            TEXT("Przysięga pod taflą"),TEXT("Warta po ostatnim dzwonku")};
+        static const TCHAR* Pleas[]={
+            TEXT("Garbarz rozpoznał na pniu skórę brata. Prosi o włócznię i miejsce przy bramie."),
+            TEXT("Flisaczka przybiła do pomostu z pustą łodzią. Wciąż słyszy pasażerów pod deskami."),
+            TEXT("Traper nie czuje już palców. Przywiąż mu broń do ręki, zanim nadejdzie zamieć."),
+            TEXT("Dawny dozorca otworzył wszystkie cele. Teraz chce strzec tych, których więził."),
+            TEXT("Podkurzacz pszczelarza wciąż dymi. Jego córka chce objąć po nim wartę."),
+            TEXT("Łowca zaszył w kapturze mały dzwonek. Na gwizd odpowiadają tu tylko ogary."),
+            TEXT("Ostatni druciarz przyniósł pancerz zdjęty z martwego zwiadowcy. Chce zasłużyć na jego znak."),
+            TEXT("Sadownicy przecięli sznury i zbili z szubienicy drzewce. Brakuje dowódcy."),
+            TEXT("Odbicie strażniczki zostało pod lodem. Ona sama czeka przy domu na rozkaz."),
+            TEXT("Górnik liczy hełmy tych, którzy nie wrócili. Chce strzec rodzin z dolnego szybu.")};
+        auto& Unit=J.Post;
+        TitleM=FString::Printf(TEXT("%s   /   %s"),GuardTab==11?Recruits[K]:TEXT("Szkolenie straży"),*RegionName(K));
+        if(!J.Inhabited()){HintM=TEXT("Najpierw zakończ przesiedlenie lub odbuduj opustoszały dom.");return;}
+        TrackBiome=K;TrackNode=-5;
+        const bool TrainingTab=GuardTab==12;
+        auto& Supplies=LocalGoods.stock[K][K%2];
+        HintM=TrainingTab?TEXT("Trzy stopnie szkolenia. Każdy przyspiesza ataki i zwiększa obrażenia całej straży, w tym łucznika na wieży."):Pleas[K];
+        SupplyM=FString::Printf(TEXT("Straż %d/2   •   Trening %d/3   •   Złoto %d   •   Susz %d   •   %s %d"),Unit.Guards,Unit.Drill,Mira.Gold,Mira.Made[5],*GoodsName(K,K%2),Supplies);
+        const bool Collect=!TrainingTab&&Unit.Enlist==2;
+        if(Unit.Active()||Unit.Breach){ChoiceM=TEXT("Zakończ obronę i napraw ewentualne szkody w zakładce Buduj.");return;}
+        if(Collect){
+            ChoiceM=TEXT("Straż sprawdziła się w walce. Wróć do domu po nagrodę.");
+            ActionM=TEXT("Zakończ zaciąg");
+        }else if(TrainingTab){
+            if(!Unit.Guards||Unit.Drill==3){ChoiceM=Unit.Guards?TEXT("Straż osiągnęła najwyższy stopień."):TEXT("Najpierw zatrudnij strażnika w zakładce Zaciąg.");return;}
+            ChoiceM=FString::Printf(TEXT("Koszt %d złota i %d × %s. Po treningu niech straż trafi bestię przy osadzie."),Unit.DrillPrice(),Unit.Drill+1,*GoodsName(K,K%2));
+            ActionM=TEXT("Przeszkol oddział");
+        }else{
+            ChoiceM=Unit.Enlist==3?TEXT("Nagroda odebrana. Oddział nadal broni osady."):
+                !Unit.Guards?TEXT("Przygotuj susz owocowy w warsztacie na str. 18. Zatrudnij i wyszkol strażnika."):
+                !Unit.Drill?TEXT("Otwórz Trening i przeszkol oddział."):TEXT("Niech wyszkolona straż trafi potwora. Możesz zaczekać na nocny napad.");
+            if(Unit.Guards==2)return;
+            ActionM=FString::Printf(TEXT("Zaciąg za %d złota i 1 susz"),Unit.HirePrice());
+        }
+        if(Accept){
+            if(FVector::Dist2D(GetActorLocation(),MiraDestination())>300.){MiraSay(TEXT("Podejdź do domu na 3 m."));return;}
+            if(Collect){if(Unit.PayRecruit()){MiraReward(40+Rank*3,3,Recruits[K]);PickM=Rank;}}
+            else if(TrainingTab)MiraSay(Unit.Train(Mira.Gold,Supplies)?TEXT("Straż zakończyła ćwiczenia."):TEXT("Brak złota lub miejscowych zapasów."));
+            else MiraSay(Unit.Hire(Mira.Gold,Mira.Made[5])?TEXT("Strażnik wyrusza na patrol."):TEXT("Brak złota lub suszu."));
+        }
+        return;
+    }
     if(GuardTab==9||GuardTab==10){
         static const TCHAR* Calls[]={
             TEXT("Poroże pod bramą"),TEXT("Drugi brzeg milczy"),TEXT("Ślady w popiele pieca"),TEXT("Klucz pod językiem"),
