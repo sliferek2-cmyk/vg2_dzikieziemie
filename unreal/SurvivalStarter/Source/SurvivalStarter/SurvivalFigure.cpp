@@ -337,15 +337,15 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
                 const bool ShieldHand=!J && bShieldShown;
                 const bool Holding=ShieldHand || BothHands || (Bow?(!J || Draw):(J && !Empty));
                 const double Curl=Holding?1.:Empty?Gait.battle:.16;
-                const double Sign=J?1.:-1.;
-                V X=D,Y=V::VectorPlaneProject(V::RightVector*Sign,D).GetSafeNormal();
+                const double HandSide=J?1.:-1.;
+                V X=D,Y=V::VectorPlaneProject(V::RightVector*HandSide,D).GetSafeNormal();
                 if(Y.IsNearlyZero())Y=V::ForwardVector;
-                V Z=V::CrossProduct(X,Y)*Sign;
+                V Z=V::CrossProduct(X,Y)*HandSide;
                 if(Holding){
                     Z=ShieldHand?TiltShield.RotateVector(V::UpVector):Bow?Aim.RotateVector(V::UpVector):GripAxis;
                     X=ShieldHand?TiltShield.RotateVector(V::ForwardVector):V::VectorPlaneProject(D,Z).GetSafeNormal();
                     if(X.IsNearlyZero())X=V::CrossProduct(V::RightVector,Z).GetSafeNormal();
-                    Y=V::CrossProduct(Z,X)*Sign;
+                    Y=V::CrossProduct(Z,X)*HandSide;
                 }
                 const auto First=Digits.vertices.size();
                 const auto SkinTone=SurvivalAvatar::Shades[0][Look.Value[SurvivalAvatar::Skin]];
