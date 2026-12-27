@@ -10,12 +10,6 @@ namespace SurvivalAvatar {
     /** Convert the selected sRGB swatch to the linear bytes read by the UE vertex shader. */
     static FColor Tint(int Material,const Profile& Style)
     {
-        constexpr uint32 Shades[][6]={
-            {0xf6d5bd,0xe7ae87,0xbd8261,0x965c44,0x71412f,0x482b24},
-            {0x235a59,0x835238,0x713238,0x404f75,0x596136,0xb6a27c},
-            {0x302725,0x482f23,0x75452a,0x382e36,0x6a5237,0x292d32},
-            {0x513423,0x667344,0x397676,0x46709a,0x848682,0xab762b},
-            {0x201916,0x382119,0x814429,0xc99454,0x867a6b,0xd4cabc}};
         const int* V=Style.Value;
         const uint32 Colors[]={Shades[0][V[Skin]],Shades[1][V[Tunic]],0x353035,Shades[2][V[Leather]],
             0xeee5cd,Shades[3][V[Eyes]],0x120e0c,Shades[4][V[Dye]],0x994a40,0xcb9349};
