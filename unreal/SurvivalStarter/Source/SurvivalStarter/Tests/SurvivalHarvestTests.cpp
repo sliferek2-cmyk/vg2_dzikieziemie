@@ -18,7 +18,8 @@ bool FSurvivalHarvestLifecycle::RunTest(const FString& Parameters)
     TestTrue(TEXT("Before settling no loot"),Backpack->CollectHarvest(Rock)==Result::Wait);
     Rock.Advance(SettleSeconds);
     TestTrue(TEXT("Nine stones received"),Backpack->CollectHarvest(Rock)==Result::Collected);
-    TestEqual(TEXT("Weight in grams"),Backpack->GetWeight(),13500);
+    TestEqual(TEXT("Clay collected"),Backpack->CountItem(ESurvivalItem::Clay),3);
+    TestEqual(TEXT("Stone and clay mass"),Backpack->GetWeight(),9*1500+3*600);
     TestTrue(TEXT("No duplicate"),Backpack->CollectHarvest(Rock)==Result::Empty);
     Rock.Advance(RockRegrow);
     TestTrue(TEXT("Rock regenerated"),Rock.GetPhase()==Phase::Standing);
@@ -27,7 +28,7 @@ bool FSurvivalHarvestLifecycle::RunTest(const FString& Parameters)
     Tree.Advance(SettleSeconds);
     for(int32 I=0;I<3;++I) Tree.Strike(Tool::Axe);
     TestTrue(TEXT("Tree bundle"),Backpack->CollectHarvest(Tree)==Result::Collected);
-    TestEqual(TEXT("Stone plus timber mass"),Backpack->GetWeight(),18900);
+    TestEqual(TEXT("Stone, clay and timber mass"),Backpack->GetWeight(),15300+5400);
     return true;
 }
 #endif
