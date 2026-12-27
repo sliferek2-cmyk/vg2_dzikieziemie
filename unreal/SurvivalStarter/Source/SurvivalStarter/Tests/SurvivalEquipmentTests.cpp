@@ -62,9 +62,17 @@ bool FSurvivalEquipmentTransaction::RunTest(const FString& Parameters)
         }
     }
     TestFalse(TEXT("Tool is not combat weapon"),SurvivalEquipment::CanEquipInSlot(SurvivalInventory::Item::StoneAxe,SurvivalEquipment::Slot::Weapon));
-    TestEqual(TEXT("Last page rows"),SurvivalEquipment::PageRows(3),3);
+    TestEqual(TEXT("Former last page is full"),SurvivalEquipment::PageRows(3),8);
     TestEqual(TEXT("Chain recipe visible"),SurvivalEquipment::RecipeAtRow(3,2),SurvivalEquipment::ChainRecipe);
-    TestEqual(TEXT("Hidden recipe not clickable"),SurvivalEquipment::RecipeAtRow(3,3),-1);
+    TestEqual(TEXT("Last page rows"),SurvivalEquipment::PageRows(5),5);
+    TestEqual(TEXT("Hidden recipe not clickable"),SurvivalEquipment::RecipeAtRow(5,5),-1);
+    for(int32 I=0;I<18;++I){
+        const int32 Id=SurvivalEquipment::HarnessRecipe+I;
+        TestEqual(TEXT("Harness recipe reachable"),SurvivalEquipment::RecipeAtRow(Id/8,Id%8),Id);
+        const auto Part=SurvivalEquipment::Definition(Id).Output;
+        TestTrue(TEXT("Matching tier and slot"),Part==SurvivalInventory::HarnessAt(I/6,I%6));
+        TestTrue(TEXT("Gear slot accepts part"),SurvivalEquipment::CanEquipInSlot(Part,SurvivalEquipment::Slot(I%6)));
+    }
     TestFalse(TEXT("Crouch prevents sprint"),SurvivalMovement::CanSprint(true,true,false,false,true,true));
     return true;
 }
