@@ -23,6 +23,35 @@ struct Motion {
     double restart=1.;
     double stopTime=1.,stopWeight=0.,hand=0.,shoulder=0.,shield=0.;
     bool supportRight=false;
+    double air=0,tuck=0,fallSpeed=0,landing=0,landTime=1,lead=1;
+    bool airborne=false;
+    // The capsule drives the trajectory. Only the local pose changes here.
+    void flight(double dt,bool falling,double vertical){
+        if(!std::isfinite(dt+vertical) || dt<=0)return;
+        dt=std::min(dt,.1);
+        if(falling){
+            if(!airborne){
+                lead=foot(true).offset>=foot(false).offset?1.:-1.;
+                fallSpeed=0;
+                landing=0;
+            }
+            fallSpeed=std::max(fallSpeed,-vertical);
+            air=approach(air,1.,dt,21.);
+            tuck=approach(tuck,.16+.84*ease((vertical+355.)/345.),dt,15.);
+        }else{
+            if(airborne){
+                landing=ease((fallSpeed-65.)/450.);
+                landTime=0;
+            }
+            landTime+=dt;
+            air=approach(air,0.,dt,33.);
+            tuck=approach(tuck,0.,dt,36.);
+        }
+        airborne=falling;
+    }
+    double compression()const{
+        return landing*ease(landTime/.09)*(1.-ease((landTime-.09)/.24));
+    }
     void advance(double dt,double speed,double unit,double x,double y,bool low,bool fighting,double raised,double recoil,bool grounded=true){
         if(!std::isfinite(dt+speed+unit+x+y+raised+recoil) || dt<=0 || unit<=0)return;
         dt=std::min(dt,.1);
@@ -67,9 +96,9 @@ struct Motion {
             side+=(y-side)*k;
         }
         // Distance per complete stride. Shorter ground contact leaves a flight interval.
-        const double span=std::clamp(77.+.4*v-14.*blend,84.,310.);
+        const double span=std::clamp(77.+.4*v-14.*blend-30.*crouch,78.,310.);
         cycle=approach(cycle,span,dt,16.);
-        contact=std::clamp((68.-15.*run)/cycle,.5-.33*run,.604);
+        contact=std::clamp((68.-15.*run-11.*crouch)/cycle,.5-.33*run+.055*crouch,.604+.04*crouch);
         phase=std::fmod(phase+v*dt/cycle,1.);
         hand=approach(hand,stride(false).arm,dt,27.);
         shield=approach(shield,guard,dt,16.);
@@ -107,7 +136,7 @@ struct Motion {
         const double p=std::fmod(phase+(right?.5:0.),1.);
         const double half=.5*cycle*contact;
         const double arm=-std::cos(Tau*(p-.5*contact+.25));
-        const double heel=11.-8.*run, toe=19.+12.*run;
+        const double heel=11.-8.*run-6.*crouch, toe=19.+12.*run-7.*crouch;
         if(p<=contact){
             const double t=p/contact;
             const double roll=heel*(1.-ease(t/.23))-toe*ease((t-.68)/.32);
@@ -134,7 +163,7 @@ struct Motion {
     double sway()const{return (supportRight?1.:-1.)*2.7*braking()-weight*(2.5-1.25*run)*std::cos(Tau*(phase-contact*.5));}
     double bounce()const{
         const double wave=std::cos(2.*Tau*(phase-contact*.5));
-        return weight*(-5.5-2.8*run+(3.6-6.2*run)*wave);
+        return weight*(1.-.52*crouch)*(-5.5-2.8*run+(3.6-6.2*run)*wave);
     }
     double breath()const{return .72*std::sin(Tau*clock*.3)*(1.-weight);}
 };
