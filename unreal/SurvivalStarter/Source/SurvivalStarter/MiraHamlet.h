@@ -45,6 +45,7 @@ private:
     void GuideHerbalist(MiraRoad::Journey& J,int Step,int Delta,FVector Viewer,const TArray<FVector>& Threats);
     int HerbPlan=0,HerbPhase=-1;
     MiraRoad::XY HerbWaypoint{};
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> GardenPlants;
     int WardView=0;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> HerbLitter;
     bool RescueHerb=false;

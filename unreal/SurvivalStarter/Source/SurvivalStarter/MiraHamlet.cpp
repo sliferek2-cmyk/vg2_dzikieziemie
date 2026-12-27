@@ -137,7 +137,7 @@ void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
     const int Losses=Family.Lost();
     RescuePlan=0;
     for(auto& Person:Staff)if(IsValid(Person.Get()))Person->Destroy();
-    Staff.Reset();Herbalist.Reset();HerbLitter.Reset();
+    Staff.Reset();Herbalist.Reset();HerbLitter.Reset();GardenPlants.Reset();
     for(auto& Person:Watchmen)Person.Reset();
     for(auto& Person:Patients)Person.Reset();
     ShotTarget.Reset();Shaft.Reset();FlightEnd=0;
@@ -180,6 +180,30 @@ void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
             Piece(Grave.X,Grave.Y,48,10,12,112,TEXT("Timber"),0,false,true);
             Piece(Grave.X,Grave.Y,79,58,14,10,TEXT("Timber"),0,false,true);
             Piece(Grave.X,Grave.Y-9,58,22,6,27,TEXT("Brass"),0,false,true);
+        }
+        const auto& Plot=Family.Pharmacy.Plot;
+        for(int Row=0;Row<Plot.Level;++Row){
+            const double Y=230+100*Row;
+            Piece(627,Y,12,52,84,24,TEXT("Leather"),0,false,true);
+            for(int Sign:{-1,1}){
+                Piece(627+Sign*25,Y,17,5,92,32,TEXT("Timber"),0,false,true);
+                Piece(627,Y+Sign*44,17,48,5,32,TEXT("Timber"),0,false,true);
+            }
+            if(Cube)for(int N=-1;N<=1;++N){
+                Piece(627+N*7,Y+N*21,34,11,14,24,TEXT("Cloth"),N*14,false,true);
+                GardenPlants.Add(Details.Last());
+                Piece(627+N*7,Y+N*21,49,12,12,10,TEXT("Brass"),0,false,true);
+                GardenPlants.Add(Details.Last());
+            }
+        }
+        if(Plot.Level>=2){
+            Piece(657,333,28,6,284,7,TEXT("Brass"),0,false,true);
+            Piece(637,500,36,49,43,72,TEXT("Timber"),0,false,true);
+        }
+        if(Plot.Level==3){
+            for(int Sign:{-1,1})Piece(627+Sign*24,460,98,6,7,170,TEXT("Timber"),0,false,true);
+            Piece(627,460,180,69,7,7,TEXT("Timber"),0,false,true);
+            for(int N=-1;N<=1;++N)Piece(627+N*15,460,155,9,13,45,TEXT("Cloth"),N*9,false,true);
         }
         if(Family.Pharmacy.Hired){
             const auto P=Family.Pharmacy.Position();
@@ -297,11 +321,16 @@ void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
 void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const MiraRoad::Journey& J,bool Afraid,bool Litter){
     const int Phase=Ms==0?0:Ms<MiraRoad::EndMs?1:Step;
     const int FortView=J.Post.Fort+4*J.Post.Breach+8*J.Post.Guards+32*J.Post.Appearance();
-    const int WardStage=J.Expansion+3*J.Delivery+9*J.Pharmacy.Hired+18*J.Pharmacy.Trail.Patch+54*int(J.Pharmacy.Trail.Vengeance!=0);
+    const int WardStage=J.Expansion+3*J.Delivery+9*J.Pharmacy.Hired+18*J.Pharmacy.Trail.Patch+54*int(J.Pharmacy.Trail.Vengeance!=0)+108*J.Pharmacy.Plot.Level;
     if(WardView!=WardStage||Phase!=State||FortState!=FortView||Graves!=J.Lost()||HasClinic!=bool(J.Clinic)||Restored!=(J.Repair==3)){
         WardView=WardStage;
         FortState=FortView;HasClinic=J.Clinic!=0;Restored=J.Repair==3;
         Decorate(Phase,J);
+    }
+    const auto& Plot=J.Pharmacy.Plot;
+    for(int N=0;N<GardenPlants.Num();++N){
+        const bool Bloom=N%2!=0;
+        GardenPlants[N]->SetVisibility(Plot.Planted&&Plot.Process<6000&&(!Bloom||Plot.Growth>=54000));
     }
     if(Herbalist.IsValid()){
         const auto P=J.Pharmacy.Position();
@@ -594,7 +623,7 @@ void ASurvivalCharacter::MiraMigration(float Dt){
             else if(Saved==6)MiraSay(TEXT("Uzdrowiciel uratował medyka. Medyk wraca do służby."));
             else if(Saved>=3)MiraSay(Medic.Handover(Saved)?TEXT("Medyk dostarczył strażnika. Uzdrowiciel zatamował krwawienie."):TEXT("Uzdrowiciel uratował strażnika. Sprawdź Ratunek przy domu."));
             else if(Saved>=0)MiraSay(J.Medic.Handover(Saved)?TEXT("Medyk dostarczył mieszkańca. Uzdrowiciel zatamował krwawienie."):TEXT("Uzdrowiciel zatamował krwawienie. Rodzina może ruszyć, gdy wszyscy będą zdrowi."));
-            if(Saved>=0&&!J.Pharmacy.Doses)MiraSay(TEXT("Zużyto ostatnią porcję. Uzupełnij zapasy lecznicy na str. 27."));
+            if(Saved>=0&&!J.Pharmacy.Available())MiraSay(TEXT("Zużyto ostatnią porcję. Uzupełnij zapasy lecznicy na str. 27."));
         }
         for(int I=0;I<3;++I)if(Fort.TickGuard(I,J.Medic.Elapsed(I+3,Delta))){
             Medic.Cover&=~(1<<I);

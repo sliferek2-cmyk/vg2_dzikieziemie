@@ -226,9 +226,9 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
         const double Gap=FVector::Dist2D(GetActorLocation(),Point);
         const bool Transfer=T.Carrier>=0||J.Medic.Load==6;
         HintM=TEXT("Nosze spowalniają krwawienie o połowę. W lecznicy wybierz Na ratunek, żeby dodatkowo założyć bandaż.");
-        SupplyM=FString::Printf(TEXT("Zielarz   •   %d s   •   Do celu %.1f m   •   Porcje %d"),T.Seconds(J.Medic.Load==6),Gap/100.,J.Pharmacy.Doses);
+        SupplyM=FString::Printf(TEXT("Zielarz   •   %d s   •   Do celu %.1f m   •   Porcje %d"),T.Seconds(J.Medic.Load==6),Gap/100.,J.Pharmacy.Available());
         if(!Mira.Stretcher){ChoiceM=TEXT("Wykonaj nosze w zakładce Nosze. Możesz też osłaniać ratowników.");return;}
-        ChoiceM=T.Hero?(J.Pharmacy.Doses?TEXT("Podejdź do uzdrowiciela i zaczekaj na leczenie. V odkłada zielarza."):
+        ChoiceM=T.Hero?(J.Pharmacy.Available()?TEXT("Podejdź do uzdrowiciela i zaczekaj na leczenie. V odkłada zielarza."):
             TEXT("Brak leków. Przynieś zielarza do lecznicy i uzupełnij Magazyn.")):
             Transfer?TEXT("Podejdź do noszy ratownika na 2 m. V przejmuje transport."):TEXT("Podejdź do rannego na 2 m i naciśnij V.");
         ActionM=T.Hero?TEXT("Odłóż zielarza"):Transfer?TEXT("Przejmij zielarza"):TEXT("Podnieś zielarza");
@@ -498,6 +498,73 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
             const bool Here=FVector::Dist2D(GetActorLocation(),MiraDestination())<=300.;
             auto& Store=J.Pharmacy;
             if(GuardPick==7){
+                auto& Plot=Store.Plot;
+                TitleM=FString::Printf(TEXT("Ogród zielarski   /   %s   •   %d/3"),*RegionName(K),Plot.Level);
+                HintM=TEXT("Ogród powstaje obok zwykłych grządek. Pierwsza udana wyprawa dostarcza sadzonki. Wybierz Uprawę, aby je posadzić.");
+                SupplyM=FString::Printf(TEXT("Mocne porcje %d/12   •   Zwykłe %d   •   Mikstura wystarcza na 2 zabiegi"),Plot.Strong,Store.Doses);
+                if(Plot.Level==3){ChoiceM=TEXT("Suszarnia gotowa. Zielarz przygotuje dwie mocne mikstury z jednego zbioru.");return;}
+                ChoiceM=FString::Printf(TEXT("Belki %d/%d   •   Ciosy kamienne %d/%d   •   Podejdź do lecznicy na 3 m."),Mira.Made[3],2+Plot.Level,Mira.Made[7],1+Plot.Level);
+                ActionM=Plot.Level==0?TEXT("Załóż ogród"):Plot.Level==1?TEXT("Doprowadź wodę"):TEXT("Postaw suszarnię");
+                if(Accept){
+                    if(!Here)MiraSay(TEXT("Podejdź do lecznicy."));
+                    else MiraSay(Plot.Build(J.Clinic!=0,Mira.Made[3],Mira.Made[7])?TEXT("Ogród gotowy. Sprawdź Uprawę."):TEXT("Brakuje belek lub kamienia."));
+                }
+                return;
+            }
+            if(GuardPick==8){
+                static const TCHAR* Gardens[]={
+                    TEXT("Korzeń pod progiem"),TEXT("Światła z topieli"),TEXT("Dzwon spod śniegu"),TEXT("Ogród skazańców"),
+                    TEXT("Sen bez koszmarów"),TEXT("Wilcza grządka"),TEXT("Mleko dla bezimiennych"),TEXT("Ruta z pustego sadu"),
+                    TEXT("Srebrne żyłki"),TEXT("Ziele z pogorzeliska")};
+                static const TCHAR* Crops[]={
+                    TEXT("Blady korzeń"),TEXT("Bagienna świeca"),TEXT("Szronowy dzwonek"),TEXT("Krwawy cierń"),
+                    TEXT("Senny mak"),TEXT("Wilcza paproć"),TEXT("Mlecznik"),TEXT("Dzika ruta"),TEXT("Srebrnica"),TEXT("Czarna szałwia")};
+                static const TCHAR* Lore[]={
+                    TEXT("Pod progiem lecznicy słychać pukanie. Zielarz chce sprawdzić, czy korzeń skazańców wyrośnie z dala od szubienicy."),
+                    TEXT("Ostatni przewoźnik poszedł za błędnym światłem. Wyhoduj bagienne świece przy lecznicy, żeby nikt już nie musiał płynąć po nie nocą."),
+                    TEXT("Dzwonek zakwita tylko nad zimną ziemią. Ranni proszą, żeby nie sadzić go pod ich oknami."),
+                    TEXT("Krwawy cierń przyjął się na grobach. Spróbuj wyhodować go w ziemi, w której nikt nie leży."),
+                    TEXT("Dzieci budzą się z tym samym krzykiem. Zielarz obiecał ich matkom wywar z sennego maku."),
+                    TEXT("Paproć zwija liście, kiedy wilki zbliżają się do palisady. Dziś zwinęły się wszystkie."),
+                    TEXT("Podczas burzy mlecznik wydziela gorzką biel. To ostatnia nadzieja dla rannych znalezionych na stepie."),
+                    TEXT("Staruszka oddała sadzonkę ruty z grobu syna. Prosi o pierwszą miksturę dla jego siostry."),
+                    TEXT("Srebrnica ciemnieje w dłoniach chorych. Zielarz chce zdążyć ze zbiorem, zanim zgaśnie ostatni liść."),
+                    TEXT("Na grządce po spalonym domu ocalało jedno ziarno. Wyhoduj z niego szałwię dla tych, którzy wciąż kaszlą popiołem.")};
+                auto& Plot=Store.Plot;
+                TitleM=FString::Printf(TEXT("Uprawa   /   %s   •   %s"),Gardens[K],*RegionName(K));
+                HintM=Lore[K];
+                if(!Plot.Level){ChoiceM=TEXT("Najpierw załóż ogród w zakładce Ogród.");return;}
+                if(!Plot.Planted){
+                    const int Ingredient=K%2;
+                    auto& Local=LocalGoods.stock[K][Ingredient];
+                    SupplyM=FString::Printf(TEXT("%s   •   %s %d/%d"),Crops[K],*GoodsName(K,Ingredient),Local,Plot.Cost(K));
+                    if(!Store.Hired){ChoiceM=TEXT("Zatrudnij zielarza przy lecznicy.");return;}
+                    if(!Store.Trail.Task){ChoiceM=TEXT("Wróć z zielarzem z pierwszej udanej Wyprawy po sadzonki.");return;}
+                    ChoiceM=TEXT("Przynieś miejscowy surowiec do lecznicy. Po posadzeniu zielarz sam odnawia uprawę.");
+                    ActionM=TEXT("Posadź sadzonki");
+                    if(Accept){
+                        if(!Here)MiraSay(TEXT("Podejdź do lecznicy."));
+                        else MiraSay(Plot.Sow(K,Store.Hired!=0,Store.Trail.Task!=0,Local)?TEXT("Uprawa założona."):TEXT("Za mało miejscowego surowca."));
+                    }
+                    return;
+                }
+                const TCHAR* StageName=!Store.Hired?TEXT("Brak zielarza"):Store.Trail.Phase?TEXT("Przerwa"):Plot.Working()?
+                    (Plot.Process<6000?TEXT("Zbiór"):TEXT("Warzenie")):Plot.Growth==72000?TEXT("Pełny zapas"):TEXT("Wzrost");
+                SupplyM=FString::Printf(TEXT("%s   •   %s %d%%   •   Mocne porcje %d/12   •   Cel %d/%d"),Crops[K],StageName,
+                    Plot.Working()?Plot.Process%6000/60:Plot.Growth/720,Plot.Strong,FMath::Min(Plot.Produced,Plot.Target(K)),Plot.Target(K));
+                if(Plot.Paid){ChoiceM=TEXT("Nagroda odebrana. Mocne mikstury skracają przerwę między zabiegami o połowę.");return;}
+                if(Plot.Produced<Plot.Target(K)){
+                    ChoiceM=!Store.Hired?TEXT("Zatrudnij następcę. Ogród zachowuje postęp."):Store.Trail.Phase?
+                        TEXT("Uprawa czeka na powrót zielarza z wyprawy."):TEXT("Zielarz zbiera zioła i warzy mocne mikstury. Zużyte mikstury też liczą się do celu.");
+                    return;
+                }
+                ChoiceM=TEXT("Pierwsze wywary gotowe. Odbierz nagrodę przy lecznicy.");
+                ActionM=TEXT("Zakończ uprawę");
+                if(Accept&&!Here)MiraSay(TEXT("Podejdź do lecznicy."));
+                else if(Accept&&Plot.Claim(K)){MiraReward(60+Rank*3,3,Gardens[K]);PickM=Rank;}
+                return;
+            }
+            if(GuardPick==9){
                 static const TCHAR* HuntNames[]={
                     TEXT("Nóż pod korą"),TEXT("Dzwon w torfie"),TEXT("Ciepły ślad"),TEXT("Zęby w koronie"),
                     TEXT("Wianek dla grabarza"),TEXT("Siedem nacięć"),TEXT("Rdza na języku"),TEXT("Pestka pod powieką"),
@@ -536,7 +603,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 }
                 return;
             }
-            if(GuardPick==8){
+            if(GuardPick==10){
                 static const TCHAR* AidNames[]={
                     TEXT("Podcięte korzenie"),TEXT("Ostatni pęcherzyk"),TEXT("Śnieg nad tętnicą"),TEXT("Żywa przynęta"),
                     TEXT("Cisza w makach"),TEXT("Ślad na żywicy"),TEXT("Tam, gdzie milknie trawa"),TEXT("Kołyska z gałęzi"),
@@ -561,8 +628,8 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                     const double Gap=FVector::Dist2D(GetActorLocation(),Point);
                     const bool Loaded=J.Medic.Load==6;
                     const TCHAR* State=Trip.Hero?TEXT("Twoje nosze"):Loaded?TEXT("Niesie medyk"):Trip.Carrier>=0?TEXT("Niesie włócznik"):TEXT("Czeka na pomoc");
-                    SupplyM=FString::Printf(TEXT("%s   •   %d s   •   %.1f m   •   Bandaże %d   •   Porcje %d"),State,Trip.Seconds(Loaded),Gap/100.,Mira.Bandages,Store.Doses);
-                    ChoiceM=!Store.Doses?TEXT("Brak leków! Uzupełnij Magazyn przy lecznicy. Bandaż na miejscu spowolni krwawienie."):
+                    SupplyM=FString::Printf(TEXT("%s   •   %d s   •   %.1f m   •   Bandaże %d   •   Porcje %d"),State,Trip.Seconds(Loaded),Gap/100.,Mira.Bandages,Store.Available());
+                    ChoiceM=!Store.Available()?TEXT("Brak leków! Uzupełnij Magazyn przy lecznicy. Bandaż na miejscu spowolni krwawienie."):
                         !Trip.Hero&&!J.Medic.Active()&&!J.Post.Ready(0)&&!J.Post.Ready(1)?TEXT("Brak ratownika. Wybierz Noś i zabierz zielarza na własnych noszach."):
                         Trip.Dressed?TEXT("Opatrunek założony. Osłaniaj nosze do czasu leczenia."):TEXT("Podejdź na 3 m. Bandaż dwukrotnie spowolni krwawienie. Osłaniaj ratowników.");
                     if(Trip.Dressed)return;
@@ -583,7 +650,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                     return;
                 }
                 if(!Store.Hired){ChoiceM=Trip.Body.Dead()?TEXT("Zielarz zmarł. Zatrudnij następcę w zakładce Zielarz."):TEXT("Najpierw zatrudnij zielarza.");return;}
-                SupplyM=FString::Printf(TEXT("Zdrowie %d/100   •   Porcje w lecznicy %d"),Trip.Body.Health,Store.Doses);
+                SupplyM=FString::Printf(TEXT("Zdrowie %d/100   •   Porcje w lecznicy %d"),Trip.Body.Health,Store.Available());
                 ChoiceM=Trip.Rescue==2?TEXT("Nagroda odebrana. Ratownicy nadal będą pomagać zielarzowi."):
                     TEXT("Gdy zielarz padnie podczas wyprawy, osłoń ewakuację. Do zaliczenia potrzebny jest zabieg w lecznicy.");
                 return;
@@ -608,7 +675,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 TitleM=FString::Printf(TEXT("Wyprawa   /   %s   •   %s"),Journeys[K],*RegionName(K));
                 HintM=Plants[K];
                 if(!Store.Hired){ChoiceM=TEXT("Najpierw zatrudnij zielarza w tej lecznicy.");return;}
-                SupplyM=FString::Printf(TEXT("Ochrona I %s   II %s   •   Porcje %d"),Trip.Assigned(0)?TEXT("tak"):TEXT("nie"),Trip.Assigned(1)?TEXT("tak"):TEXT("nie"),Store.Doses);
+                SupplyM=FString::Printf(TEXT("Ochrona I %s   II %s   •   Porcje %d"),Trip.Assigned(0)?TEXT("tak"):TEXT("nie"),Trip.Assigned(1)?TEXT("tak"):TEXT("nie"),Store.Available());
                 if(GuardPick>=5){
                     const int Slot=GuardPick-5;
                     TitleM=FString::Printf(TEXT("Ochrona zielarza   /   Włócznik %s   •   %s"),Slot?TEXT("II"):TEXT("I"),*RegionName(K));
@@ -648,8 +715,8 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
             if(GuardPick==3){
                 TitleM=FString::Printf(TEXT("Magazyn lecznicy   /   %s"),*RegionName(K));
                 HintM=TEXT("Każdy zabieg zużywa jedną porcję. Gdy zabraknie zapasów, uzdrowiciel czeka. Nadal możesz opatrywać rannych ręcznie.");
-                SupplyM=FString::Printf(TEXT("Porcje %d   •   Twoje bandaże %d   •   Mikstury %d"),Store.Doses,Mira.Bandages,Mira.Potions);
-                if(Store.Doses>=8){ChoiceM=TEXT("Zapas wystarczy na co najmniej 8 zabiegów. Reszta miejsca jest dla zielarza i dostaw.");return;}
+                SupplyM=FString::Printf(TEXT("Zwykłe %d   •   Mocne %d   •   Bandaże %d   •   Mikstury %d"),Store.Doses,Store.Plot.Strong,Mira.Bandages,Mira.Potions);
+                if(Store.Doses>=8){ChoiceM=TEXT("Zwykły zapas wystarczy na co najmniej 8 zabiegów. Reszta miejsca jest dla zielarza i dostaw.");return;}
                 ChoiceM=TEXT("Podejdź na 3 m. V przekazuje jeden bandaż, a gdy ich zabraknie, jedną miksturę.");
                 ActionM=TEXT("Dodaj porcję");
                 if(Accept){
@@ -680,17 +747,17 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 TitleM=FString::Printf(TEXT("Zielarz   /   %s   •   %s"),HerbNames[K],*RegionName(K));
                 HintM=Requests[K];
                 if(!Store.Hired){
-                    SupplyM=FString::Printf(TEXT("Złoto %d/20   •   Susz %d/1   •   Porcje %d"),Mira.Gold,Mira.Made[5],Store.Doses);
+                    SupplyM=FString::Printf(TEXT("Złoto %d/20   •   Susz %d/1   •   Porcje %d"),Mira.Gold,Mira.Made[5],Store.Available());
                     ChoiceM=TEXT("Przy lecznicy zatrudnij zielarza. Sam zbierze zioła z dwóch grządek i uwarzy mikstury do magazynu.");
                     ActionM=Store.Trail.Body.Dead()?TEXT("Zatrudnij następcę"):TEXT("Zatrudnij zielarza");
                     if(Accept){
                         if(!Here)MiraSay(TEXT("Podejdź do lecznicy na 3 m."));
-                        else MiraSay(Store.Hire(Mira.Gold,Mira.Made[5])?TEXT("Zielarz założył ogród."):TEXT("Brakuje złota lub suszu."));
+                        else MiraSay(Store.Hire(Mira.Gold,Mira.Made[5])?TEXT("Zielarz objął grządki przy lecznicy."):TEXT("Brakuje złota lub suszu."));
                     }
                     return;
                 }
-                const TCHAR* Activity=Store.Trail.Body.Bleed?TEXT("Krwawienie"):Store.Trail.Phase?TEXT("Wyprawa"):Store.Doses>=16?TEXT("Magazyn pełny"):Store.Herbs==2?TEXT("Warzenie"):TEXT("Zbiór ziół");
-                SupplyM=FString::Printf(TEXT("%s   •   Zioła %d/2   •   Porcje %d   •   Uwarzone %d/%d"),Activity,Store.Herbs,Store.Doses,FMath::Min(Store.Brewed,Store.Goal(K)),Store.Goal(K));
+                const TCHAR* Activity=Store.Trail.Body.Bleed?TEXT("Krwawienie"):Store.Trail.Phase?TEXT("Wyprawa"):Store.Plot.Working()?TEXT("Rzadkie zioła"):Store.Doses>=16?TEXT("Magazyn pełny"):Store.Herbs==2?TEXT("Warzenie"):TEXT("Zbiór ziół");
+                SupplyM=FString::Printf(TEXT("%s   •   Zioła %d/2   •   Porcje %d   •   Uwarzone %d/%d"),Activity,Store.Herbs,Store.Available(),FMath::Min(Store.Brewed,Store.Goal(K)),Store.Goal(K));
                 if(Store.Paid){ChoiceM=TEXT("Próbki zbadane. Zielarz wznawia pracę, gdy zapas spadnie poniżej 16 porcji.");return;}
                 ChoiceM=FString::Printf(TEXT("Przynieś próbki do lecznicy po uwarzeniu wymaganych mikstur. %s %d/%d"),*GoodsName(K,Sample),Local,Store.Samples(K));
                 ActionM=TEXT("Oddaj próbki");
@@ -739,7 +806,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                 return;
             }
             HintM=TEXT("Uzdrowiciel leczy w promieniu 3,65 m. Każda rozbudowa skraca przerwę o sekundę. ↑ ↓ zmienia zakładkę.");
-            SupplyM=FString::Printf(TEXT("Poziom %d/3   •   Zabieg co %.1f s   •   Gotowość za %.1f s   •   Porcje %d"),1+J.Expansion,J.TreatmentMs()/1000.,J.RestMs/1000.,Store.Doses);
+            SupplyM=FString::Printf(TEXT("Poziom %d/3   •   Zabieg co %.2f s   •   Gotowość za %.1f s   •   Porcje %d"),1+J.Expansion,J.TreatmentMs()/(Store.Plot.Strong?2000.:1000.),J.RestMs/1000.,Store.Available());
             if(J.Expansion==2){ChoiceM=TEXT("Drugie łóżko i zadaszenie gotowe. Straż samodzielnie przynosi rannych medyków.");return;}
             ChoiceM=FString::Printf(TEXT("Belki %d/%d   •   Ciosy kamienne %d/%d   •   Podejdź do lecznicy na 3 m."),Mira.Made[3],3+J.Expansion,Mira.Made[7],2+J.Expansion);
             ActionM=J.Expansion?TEXT("Zbuduj zadaszenie"):TEXT("Dostaw łóżko");

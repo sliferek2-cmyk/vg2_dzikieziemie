@@ -438,9 +438,58 @@ struct HerbTrail {
         S.Field(Harvest,0,6000);S.Field(Rest,0,90000);S.Field(Patch,0,2);
     }
 };
+// Growth is stored as progress, so an upgrade never discards a partial crop.
+struct HerbGarden {
+    int Level=0,Planted=0,Growth=0,Process=0,Strong=0,Produced=0,Paid=0;
+    // Raised beds, irrigation, then a drying rack. Pay only for a complete upgrade.
+    bool Build(bool Clinic,int& Timber,int& Stone){
+        if(!Clinic||Level>=3||Timber<2+Level||Stone<1+Level)return false;
+        Timber-=2+Level;Stone-=1+Level;++Level;return true;
+    }
+    int Cost(int K)const{return 2+K%3;}
+    int Target(int K)const{return 2+(K/2)%3;}
+    // The first successful outing supplies permanent cuttings of the local species.
+    bool Sow(int K,bool Staffed,bool Cuttings,int& Local){
+        if(!Level||Planted||!Staffed||!Cuttings||Local<Cost(K))return false;
+        Local-=Cost(K);Planted=1;return true;
+    }
+    int YieldCount()const{return Level==3?2:1;}
+    int GrowMs()const{return (72000-Growth+Level)/(Level+1);}
+    bool Full()const{return Strong+2*YieldCount()>12;}
+    bool Working()const{return Planted&&Growth==72000&&!Full();}
+    // Return the milliseconds available for ordinary brewing. A batch uses six
+    // seconds to harvest and six to distill. Strong counts individual treatments.
+    int Advance(int Delta){
+        if(!Planted||Delta<=0)return Delta;
+        int Free=0;
+        while(Delta>0){
+            const int Grow=std::min(Delta,GrowMs());
+            Growth=std::min(72000,Growth+Grow*(Level+1));
+            Delta-=Grow;Free+=Grow;
+            if(Full())return Free+Delta;
+            const int Work=std::min(Delta,12000-Process);
+            Process+=Work;Delta-=Work;
+            if(Process==12000){
+                Strong+=2*YieldCount();Produced=std::min(4,Produced+YieldCount());
+                Growth=Process=0;
+            }
+        }
+        return Free;
+    }
+    bool Claim(int K){
+        if(Paid||Produced<Target(K))return false;
+        Paid=1;return true;
+    }
+    template<class Archive> void Save(Archive& S){
+        S.Field(Level,0,3);S.Field(Planted,0,1);S.Field(Growth,0,72000);S.Field(Process,0,11999);
+        S.Field(Strong,0,12);S.Field(Produced,0,4);S.Field(Paid,0,1);
+    }
+};
 // One unit pays for one treatment. Reserve space above 16 for four delivered and three foraged doses.
 struct Dispensary {
     HerbTrail Trail{};
+    HerbGarden Plot{};
+    int Available()const{return Doses+Plot.Strong;}
     int Doses=0,Hired=0,Herbs=0,Work=0,Brewed=0,Paid=0;
     // Manual deposits stop at eight to reserve capacity for brewing and deliveries.
     bool Deposit(int& Bandages,int& Potions){
@@ -460,7 +509,9 @@ struct Dispensary {
     void Tick(int Delta){
         if(!Hired||Delta<=0)return;
         Trail.Rest=std::max(0,Trail.Rest-Delta);
-        if(Trail.Phase||Doses>=16)return;
+        if(Trail.Phase)return;
+        Delta=Plot.Advance(Delta);
+        if(Doses>=16)return;
         Work+=Delta;
         while(Work>=6000){
             Work-=6000;
@@ -470,10 +521,18 @@ struct Dispensary {
         }
     }
     // Wall-clock estimate in unpaused gameplay, rounded up.
-    int SecondsLeft()const{return ((3-Herbs)*6000-Work+999)/1000;}
+    int SecondsLeft()const{
+        int Until=(3-Herbs)*6000-Work;
+        if(Plot.Planted&&Plot.GrowMs()<Until)Until=Plot.GrowMs()+12000-Plot.Process;
+        return (Until+999)/1000;
+    }
     // Walk from the still to each bed and back before the next stage.
     XY Position()const{return Trail.Phase?Trail.Site():Garden();}
     XY Garden()const{
+        if(Plot.Working()){
+            const double T=std::clamp(std::min(Plot.Process,6000-Plot.Process)/1800.,0.,1.);
+            return {573.,155.+T*(75.+100.*(Plot.Level-1))};
+        }
         const double T=Herbs==2||Doses>=16?0.:std::min(1.,std::min(Work,6000-Work)/1800.);
         return {573.,155.+T*(Herbs==0?130.:245.)};
     }
@@ -568,11 +627,15 @@ struct Journey {
     // A single shared queue. IDs 0..2 are villagers, 3..5 guards, 6 the field medic, 7 the herbalist.
     int TreatAtWard(XY Ward,int Delta){
         if(!Clinic||Delta<=0)return -1;
-        if(!Pharmacy.Doses){RestMs=std::max(0,RestMs-Delta);return -1;}
+        if(!Pharmacy.Available()){RestMs=std::max(0,RestMs-Delta);return -1;}
         const int Guard=Post.AttendGuard(Ward,RestMs,Delta);
         const int Patient=Guard>=0?Guard+3:Medic.Attend(RestMs)?6:
             !RestMs&&Pharmacy.Trail.Admit()?7:Attend(Delta,false);
-        if(Patient>=0){--Pharmacy.Doses;RestMs=TreatmentMs();}
+        if(Patient>=0){
+            const bool Strong=Pharmacy.Plot.Strong>0;
+            if(Strong)--Pharmacy.Plot.Strong;else --Pharmacy.Doses;
+            RestMs=TreatmentMs()/(Strong?2:1);
+        }
         return Patient;
     }
     int HalfTick=0;
