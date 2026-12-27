@@ -67,4 +67,33 @@ int main(){
         for(int i=0;i<600;++i)g.advance(dt,0,1,0,0,false,true,1,0);
         assert(g.pivot(1,0)<.001);
     }
+    for(double dt:{1./30,1./60,1./120})for(double speed:{145.,360.,600.}){
+        for(int p=0;p<32;++p){
+            Motion g;
+            for(int i=0;i<200;++i)g.advance(dt,speed,1,1,0,false,false,0,0);
+            g.phase=p/32.;
+            g.advance(dt,0,1,0,0,false,false,0,0);
+            assert(g.braking()>0);
+            const double held=g.foot(g.supportRight).offset;
+            for(int i=0;i<.6/dt;++i){
+                g.advance(dt,0,1,0,0,false,false,0,0);
+                if(g.stopTime<.16)assert(g.foot(g.supportRight).offset==held);
+                if(g.stopTime>.08 && g.stopTime<.37)
+                    assert(g.foot(true).planted || g.foot(false).planted);
+                assert(g.foot(true).lift>=0 && g.foot(false).lift>=0);
+            }
+            assert(g.braking()==0 && std::abs(g.foot(true).offset)<.02);
+        }
+        Motion g;
+        for(int i=0;i<200;++i)g.advance(dt,speed,1,1,0,false,false,0,0);
+        g.advance(dt,0,1,0,0,false,false,0,0);
+        g.advance(dt,speed,1,1,0,false,false,0,0);
+        assert(g.restart<1 && g.braking()==0);
+        g.turn(dt,28.);
+        g.advance(dt,0,1,0,0,false,true,1,0);
+        assert(g.shield>0 && g.shield<g.guard && g.shoulder>0 && g.shoulder<28.);
+        assert(g.braking()==0);
+        for(int i=0;i<120;++i)g.turn(dt,0.);
+        assert(std::abs(g.shoulder)<.001);
+    }
 }
