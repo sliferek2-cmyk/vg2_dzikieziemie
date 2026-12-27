@@ -286,6 +286,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     if(!bStyleStarted) StartCreator();
     if(GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle")))ValleyBattle(DeltaSeconds);
     static const bool Probe=FParse::Param(FCommandLine::Get(),TEXT("DZCheck"));
+    if(Probe && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZCreatorReview"))){ReviewCreator();return;}
     if(Probe && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZBiomeTour"))){BiomeTour(DeltaSeconds);return;}
     if(Probe && GetNetMode()==NM_Standalone){
         if(FParse::Param(FCommandLine::Get(),TEXT("DZHeroQA"))) CheckHeroProgress();
@@ -1051,9 +1052,10 @@ void ASurvivalCharacter::InventoryClick()
     if(!HUD || !PointerXY(X,Y)) return;
     if(!Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     if(StyleRow>=0) {
-        const int32 Row=HUD->StyleAt(X,Y);
-        if(Row>=0) {StyleRow=Row;EditStyle(0,HUD->StyleDirection(X));}
-        else if(HUD->IsPreviewAt(X,Y)) RotatePreview();
+        int32 Choice=-1;
+        const int32 Row=HUD->StyleAt(X,Y,StyleRow,Choice);
+        if(Row>=0)ChooseStyle(Row,Choice);
+        else if(HUD->IsPreviewAt(X,Y))RotatePreview();
         return;
     }
     if(HUD->ChangeRecipePageAt(X,Y)) return;
@@ -1809,10 +1811,10 @@ void ASurvivalCharacter::ToggleStyle()
     if(!Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     if(StyleRow<0) {
         if(!bInventoryOpen) ToggleInventory();
-        PreviousStyle=Appearance;StyleRow=0;
+        PreviousStyle=Appearance;StyleRow=0;StyleHistory.begin(Appearance);
     } else {
         if(!FParse::Param(FCommandLine::Get(),TEXT("DZCheck")) && !FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle"))) StyleConfig(true);StyleRow=-1;bPortrait=false;
-        Inventory->SetNotice(TEXT("Character appearance saved"));
+        Inventory->SetNotice(TEXT("Zapisano wygląd postaci"));
     }
     RefreshPreview();
 }
@@ -1827,9 +1829,40 @@ void ASurvivalCharacter::TogglePortrait()
 /** Arrow navigation and mouse actions share the same bounded selector. */
 void ASurvivalCharacter::EditStyle(int32 RowDelta,int32 ValueDelta)
 {
-    const int32 Rows=SurvivalAvatar::Count;
-    StyleRow=(StyleRow+Rows+RowDelta)%Rows;
-    if(ValueDelta) {Appearance.Set(StyleRow,Appearance.Value[StyleRow]+ValueDelta);RefreshPreview();}
+    const int32 Field=SurvivalAvatar::MoveField(StyleRow,RowDelta);
+    ChooseStyle(Field,ValueDelta?SurvivalAvatar::Step(Field,Appearance.Value[Field],ValueDelta):-1);
+}
+
+void ASurvivalCharacter::ChooseStyle(int32 Field,int32 Choice)
+{
+    namespace A=SurvivalAvatar;
+    if(StyleRow<0 || Field<0)return;
+    if(Field<A::Count){
+        if(A::Page(Field)!=A::Page(StyleRow) || (A::Page(Field)==3 && Field!=StyleRow))
+            bPortrait=A::Page(Field)==2 || Field==A::Hair || Field==A::Dye || Field==A::Beard;
+        StyleRow=Field;
+        if(Choice==-2 || Choice==-3)Choice=A::Step(Field,Appearance.Value[Field],Choice==-2?-1:1);
+        if(Choice<0){RefreshPreview();return;}
+        Appearance.Set(Field,Choice);
+    }else{
+        switch(Field-A::Count){
+        case 0:StyleHistory.restore(Appearance,-1);RefreshPreview();return;
+        case 1:StyleHistory.restore(Appearance,1);RefreshPreview();return;
+        case 2:
+            for(int32 I=1;I<A::Count;++I){
+                const int32 N=A::Options[I];
+                Appearance.Set(I,A::Slider(I)?(FMath::RandRange(0,N-1)+FMath::RandRange(0,N-1))/2:FMath::RandRange(0,N-1));
+            }
+            break;
+        case 3:Appearance=PreviousStyle;break;
+        case 4:if(bStartingStyle)EnterWorld();else ToggleStyle();return;
+        case 5:TogglePortrait();return;
+        case 6:RotatePreview();return;
+        default:return;
+        }
+    }
+    StyleHistory.record(Appearance);
+    RefreshPreview();
 }
 
 
@@ -3033,4 +3066,45 @@ void ASurvivalCharacter::TreePointer(float X,float Y,bool Click)
     if(!DzTree::CanClick(P,Inventory->GetStory(),HeroSelection,AttributesOpen,HeroPreview))return;
     HeroPreview=DzTree::Next(P,HeroSelection,AttributesOpen);
     TrainHero();
+}
+
+// Opt-in standalone check uses the same pointer path as a player. DZCheck suppresses config writes.
+void ASurvivalCharacter::ReviewCreator()
+{
+    auto* PC=Cast<APlayerController>(Controller);
+    if(!PC || !bStyleStarted)return;
+    const int32 T=++CreatorFrame;
+    int32 W=0,H=0;
+    PC->GetViewportSize(W,H);
+    const double S=FMath::Min3(1.6f,W/1032.f,H/700.f);
+    const auto Click=[&](double X,double Y){
+        TestPointer=FVector2D((W-1000*S)*.5+X*S,(H-670*S)*.5+Y*S);
+        InventoryClick();
+        TestPointer=FVector2D(-1,-1);
+    };
+    if(T==25)Click(909,210);
+    if(T==29)Click(635,80);
+    if(T==31)Click(890,145);
+    if(T==42)Click(776,80);
+    if(T==44)Click(840,470);
+    if(T==47)Click(900,145);
+    if(T==58)Click(911,82);
+    if(T==60)ChooseStyle(SurvivalAvatar::Hair,1);
+    if(T==61)Click(805,147);
+    if(T==63)Click(847,210);
+    if(T==75)Click(810,342);
+    if(T==77)Click(92,628);
+    if(T==90)Click(888,541);
+    if(T==92)Click(523,542);
+    if(T==94)Click(633,542);
+    if(T==96)Click(520,540);
+    if(T==98){
+        const bool Ok=bStartingStyle && Appearance.Value[SurvivalAvatar::Height]==9 &&
+            Appearance.Value[SurvivalAvatar::Tunic]==2 && Appearance.Value[SurvivalAvatar::Dye]==3 &&
+            Appearance.Value[SurvivalAvatar::Eyes]==3 && Appearance.Value[SurvivalAvatar::Chest]==7 && !bPortrait;
+        UE_LOG(LogTemp,Display,TEXT("CreatorReview %s"),Ok?TEXT("PASS"):TEXT("FAIL"));
+        FPlatformMisc::RequestExit(false);
+    }
+    if(T==27 || T==38 || T==54 || T==70 || T==84)
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Creator-%d.png"),T),false,false);
 }
