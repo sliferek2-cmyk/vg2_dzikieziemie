@@ -381,13 +381,17 @@ void ASurvivalCharacter::UpdateCameraZoom(float DeltaSeconds)
     CameraBoom->SocketOffset=FVector::ZeroVector;
     if(Lateral){
         const auto Facing=FRotator(0,GetControlRotation().Yaw,0);
-        CameraBoom->SetWorldRotation(FRotator(-7.,Facing.Yaw-78.,0));
+        // Optional reverse angle for standalone shield footage only.
+        const bool ReverseShield=Training && GetNetMode()==NM_Standalone &&
+            FParse::Param(FCommandLine::Get(),TEXT("DuelQA")) &&
+            FParse::Param(FCommandLine::Get(),TEXT("ShieldFront"));
+        CameraBoom->SetWorldRotation(FRotator(-7.,Facing.Yaw+(ReverseShield?124.:-78.),0));
         // Sweep from inside our own capsule. An offset pivot can be inside the
         // opponent at close range and retract the entire boom into its mesh.
         CameraBoom->TargetOffset=FVector(0,0,20);
-        CameraBoom->SocketOffset=FVector(0,88,0);
+        CameraBoom->SocketOffset=FVector(0,ReverseShield?-62.:88.,0);
         CameraBoom->TargetArmLength=FMath::Max(485.f,TargetCameraDistance);
-        FollowCamera->SetFieldOfView(67.f);
+        FollowCamera->SetFieldOfView(ReverseShield?49.f:67.f);
         return;
     }
     if(EyeView()){
