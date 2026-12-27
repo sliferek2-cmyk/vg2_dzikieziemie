@@ -333,8 +333,60 @@ struct FieldMedic {
         S.Field(Job,0,3);S.Field(Load,-1,5);S.Field(X,-64000,64000);S.Field(Y,-64000,64000);S.Field(Half,0,1);
     }
 };
-// One unit pays for one completed treatment. The final four slots are reserved for quest deliveries.
+// Separate outing state so a save during the walk preserves the garden rotation.
+struct HerbTrail {
+    // Phase: home, outbound, gathering, returning with herbs, recalled.
+    int Halt=0; // Recomputed from actual threats and escort proximity.
+    int Phase=0,Task=0,Cover=0,X=5730,Y=1550,Harvest=0,Rest=0,Patch=0;
+    XY Site()const{return {X*.1,Y*.1};}
+    void Move(XY P){X=int(std::round(P.X*10));Y=int(std::round(P.Y*10));}
+    // Clear of the palisade, towards this biome's hunting grounds.
+    XY Bed(int K)const{
+        return {573.+(K%3-1)*180.+(Patch==1?240.:Patch==2?-240.:0.),2200.+(K%5)*135.};
+    }
+    bool Assigned(int I)const{return I>=0&&I<2&&(Cover&(1<<I));}
+    bool Toggle(int I,const Outpost& Post){
+        if(I<0||I>=2||(!Assigned(I)&&!Post.Ready(I)))return false;
+        Cover^=1<<I;return true;
+    }
+    // The player leads the contract. Further trips require a healthy escort.
+    bool Start(XY From,bool Staffed,int Doses){
+        if(Phase||Task==1||Rest||Doses>20||(Task==2&&(!Staffed||Doses>10)))return false;
+        Move(From);Phase=1;Harvest=Patch=0;return true;
+    }
+    bool Recall(){
+        if(Phase!=1&&Phase!=2)return false;
+        Phase=4;Harvest=0;return true;
+    }
+    // Only uninterrupted safe work at the rare plant produces a bundle.
+    void Gather(int K,int Delta,bool Safe){
+        if(Phase!=2)return;
+        if(!Safe){Harvest=0;return;}
+        Harvest=std::min(6000,Harvest+Delta);
+        if(Harvest>=3000+(K%4)*1000)Phase=3;
+    }
+    bool Finish(int& Doses){
+        if(Phase!=3&&Phase!=4)return false;
+        const bool Success=Phase==3;
+        Phase=Harvest=Halt=0;
+        if(Success){
+            Doses=std::min(23,Doses+3);
+            if(!Task)Task=1;
+        }
+        Rest=Task==2?90000:0;
+        return Success;
+    }
+    bool Claim(){if(Task!=1)return false;Task=2;Rest=90000;return true;}
+    template<class Archive> void Save(Archive& S){
+        if(S.Reading)Halt=0;
+        S.Field(Phase,0,4);S.Field(Task,0,2);S.Field(Cover,0,3);
+        S.Field(X,-42000,42000);S.Field(Y,-42000,42000);
+        S.Field(Harvest,0,6000);S.Field(Rest,0,90000);S.Field(Patch,0,2);
+    }
+};
+// One unit pays for one treatment. Reserve space above 16 for four delivered and three foraged doses.
 struct Dispensary {
+    HerbTrail Trail{};
     int Doses=0,Hired=0,Herbs=0,Work=0,Brewed=0,Paid=0;
     // Manual deposits stop at eight to reserve capacity for brewing and deliveries.
     bool Deposit(int& Bandages,int& Potions){
@@ -350,7 +402,9 @@ struct Dispensary {
     }
     // Two six-second rounds in the garden, then one six-second brewing stage.
     void Tick(int Delta){
-        if(!Hired||Doses>=16||Delta<=0)return;
+        if(!Hired||Delta<=0)return;
+        Trail.Rest=std::max(0,Trail.Rest-Delta);
+        if(Trail.Phase||Doses>=16)return;
         Work+=Delta;
         while(Work>=6000){
             Work-=6000;
@@ -362,7 +416,8 @@ struct Dispensary {
     // Wall-clock estimate in unpaused gameplay, rounded up.
     int SecondsLeft()const{return ((3-Herbs)*6000-Work+999)/1000;}
     // Walk from the still to each bed and back before the next stage.
-    XY Position()const{
+    XY Position()const{return Trail.Phase?Trail.Site():Garden();}
+    XY Garden()const{
         const double T=Herbs==2||Doses>=16?0.:std::min(1.,std::min(Work,6000-Work)/1800.);
         return {573.,155.+T*(Herbs==0?130.:245.)};
     }
@@ -373,7 +428,7 @@ struct Dispensary {
         Local-=Samples(K);Paid=1;return true;
     }
     template<class Archive> void Save(Archive& S){
-        S.Field(Doses,0,20);S.Field(Hired,0,1);S.Field(Herbs,0,2);
+        S.Field(Doses,0,23);S.Field(Hired,0,1);S.Field(Herbs,0,2);
         S.Field(Work,0,5999);S.Field(Brewed,0,4);S.Field(Paid,0,1);
     }
 };
@@ -432,7 +487,7 @@ struct Journey {
             if(Local<LocalCost(K))return false;
             Local-=LocalCost(K);
         }else{
-            if(Pharmacy.Doses+Dressings(K)+Remedies(K)>20)return false;
+            if(Pharmacy.Doses+Dressings(K)+Remedies(K)>23)return false;
             if(Bandages<Dressings(K)||Potions<Remedies(K))return false;
             Bandages-=Dressings(K);Potions-=Remedies(K);
             Pharmacy.Doses+=Dressings(K)+Remedies(K);

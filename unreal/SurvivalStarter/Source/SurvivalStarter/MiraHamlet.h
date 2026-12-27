@@ -41,6 +41,10 @@ public:
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 private:
     TWeakObjectPtr<AMiraResident> Herbalist;
+    // Field route is transient. Coordinates and contract progress are saved on the journey.
+    void GuideHerbalist(MiraRoad::Journey& J,int Step,int Delta,FVector Viewer,const TArray<FVector>& Threats);
+    int HerbPlan=0,HerbPhase=-1;
+    MiraRoad::XY HerbWaypoint{};
     int WardView=0;
     int RescuePlan=0,Responder=-1;
     MiraRoad::XY RescueWaypoint{};

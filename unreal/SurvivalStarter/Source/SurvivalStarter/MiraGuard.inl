@@ -473,6 +473,60 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
         if(J.Clinic){
             const bool Here=FVector::Dist2D(GetActorLocation(),MiraDestination())<=300.;
             auto& Store=J.Pharmacy;
+            if(GuardPick>=4){
+                static const TCHAR* Journeys[]={
+                    TEXT("Korzeń wisielca"),TEXT("Świece topielców"),TEXT("Oddech pod zaspą"),TEXT("Cierń spod szubienicy"),
+                    TEXT("Kwiaty na pustych kołyskach"),TEXT("Zielona rana"),TEXT("Rdzawe mleko"),TEXT("Głodne jabłonie"),
+                    TEXT("Lód w żyłach"),TEXT("Co zostało po stosie")};
+                static const TCHAR* Plants[]={
+                    TEXT("U stóp brzozy skazańców wyrósł blady korzeń. Zielarz chce go wykopać, zanim znów zacisną się pętle."),
+                    TEXT("Bagienne świece kwitną w śladach topielców. Gdy zgasną, do lecznicy trafią następni."),
+                    TEXT("Szronowy dzwonek rośnie nad płytkim grobem. Ktoś od spodu strząsa z niego śnieg."),
+                    TEXT("Zerwijcie krwawy cierń. Na jego kolcach wciąż wiszą skrawki koszul zaginionej rodziny."),
+                    TEXT("W wiosce nie słychać dzieci. Poza osadą zakwitł senny mak, a między łodygami ktoś nuci kołysankę."),
+                    TEXT("Z pni sączy się czarny sok. Tylko wilcza paproć zachowała zieleń. Zielarz potrzebuje jej zarodników."),
+                    TEXT("Po przejściu stada step zardzewiał. Odszukajcie mlecznik, zanim całe pastwisko sczernieje."),
+                    TEXT("Korzenie sadu obrosły kości grabarza. Między żebrami kwitnie ostatnia dzika ruta."),
+                    TEXT("Na lodowych ścianach rośnie srebrnica. Jej liście drżą w rytm słabnącego pulsu rannych."),
+                    TEXT("Czarna szałwia przebiła popiół stosu. Bestie wracają tam nocą po niedopalone kości.")};
+                auto& Trip=Store.Trail;
+                TitleM=FString::Printf(TEXT("Wyprawa   /   %s   •   %s"),Journeys[K],*RegionName(K));
+                HintM=Plants[K];
+                if(!Store.Hired){ChoiceM=TEXT("Najpierw zatrudnij zielarza w tej lecznicy.");return;}
+                SupplyM=FString::Printf(TEXT("Ochrona I %s   II %s   •   Porcje %d"),Trip.Assigned(0)?TEXT("tak"):TEXT("nie"),Trip.Assigned(1)?TEXT("tak"):TEXT("nie"),Store.Doses);
+                if(GuardPick>=5){
+                    const int Slot=GuardPick-5;
+                    TitleM=FString::Printf(TEXT("Ochrona zielarza   /   Włócznik %s   •   %s"),Slot?TEXT("II"):TEXT("I"),*RegionName(K));
+                    ChoiceM=TEXT("Włócznik ruszy z zielarzem. Ratowanie medyka i przydzielona ochrona noszy mają pierwszeństwo.");
+                    if(!J.Post.Ready(Slot)&&!Trip.Assigned(Slot)){ChoiceM=TEXT("Potrzebujesz zdrowego włócznika. Sprawdź Zaciąg lub Ratunek.");return;}
+                    ActionM=Trip.Assigned(Slot)?TEXT("Odwołaj ochronę"):TEXT("Przydziel włócznika");
+                    if(Accept&&Trip.Toggle(Slot,J.Post))MiraSay(Trip.Assigned(Slot)?TEXT("Włócznik przydzielony."):TEXT("Włócznik zwolniony z ochrony."));
+                    return;
+                }
+                if(Trip.Phase){
+                    TrackNode=-9;
+                    SupplyM=FString::Printf(TEXT("Zielarz %.1f m   •   Zbiór %.1f/%d s   •   Straż %d/2"),FVector::Dist2D(GetActorLocation(),MiraDestination())/100.,Trip.Harvest/1000.,3+K%4,int(Trip.Assigned(0))+int(Trip.Assigned(1)));
+                    ChoiceM=Trip.Phase==4?TEXT("Zielarz wraca bez zbioru. Spróbuj ponownie po powrocie."):
+                        Trip.Halt==1?TEXT("Odpędź bestie na co najmniej 6 m. Zagrożenie przerywa zbiór."):
+                        Trip.Phase==3?TEXT("Odprowadź zielarza do lecznicy. Trzymaj się w odległości 9 m."):
+                        TEXT("Trzymaj się do 9 m od zielarza. Oczyść drogę i osłaniaj zbiór. V odwołuje wyprawę.");
+                    if(Trip.Phase<=2){
+                        ActionM=TEXT("Odwołaj wyprawę");
+                        if(Accept&&Trip.Recall())MiraSay(TEXT("Zielarz zawraca."));
+                    }
+                    return;
+                }
+                if(Trip.Task==2){ChoiceM=TEXT("Nagroda odebrana. Przydziel straż. Kolejna wyprawa po 90 s, gdy zapas spadnie do 10 porcji lub mniej.");return;}
+                ChoiceM=Trip.Task?TEXT("Zioła wystarczyły na trzy porcje. Wróć do lecznicy po nagrodę."):
+                    TEXT("Podejdź do lecznicy na 3 m. Eskortuj zielarza w obie strony. ↑ ↓ wybiera straż do pomocy.");
+                ActionM=Trip.Task?TEXT("Odbierz nagrodę"):TEXT("Wyrusz z zielarzem");
+                if(Accept){
+                    if(!Here)MiraSay(TEXT("Podejdź do lecznicy."));
+                    else if(Trip.Claim()){MiraReward(60+Rank*3,3,Journeys[K]);PickM=Rank;}
+                    else if(Trip.Start(Store.Position(),false,Store.Doses))MiraSay(TEXT("Zielarz ruszył po zioła."));
+                }
+                return;
+            }
             if(GuardPick==3){
                 TitleM=FString::Printf(TEXT("Magazyn lecznicy   /   %s"),*RegionName(K));
                 HintM=TEXT("Każdy zabieg zużywa jedną porcję. Gdy zabraknie zapasów, uzdrowiciel czeka. Nadal możesz opatrywać rannych ręcznie.");
@@ -517,7 +571,7 @@ void ASurvivalCharacter::MiraGuard(bool Accept){
                     }
                     return;
                 }
-                const TCHAR* Activity=Store.Doses>=16?TEXT("Magazyn pełny"):Store.Herbs==2?TEXT("Warzenie"):TEXT("Zbiór ziół");
+                const TCHAR* Activity=Store.Trail.Phase?TEXT("Wyprawa"):Store.Doses>=16?TEXT("Magazyn pełny"):Store.Herbs==2?TEXT("Warzenie"):TEXT("Zbiór ziół");
                 SupplyM=FString::Printf(TEXT("%s   •   Zioła %d/2   •   Porcje %d   •   Uwarzone %d/%d"),Activity,Store.Herbs,Store.Doses,FMath::Min(Store.Brewed,Store.Goal(K)),Store.Goal(K));
                 if(Store.Paid){ChoiceM=TEXT("Próbki zbadane. Zielarz wznawia pracę, gdy zapas spadnie poniżej 16 porcji.");return;}
                 ChoiceM=FString::Printf(TEXT("Przynieś próbki do lecznicy po uwarzeniu wymaganych mikstur. %s %d/%d"),*GoodsName(K,Sample),Local,Store.Samples(K));

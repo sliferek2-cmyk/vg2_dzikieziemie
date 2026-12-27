@@ -1,3 +1,65 @@
+// Only the first expedition requires the player. Repeat trips need a nearby guard.
+void AMiraHamlet::GuideHerbalist(MiraRoad::Journey& J,int Step,int Delta,FVector Viewer,const TArray<FVector>& Threats){
+    using namespace MiraRoad;
+    auto& Store=J.Pharmacy;
+    auto& T=Store.Trail;
+    const auto WorldPoint=[&](XY P){return HamletPoint(Base,At(Biome,P.X,P.Y));};
+    const FVector Up(0,0,90);
+    const auto Visible=[&](FVector A,FVector B){
+        return !GetWorld()->LineTraceTestByObjectType(A,B,FCollisionObjectQueryParams(ECC_WorldStatic));
+    };
+    const auto Start=WorldPoint(Store.Position())+Up;
+    bool Staffed=false,Close=false;
+    for(int I=0;I<2;++I){
+        if(!T.Assigned(I)||!J.Post.Ready(I)||!Watchmen[I].IsValid()||J.Medic.Carrier==I)continue;
+        if(J.Medic.Assigned(I)&&(J.Medic.Load>=0||J.Dispatch(Biome,Step)>=0))continue;
+        Staffed=true;
+        const auto Point=Watchmen[I]->GetActorLocation()+Up;
+        if(FVector::Dist(Point,Start)<750.&&Visible(Start,Point))Close=true;
+    }
+    if(!T.Phase&&T.Task==2&&Staffed&&!J.Post.Active())T.Start(Store.Position(),true,Store.Doses);
+    if(!T.Phase)return;
+    if(T.Task==2&&!Staffed)T.Recall();
+    const auto From=T.Site();
+    bool Safe=true;
+    for(const auto& Enemy:Threats)if(FVector::Dist(Enemy,Start)<510.&&Visible(Start,Enemy)){Safe=false;break;}
+    // If the last guard falls on a repeat return, do not strand the herbalist.
+    const bool Together=(T.Task==2&&(Close||!Staffed))||FVector::Dist(Viewer,Start)<=900.;
+    T.Halt=!Safe?1:!Together?2:0;
+    if(T.Phase==2){T.Gather(Biome,Delta,Safe&&Together);return;}
+    if(T.Phase!=4&&(!Safe||!Together))return;
+    if(HerbPhase!=T.Phase){HerbPhase=T.Phase;HerbPlan=0;}
+    const bool Out=T.Phase==1;
+    const XY Goal=Out?T.Bed(Biome):Store.Garden();
+    if(Gap(From,Goal)<(Out?95.:20.)&&Visible(Start,WorldPoint(Goal)+Up)){
+        if(Out)T.Phase=2;
+        else T.Finish(Store.Doses);
+        HerbPlan=0;return;
+    }
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(MiraHerbTrip),false);
+    auto Clear=[&](XY A,XY B){
+        if(B.X< -700.||B.X>1550.||B.Y< -400.||B.Y>3300.)return false;
+        const auto U=WorldPoint(A),V=WorldPoint(B);
+        if(FMath::Abs(U.Z-V.Z)>28.+.4*Gap(A,B))return false;
+        return !GetWorld()->SweepTestByChannel(U+Up,V+Up,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeCapsule(24.f,72.f),Query);
+    };
+    HerbPlan-=Delta;
+    if(HerbPlan<=0){
+        // The long axis of the road search is X. Herb beds lie along local Y.
+        const auto Swap=[](XY P){return XY{P.Y,P.X};};
+        HerbWaypoint=Swap(Detour(Swap(From),Swap(Goal),[&](XY A,XY B){return Clear(Swap(A),Swap(B));},true));
+        HerbPlan=650;
+        if(Out&&Gap(From,HerbWaypoint)<.2)T.Patch=(T.Patch+1)%3;
+    }
+    const double Distance=Gap(From,HerbWaypoint);
+    if(Distance<.2)return;
+    const double F=FMath::Min(1.,FMath::Min(Delta,100)*.185/Distance);
+    const XY Next{From.X+(HerbWaypoint.X-From.X)*F,From.Y+(HerbWaypoint.Y-From.Y)*F};
+    if(!Clear(From,Next)){HerbPlan=0;return;}
+    T.Move(Next);
+    if(F>=1.)HerbPlan=0;
+}
+
 // The medic has a separate litter so the player can evacuate a second casualty.
 void AMiraHamlet::DispatchMedic(MiraRoad::Journey& J,int Step,int Delta){
     using namespace MiraRoad;

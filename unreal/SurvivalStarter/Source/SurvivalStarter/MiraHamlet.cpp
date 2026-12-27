@@ -178,6 +178,11 @@ void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
         if(Family.Pharmacy.Hired){
             const auto P=Family.Pharmacy.Position();
             Herbalist=PlaceResident(0,P.X,P.Y);
+            const auto Patch=Family.Pharmacy.Trail.Bed(Biome);
+            for(int N=-2;N<=2;++N){
+                Piece(Patch.X+N*11,Patch.Y,26,5,5,55,TEXT("Timber"),N*9,false,true);
+                Piece(Patch.X+N*11,Patch.Y,57,12,16,16,TEXT("Brass"),N*9,false,true);
+            }
             Piece(518,155,32,55,55,65,TEXT("Timber"),0,false,true);
             Piece(518,155,76,39,39,25,TEXT("Brass"),0,false,true);
             for(int Row:{285,400}){
@@ -282,7 +287,7 @@ void AMiraHamlet::Decorate(int Phase,const MiraRoad::Journey& Family){
 void AMiraHamlet::Refresh(int Step,int Ms,const FVector& Viewer,float Dt,const MiraRoad::Journey& J,bool Afraid,bool Litter){
     const int Phase=Ms==0?0:Ms<MiraRoad::EndMs?1:Step;
     const int FortView=J.Post.Fort+4*J.Post.Breach+8*J.Post.Guards+32*J.Post.Appearance();
-    const int WardStage=J.Expansion+3*J.Delivery+9*J.Pharmacy.Hired;
+    const int WardStage=J.Expansion+3*J.Delivery+9*J.Pharmacy.Hired+18*J.Pharmacy.Trail.Patch;
     if(WardView!=WardStage||Phase!=State||FortState!=FortView||Graves!=J.Lost()||HasClinic!=bool(J.Clinic)||Restored!=(J.Repair==3)){
         WardView=WardStage;
         FortState=FortView;HasClinic=J.Clinic!=0;Restored=J.Repair==3;
@@ -555,6 +560,7 @@ void ASurvivalCharacter::MiraMigration(float Dt){
         }
         for(int I=0;I<3;++I)if(Fort.TickGuard(I,J.Medic.Elapsed(I+3,Delta))){
             Medic.Cover&=~(1<<I);
+            J.Pharmacy.Trail.Cover&=~(1<<I);
             MiraSay(FString::Printf(TEXT("Strażnik poległ. %s   •   Odwet na str. 27."),UTF8_TO_TCHAR(DzHabitat::Names[K])));
         }
         if(J.Carried>=0&&Delta>0){
@@ -687,6 +693,11 @@ void ASurvivalCharacter::MiraMigration(float Dt){
         else if(Prior!=ConvoyAlert[K]&&Delta>0){
             if(ConvoyAlert[K]==2&&AlreadyRaided==bool(J.Raid)&&J.Urgent()<0)MiraSay(TEXT("Bestia przy mieszkańcach! Odciągnij ją lub pokonaj."));
             if(ConvoyAlert[K]==1)MiraSay(TEXT("Rodzina czeka. Wróć na odległość 12 m."));
+        }
+        if(Delta>0&&J.Clinic&&J.Pharmacy.Hired&&H->Herbalist.IsValid()){
+            const int PriorTask=J.Pharmacy.Trail.Task;
+            H->GuideHerbalist(J,Step,Delta,Viewer,Threats);
+            if(!PriorTask&&J.Pharmacy.Trail.Task==1)MiraSay(TEXT("Zielarz wrócił z ziołami. Odbierz nagrodę w zakładce Wyprawa."));
         }
         H->Refresh(Step,Ms,Viewer,Dt,J,ConvoyAlert[K]==2,Mira.Stretcher!=0);
         if(Delta>0&&(J.Inhabited()||Fort.Guards)&&HomeRange<9600.&&Wildlife&&(Fort.Guards||Fort.Fort==3))

@@ -120,12 +120,17 @@ void ASurvivalCharacter::MiraPatrol(int K,int Delta){
         }
     }
     if(H.Responder!=ResponderId){H.Responder=ResponderId;H.RescuePlan=0;}
+    const auto& Trail=Family.Pharmacy.Trail;
+    const bool Gathering=Trail.Phase&&Trail.Cover;
+    const auto HerbPoint=Trail.Site();
+    const FVector Botanist=Place(HerbPoint.X,HerbPoint.Y);
     const bool Mission=Medic.Active()&&Medic.Cover&&(Medic.Load>=0||Family.Dispatch(K,Mira.After[K].Step)>=0);
     TArray<int> Nearby;
     for(int Id=0;Id<FMath::Min(WildActors.Num(),int(DzEco::Population));++Id){
         auto* Beast=WildActors[Id].Get();
         if(Beast&&Beast->Brain.Health>0&&(Wildlife->animals[Id].live()||WildGroup.find(Id)>=0)&&
            (FVector::Dist2D(PostCentre,Beast->GetActorLocation())<1450.||
+            (Gathering&&FVector::Dist2D(Botanist,Beast->GetActorLocation())<750.)||
             ((Mission||ResponderId>=0)&&FVector::Dist2D(Rescue,Beast->GetActorLocation())<650.)||
             (ResponderId>=0&&FVector::Dist2D(H.Watchmen[ResponderId]->GetActorLocation(),Beast->GetActorLocation())<250.)))
             Nearby.Add(Id);
@@ -134,7 +139,10 @@ void ASurvivalCharacter::MiraPatrol(int K,int Delta){
         auto* Guard=H.Watchmen[I].Get();
         if(!Guard||!Unit.Ready(I))continue;
         const bool Bow=I==2;
-        const bool Escort=Mission&&Medic.Assigned(I);
+        const bool HerbDuty=Gathering&&Trail.Assigned(I)&&!(Mission&&Medic.Assigned(I));
+        const bool Escort=HerbDuty||(Mission&&Medic.Assigned(I));
+        const auto Protect=HerbDuty?Botanist:Rescue;
+        const auto FollowPoint=HerbDuty?HerbPoint:Point;
         H.Recovery[I]=FMath::Max(0,H.Recovery[I]-Delta);
         const FVector Feet=Guard->GetActorLocation();
         const FVector Hand=Feet+FVector(0,0,Bow?146:100);
@@ -169,7 +177,7 @@ void ASurvivalCharacter::MiraPatrol(int K,int Delta){
             auto* Beast=WildActors[Id].Get();
             if(!Beast)continue;
             const auto Aim=Beast->GetActorLocation();
-            if(Escort?FVector::Dist2D(Aim,Rescue)>480.:
+            if(Escort?FVector::Dist2D(Aim,Protect)>(HerbDuty?610.:480.):
                FVector::Dist2D(Aim,PostCentre)>1450.)continue;
             const double Gap=FVector::Dist(Hand,Aim);
             if(Gap>Best||!Clear(Hand,Aim))continue;
@@ -178,7 +186,7 @@ void ASurvivalCharacter::MiraPatrol(int K,int Delta){
         }
         FVector Dest=Feet;
         if(Target>=0)Dest=WildActors[Target]->GetActorLocation();
-        else if(Escort)Dest=Place(Point.X+(I?88:-88),Point.Y-48);
+        else if(Escort)Dest=Place(FollowPoint.X+(I?88:-88),FollowPoint.Y-48);
         else if(!Family.Inhabited())Dest=Place(685+140*I,-65);
         else if(!Bow){
             static constexpr double Path[][2]={{260,-115},{845,-115},{845,28},{260,28}};
