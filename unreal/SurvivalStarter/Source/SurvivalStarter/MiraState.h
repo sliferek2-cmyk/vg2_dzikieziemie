@@ -24,6 +24,7 @@ struct FMiraAfter {
 struct FMiraState {
     FMiraAfter After[10]{};
     int LegacyEnd=0;
+    int RoadMs[10]{};
     int Havens()const{int N=0;for(const auto& D:After)N+=D.Step==5;return N;}
     int AfterClosed()const{int N=0;for(const auto& D:After)N+=D.Step>=5;return N;}
     int AfterCount()const{int N=LegacyEnd!=0;for(const auto& D:After)N+=D.Count();return N;}
@@ -83,6 +84,10 @@ struct FMiraState {
     int Stage[7]{}, SideDone[7]{}, Local[35]{}, Race[7]{}, Cache[7]{}, Route[6]{}, Stock[8]{}, Power[4]{}, Item[4]{}, Grade[4]{};
     int Made[8]{}, Harvested[56]{}, Regrow[56]{}, Accepted[35]{};
     template<class Stream> void Save(Stream& S,int Version){
+        for(int& Ms:RoadMs){
+            if(Version>=18)S.Field(Ms,0,16800);
+            else Ms=0;
+        }
         if(Version>=17){
             S.Field(LegacyEnd,0,4);
             for(auto& D:After){

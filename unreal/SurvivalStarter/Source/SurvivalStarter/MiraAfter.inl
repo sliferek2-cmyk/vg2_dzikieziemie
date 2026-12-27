@@ -119,7 +119,28 @@ void ASurvivalCharacter::MiraAfter(bool Accept){
     if(D.Step>=5){
         HintM=D.Step==5?Story.Saved:Story.Sold;
         SupplyM=FString::Printf(TEXT("Ocalone wspólnoty %d/10     Racja %d złota     Premia do wypłat +%d"),Mira.Havens(),Mira.FoodPrice(),Mira.Bounty());
-        ChoiceM=TEXT("T zmienia biom. Strona 26 pokazuje los bohatera.");return;
+        TrackBiome=K;
+        const int TimeMs=Mira.RoadMs[K];
+        if(!TimeMs)ChoiceM=TEXT("Podejdź do domów na 38 m, by zobaczyć wymarsz. T zmienia biom.");
+        else if(TimeMs<MiraRoad::EndMs)ChoiceM=FString::Printf(TEXT("Rodzina w drodze   •   %s   •   %d%%"),D.Step==5?TEXT("schronienie"):TEXT("obóz poborcy"),TimeMs*100/MiraRoad::EndMs);
+        else ChoiceM=D.Step==5?TEXT("Trzy osoby w schronieniu. Szukaj prania przy lampie."):TEXT("Trzy osoby w obozie poborcy. Szukaj palisady.");
+        if(TimeMs==MiraRoad::EndMs&&FVector::Dist2D(GetActorLocation(),MiraDestination())<=270.){
+            static const TCHAR* Voices[10][2]={
+                {TEXT("Wdowa dała nam deski na łóżka. Nie pytaj, co wyrzeźbiła pod spodem."),TEXT("Syn wdowy pobiera opłatę za opał. Nawet za drewno z naszych domów.")},
+                {TEXT("Chłopiec liczy nas po każdym kursie. Tym razem nikogo nie brakuje."),TEXT("Straż zabrała wiosła. Przez noc słychać uderzenia pod pomostem.")},
+                {TEXT("Pierwszy raz od zimy dzwonek oznacza kolację."),TEXT("Gdy sanie wracają puste, woźnica nie patrzy nam w oczy.")},
+                {TEXT("Śpimy przy otwartych drzwiach. Nikt tu nie nosi klucza."),TEXT("Dozorca każe nam liczyć kraty. Codziennie przybywa jedna.")},
+                {TEXT("Został słoik miodu. Na wieczku ktoś napisał nasze dawne nazwisko."),TEXT("Spójrz na sznur. Wisi tam rachunek za mój własny pogrzeb.")},
+                {TEXT("Od tygodnia nikt nie zagwizdał. Wreszcie śpimy."),TEXT("Powiedz łowczemu, że pamiętam swoje imię. Wciąż je pamiętam.")},
+                {TEXT("Ze skrzyń zrobiliśmy grządki. Niech kapitan sam sobie maszeruje."),TEXT("Twój guzik jest z płaszcza mojego brata.")},
+                {TEXT("Umiem już podpisać chleb. Jutro nauczą mnie pisać dom."),TEXT("Wyrok odczytali szeptem. Podpis był twój.")},
+                {TEXT("Jeśli latarnia zgaśnie, obróć lustro w stronę gór."),TEXT("W odbiciu widać naszą starą izbę. Tutaj nawet ściany są cudze.")},
+                {TEXT("Dzisiaj nauczycielka doliczyła się wszystkich."),TEXT("Kiedy przestają liczyć pod ziemią, strażnik rozpala piec.")}
+            };
+            ActionM=TEXT("Porozmawiaj z rodziną");
+            if(Accept)MiraSay(Voices[K][D.Step==6?1:0]);
+        }
+        return;
     }
     const bool Known=Past.Step==4;
     if(!D.Step){

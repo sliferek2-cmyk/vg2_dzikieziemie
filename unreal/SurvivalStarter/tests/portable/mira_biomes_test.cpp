@@ -1,4 +1,5 @@
 #include "SurvivalWorldModel.h"
+#include "MiraRoad.h"
 #include <cassert>
 int main(){
     DzWorld::Snapshot A;
@@ -15,7 +16,7 @@ int main(){
         for(int N=0;N<8;N++)assert(A.Goods.gather(K,N,15));
         for(int R:{0,51,78})assert(A.Goods.hunt(K,R)>=0);
     }
-    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==17);
+    DzWorld::Stream Data;assert(A.Save(Data)&&Data.Words[0]==18);
     Data.Reading=true;
     DzWorld::Snapshot B;assert(B.Save(Data));
     assert(B.Hero.Level()==32&&B.Mira.Made[1]==7);
@@ -80,8 +81,30 @@ int main(){
     Chase.Ash[4].Step=5;Chase.After[4].Kills=0;Chase.AfterKill(4,60);assert(!Chase.After[4].Kills);
     for(auto& D:FinalSave.Mira.After)D.Step=5;
     FinalSave.Mira.LegacyEnd=FinalSave.Mira.HeroEnding(0);
+    for(int K=0;K<10;++K){
+        FinalSave.Mira.RoadMs[K]=K*1000;
+        for(int Step:{5,6}){
+            assert(MiraRoad::Advance(Step,0,100,false)==0);
+            assert(MiraRoad::Advance(Step,0,100,true)==100);
+            assert(MiraRoad::Advance(Step,100,100,false)==200);
+            assert(MiraRoad::Advance(Step,16800,500,true)==16800);
+            for(int I=0;I<3;++I){
+                const auto Start=MiraRoad::Walker(K,Step,0,I);
+                const auto End=MiraRoad::Walker(K,Step,16800,I);
+                assert(std::abs(std::hypot(End.X-Start.X,End.Y-Start.Y)-1560)<.01);
+                for(int Ms=0;Ms<=16800;Ms+=100){
+                    const auto P=MiraRoad::Walker(K,Step,Ms,I);
+                    assert(DzHabitat::At(P.X,P.Y)==K&&MiraRoad::Reserved(P.X,P.Y));
+                }
+            }
+        }
+    }
     DzWorld::Stream Later;assert(FinalSave.Save(Later));Later.Reading=true;
     assert(Restored.Save(Later)&&Restored.Mira.LegacyEnd==1&&Restored.Mira.AfterCount()==31);
+    for(int K=0;K<10;++K)assert(Restored.Mira.RoadMs[K]==K*1000);
+    Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+11);
+    Archive.Offset=0;Archive.Words[0]=17;
+    assert(Restored.Save(Archive)&&Restored.Mira.RoadMs[9]==0&&Restored.Mira.Verdict==1);
     Archive.Words.erase(Archive.Words.begin()+1,Archive.Words.begin()+32);
     Archive.Offset=0;Archive.Words[0]=16;
     assert(Restored.Save(Archive)&&Restored.Mira.Verdict==1&&!Restored.Mira.AfterCount());

@@ -1,4 +1,5 @@
-﻿#include "SurvivalBiomes.h"
+#include "SurvivalBiomes.h"
+#include "MiraRoad.h"
 #include "SurvivalSceneryActor.h"
 #include "MiraLayout.h"
 #include "SurvivalArt.h"
@@ -144,6 +145,7 @@ void ASurvivalSceneryActor::ExtendValley()
             const double Size=Random.FRandRange(.82f,1.56f);
             const double Lift=Band==1?28.*Size:Band==0?-12.:-3.;
             if(MiraLand::Reserved(FVector(X,Y,0)))continue;
+            if(GetNetMode()==NM_Standalone && MiraRoad::Reserved(X,Y)){Random.FRand();continue;}
             Plants.Emplace(FRotator(0,Random.FRand()*360.,0).Quaternion()*Basis,ValleyOrigin+FVector(X,Y,SurfaceZ(X,Y)+Lift),FVector(Size));
         }
         Group->AddInstances(Plants,false,true,false);

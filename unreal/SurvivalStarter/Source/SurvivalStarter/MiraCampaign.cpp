@@ -1,6 +1,7 @@
 #include "SurvivalCharacter.h"
 #include "SurvivalSceneryActor.h"
 #include "MiraLayout.h"
+#include "MiraRoad.h"
 #include "SurvivalClimateDirector.h"
 #include "SurvivalEcology.h"
 #include "SurvivalInventoryComponent.h"
@@ -343,6 +344,7 @@ void ASurvivalCharacter::MiraAction(bool Accept){
 void ASurvivalCharacter::MiraTick(float Dt){
     auto* PC=Cast<APlayerController>(GetController());if(!PC||!Vitals)return;
     if(!MiraBuilt){MiraBuild();MiraBuilt=true;}
+    MiraMigration(Dt);
     auto& M=Mira;
     NoteTimeM-=Dt; RaceTimeM+=Dt;
     ClockM+=Dt;

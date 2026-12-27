@@ -1,5 +1,6 @@
 #include "SurvivalForgeView.h"
 #include "SurvivalCharacter.h"
+#include "MiraRoad.h"
 #include "SurvivalTreeChoice.h"
 #include "SurvivalFieldUI.h"
 #include "SurvivalValleyModel.h"
@@ -1408,6 +1409,10 @@ bool ASurvivalCharacter::FindBuildSite(FVector& Center,FVector& Extent,FQuat& Ro
     }
     Extent=FVector(Def.Width,Def.Depth,Def.Height)*.5;
     Center=Cell+FVector(0,0,Extent.Z);
+    if(MiraBuilt&&Valley.IsValid()){
+        const FVector LocalSite=Center-Valley->ValleyOrigin;
+        if(MiraRoad::Reserved(LocalSite.X,LocalSite.Y))return false;
+    }
     if(FVector::DistSquared2D(Center,GetActorLocation())>FMath::Square(500.) || FMath::Abs(Center.Z-GetActorLocation().Z)>380.) return false;
     if(Valley.IsValid()){
         const auto D=Center-Valley->ValleyOrigin;
@@ -1623,6 +1628,7 @@ UTextureRenderTarget2D* ASurvivalCharacter::GetPreviewTexture() const
 /** Ensures no orphan preview actor after pawn destruction or map exit. */
 void ASurvivalCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    ClearMiraHamlets();
     FlushLanHero();
     if(bStylePaused) UGameplayStatics::SetGamePaused(this,false);
     EndPlayerFall();

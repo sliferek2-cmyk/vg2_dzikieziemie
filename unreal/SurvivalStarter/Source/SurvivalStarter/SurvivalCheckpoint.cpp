@@ -160,7 +160,7 @@ void ASurvivalCharacter::ApplyCheckpoint(const DzWorld::Snapshot& State){
     }
     if(!Ready){for(auto* A:Created) A->Destroy();Inventory->SetNotice(TEXT("Restore failed"));return;}
     for(auto* A:Old) A->Destroy();
-    Mira=State.Mira;
+    Mira=State.Mira;MigrationFraction=0.;
     Exploration=State.Exploration;LastChartPixel=-1;LocalGoods=State.Goods;GoodsClock=0.f;
     DemoGrant=State.BuilderKit;
     Inventory->Model=State.Pack;Inventory->Outfit=State.Gear;Inventory->Story=State.Story;Inventory->Training=State.Hero;Inventory->TrainingUntil=0.;Appearance=State.Look;
@@ -171,6 +171,7 @@ void ASurvivalCharacter::ApplyCheckpoint(const DzWorld::Snapshot& State){
     }
     const auto T=DzCheckpoint::Transform(State.Player);
     SetActorLocationAndRotation(T.GetLocation(),T.GetRotation(),false,nullptr,ETeleportType::TeleportPhysics);
+    if(MiraBuilt&&Valley.IsValid())MiraMigration(0.f);
     if(Controller) Controller->SetControlRotation(T.Rotator());
     EnterWorld();
     Inventory->SetNotice(TEXT("Wczytano świat"));

@@ -1,5 +1,6 @@
 #include "SurvivalSceneryActor.h"
 #include "SurvivalLocalLoot.h"
+#include "MiraRoad.h"
 #include "SurvivalArrowAnchor.h"
 #include "SurvivalValleyModel.h"
 #include "SurvivalArt.h"
@@ -193,7 +194,7 @@ struct Grove {
         }
     }
     /** Root even small plants on the interpolated collision triangles. */
-    void Grow(){
+    void Grow(bool WithRoads){
         const auto C=DzHabitat::Centre(Kind);
         for(int J=0;J<2030;++J){
             const bool Large=J<(Kind==4?27:Kind==6?47:Kind==5?177:Kind>=7?103:132);
@@ -205,9 +206,17 @@ struct Grove {
             if(std::hypot(X-DzValley::Hub(DzValley::Index(X)),Y-DzValley::Hub(DzValley::Index(Y)))<(Large?1370:430))continue;
             if(Large && (D.Size2D()<1120 || (D.X>0 && D.X<1800 && FMath::Abs(D.Y)<820)))continue;
             const Vec A(X,Y,DzValley::SurfaceZ(X,Y)-(Large?37.:2.));
+            // Consume the same random draws even for a cleared site. Do not shift other trees.
+            const bool ClearSite=WithRoads&&MiraRoad::Reserved(X,Y);
+            const int OldVertices=P.Num(),OldIndices=Faces.Num(),OldTrunks=Trunks.Num();
             if(Large)Tree(A,Range(440,940));
             else if(Kind==2 && J%3==0)Tuft(A,Range(60,175),Range(19,54),Vec(169,203,225));
             else Plants(A,Range(12,44));
+            if(ClearSite){
+                P.SetNum(OldVertices,EAllowShrinking::No);N.SetNum(OldVertices,EAllowShrinking::No);
+                Colors.SetNum(OldVertices,EAllowShrinking::No);Faces.SetNum(OldIndices,EAllowShrinking::No);
+                Trunks.SetNum(OldTrunks,EAllowShrinking::No);
+            }
         }
     }
 };
@@ -219,7 +228,7 @@ void ASurvivalSceneryActor::GrowBiomes(){
     Trunks.Reset();
     for(int K=0;K<DzHabitat::Count;++K){
         DzGrove::Grove Patch(K);
-        Patch.Grow();
+        Patch.Grow(GetNetMode()==NM_Standalone);
         Trunks.Append(MoveTemp(Patch.Trunks));
         // Permanent beds with a pair of golden shoots. HUD shows regrowth.
         for(int N=0;N<DzLoot::Nodes;++N){
