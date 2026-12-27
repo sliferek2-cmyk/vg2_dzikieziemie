@@ -1095,12 +1095,22 @@ void ASurvivalCharacter::StepWeapon(float Dt,SurvivalInventory::Item W){
 /** Offset the existing hand pose and lift the off-hand shield smoothly. */
 void ASurvivalCharacter::PoseCombat(float Dt)
 {
+    const auto CarryItem=CombatWeapon();
+    const bool SwordCarry=DzCarry::blade(CarryItem)>=0;
+    const bool UsingGear=Attack.Mode!=DzCombat::Phase::Idle && Attack.Equipped==CarryItem;
+    CarryMotion.tick(Dt,SwordCarry || bShieldShown,DuelTarget.IsValid() || UsingGear,
+        BladeGuard.held || ShieldGuard.held || ShieldBash.active || (UsingGear && DuelTarget.IsValid()));
+    if(SwordCarry && !OutsideView() && !UsingGear && !BladeGuard.held){
+        const double Lower=1.-CarryMotion.at(.27,1.10);
+        ToolRoot->AddRelativeLocation(FVector(-10,-33,-104)*Lower);
+        ToolRoot->AddRelativeRotation(FRotator(-44.*Lower,-21.*Lower,0));
+    }
     const float Extension=bShieldShown?ShieldBash.lift():0.f;
     ShieldLift=FMath::FInterpConstantTo(ShieldLift,(ShieldGuard.held || ShieldBash.active)?1.f:0.f,Dt,11.f);
     if(bShieldShown){
         const float Kick=ShieldGuard.recoil/.18f;
         const FVector GuardOffset=FVector(-8,34,25)*ShieldLift+
-            FVector(35,7,3)*Extension-FVector(7,3,4)*Kick;
+            FVector(35,7,3)*Extension-FVector(7,3,4)*Kick+FVector(-45,-90,-70)*(1.-CarryMotion.shieldLift());
         OffhandShield->SetRelativeLocation(ShieldRest+GuardOffset);
         RegionalShield->SetRelativeLocation(FVector(72,-50,-32)+GuardOffset);
     }
@@ -1377,13 +1387,15 @@ void ASurvivalCharacter::DuelCheck()
     }
     const bool WristFilm=FilmShield && GetNetMode()==NM_Standalone && FParse::Param(FCommandLine::Get(),TEXT("DZWristQA"));
     const bool DrawFilm=WristFilm && FParse::Param(FCommandLine::Get(),TEXT("DZDrawQA"));
-    if(FilmShield && T==((BeastFilm || DrawFilm)?50:170) && FParse::Param(FCommandLine::Get(),TEXT("ShieldSide"))){
+    int32 CarryView=-1;
+    const bool FilmCarry=WristFilm && FParse::Value(FCommandLine::Get(),TEXT("DZCarryQA="),CarryView);
+    if(FilmShield && T==(FilmCarry?165:(BeastFilm || DrawFilm)?50:170) && FParse::Param(FCommandLine::Get(),TEXT("ShieldSide"))){
         WalkDemo=true;
         SideView=true;
         UpdateCameraZoom(GetWorld()->GetDeltaSeconds());
     }
-    const bool CaptureWrist=DrawFilm?(T>=50 && T<=164):T>=228;
-    if(FilmShield && (WristFilm?CaptureWrist:(T>=(BeastFilm?54:180) && T%2==0)) && (!KillFrame || (CastFilm && T<KillFrame+44))){
+    const bool CaptureWrist=FilmCarry?(T>=165 && (CarryView==0 || T<251 || KillFrame)):DrawFilm?(T>=50 && T<=164):T>=228;
+    if(FilmShield && (WristFilm?CaptureWrist:(T>=(BeastFilm?54:180) && T%2==0)) && (!KillFrame || (CastFilm && T<KillFrame+(FilmCarry?155:44)))){
         const FString File=FString::Printf(TEXT("shield-%d-%04d.png"),FilmRank,T);
         FScreenshotRequest::RequestScreenshot(FPaths::Combine(FPaths::ProjectSavedDir(),File),false,false);
         if(ShieldGuard.held && ShieldGuard.gear==SurvivalInventory::ShieldAt(FilmRank))
@@ -1420,7 +1432,10 @@ void ASurvivalCharacter::DuelCheck()
         else if(DuelTarget.IsValid() && T%18==0) Tap(EKeys::LeftMouseButton);
     }
     // Widen the shot in the automated replay only, keeping manual controls untouched.
-    if(KillFrame && T<KillFrame+145){
+    if(FilmCarry && (T==167 || T==248 || (KillFrame && T==KillFrame+150))){
+        UE_LOG(LogTemp,Display,TEXT("CarryQA frame=%d clock=%.3f shield=%d blade=%d"),T,CarryMotion.time,int(bShieldShown),int(CombatWeapon()));
+    }
+    if(!FilmCarry && KillFrame && T<KillFrame+145){
         if(T<KillFrame+45)
         AddMovementInput(-GetControlRotation().Vector().GetSafeNormal2D(),.64f);
         const FVector Site=FallFocus;

@@ -5,6 +5,7 @@
 #include "SurvivalForgeView.h"
 #include "SurvivalArt.h"
 #include "SurvivalHands.h"
+#include "SurvivalScabbard.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Materials/MaterialInterface.h"
@@ -234,6 +235,27 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
             R.Y+=10.*Brace;
         }
     }
+    const int ScabbardId=DzCarry::blade(W);
+    const bool HasBlade=ScabbardId>=0;
+    const auto& Sequence=CarryMotion;
+    const auto BladeSize=DzCarry::sizing[HasBlade?ScabbardId:0];
+    const double PullLength=BladeSize.tip-BladeSize.throat+3.;
+    const V SheathAxis=Pelvis.RotateVector(V(-.47,-.37,-.80+Low*.36).GetSafeNormal());
+    const FQuat SheathFrame=FRotationMatrix::MakeFromZY(SheathAxis,Pelvis.RotateVector(V::RightVector)).ToQuat();
+    const V BeltGrip=BasePose(V(24,-23,108));
+    const double Clearance=FMath::Min(54.,PullLength);
+    const V CaseOrigin=BeltGrip+SheathAxis*((PullLength-Clearance)*Sequence.slide()*(1.-Sequence.turn()));
+    const V DrawGrip=BeltGrip-SheathAxis*(Clearance*Sequence.slide());
+    const V RearGrip=Spine(V(-25,-8,122));
+    const auto CombatShield=FRotator(-8.*Brace+9.*Recoil-4.*Absorb,-46.*(1.-Brace)+12.*(Brace-Gait.shield),-5.*Recoil).Quaternion();
+    const double LiftShield=Sequence.shieldLift();
+    const auto BackFrame=Torso*FRotator(0,-180.,0).Quaternion();
+    const auto TiltShield=FQuat::Slerp(BackFrame,CombatShield,LiftShield);
+    const auto CombatBlade=FRotator(Elev,Bearing,0).Quaternion()*FRotator(-90.,0,0).Quaternion();
+    // Swing clear of the hip before turning the point toward the opponent.
+    const FQuat AcrossFrame=FRotationMatrix::MakeFromZY(V(.79,-.56,-.25),V::RightVector).ToQuat();
+    const FQuat SweepFrame=FQuat::Slerp(SheathFrame,AcrossFrame,Sequence.at(.71,.91));
+    const FQuat WeaponRot=HasBlade?FQuat::Slerp(SweepFrame,CombatBlade,Sequence.at(.91,1.10)):CombatBlade;
     DzFigure::Limb Arms[2],Legs[2];
     const bool Male=Look.Value[SurvivalAvatar::Body]!=0;
     for(int J=0;J<2;++J){
@@ -285,20 +307,37 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
             const V InFront=FMath::Lerp(Behind,Anchor,Feed.carry)+V(6,19,12)*(4.*Feed.carry*(1.-Feed.carry));
             Goal=(Feeding?InFront:FMath::Lerp(Anchor,HandRest,Feed.rest))-V(0,0,Bob);
         }
+        if(J && HasBlade){
+            const double Approach=Sequence.reach(),Release=Sequence.turn();
+            const V FreeHand=BasePose(V(5+11*ArmDrive,34,86+5*Rate));
+            const V OnGrip=FMath::Lerp(FreeHand,DrawGrip,Approach)+V(27,0,9)*(4*Approach*(1.-Approach));
+            Goal=FMath::Lerp(OnGrip-V(0,0,Bob),Goal,Release)+V(3,8,7)*(4*Release*(1.-Release));
+        }
+        if(!J && bShieldShown){
+            const double Approach=Sequence.shieldReach();
+            const V FreeHand=BasePose(V(10+10*ArmDrive,-40,85+6*Rate));
+            const V OnGrip=FMath::Lerp(FreeHand,RearGrip,Approach)+V(-10,-26,10)*(4*Approach*(1.-Approach));
+            Goal=FMath::Lerp(OnGrip-V(0,0,Bob),Goal,LiftShield)+V(-3,-34,14)*(4*LiftShield*(1.-LiftShield));
+        }
         // Elevate the advancing shoulder and let the shield elbow yield on contact.
         const double LiftArm=FMath::Max(0.,ArmDrive)*(1.6+1.9*Gait.run);
         const double YieldArm=(!J && bShieldShown)?Recoil:0.;
         // Lift the drawing elbow into the plane of the arrow. A lateral
         // pole keeps the forearm clear of the cheek at full draw.
         const double OverShoulder=Feeding?1.-Feed.carry:Feed.rest;
-        const V ElbowPole=Bow && J?FMath::Lerp(Aim.RotateVector(V(-1.,1.15,.12+.17*ArchPose.pull/34.)),
+        V ElbowPole=Bow && J?FMath::Lerp(Aim.RotateVector(V(-1.,1.15,.12+.17*ArchPose.pull/34.)),
             V(-.42,1.3,-.48),OverShoulder):
             V(-.5-.85*Rate*Gait.run-.4*YieldArm,S*(.76-.35*Rate*Gait.run+.3*YieldArm),-1.);
+        // The sword arm crosses in front of the cuirass. Keep the elbow
+        // forward until the blade clears the mouth of the scabbard.
+        if(J && HasBlade)
+            ElbowPole=FMath::Lerp(ElbowPole,V(1.42,.85,-.44),Sequence.at(.02,.18)*(1.-Sequence.turn()));
+        if(!J && bShieldShown)
+            ElbowPole=FMath::Lerp(ElbowPole,V(-.32,-1.7,-.54),Sequence.shieldReach()*(1.-LiftShield));
         Arms[J].solve(Arm,V(5,40*S,Male?116.:113.),V(Male?31.:27.,Male?53*S:50*S,Male?101.:99.),
             Spine(Arm)+V(-2.*YieldArm,0,LiftArm+2.*YieldArm),Goal+V(0,0,Bob),ElbowPole);
     }
-    const auto TiltShield=FRotator(-8.*Brace+9.*Recoil-4.*Absorb,-46.*(1.-Brace)+12.*(Brace-Gait.shield),-5.*Recoil).Quaternion();
-    const V GripAxis=FRotator(Elev,Bearing,0).Vector();
+    const V GripAxis=WeaponRot.RotateVector(V::UpVector);
     const bool BothHands=!bShieldShown && !Empty && !Bow &&
         (Kind==Style::Staff || W==Item::StoneSpear || W==Item::SunLance || W==Item::AzureFork);
     if(BothHands){
@@ -338,12 +377,13 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
     }
     Figure->UpdateMeshSection(0,FigurePos,FigureN,TArray<FVector2D>(),FigureColors,TArray<FProcMeshTangent>());
     // One section per equipment slot. Topology changes only when the item changes.
-    for(int32 PartIndex=0;PartIndex<7;++PartIndex){
+    for(int32 PartIndex=0;PartIndex<8;++PartIndex){
+        const bool CasePart=PartIndex==7;
         const bool Hands=PartIndex==6;
-        const auto GearItem=Inventory->WornId(Hands?4:PartIndex);
+        const auto GearItem=Inventory->WornId(CasePart?1:Hands?4:PartIndex);
         const int32 Tier=SurvivalInventory::HarnessKind(GearItem);
         const int32 Section=PartIndex+1;
-        if(Tier<0 && !Hands){
+        if(CasePart?!HasBlade:(Tier<0 && !Hands)){
             if(HarnessShown[PartIndex])Figure->ClearMeshSection(Section);
             HarnessShown[PartIndex]=0;
             continue;
@@ -351,7 +391,7 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
         const int32 RegionId=SurvivalInventory::HarnessRank(GearItem);
         const int32 SuitId=SurvivalInventory::Historical(GearItem);
         const int32 CutId=SuitId>=0?0:Inventory->ArmourCutIndex();
-        const int32 MeshKey=int(GearItem)+CutId*512+(Hands?4096:0);
+        const int32 MeshKey=CasePart?8192+ScabbardId:int(GearItem)+CutId*512+(Hands?4096:0);
         const auto& Pigments=SuitId>=0?DzHarness::finishes[SuitId]:RegionId<0?DzHarness::colours[Tier<0?0:Tier]:DzForge::Sets[RegionId];
         DzHarness::Mesh Digits;
         if(Hands){
@@ -378,7 +418,8 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
                         GripPose.turn=3.*ArchPose.pull/34.-6.*ArchPose.fingers.open;
                     }
                 }else if(!Holding)GripPose=DzWrist::Pose{};
-                const double Curl=Holding?1.:Empty?Gait.battle:.16;
+                const double Grasp=ShieldHand?Sequence.shieldGrip():J && HasBlade?Sequence.grip():1.;
+                const double Curl=Holding?.12+.88*Grasp:Empty?Gait.battle:.16;
                 const double HandSide=J?1.:-1.;
                 V X=D,Y=V::VectorPlaneProject(V::RightVector*HandSide,D).GetSafeNormal();
                 if(Y.IsNearlyZero())Y=V::ForwardVector;
@@ -399,6 +440,13 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
                         X=HandFrame.RotateVector(V::ForwardVector);
                         Z=HandFrame.RotateVector(V::UpVector);
                     }
+                    if(Grasp<1.){
+                        const auto RestFrame=FRotationMatrix::MakeFromXY(D,Y*HandSide).ToQuat();
+                        const auto OnHandle=FRotationMatrix::MakeFromZX(Z,X).ToQuat();
+                        const auto WristFrame=FQuat::Slerp(RestFrame,OnHandle,ShieldHand?Sequence.shieldReach():Sequence.reach());
+                        X=WristFrame.RotateVector(V::ForwardVector);
+                        Z=WristFrame.RotateVector(V::UpVector);
+                    }
                     X=X.RotateAngleAxis(GripPose.turn,Z);
                     Y=V::CrossProduct(Z,X)*HandSide;
                 }
@@ -418,10 +466,11 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
                 }
             }
         }
-        const auto& Shape=Hands?Digits:SuitId>=0?DzHarness::historicalModel(SuitId,PartIndex):DzHarness::styledModel(Tier,PartIndex,RegionId,CutId);
+        const auto& Shape=CasePart?DzCarry::scabbard(ScabbardId):Hands?Digits:SuitId>=0?DzHarness::historicalModel(SuitId,PartIndex):DzHarness::styledModel(Tier,PartIndex,RegionId,CutId);
         const bool Create=HarnessShown[PartIndex]!=MeshKey;
         const double FitWidth=1.+.021*(Look.Value[SurvivalAvatar::Build]-4);
         const auto Place=[&](DzForge::V Q)->V{
+            if(CasePart)return CaseOrigin+SheathFrame.RotateVector(V(Q.x,Q.y,Q.z));
             if(Hands)return V(Q.x,Q.y,Q.z);
             if(PartIndex==5){
                 Q=DzHarness::drape(Q,Tier,Gait.clock,HarnessWind,Rate*(.38+.62*Gait.run),
@@ -514,8 +563,8 @@ bool ASurvivalCharacter::PoseFigure(float Dt){
             if(Bow)FigureShaft->SetStaticMesh(NockedArrow->GetStaticMesh());
         }
     }
-    const auto LocalR=Arms[1].end,LocalL=Arms[0].end;
-    const auto WeaponRot=FRotator(Elev,Bearing,0).Quaternion()*FRotator(-90.,0,0).Quaternion();
+    const V LocalR=HasBlade && Sequence.time<=.71?DrawGrip:Arms[1].end;
+    const V LocalL=bShieldShown && Sequence.time<=.74?RearGrip:Arms[0].end;
     const bool StyledShield=SurvivalInventory::LocalShield(ShieldGuard.gear);
     FigureShield->SetVisibility(bShieldShown && !StyledShield);
     FigureBuckler->SetVisibility(bShieldShown && StyledShield);
