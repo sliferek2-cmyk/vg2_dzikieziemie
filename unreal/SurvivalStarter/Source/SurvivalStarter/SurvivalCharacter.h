@@ -7,6 +7,7 @@
 #include "SurvivalBuildModel.h"
 #include "SurvivalIntent.h"
 #include "SurvivalMovementModel.h"
+#include "SurvivalMotion.h"
 #include "SurvivalAvatarModel.h"
 #include "SurvivalVitalsComponent.h"
 #include "SurvivalLadderModel.h"
@@ -61,6 +62,9 @@ class SURVIVALSTARTER_API ASurvivalCharacter : public ACharacter
     void HideFigure();
     bool PoseFigure(float Dt);
     bool OutsideView()const;
+    DzMotion::Motion FigureMotion;
+    int32 MotionFrame=0;
+    void CheckMotion();
     double DemoPhase=0, DemoSnow=0, DemoWet=0;
     UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> DemoParts;
     UPROPERTY(Transient) TObjectPtr<class UProceduralMeshComponent> RiderMesh;
