@@ -78,6 +78,36 @@ namespace SurvivalAvatar {
             Indices.Add(I);Indices.Add(K);Indices.Add(J);
         });
         for(auto& Normal:Normals) Normal.Normalize();
+        // Place soft-edged marks on the posed triangle, following its normal and skin colour.
+        if(Style.Value[Freckles]){
+            for(const auto& Tri:Faces){
+                if(Tri[0]!=0)continue;
+                const auto RestPoint=[&](int32 K){
+                    const auto& R=Points[K];
+                    return Point{R[1]*.01,R[0]*.01,R[2]*.01};
+                };
+                const int32 A=Lookup[Tri[1]*14],B=Lookup[Tri[2]*14],C=Lookup[Tri[3]*14];
+                Studio::Scatter(Style,RestPoint(Tri[1]),RestPoint(Tri[2]),RestPoint(Tri[3]),
+                    unsigned(Tri[1])*73856093u ^ unsigned(Tri[2])*19349663u ^ unsigned(Tri[3])*83492791u,
+                    [&](Point Q,double U,double V,double W,double Radius,double Opacity,double Facing){
+                        const FVector Axis=(Positions[B]-Positions[A]).GetSafeNormal();
+                        const FVector Out=FVector::CrossProduct(Axis,Positions[C]-Positions[A]).GetSafeNormal()*Facing;
+                        const FVector Up=FVector::CrossProduct(Out,Axis);
+                        const FVector Center=Positions[A]*U+Positions[B]*V+Positions[C]*W+Out*.013;
+                        const FVector Shade=(Normals[A]*U+Normals[B]*V+Normals[C]*W).GetSafeNormal();
+                        const auto Base=Studio::Pigment(Style,0,Q.Y,Q.X,Q.Z,Swatch[0],Swatch[0],Swatch[7]);
+                        const auto Ink=Studio::Mix(Base,{Base.r*.47,Base.g*.28,Base.b*.19},Opacity);
+                        const int32 Start=Positions.Add(Center);
+                        Normals.Add(Shade);Colors.Add(ToByte(Ink));
+                        for(int32 J=0;J<8;++J){
+                            const double Angle=Studio::Circle*J/8.;
+                            Positions.Add(Center+(Axis*std::cos(Angle)+Up*(.86*std::sin(Angle)))*Radius);
+                            Normals.Add(Shade);Colors.Add(ToByte(Base));
+                            Indices.Add(Start);Indices.Add(Start+1+(J+1)%8);Indices.Add(Start+1+J);
+                        }
+                    });
+            }
+        }
         // Offset fitted layers along their own surface, including the fingers.
         for(int32 I:Layers) Positions[I]+=Normals[I]*.45;
         Mesh.CreateMeshSection(0,Positions,Indices,Normals,TArray<FVector2D>(),Colors,TArray<FProcMeshTangent>(),false);

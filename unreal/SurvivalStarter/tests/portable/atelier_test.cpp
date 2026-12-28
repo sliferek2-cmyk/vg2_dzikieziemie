@@ -43,7 +43,21 @@ int main(){
             assert(b.X==c.X && b.Y==-c.Y && b.Z==c.Z);
             p.Set(i,4);
         }
-        for(int i=Freckles;i<Count;i++){
+        int previous=0;
+        for(int level=0;level<=8;level++){
+            p.Set(Freckles,level);
+            int marks=0;
+            for(unsigned seed=1;seed<100;seed++)
+                Studio::Scatter(p,{12,3,H-13},{12,4,H-13},{12,3,H-14},seed*7351u,
+                    [&](Point q,double u,double v,double w,double r,double opacity,double facing){
+                        assert(q.X>11 && std::abs(u+v+w-1.)<1e-8 && r>0 && r<.13 && opacity<1 && facing==-1.);
+                        ++marks;
+                    });
+            assert(level?marks>previous:marks==0);
+            previous=marks;
+        }
+        p.Set(Freckles,0);
+        for(int i=FlushTone;i<Count;i++){
             int changed=0;
             const int initial=p.Value[i];
             for(int v=0;v<120;v++){

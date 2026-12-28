@@ -142,13 +142,6 @@ inline Tone Pigment(const Profile& p,int m,double s,double f,double z,Tone base,
     c=ScaleTone(c,1.-.18*noseWing-.105*chinFold+.045*Blend((d-12.65)/1.8)*Blend(a/1.25));
     const double warmth=blush*p.Value[FlushTone]*.25;
     c.g*=1.-.155*warmth;c.b*=1.-.105*warmth;
-    if(p.Value[Freckles] && d>11.4 && d<15.2){
-        // Rest-space pigment stays anchored to the same vertices as the face turns.
-        const double band=Blend((d-13.25-.36*std::cos(s*.62))/1.85)*Smooth((7.5-a)/2.);
-        const double seed=std::sin(s*91.13+d*47.73+f*7.31)*43758.5453;
-        const double dot=Smooth((seed-std::floor(seed)-.96+.031*p.Value[Freckles])/.072);
-        c=Mix(c,{skin.r*.53,skin.g*.31,skin.b*.24},dot*band*.84);
-    }
     const double mouth=d-(male?17.14:16.87);
     const double contour=Sq(a/2.73)+Sq((mouth+.1*std::cos(a*2.7))/.81);
     if(m==8 || contour<1.4){
@@ -173,6 +166,31 @@ inline Point Add(Point a,Point b){return {a.X+b.X,a.Y+b.Y,a.Z+b.Z};}
 inline Point Mul(Point a,double k){return {a.X*k,a.Y*k,a.Z*k};}
 inline Point Cross(Point a,Point b){return {a.Y*b.Z-a.Z*b.Y,a.Z*b.X-a.X*b.Z,a.X*b.Y-a.Y*b.X};}
 inline Point Unit(Point a){return Mul(a,1./std::sqrt(1.e-14+a.X*a.X+a.Y*a.Y+a.Z*a.Z));}
+// Scatter using the projected area of each rest triangle. Density only reveals
+// additional marks, so dragging the slider never reshuffles an existing pattern.
+template<class Emit>
+void Scatter(const Profile& p,Point a,Point b,Point c,unsigned seed,Emit emit){
+    if(!p.Value[Freckles] || a.X<5. || std::abs(a.Y)>9. || std::abs(HeightOf(p)-a.Z-13.3)>4.)return;
+    const Point n=Cross(Add(b,Mul(a,-1)),Add(c,Mul(a,-1)));
+    const double area=.5*std::abs(n.X);
+    if(area<.0001)return;
+    auto random=[&](){
+        seed=1664525u*seed+1013904223u;
+        return double(seed>>8)/16777216.;
+    };
+    const int count=std::min(16,int(6.5*area+random()));
+    for(int i=0;i<count;i++){
+        const double t=std::sqrt(random());
+        const double u=1.-t,v=t*random(),w=t-v;
+        const Point q=Add(Mul(a,u),Add(Mul(b,v),Mul(c,w)));
+        const double line=13.25+.32*std::cos(q.Y*.71);
+        const double band=Smooth((7.35-std::abs(q.Y))/2.)*Smooth((1.8-std::abs(HeightOf(p)-q.Z-line))/1.38);
+        const double threshold=random();
+        const double radius=.054+.075*random();
+        const double opacity=.43+.42*random();
+        if(threshold<band*p.Value[Freckles]/8.)emit(q,u,v,w,radius,opacity,n.X>0.?1.:-1.);
+    }
+}
 // Sweep tapered bundles along their centreline, carrying the local ring frame.
 template<class Emit,class Connect>
 void Detail(const Profile& p,Emit emit,Connect connect){
