@@ -3,9 +3,9 @@
 #include <cmath>
 
 namespace SurvivalAvatar {
-    enum Field { Body, Height, Build, Shoulders, Waist, Jaw, Face, Nose, Skin, Eyes, Hair, Dye, Beard, Tunic, Leather, Proportion, Chest, Bust, Cheeks, Thigh, Calf, Count };
-    constexpr int Options[]={2,11,9,9,9,9,9,9,6,6,7,6,5,6,6,9,9,9,9,9,9};
-    constexpr const char* Labels[]={"Body","Height","Build","Shoulders","Waist","Jaw","Face width","Nose","Skin","Eyes","Hair","Hair colour","Beard","Tunic","Leather","Legs / torso","Rib cage","Bust","Cheekbones","Thighs","Calves"};
+    enum Field { Body, Height, Build, Shoulders, Waist, Jaw, Face, Nose, Skin, Eyes, Hair, Dye, Beard, Tunic, Leather, Proportion, Chest, Bust, Cheeks, Thigh, Calf, NeckWidth, ForearmSize, EyeSpan, EyeOpening, BrowLift, LipWidth, ChinDepth, Count };
+    constexpr int Options[]={2,11,9,9,9,9,9,9,6,6,7,6,5,6,6,9,9,9,9,9,9,9,9,9,9,9,9,9};
+    constexpr const char* Labels[]={"Body","Height","Build","Shoulders","Waist","Jaw","Face width","Nose","Skin","Eyes","Hair","Hair colour","Beard","Tunic","Leather","Legs / torso","Rib cage","Bust","Cheekbones","Thighs","Calves","Neck width","Forearms","Eye spacing","Eye opening","Brow height","Mouth width","Chin projection"};
     /** A local visual profile. All sliders use bounded integral steps. */
     struct Profile {
         // Preview-only snapshot of head, torso, legs, feet, hands and cloak.
@@ -18,7 +18,7 @@ namespace SurvivalAvatar {
             if(M==0 && Worn[4] && std::abs(Side)>19 && T<.64) return 3;
             return M;
         }
-        int Value[Count]={0,5,4,4,4,4,4,4,2,2,3,1,0,0,1,4,4,4,4,4,4};
+        int Value[Count]={0,5,4,4,4,4,4,4,2,2,3,1,0,0,1,4,4,4,4,4,4,4,4,4,4,4,4,4};
         /** Reject invalid fields and wrap palette choices. */
         void Set(int I,int N) {
             if(I>=0 && I<Count) Value[I]=((N%Options[I])+Options[I])%Options[I];
@@ -85,12 +85,24 @@ namespace SurvivalAvatar {
             {0x201916,0x382119,0x814429,0xc99454,0x867a6b,0xd4cabc}};
 
     inline constexpr int Order[]={Body,Height,Build,Shoulders,Waist,Proportion,
-        Chest,Bust,Thigh,Calf, Jaw,Face,Nose,Cheeks,Skin,Eyes, Hair,Dye,Beard,Tunic,Leather};
-    inline constexpr int Starts[]={0,6,10,16,Count};
+        Chest,Bust,Thigh,Calf,NeckWidth,ForearmSize, Jaw,Face,Nose,Cheeks,Skin,Eyes, Hair,Dye,Beard,Tunic,Leather,
+        EyeSpan,EyeOpening,BrowLift,LipWidth,ChinDepth};
+    inline constexpr int Starts[]={0,6,12,18,23,Count};
+    inline constexpr int Pages=sizeof(Starts)/sizeof(*Starts)-1;
+    static_assert(sizeof(Order)/sizeof(*Order)==Count && sizeof(Options)/sizeof(*Options)==Count);
     inline constexpr int Page(int field){
-        for(int p=0;p<4;++p)for(int j=Starts[p];j<Starts[p+1];++j)
+        for(int p=0;p<Pages;++p)for(int j=Starts[p];j<Starts[p+1];++j)
             if(Order[j]==field)return p;
         return -1;
+    }
+    inline bool PortraitField(int field){
+        return Page(field)==2 || Page(field)==4 || field==Hair || field==Dye || field==Beard;
+    }
+    inline void facePreset(Profile& p,int which){
+        constexpr int keys[]={Jaw,Face,Nose,Cheeks,EyeSpan,EyeOpening,BrowLift,LipWidth,ChinDepth};
+        constexpr int values[][9]={{2,3,3,5,5,6,5,4,3},{6,5,6,6,3,3,2,5,6},{4,6,4,6,5,4,4,6,3}};
+        if(which<0 || which>=3)return;
+        for(int i=0;i<9;++i)p.Set(keys[i],values[which][i]);
     }
     inline int MoveField(int field,int delta){
         for(int j=0;j<Count;++j)if(Order[j]==field)return Order[(j+delta+Count)%Count];

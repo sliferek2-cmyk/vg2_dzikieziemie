@@ -178,6 +178,8 @@ public:
     /** Camera zoom is deliberately excluded from the saved profile. */
     bool CanUndoStyle() const {return StyleHistory.pos>0;}
     bool CanRedoStyle() const {return StyleHistory.pos<StyleHistory.last;}
+    bool ComparingStyle() const {return StyleRow>=0 && bCompareStyle;}
+    const SurvivalAvatar::Profile& PreviewStyle() const {return ComparingStyle()?PreviousStyle:Appearance;}
     bool FaceView() const {return bPortrait;}
     /** Settlement overlay text is derived from the authoritative clock actor. */
     FString TownText() const;
@@ -324,6 +326,7 @@ private:
     void ChooseStyle(int32 Field,int32 Choice);
     void ReviewCreator();
     bool bPortrait=false;
+    bool bCompareStyle=false;
     /** Open the editor or commit a local profile. */
     void ToggleStyle();
     /** Turn on portrait framing without altering gameplay FOV. */

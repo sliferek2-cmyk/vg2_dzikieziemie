@@ -1930,7 +1930,7 @@ void ASurvivalCharacter::ToggleStyle()
     if(!Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     if(StyleRow<0) {
         if(!bInventoryOpen) ToggleInventory();
-        PreviousStyle=Appearance;StyleRow=0;StyleHistory.begin(Appearance);
+        bCompareStyle=false;PreviousStyle=Appearance;StyleRow=0;StyleHistory.begin(Appearance);
     } else {
         if(!FParse::Param(FCommandLine::Get(),TEXT("DZCheck")) && !FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle"))) StyleConfig(true);StyleRow=-1;bPortrait=false;
         Inventory->SetNotice(TEXT("Zapisano wygląd postaci"));
@@ -1956,9 +1956,11 @@ void ASurvivalCharacter::ChooseStyle(int32 Field,int32 Choice)
 {
     namespace A=SurvivalAvatar;
     if(StyleRow<0 || Field<0)return;
+    if(Field==A::Count+10){bCompareStyle=!bCompareStyle;RefreshPreview();return;}
+    if(Field!=A::Count+5 && Field!=A::Count+6)bCompareStyle=false;
     if(Field<A::Count){
         if(A::Page(Field)!=A::Page(StyleRow) || (A::Page(Field)==3 && Field!=StyleRow))
-            bPortrait=A::Page(Field)==2 || Field==A::Hair || Field==A::Dye || Field==A::Beard;
+            bPortrait=A::PortraitField(Field);
         StyleRow=Field;
         if(Choice==-2 || Choice==-3)Choice=A::Step(Field,Appearance.Value[Field],Choice==-2?-1:1);
         if(Choice<0){RefreshPreview();return;}
@@ -1977,6 +1979,8 @@ void ASurvivalCharacter::ChooseStyle(int32 Field,int32 Choice)
         case 4:if(bStartingStyle)EnterWorld();else ToggleStyle();return;
         case 5:TogglePortrait();return;
         case 6:RotatePreview();return;
+        case 7:case 8:case 9:A::facePreset(Appearance,Field-A::Count-7);break;
+        case 11:Appearance.Set(StyleRow,PreviousStyle.Value[StyleRow]);break;
         default:return;
         }
     }
@@ -3277,10 +3281,10 @@ void ASurvivalCharacter::ReviewCreator()
     if(T==25)Click(909,210);
     if(T==29)Click(635,80);
     if(T==31)Click(903,145);
-    if(T==42)Click(776,80);
+    if(T==42)Click(730,80);
     if(T==44)Click(840,470);
     if(T==47)Click(900,145);
-    if(T==58)Click(911,82);
+    if(T==58)Click(838,82);
     if(T==60)ChooseStyle(SurvivalAvatar::Hair,1);
     if(T==61)Click(805,147);
     if(T==63)Click(847,210);
@@ -3298,9 +3302,36 @@ void ASurvivalCharacter::ReviewCreator()
             Appearance.Value[SurvivalAvatar::Tunic]==2 && Appearance.Value[SurvivalAvatar::Dye]==3 &&
             Appearance.Value[SurvivalAvatar::Eyes]==3 && Appearance.Value[SurvivalAvatar::Chest]==7 && !bPortrait;
         UE_LOG(LogTemp,Display,TEXT("CreatorReview %s"),Ok?TEXT("PASS"):TEXT("FAIL"));
-        FPlatformMisc::RequestExit(false);
+        if(!Ok || !FParse::Param(FCommandLine::Get(),TEXT("DZAtelier")))FPlatformMisc::RequestExit(false);
     }
-    if(T==27 || T==38 || T==54 || T==70 || T==84)
+    if(T>=100 && FParse::Param(FCommandLine::Get(),TEXT("DZAtelier"))){
+        namespace A=SurvivalAvatar;
+        if(T==100){Click(928,80);if(IsValid(Preview))Preview->SetReviewAngle(0.);}
+        if(T==102)Click(700,478);
+        if(T==104)Click(917,145);
+        if(T==108)Click(534,28);
+        if(T==112)Click(534,28);
+        if(T==116)Click(716,28);
+        if(T==118)Click(539,540);
+        if(T==124)Click(628,78);
+        if(T==125)Click(910,406);
+        if(T==126)Click(891,473);
+        if(T==132){
+            Appearance.Set(A::Body,1);Appearance.Set(A::Hair,6);Appearance.Set(A::Beard,2);
+            ChooseStyle(A::EyeOpening,5);
+            if(IsValid(Preview))Preview->SetReviewAngle(15.);
+        }
+        const bool Bad=(T==105 && (!bPortrait || Appearance.Value[A::EyeSpan]!=8 || Appearance.Value[A::Jaw]!=6)) ||
+            (T==109 && (!ComparingStyle() || PreviewStyle().Value[A::EyeSpan]!=PreviousStyle.Value[A::EyeSpan])) ||
+            (T==117 && (ComparingStyle() || Appearance.Value[A::EyeSpan]!=PreviousStyle.Value[A::EyeSpan])) ||
+            (T==119 && (Appearance.Value[A::EyeSpan]!=8 || Appearance.Value[A::Jaw]!=6)) ||
+            (T==128 && (bPortrait || Appearance.Value[A::NeckWidth]!=7 || Appearance.Value[A::ForearmSize]!=7));
+        if(Bad || T==146){
+            UE_LOG(LogTemp,Display,TEXT("AtelierReview %s frame %d"),Bad?TEXT("FAIL"):TEXT("PASS"),T);
+            FPlatformMisc::RequestExit(false);
+        }
+    }
+    if(T==27 || T==38 || T==54 || T==70 || T==84 || T==105 || T==109 || T==119 || T==128 || T==139)
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Creator-%d.png"),T),false,false);
 }
 

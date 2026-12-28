@@ -242,10 +242,10 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
     auto* Source=Character.GetMesh();
     const bool bProxy=!Source || !Source->GetSkeletalMeshAsset();
     // Both views prefer the same profile. Keep the skeletal mesh as a material fallback.
-    auto Style=Character.AvatarStyle();
+    auto Style=Character.PreviewStyle();
     for(int32 Slot=0;Slot<6;++Slot) Style.Worn[Slot]=Inventory.GetWorn(Slot)!=ESurvivalItem::None;
     const bool Editing=Character.AvatarRow()>=0;
-    if(Editing)Style.Worn[1]=Style.Worn[2]=Style.Worn[3]=true;
+    if(Editing){Style.Worn[4]=false;Style.Worn[1]=Style.Worn[2]=Style.Worn[3]=true;}
     const bool Custom=Editing?SurvivalAvatar::Rebuild(*Avatar,Style,[&](SurvivalAvatar::Point Q){
         return SurvivalAvatar::Studio::Rest(Q,Style.Cm());
     }):SurvivalAvatar::Rebuild(*Avatar,Style);
@@ -284,8 +284,8 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
         Clothing[8]->SetRelativeScale3D(FVector(.055,.54,1.10)*(H/175.));
     }
     const bool Close=Character.FaceView();
-    const double Focus=Close?Character.AvatarStyle().Cm()*.93:(Custom?Character.AvatarStyle().Cm()*.5:94.);
-    Capture->SetRelativeLocation(FVector(Close?91.:340.,0,Focus));
+    const double Focus=Close?Style.Cm()*.93:(Custom?Style.Cm()*.5:94.);
+    Capture->SetRelativeLocation(FVector(Close?86.*Style.Cm()/175.:(Editing?1.90*Style.Cm():340.),0,Focus));
     Capture->SetRelativeRotation(FRotator(0,180,0));
     Capture->FOVAngle=Close?28.f:32.f;
     Capture->ShowFlags.SetAtmosphere(false);

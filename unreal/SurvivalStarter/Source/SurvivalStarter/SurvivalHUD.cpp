@@ -1054,7 +1054,12 @@ int32 ASurvivalHUD::StyleAt(float X,float Y,int32 Field,int32& Choice) const
         return A::Count+(U< -244?6:5);
     if(U<0 || U>=496)return -1;
     const int32 Col=int32(U/124);
-    if(V>=-54 && V< -10)return A::Order[A::Starts[Col]];
+    if(V>=-106 && V< -68){
+        if(U<164)return A::Count+10;
+        if(U>=169 && U<347)return A::Count+11;
+    }
+    if(V>=-54 && V< -10)return A::Order[A::Starts[int32(U*A::Pages/496.f)]];
+    if(A::Page(Field)==4 && V>=342 && V<384 && U<495)return A::Count+7+int32(U/165);
     if(V>=404 && V<446)return A::Count+Col;
     if(V>=458 && V<502)return A::Count+4;
     const int32 Page=A::Page(Field);
@@ -1093,20 +1098,25 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
     DrawRect(FLinearColor(.006f,.012f,.014f,Character.IsCreatingPlayer()?1.f:.89f),0,0,Canvas->SizeX,Canvas->SizeY);
     Box(0,0,1000,670,Dark);Box(0,0,1000,2,Gold);
     Print(20,18,TEXT("Kreator postaci"),Gold,1.55f);
-    Print(321,23,FString::Printf(TEXT("%d cm"),Profile.Cm()),Paper,1.1f);
-    Print(484,22,TEXT("Strzałki zmieniają cechę i wartość"),Muted);
+    Print(321,23,FString::Printf(TEXT("%d cm"),Character.PreviewStyle().Cm()),Paper,1.1f);
+    Button(484,10,164,38,Character.ComparingStyle()?TEXT("Po zmianach"):TEXT("Porównaj"),Character.ComparingStyle());
+    Button(653,10,178,38,TEXT("Resetuj cechę"));
     PreviewX=X+20*S; PreviewY=Y+56*S; PreviewW=440*S; PreviewH=550*S;
     if(auto* Image=Character.GetPreviewTexture())
         DrawTexture(Image,PreviewX,PreviewY,PreviewW,PreviewH,0,0,1,1,FLinearColor::White);
+    if(Character.ComparingStyle())Print(34,68,TEXT("Przed zmianami"),Gold);
     Button(20,608,218,38,TEXT("V    Obróć postać"));
     Button(240,608,220,38,Character.FaceView()?TEXT("Z    Cała postać"):TEXT("Z    Zbliżenie twarzy"));
     StyleX=X+484*S;StyleY=Y+116*S;StyleW=496*S;StyleH=65*S;
-    static const TCHAR* const Tabs[]={TEXT("Sylwetka"),TEXT("Proporcje"),TEXT("Twarz"),TEXT("Styl")};
-    for(int32 J=0;J<4;++J)Button(484+124*J,62,121,44,Tabs[J],Page==J);
+    static const TCHAR* const Tabs[]={TEXT("Ciało"),TEXT("Budowa"),TEXT("Twarz"),TEXT("Styl"),TEXT("Rysy")};
+    static_assert(UE_ARRAY_COUNT(Tabs)==A::Pages);
+    for(int32 J=0;J<A::Pages;++J)Button(484+496.f*J/A::Pages,62,496.f/A::Pages-3,44,Tabs[J],Page==J);
     static const TCHAR* const Names[]={TEXT("Sylwetka"),TEXT("Wzrost"),TEXT("Budowa ciała"),TEXT("Barki"),
         TEXT("Talia"),TEXT("Szczęka"),TEXT("Szerokość twarzy"),TEXT("Nos"),TEXT("Skóra"),TEXT("Oczy"),
         TEXT("Fryzura"),TEXT("Kolor włosów"),TEXT("Zarost"),TEXT("Tunika"),TEXT("Skóra odzieży"),
-        TEXT("Nogi / tułów"),TEXT("Klatka piersiowa"),TEXT("Biust"),TEXT("Kości policzkowe"),TEXT("Uda"),TEXT("Łydki")};
+        TEXT("Nogi / tułów"),TEXT("Klatka piersiowa"),TEXT("Biust"),TEXT("Kości policzkowe"),TEXT("Uda"),TEXT("Łydki"),
+        TEXT("Szerokość szyi"),TEXT("Przedramiona"),TEXT("Rozstaw oczu"),TEXT("Otwarcie oczu"),
+        TEXT("Wysokość brwi"),TEXT("Szerokość ust"),TEXT("Wysunięcie brody")};
     static_assert(UE_ARRAY_COUNT(Names)==A::Count);
     for(int32 J=A::Starts[Page];J<A::Starts[Page+1];++J){
         const int32 I=A::Order[J],N=Profile.Value[I],Count=A::Options[I],Palette=A::PaletteIndex(I);
@@ -1137,6 +1147,10 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
             const TCHAR* Value=I==A::Hair?Cuts[N]:I==A::Body?(N?TEXT("Mężczyzna"):TEXT("Kobieta")):Beards[N];
             Print(774,Top+20,Value,Gold,1.06f);
         }
+    }
+    if(Page==4){
+        static const TCHAR* const Looks[]={TEXT("Delikatne"),TEXT("Wyraziste"),TEXT("Szerokie")};
+        for(int32 J=0;J<3;++J)Button(484+165*J,458,162,42,Looks[J]);
     }
     if(Page==3)Print(495,465,TEXT("Podgląd stroju bez pancerza i broni"),Muted);
     Button(484,520,121,42,TEXT("Cofnij"),false,Character.CanUndoStyle());

@@ -19,6 +19,16 @@ inline Point Sculpt(const Profile& p,double s,double f,double z,int m){
     const double h=HeightOf(p),d=h-z,a=std::abs(s);
     if(d<26 && a<14){
         const double mask=Smooth((f-4.)/6.);
+        // Move eyelids, eye surfaces and their highlights in the same rest space.
+        const double eyeLine=male?10.78:10.68;
+        const double orbit=Smooth((f-5.)/5.)*Smooth(a/1.6)*Smooth((8.-a)/3.)*Smooth((4.3-std::abs(d-eyeLine))/2.1);
+        const double lidBand=Smooth((2.15-std::abs(d-eyeLine))/1.35);
+        const double browBand=Blend((d-eyeLine+2.35)/1.63);
+        s+=std::copysign(.13,s)*(p.Value[EyeSpan]-4)*orbit;
+        z+=orbit*((eyeLine-d)*.064*(p.Value[EyeOpening]-4)*lidBand+.145*(p.Value[BrowLift]-4)*browBand);
+        const double lowerFace=Smooth((f-6.)/5.)*Smooth((6.-a)/2.8);
+        s+=s*.055*(p.Value[LipWidth]-4)*Blend((d-16.85)/2.5)*lowerFace;
+        f+=.25*(p.Value[ChinDepth]-4)*Blend((d-20.)/3.3)*lowerFace;
         const double cheek=Blend((d-12.65)/3.2)*Blend((a-4.9)/3.3)*mask;
         const double jaw=Blend((d-17.8)/5.5)*mask;
         const double lip=Blend((d-16.75)/2.25)*Blend(s/4.5)*mask;
@@ -44,6 +54,13 @@ inline Point Sculpt(const Profile& p,double s,double f,double z,int m){
     }
     // Smooth deltoid, hip and calf volumes without displacing joints or feet.
     const double t=z/h;
+    const double neckBand=Blend((d-25.)/5.5)*Smooth((11.-a)/4.);
+    s*=1.+neckBand*(p.Value[NeckWidth]-4)*.042;
+    f+=(f-2.)*neckBand*(p.Value[NeckWidth]-4)*.027;
+    // Taper around the elbow and wrist, without shifting the hand anchor.
+    const double forearm=Blend((a/h-.263)/.049)*Blend((t-.623)/.090);
+    const double centre=5.+(a/h-.23)*276.;
+    f+=(f-centre)*forearm*.051*(p.Value[ForearmSize]-4);
     const double arm=Smooth((a-14.)/8.);
     const double outer=Blend((t-.79)/.072)*arm;
     const double hip=Blend((t-.515)/.077)*Blend((a-12.)/10.);
@@ -81,11 +98,15 @@ inline Tone Pigment(const Profile& p,int m,double s,double f,double z,Tone base,
     const double d=HeightOf(p)-z,a=std::abs(s);
     const double grain=std::sin(35.6*s+13.4*d+17.1*f);
     const double x=a-(male?2.93:2.88),y=d-(male?10.78:10.68);
-    if(m==4)return ScaleTone(base,.78-.28*Smooth(-y*2.)-.19*Smooth(std::abs(x)-.35));
+    if(m==4){
+        const double corner=Smooth((std::abs(x)-.64)/.85);
+        return ScaleTone(Mix(base,{.59,.31,.26},.23*corner),.82-.36*Smooth(-y*2.)-.18*corner);
+    }
     if(m==5){
         const double r=std::sqrt(x*x+y*y),rim=Smooth((r-.44)/.125);
-        const double ray=std::cos(18.*std::atan2(y,x)+4*r);
-        Tone iris=ScaleTone(base,(.71+.30*y+.11*ray+.05*grain)*(1.-.84*rim));
+        const double angle=std::atan2(y,x);
+        const double ray=.72*std::cos(18.*angle+4*r)+.28*std::sin(31.*angle-6*r);
+        Tone iris=ScaleTone(base,(.86+.49*y+.16*ray+.05*grain)*(1.-.84*rim));
         return Mix(iris,{.19,.095,.028},.27*Blend((r-.30)/.115));
     }
     if(m==6){
@@ -100,6 +121,9 @@ inline Tone Pigment(const Profile& p,int m,double s,double f,double z,Tone base,
     const double lid=Blend((y+.49-.16*x*x)/.24)*Blend(x/1.76);
     const double shade=.20*socket+.37*lid+.10*Blend((d-15.35)/.8)*Blend(a/1.8);
     Tone c=ScaleTone(skin,1.-shade+.015*grain);
+    const double noseWing=Blend((d-14.9)/.95)*Blend((a-1.07)/.82);
+    const double chinFold=Blend((d-18.2)/.72)*Blend(a/2.1);
+    c=ScaleTone(c,1.-.18*noseWing-.105*chinFold+.045*Blend((d-12.65)/1.8)*Blend(a/1.25));
     c.g*=1.-.17*blush;c.b*=1.-.13*blush;
     const double mouth=d-(male?17.14:16.87);
     const double contour=Sq(a/2.73)+Sq((mouth+.1*std::cos(a*2.7))/.81);
