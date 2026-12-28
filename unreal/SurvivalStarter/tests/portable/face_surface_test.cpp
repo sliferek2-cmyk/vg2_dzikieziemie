@@ -9,7 +9,8 @@ template<class Faces>
 auto seams(const Faces& faces){
     std::map<std::pair<int,int>,int> counts;
     for(const auto& tri:faces){
-        if(tri[0]!=0)continue;
+        // Skin and lips share edges. Internal edges may be split across both materials.
+        if(tri[0]!=0 && tri[0]!=8)continue;
         for(int j=0;j<3;j++){
             const int a=tri[1+j],b=tri[1+(j+1)%3];
             counts[std::minmax(a,b)]++;

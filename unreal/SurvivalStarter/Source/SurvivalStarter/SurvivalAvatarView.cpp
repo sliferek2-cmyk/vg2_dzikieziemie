@@ -80,6 +80,27 @@ namespace SurvivalAvatar {
             Indices.Add(I);Indices.Add(K);Indices.Add(J);
         });
         for(auto& Normal:Normals) Normal.Normalize();
+        // Shared skin and lip positions must not create a bright normal seam.
+        // Average only on the mouth patch, in posed space for animated characters.
+        TArray<FVector> LipNormals;
+        LipNormals.SetNumZeroed(N);
+        for(const auto& Tri:Faces){
+            if(Tri[0]!=8 && Tri[0]!=0)continue;
+            const auto& R=Points[Tri[1]];
+            if(R[1]<1050. || std::abs(R[0])>400. || std::abs(Studio::HeightOf(Style)-R[2]*.01-17.)>2.3)continue;
+            const int32 A=Lookup[Tri[1]*14+Tri[0]],B=Lookup[Tri[2]*14+Tri[0]],C=Lookup[Tri[3]*14+Tri[0]];
+            const FVector Sum=Normals[A]+Normals[B]+Normals[C];
+            for(int32 I=1;I<=3;++I)LipNormals[Tri[I]]+=Sum;
+        }
+        for(int32 K=0;K<N;++K){
+            if(LipNormals[K].IsNearlyZero())continue;
+            const auto& R=Points[K];
+            const double Weight=.78*Studio::Blend((Studio::HeightOf(Style)-R[2]*.01-17.)/1.65)*Studio::Smooth((365.-std::abs(R[0]))/115.);
+            for(int32 Mat:{0,8}){
+                const int32 Index=Lookup[K*14+Mat];
+                if(Index!=INDEX_NONE)Normals[Index]=(Normals[Index]*(1.-Weight)+LipNormals[K].GetSafeNormal()*Weight).GetSafeNormal();
+            }
+        }
         const int32 Rows=Studio::FaceSurface::BrowRows,Steps=Studio::FaceSurface::BrowSteps;
         const auto RootTint=Studio::Mix(Swatch[7],{.034,.020,.013},.55);
         const int32 BrowStart=Positions.Num();

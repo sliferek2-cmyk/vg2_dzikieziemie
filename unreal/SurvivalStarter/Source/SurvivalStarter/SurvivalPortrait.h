@@ -171,15 +171,16 @@ inline Tone Pigment(const Profile& p,int m,double s,double f,double z,Tone base,
     c=ScaleTone(c,1.-.18*noseWing-.105*chinFold+.045*Blend((d-12.65)/1.8)*Blend(a/1.25));
     const double warmth=blush*p.Value[FlushTone]*.25;
     c.g*=1.-.155*warmth;c.b*=1.-.105*warmth;
-    const double mouth=d-(male?17.14:16.87);
-    const double contour=Sq(a/2.73)+Sq((mouth+.1*std::cos(a*2.7))/.81);
+    const double mouth=d-(male?17.09:16.87);
+    const double bow=.112*Blend((a-.75)/.85);
+    const double contour=Sq(a/2.63)+Sq((mouth+bow)/(male?.68:.75));
     if(m==8 || contour<1.4){
-        const double line=mouth+(male?.21:.09)+.115*Blend((a-.94)/.76)-.20*Smooth(a/2.7);
-        const double lip=Smooth((1.36-contour)*1.45)*(male?.80:.86);
+        const double line=mouth+(male?.095:.069)+bow-.18*Smooth(a/2.7);
+        const double lip=Smooth((1.26-contour)*1.38)*(male?.64:.80);
         const double top=Smooth((.11-line)/.41);
-        const Tone vermilion{skin.r*(.79-.19*top),skin.g*(.47-.16*top),skin.b*(.59-.14*top)};
+        const Tone vermilion{skin.r*(.79-.115*top),skin.g*(.51-.085*top),skin.b*(.62-.10*top)};
         c=Mix(c,vermilion,lip);
-        c=ScaleTone(c,1.-.56*Blend(line/.185)*Smooth((2.7-a)/.86));
+        c=ScaleTone(c,1.-.52*Blend(line/.168)*Smooth((2.68-a)/.72));
     }
     if(p.Value[Beard]==2 || (p.Value[Beard]==1 && !male)){
         const double line=18.35-.76*a-.48*Blend(a/2.);

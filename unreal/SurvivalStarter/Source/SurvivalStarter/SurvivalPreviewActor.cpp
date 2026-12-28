@@ -295,6 +295,7 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
     // The vertex-colour preview uses one glossy material for every surface.
     // Suppress its broad white hotspots in the editor. Eye highlights are authored.
     Capture->ShowFlags.SetSpecular(!Editing);
+    Capture->ShowFlags.SetReflectionEnvironment(!Editing);
     Capture->ShowFlags.SetAtmosphere(false);
     Capture->ShowFlags.SetFog(false);
     if(FParse::Param(FCommandLine::Get(),TEXT("DZKitReview"))){

@@ -73,7 +73,8 @@ struct FaceSurface {
             const double nose=Smooth((3.45-a)/1.82)*Smooth((3.9-std::abs(d-13.25))/1.6);
             const double mouth=Smooth((4.8-a)/1.9)*Smooth((2.37-std::abs(d-16.95))/1.2);
             const double ear=Smooth((a-6.55)/.95)*Smooth((6.6-f)/2.);
-            weight[i]=field*(1.-std::max({eye,nose,mouth,ear}));
+            const double lipDetail=.14*Blend((d-17.)/1.76)*Smooth((3.55-a)/.86)*Smooth((f-11.)/1.45);
+            weight[i]=std::max(lipDetail,field*(1.-std::max({eye,nose,mouth,ear})));
         }
         struct Link {int opposite=-1,other=-1,mid=-1,count=0;};
         using Key=std::pair<int,int>;
@@ -81,7 +82,7 @@ struct FaceSurface {
         std::map<Key,Link> edges;
         std::vector<std::vector<int>> ring(N);
         for(const auto& t:faces){
-            if(t[0]!=0 || !(weight[t[1]]+weight[t[2]]+weight[t[3]]>0.))continue;
+            if((t[0]!=0 && t[0]!=8) || !(weight[t[1]]+weight[t[2]]+weight[t[3]]>0.))continue;
             for(int j=0;j<3;j++){
                 const int a=t[j+1],b=t[(j+1)%3+1],c=t[(j+2)%3+1];
                 auto& edge=edges[key(a,b)];
@@ -127,7 +128,7 @@ struct FaceSurface {
         // Split transition triangles on exactly the shared edges, leaving no T-junctions.
         for(const auto& t:faces){
             int mid[3]={-1,-1,-1},splits=0;
-            if(t[0]==0 && (weight[t[1]]+weight[t[2]]+weight[t[3]]>0.)){
+            if((t[0]==0 || t[0]==8) && (weight[t[1]]+weight[t[2]]+weight[t[3]]>0.)){
                 for(int j=0;j<3;j++){
                     auto it=edges.find(key(t[j+1],t[1+(j+1)%3]));
                     if(it!=edges.end())mid[j]=it->second.mid;
@@ -136,18 +137,18 @@ struct FaceSurface {
             }
             if(!splits){triangles.push_back({t[0],t[1],t[2],t[3]});continue;}
             if(splits==3){
-                for(int j=0;j<3;j++)triangles.push_back({0,t[j+1],mid[j],mid[(j+2)%3]});
-                triangles.push_back({0,mid[0],mid[1],mid[2]});
+                for(int j=0;j<3;j++)triangles.push_back({t[0],t[j+1],mid[j],mid[(j+2)%3]});
+                triangles.push_back({t[0],mid[0],mid[1],mid[2]});
                 continue;
             }
             int j=0;
             while((mid[j]>=0)!=(splits==1))++j;
             const int a=t[j+1],b=t[1+(j+1)%3],c=t[1+(j+2)%3];
             if(splits==1){
-                triangles.push_back({0,a,mid[j],c});triangles.push_back({0,mid[j],b,c});
+                triangles.push_back({t[0],a,mid[j],c});triangles.push_back({t[0],mid[j],b,c});
             }else{
                 const int x=mid[(j+1)%3],y=mid[(j+2)%3];
-                triangles.push_back({0,c,y,x});triangles.push_back({0,a,b,x});triangles.push_back({0,a,x,y});
+                triangles.push_back({t[0],c,y,x});triangles.push_back({t[0],a,b,x});triangles.push_back({t[0],a,x,y});
             }
         }
         bindBrows(height);
