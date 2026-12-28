@@ -28,8 +28,10 @@ int main(){
         p.Set(Body,body);
         const double H=Studio::HeightOf(p);
         const double samples[][3]={{4,6,H-25},{.263*H,18,.623*H},{3,11,H-11},{3,11,H-11.4},
-            {3,11,H-8.5},{2,11,H-16.85},{1,11,H-20}};
-        for(int i=NeckWidth;i<Count;i++){
+            {3,11,H-8.5},{2,11,H-16.85},{1,11,H-20},{1,12,H-14.15},{1,12,H-17},{4.1,12,H-8.5}};
+        static_assert(ChinDepth==27 && NoseSpan==28);
+        assert(p.Value[Freckles]==0);
+        for(int i=NeckWidth;i<Freckles;i++){
             assert(p.Value[i]==4 && Slider(i));
             const auto& q=samples[i-NeckWidth];
             auto sample=[&](int n,int sign){
@@ -40,6 +42,21 @@ int main(){
             assert(a.X!=b.X || a.Y!=b.Y || a.Z!=b.Z);
             assert(b.X==c.X && b.Y==-c.Y && b.Z==c.Z);
             p.Set(i,4);
+        }
+        for(int i=Freckles;i<Count;i++){
+            int changed=0;
+            const int initial=p.Value[i];
+            for(int v=0;v<120;v++){
+                auto pigment=[&](int n){
+                    p.Set(i,n);
+                    return Studio::Pigment(p,0,3.+v*.02,12,H-(i==EyeShade?11.8:13.2),{},{.6,.4,.32},{});
+                };
+                const auto a=pigment(0),b=pigment(8),c=pigment(8);
+                assert(c.g==b.g && b.g<=a.g && b.g>=0);
+                if(a.g>b.g)++changed;
+            }
+            assert(changed>0);
+            p.Set(i,initial);
         }
     }
 }

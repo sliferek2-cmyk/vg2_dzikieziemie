@@ -26,6 +26,15 @@ inline Point Sculpt(const Profile& p,double s,double f,double z,int m){
         const double browBand=Blend((d-eyeLine+2.35)/1.63);
         s+=std::copysign(.13,s)*(p.Value[EyeSpan]-4)*orbit;
         z+=orbit*((eyeLine-d)*.064*(p.Value[EyeOpening]-4)*lidBand+.145*(p.Value[BrowLift]-4)*browBand);
+        // Local deformations also carry adjacent skin, facial hair and the lip seam.
+        const double arch=Blend((a-4.1)/2.05)-.28*Blend((a-1.6)/1.25);
+        z+=.115*(p.Value[BrowArch]-4)*arch*browBand*mask;
+        const double wing=Blend((d-14.15)/2.1)*Smooth((3.45-a)/1.85)*Smooth((f-8.)/4.);
+        s*=1.+.065*(p.Value[NoseSpan]-4)*wing;
+        const double seam=d-(male?17.14:16.87);
+        const double volume=Blend(seam/1.53)*Blend(a/3.6)*mask*(p.Value[LipVolume]-4);
+        f+=.094*volume;
+        z-=.122*seam*volume;
         const double lowerFace=Smooth((f-6.)/5.)*Smooth((6.-a)/2.8);
         s+=s*.055*(p.Value[LipWidth]-4)*Blend((d-16.85)/2.5)*lowerFace;
         f+=.25*(p.Value[ChinDepth]-4)*Blend((d-20.)/3.3)*lowerFace;
@@ -125,16 +134,25 @@ inline Tone Pigment(const Profile& p,int m,double s,double f,double z,Tone base,
     const double blush=Blend((a-4.5)/3.25)*Blend((d-13.25)/2.6);
     const double socket=Blend(x/2.6)*Blend((y+.22)/1.66);
     const double lid=Blend((y+.49-.16*x*x)/.24)*Blend(x/1.76);
-    const double shade=.20*socket+.37*lid+.10*Blend((d-15.35)/.8)*Blend(a/1.8);
+    const double underEye=Blend((y-.98)/.88)*Blend(x/2.42);
+    const double shade=.20*socket+.37*lid+.027*p.Value[EyeShade]*underEye+.10*Blend((d-15.35)/.8)*Blend(a/1.8);
     Tone c=ScaleTone(skin,1.-shade+.015*grain);
     const double noseWing=Blend((d-14.9)/.95)*Blend((a-1.07)/.82);
     const double chinFold=Blend((d-18.2)/.72)*Blend(a/2.1);
     c=ScaleTone(c,1.-.18*noseWing-.105*chinFold+.045*Blend((d-12.65)/1.8)*Blend(a/1.25));
-    c.g*=1.-.17*blush;c.b*=1.-.13*blush;
+    const double warmth=blush*p.Value[FlushTone]*.25;
+    c.g*=1.-.155*warmth;c.b*=1.-.105*warmth;
+    if(p.Value[Freckles] && d>11.4 && d<15.2){
+        // Rest-space pigment stays anchored to the same vertices as the face turns.
+        const double band=Blend((d-13.25-.36*std::cos(s*.62))/1.85)*Smooth((7.5-a)/2.);
+        const double seed=std::sin(s*91.13+d*47.73+f*7.31)*43758.5453;
+        const double dot=Smooth((seed-std::floor(seed)-.96+.031*p.Value[Freckles])/.072);
+        c=Mix(c,{skin.r*.53,skin.g*.31,skin.b*.24},dot*band*.84);
+    }
     const double mouth=d-(male?17.14:16.87);
     const double contour=Sq(a/2.73)+Sq((mouth+.1*std::cos(a*2.7))/.81);
     if(m==8 || contour<1.4){
-        const double lip=Smooth((1.26-contour)*1.75)*(male?.45:.74);
+        const double lip=Smooth((1.26-contour)*1.75)*(male?.55:.79);
         c=Mix(c,{skin.r*.73,skin.g*.51,skin.b*.59},lip);
         c=ScaleTone(c,1.-.30*Blend(mouth/.15)*lip);
     }
@@ -197,6 +215,12 @@ void Detail(const Profile& p,Emit emit,Connect connect){
                 [](double t){return 1.71*Smooth(t*8)*Smooth((1-t)*8);},8,14,9,1.);
         }
         if(cut==5 || cut==4){
+            // Fine, tapered locks split the hard outer silhouette at each temple.
+            for(int j=0;j<4;++j)tube([&](double t){
+                const double wave=std::sin(4.5*t+.45*j);
+                return Point{(male?11.8:10.45)+.75*wave-.15*j,
+                    side*(6.55+.24*j+1.62*std::sin(3.*t)+.24*wave),-5.3-(9.5+1.42*j+side)*t};
+            },[](double t){return .144*(1.-t*t);},17,5,7,.66+.12*j);
             tube([&](double t){return Point{(male?12.:10.8)+.82*std::sin(6*t),side*(6.6+1.57*std::sin(3*t)),-5.-(side>0?13.:10.)*t};},
                 [](double t){return .67*(1-t);},16,7,7,.93);
         }
@@ -208,7 +232,10 @@ void Detail(const Profile& p,Emit emit,Connect connect){
         if(beard==4 || (beard==1 && !male)){
             for(int j=0;j<10;++j)tube([&](double t){
                 const double b=j*.265;
-                return Point{(male?15.57:13.58)-.12*b*b+.69*std::sin(3.9*t),side*b*(1.-.56*t),-17.91+.1*b-5.*t+.44*b*t};
+                const double curl=.10*std::sin(6.*t+j*.72)*t;
+                const double length=5.1-.27*b*b+.16*std::cos(j*3.);
+                return Point{(male?15.57:13.58)-.12*b*b+.69*std::sin(3.9*t)+curl,
+                    side*(b*(1.-.47*t)+curl),-17.91+.1*b-length*t};
             },[](double t){return .42*std::sin(3.14159265*std::pow(t,.61));},13,6,7,.81+.02*j);
         }
     }

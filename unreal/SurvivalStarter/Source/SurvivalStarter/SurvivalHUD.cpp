@@ -1051,16 +1051,16 @@ int32 ASurvivalHUD::StyleAt(float X,float Y,int32 Field,int32& Choice) const
     const float S=StyleH/65.f;
     const float U=(X-StyleX)/S,V=(Y-StyleY)/S;
     if(V>=492 && V<530 && U>=-464 && U< -24)
-        return A::Count+(U< -244?6:5);
+        return A::Count+(U< -380?12:U< -316?13:U< -232?14:U< -143?6:5);
     if(U<0 || U>=496)return -1;
-    const int32 Col=int32(U/124);
+
     if(V>=-106 && V< -68){
         if(U<164)return A::Count+10;
         if(U>=169 && U<347)return A::Count+11;
     }
     if(V>=-54 && V< -10)return A::Order[A::Starts[int32(U*A::Pages/496.f)]];
     if(A::Page(Field)==4 && V>=342 && V<384 && U<495)return A::Count+7+int32(U/165);
-    if(V>=404 && V<446)return A::Count+Col;
+    if(V>=404 && V<446)return A::Count+(U<88?0:U<174?1:U<302?15:U<398?2:3);
     if(V>=458 && V<502)return A::Count+4;
     const int32 Page=A::Page(Field);
     if(V<0 || V>=65*(A::Starts[Page+1]-A::Starts[Page]))return -1;
@@ -1105,10 +1105,13 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
     if(auto* Image=Character.GetPreviewTexture())
         DrawTexture(Image,PreviewX,PreviewY,PreviewW,PreviewH,0,0,1,1,FLinearColor::White);
     if(Character.ComparingStyle())Print(34,68,TEXT("Przed zmianami"),Gold);
-    Button(20,608,218,38,TEXT("V    Obróć postać"));
-    Button(240,608,220,38,Character.FaceView()?TEXT("Z    Cała postać"):TEXT("Z    Zbliżenie twarzy"));
+    Button(20,608,81,38,TEXT("Przód"));
+    Button(104,608,61,38,TEXT("3/4"));
+    Button(168,608,81,38,TEXT("Profil"));
+    Button(252,608,86,38,TEXT("V  Obrót"));
+    Button(341,608,119,38,Character.FaceView()?TEXT("Z  Sylwetka"):TEXT("Z  Twarz"));
     StyleX=X+484*S;StyleY=Y+116*S;StyleW=496*S;StyleH=65*S;
-    static const TCHAR* const Tabs[]={TEXT("Ciało"),TEXT("Budowa"),TEXT("Twarz"),TEXT("Styl"),TEXT("Rysy")};
+    static const TCHAR* const Tabs[]={TEXT("Ciało"),TEXT("Budowa"),TEXT("Twarz"),TEXT("Styl"),TEXT("Rysy"),TEXT("Detale")};
     static_assert(UE_ARRAY_COUNT(Tabs)==A::Pages);
     for(int32 J=0;J<A::Pages;++J)Button(484+496.f*J/A::Pages,62,496.f/A::Pages-3,44,Tabs[J],Page==J);
     static const TCHAR* const Names[]={TEXT("Sylwetka"),TEXT("Wzrost"),TEXT("Budowa ciała"),TEXT("Barki"),
@@ -1116,7 +1119,8 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
         TEXT("Fryzura"),TEXT("Kolor włosów"),TEXT("Zarost"),TEXT("Tunika"),TEXT("Skóra odzieży"),
         TEXT("Nogi / tułów"),TEXT("Klatka piersiowa"),TEXT("Biust"),TEXT("Kości policzkowe"),TEXT("Uda"),TEXT("Łydki"),
         TEXT("Szerokość szyi"),TEXT("Przedramiona"),TEXT("Rozstaw oczu"),TEXT("Otwarcie oczu"),
-        TEXT("Wysokość brwi"),TEXT("Szerokość ust"),TEXT("Wysunięcie brody")};
+        TEXT("Wysokość brwi"),TEXT("Szerokość ust"),TEXT("Wysunięcie brody"),TEXT("Szerokość nosa"),
+        TEXT("Pełność ust"),TEXT("Łuk brwi"),TEXT("Piegi"),TEXT("Rumieniec"),TEXT("Cień pod oczami")};
     static_assert(UE_ARRAY_COUNT(Names)==A::Count);
     for(int32 J=A::Starts[Page];J<A::Starts[Page+1];++J){
         const int32 I=A::Order[J],N=Profile.Value[I],Count=A::Options[I],Palette=A::PaletteIndex(I);
@@ -1135,7 +1139,7 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
                 Box(L+4,Top+15,29,31,FLinearColor::FromSRGBColor(FColor((C>>16)&255,(C>>8)&255,C&255)));
             }
         }else if(A::Slider(I)){
-            Print(796,Top+7,I==A::Height?FString::Printf(TEXT("%d cm"),Profile.Cm()):FString::Printf(TEXT("%+d"),N-4),Gold);
+            Print(796,Top+7,I==A::Height?FString::Printf(TEXT("%d cm"),Profile.Cm()):I==A::Freckles?FString::Printf(TEXT("%d / 8"),N):FString::Printf(TEXT("%+d"),N-4),Gold);
             for(int32 K=0;K<Count;++K){
                 const float W=224.f/Count;
                 Box(716+K*W+1,Top+(K==N?30:35),W-3,K==N?18:8,K<=N?Gold:Muted*.4f);
@@ -1157,10 +1161,11 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
         }
     }
     if(Page==3)Print(495,465,TEXT("Podgląd stroju bez pancerza i broni"),Muted);
-    Button(484,520,121,42,TEXT("Cofnij"),false,Character.CanUndoStyle());
-    Button(608,520,121,42,TEXT("Ponów"),false,Character.CanRedoStyle());
-    Button(732,520,121,42,TEXT("Losuj"));
-    Button(856,520,121,42,TEXT("Przywróć"));
+    Button(484,520,85,42,TEXT("Cofnij"),false,Character.CanUndoStyle());
+    Button(572,520,83,42,TEXT("Ponów"),false,Character.CanRedoStyle());
+    Button(658,520,125,42,TEXT("Losuj kartę"));
+    Button(786,520,93,42,TEXT("Losuj"));
+    Button(882,520,95,42,TEXT("Przywróć"));
     Button(484,574,493,44,Character.IsCreatingPlayer()?TEXT("Enter    Rozpocznij grę"):TEXT("P    Zapisz wygląd"),true);
     Print(484,630,Character.IsCreatingPlayer()?TEXT("F6   Wczytaj grę       Home   Importuj"):TEXT("Tab   Anuluj zmiany"),Muted,.99f);
     Print(853,22,TEXT("Esc   Menu"),Muted);

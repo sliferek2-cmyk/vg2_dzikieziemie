@@ -90,6 +90,10 @@ ASurvivalPreviewActor::ASurvivalPreviewActor()
     Fill->SetIntensity(4700.f);
     Fill->SetAttenuationRadius(280.f);
     Fill->SetCastShadows(false);
+    Light->SetSpecularScale(.14f);
+    Fill->SetSpecularScale(.04f);
+    Light->SetSourceRadius(18.f);
+    Fill->SetSourceRadius(24.f);
     Capture=CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("PreviewCapture")); Capture->SetupAttachment(Root);
     Capture->SetRelativeLocation(FVector(300,90,110));
     Capture->SetRelativeRotation((FVector(0,0,90)-FVector(300,90,110)).Rotation());
@@ -105,7 +109,7 @@ void ASurvivalPreviewActor::BeginPlay()
     Target=NewObject<UTextureRenderTarget2D>(this);
     Target->ClearColor=FLinearColor(.025f,.045f,.055f,1.f);
     Target->RenderTargetFormat=RTF_RGBA8;
-    Target->InitAutoFormat(640,800);
+    Target->InitAutoFormat(800,1000);
     Target->UpdateResourceImmediate(true);
     Capture->TextureTarget=Target;
     // A fixed studio background gives the dark trousers and hair a readable silhouette.
@@ -285,7 +289,7 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
     }
     const bool Close=Character.FaceView();
     const double Focus=Close?Style.Cm()*.93:(Custom?Style.Cm()*.5:94.);
-    Capture->SetRelativeLocation(FVector(Close?86.*Style.Cm()/175.:(Editing?1.90*Style.Cm():340.),0,Focus));
+    Capture->SetRelativeLocation(FVector(Close?91.*Style.Cm()/175.:(Editing?1.90*Style.Cm():340.),0,Focus));
     Capture->SetRelativeRotation(FRotator(0,180,0));
     Capture->FOVAngle=Close?28.f:32.f;
     Capture->ShowFlags.SetAtmosphere(false);

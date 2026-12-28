@@ -1956,6 +1956,11 @@ void ASurvivalCharacter::ChooseStyle(int32 Field,int32 Choice)
 {
     namespace A=SurvivalAvatar;
     if(StyleRow<0 || Field<0)return;
+    if(Field>=A::Count+12 && Field<=A::Count+14){
+        constexpr double Angles[]={0.,42.,90.};
+        if(IsValid(Preview))Preview->SetReviewAngle(Angles[Field-A::Count-12]);
+        return;
+    }
     if(Field==A::Count+10){bCompareStyle=!bCompareStyle;RefreshPreview();return;}
     if(Field!=A::Count+5 && Field!=A::Count+6)bCompareStyle=false;
     if(Field<A::Count){
@@ -1969,8 +1974,9 @@ void ASurvivalCharacter::ChooseStyle(int32 Field,int32 Choice)
         switch(Field-A::Count){
         case 0:StyleHistory.restore(Appearance,-1);RefreshPreview();return;
         case 1:StyleHistory.restore(Appearance,1);RefreshPreview();return;
-        case 2:
+        case 2:case 15:
             for(int32 I=1;I<A::Count;++I){
+                if(Field==A::Count+15 && A::Page(I)!=A::Page(StyleRow))continue;
                 const int32 N=A::Options[I];
                 Appearance.Set(I,A::Slider(I)?(FMath::RandRange(0,N-1)+FMath::RandRange(0,N-1))/2:FMath::RandRange(0,N-1));
             }
@@ -3281,16 +3287,16 @@ void ASurvivalCharacter::ReviewCreator()
     if(T==25)Click(909,210);
     if(T==29)Click(635,80);
     if(T==31)Click(903,145);
-    if(T==42)Click(730,80);
+    if(T==42)Click(697,80);
     if(T==44)Click(840,470);
     if(T==47)Click(900,145);
-    if(T==58)Click(838,82);
+    if(T==58)Click(774,82);
     if(T==60)ChooseStyle(SurvivalAvatar::Hair,1);
     if(T==61)Click(805,147);
     if(T==63)Click(847,210);
     if(T==75)Click(810,342);
-    if(T==77)Click(92,628);
-    if(T==90)Click(888,541);
+    if(T==77)Click(278,628);
+    if(T==90)Click(925,541);
     if(T==92)Click(523,542);
     if(T==94)Click(633,542);
     if(T==96)Click(520,540);
@@ -3306,7 +3312,7 @@ void ASurvivalCharacter::ReviewCreator()
     }
     if(T>=100 && FParse::Param(FCommandLine::Get(),TEXT("DZAtelier"))){
         namespace A=SurvivalAvatar;
-        if(T==100){Click(928,80);if(IsValid(Preview))Preview->SetReviewAngle(0.);}
+        if(T==100){Click(858,80);if(IsValid(Preview))Preview->SetReviewAngle(0.);}
         if(T==102)Click(700,478);
         if(T==104)Click(917,145);
         if(T==108)Click(534,28);
@@ -3331,18 +3337,35 @@ void ASurvivalCharacter::ReviewCreator()
             Appearance.Set(A::Dye,2);Click(889,478);
             if(IsValid(Preview))Preview->SetReviewAngle(25.);
         }
+        if(T==162){Click(938,80);Click(125,628);}
+        if(T==164)Click(722,541);
+        if(T==166)Click(515,541);
+        if(T==168){
+            Appearance.Set(A::Body,0);Appearance.Set(A::Hair,4);Appearance.Set(A::Dye,2);
+            Appearance.Set(A::Beard,0);A::facePreset(Appearance,0);
+            Click(60,628);Click(807,145);Click(872,212);Click(861,270);
+            Click(924,342);Click(875,402);Click(799,474);
+        }
+        if(T==177)Click(202,628);
+        if(T==185)Click(125,628);
+        if(T==192){Click(722,541);Click(515,541);}
         const bool Bad=(T==105 && (!bPortrait || Appearance.Value[A::EyeSpan]!=8 || Appearance.Value[A::Jaw]!=6)) ||
             (T==109 && (!ComparingStyle() || PreviewStyle().Value[A::EyeSpan]!=PreviousStyle.Value[A::EyeSpan])) ||
             (T==117 && (ComparingStyle() || Appearance.Value[A::EyeSpan]!=PreviousStyle.Value[A::EyeSpan])) ||
             (T==119 && (Appearance.Value[A::EyeSpan]!=8 || Appearance.Value[A::Jaw]!=6)) ||
             (T==128 && (bPortrait || Appearance.Value[A::NeckWidth]!=7 || Appearance.Value[A::ForearmSize]!=7)) ||
-            (T==149 && Appearance.Value[A::EyeOpening]!=6) || (T==159 && Appearance.Value[A::Face]!=6);
-        if(Bad || T==163){
+            (T==149 && Appearance.Value[A::EyeOpening]!=6) || (T==159 && Appearance.Value[A::Face]!=6) ||
+            (T==165 && (Appearance.Value[A::Face]!=6 || Appearance.Value[A::Dye]!=2 || Appearance.Value[A::Body]!=1)) ||
+            (T==167 && Appearance.Value[A::Freckles]!=0) ||
+            (T==195 && (!bPortrait || Appearance.Value[A::NoseSpan]!=3 || Appearance.Value[A::LipVolume]!=6 ||
+                Appearance.Value[A::BrowArch]!=5 || Appearance.Value[A::Freckles]!=8 ||
+                Appearance.Value[A::FlushTone]!=6 || Appearance.Value[A::EyeShade]!=3));
+        if(Bad || T==199){
             UE_LOG(LogTemp,Display,TEXT("AtelierReview %s frame %d"),Bad?TEXT("FAIL"):TEXT("PASS"),T);
             FPlatformMisc::RequestExit(false);
         }
     }
-    if(T==27 || T==38 || T==54 || T==70 || T==84 || T==105 || T==109 || T==119 || T==128 || T==139 || T==149 || T==159)
+    if(T==27 || T==38 || T==54 || T==70 || T==84 || T==105 || T==109 || T==119 || T==128 || T==139 || T==149 || T==159 || T==163 || T==174 || T==182 || T==190)
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Creator-%d.png"),T),false,false);
 }
 
