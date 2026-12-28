@@ -74,12 +74,12 @@ inline Point Sculpt(const Profile& p,double s,double f,double z,int m){
             z+=fringe*(.78+.41*std::sin(.84*s)+.17*std::sin(2.5*s));
             // Tuck the coarse ends into the hairline, leaving the finer locks in front.
             const double ends=fringe*Smooth((d-4.1)/2.4);
-            f-=ends*.44;
+            f-=ends*(male?.48:.93);
             z+=ends*.36;
             s+=fringe*(.78+.22*std::cos(.72*s));
             if(p.Value[Hair]>=4){
                 z+=fringe*(p.Value[Hair]==6?.65:1.55);
-                f-=fringe*.46;
+                f-=fringe*(male?.45:.76);
             }
         }
         if(m==13 && male)z-=1.5*Smooth((d-17.)/3.);
@@ -157,6 +157,13 @@ inline Tone Pigment(const Profile& p,int m,double s,double f,double z,Tone base,
         return ScaleTone(hair,.89-.19*root+.045*grain+fibres);
     }
     if((m!=0 && m!=8) || d>25 || f<4.)return base;
+    // Shaded roots follow the cranium underneath the hair and soften the part.
+    if(m==0 && p.Value[Hair]!=0 && d<8.5){
+        const double tied=p.Value[Hair]>=4?(p.Value[Hair]==6?.45:1.04):0.;
+        const double line=5.1-tied+.044*a*a+.14*std::sin(s*1.04)+.06*grain;
+        const double root=Smooth((line+.42-d)/.80)*Smooth((f-4.)/3.);
+        if(root>0.)return Mix(skin,ScaleTone(hair,.63+.12*grain),root);
+    }
     const double blush=Blend((a-4.5)/3.25)*Blend((d-13.25)/2.6);
     const double socket=Blend(x/2.6)*Blend((y+.22)/1.66);
     const double lashLine=(male?.24:.36)-.145*x*x+.026*x;
@@ -182,7 +189,7 @@ inline Tone Pigment(const Profile& p,int m,double s,double f,double z,Tone base,
     const double contour=Sq(a/2.63)+Sq((mouth+bow)/(male?.68:.75));
     if(m==8 || contour<1.4){
         const double line=mouth+(male?.095:.069)+bow-.18*Smooth(a/2.7);
-        const double lip=Smooth((1.26-contour)*1.38)*(male?.64:.80);
+        const double lip=Smooth((1.26-contour)*1.38)*(male?.71:.80);
         const double top=Smooth((.11-line)/.41);
         const Tone vermilion{skin.r*(.79-.115*top),skin.g*(.51-.085*top),skin.b*(.62-.10*top)};
         c=Mix(c,vermilion,lip);
@@ -269,15 +276,16 @@ void Detail(const Profile& p,Emit emit,Connect connect){
             const double phase=j*2.39996323;
             const double endSide=(j-25.5)*.242+.12*std::sin(phase);
             const double lift=cut>=4?(cut==6?.6:1.26):0.;
-            const double length=5.66+.042*endSide*endSide-lift+.44*std::sin(phase)+.28*std::cos(2.2*endSide);
+            const double length=5.48+.043*endSide*endSide-.86*lift+.23*std::sin(phase)+.12*std::cos(2.2*endSide);
             const double bend=(cut==6?1.35:.63)+.32*std::cos(phase);
             tube([&](double t){
                 const double depth=.42+(length-.42)*t;
                 const double lateral=endSide*(.71+.29*t)+bend*(1.-t)+.2*std::sin(3.14*t);
-                const double front=(male?16.1:15.05)-.073*lateral*lateral-
-                    .148*Sq(std::max(0.,5.36-depth))-.64*Smooth((t-.75)/.25)-.32*lift;
+                const double skull=(male?15.18:13.6)-.082*lateral*lateral-.00105*Sq(Sq(lateral))
+                    -.118*Sq(std::max(0.,6.-depth));
+                const double front=skull+.74*std::sin(3.14*t)-.18*Smooth((t-.74)/.26);
                 return Point{front,lateral,-depth};
-            },[&](double t){return (.128+.035*std::cos(phase))*(1.-t*t);},10,5,7,.82+.21*std::sin(phase));
+            },[&](double t){return (.195+.036*std::cos(phase))*(1.-t*t*t);},10,5,7,.82+.21*std::sin(phase));
         }
     }
     for(double side:{-1.,1.}){

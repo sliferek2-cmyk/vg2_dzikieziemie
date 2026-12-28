@@ -94,6 +94,15 @@ ASurvivalPreviewActor::ASurvivalPreviewActor()
     Fill->SetSpecularScale(.012f);
     Light->SetSourceRadius(18.f);
     Fill->SetSourceRadius(24.f);
+    // A broad, diffuse edge light separates dark hair from the backdrop.
+    auto* HairLight=CreateDefaultSubobject<UPointLightComponent>(TEXT("PreviewHairLight"));
+    HairLight->SetupAttachment(Root);
+    HairLight->SetRelativeLocation(FVector(-72,-94,239));
+    HairLight->SetAttenuationRadius(236.f);
+    HairLight->SetIntensity(3400.f);
+    HairLight->SetSourceRadius(42.f);
+    HairLight->SetSpecularScale(.028f);
+    HairLight->SetCastShadows(false);
     Capture=CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("PreviewCapture")); Capture->SetupAttachment(Root);
     Capture->SetRelativeLocation(FVector(300,90,110));
     Capture->SetRelativeRotation((FVector(0,0,90)-FVector(300,90,110)).Rotation());
