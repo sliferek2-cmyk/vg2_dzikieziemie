@@ -95,7 +95,7 @@ namespace SurvivalAvatar {
         for(int32 K=0;K<N;++K){
             if(LipNormals[K].IsNearlyZero())continue;
             const auto& R=Points[K];
-            const double Weight=.78*Studio::Blend((Studio::HeightOf(Style)-R[2]*.01-17.)/1.65)*Studio::Smooth((365.-std::abs(R[0]))/115.);
+            const double Weight=.78*Blend((Studio::HeightOf(Style)-R[2]*.01-17.)/1.65)*Studio::Smooth((365.-std::abs(R[0]))/115.);
             for(int32 Mat:{0,8}){
                 const int32 Index=Lookup[K*14+Mat];
                 if(Index!=INDEX_NONE)Normals[Index]=(Normals[Index]*(1.-Weight)+LipNormals[K].GetSafeNormal()*Weight).GetSafeNormal();
