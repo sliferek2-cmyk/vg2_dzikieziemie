@@ -50,6 +50,10 @@ Instrukcje współpracy dla ChatGPT, Codex i innych wykonawców.
 4. Sprawdź zgodność wygenerowanych HTML i dokumentację README/GDD.
 5. Zapisz faktyczny wynik, polecenia, ograniczenia i testy niewykonane. Nie deklaruj zaliczenia testów bez wykonania. Nie przedstawiaj renderera CPU jako zweryfikowanego WebGL 2.
 
+## Środowisko Pythona w Windows
+- Przed uruchomieniem skryptu sprawdź wybrany interpreter przez pełną ścieżkę i `--version`; nie uruchamiaj testu, pakowania ani `python.exe` z wewnętrznego katalogu LibreOffice. Taki interpreter może zależeć od bibliotek lub konfiguracji LibreOffice i zakończyć się błędem `python313.dll` / `0xC0000135`.
+- Używaj samodzielnej instalacji Pythona albo izolowanego środowiska projektu. Jeśli nie uruchamia się, szukaj sprawnego interpretera i zgłoś blokadę zamiast wyświetlać powtarzające się okna błędu.
+
 ## Format przekazania w issue #1
 - Agent:
 - Zadanie / status (plan / w toku / do recenzji / zakończone / blokada):
