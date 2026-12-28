@@ -86,12 +86,12 @@ ASurvivalPreviewActor::ASurvivalPreviewActor()
     Light->SetupAttachment(Root); Light->SetRelativeLocation(FVector(160,70,230)); Light->SetIntensity(7500.f); Light->SetAttenuationRadius(600.f);
     auto* Fill=CreateDefaultSubobject<UPointLightComponent>(TEXT("PreviewFill"));
     Fill->SetupAttachment(Root);
-    Fill->SetRelativeLocation(FVector(120,-85,56));
+    Fill->SetRelativeLocation(FVector(144,-102,108));
     Fill->SetIntensity(4700.f);
-    Fill->SetAttenuationRadius(280.f);
+    Fill->SetAttenuationRadius(360.f);
     Fill->SetCastShadows(false);
-    Light->SetSpecularScale(.14f);
-    Fill->SetSpecularScale(.04f);
+    Light->SetSpecularScale(.045f);
+    Fill->SetSpecularScale(.012f);
     Light->SetSourceRadius(18.f);
     Fill->SetSourceRadius(24.f);
     Capture=CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("PreviewCapture")); Capture->SetupAttachment(Root);
@@ -294,6 +294,7 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
     Capture->FOVAngle=Close?28.f:32.f;
     // The vertex-colour preview uses one glossy material for every surface.
     // Suppress its broad white hotspots in the editor. Eye highlights are authored.
+    Capture->ShowFlags.SetDirectionalLights(!Editing);
     Capture->ShowFlags.SetSpecular(!Editing);
     Capture->ShowFlags.SetReflectionEnvironment(!Editing);
     Capture->ShowFlags.SetAtmosphere(false);

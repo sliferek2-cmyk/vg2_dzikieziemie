@@ -72,7 +72,11 @@ inline Point Sculpt(const Profile& p,double s,double f,double z,int m){
             // Break up the even line of the fringe and sweep it away from the brows.
             const double fringe=Smooth((f-8)/5)*Smooth((d-1)/5);
             z+=fringe*(.78+.41*std::sin(.84*s)+.17*std::sin(2.5*s));
-            s+=fringe*.65;
+            // Tuck the coarse ends into the hairline, leaving the finer locks in front.
+            const double ends=fringe*Smooth((d-4.1)/2.4);
+            f-=ends*.44;
+            z+=ends*.36;
+            s+=fringe*(.78+.22*std::cos(.72*s));
             if(p.Value[Hair]>=4){
                 z+=fringe*(p.Value[Hair]==6?.65:1.55);
                 f-=fringe*.46;
@@ -148,7 +152,9 @@ inline Tone Pigment(const Profile& p,int m,double s,double f,double z,Tone base,
     }
     if(m>=10 && m<=13){
         const double root=Smooth((d-3.)/6.)*Smooth((11.-d)/4.);
-        return ScaleTone(hair,.81-.22*root+.09*grain+.17*std::sin(s*4.+f*1.7));
+        const double flow=std::atan2(s,f-3.1)+.027*d;
+        const double fibres=.12*std::sin(83.*flow)+.065*std::sin(134.*flow+d*.3);
+        return ScaleTone(hair,.89-.19*root+.045*grain+fibres);
     }
     if((m!=0 && m!=8) || d>25 || f<4.)return base;
     const double blush=Blend((a-4.5)/3.25)*Blend((d-13.25)/2.6);
@@ -256,6 +262,24 @@ void Detail(const Profile& p,Emit emit,Connect connect){
             previous=first;
         }
     };
+    // Stagger the tips across the forehead. Start inside the cap, follow its
+    // curvature and apply the same profile deformation as the base hairstyle.
+    if(cut!=0){
+        for(int j=0;j<52;++j){
+            const double phase=j*2.39996323;
+            const double endSide=(j-25.5)*.242+.12*std::sin(phase);
+            const double lift=cut>=4?(cut==6?.6:1.26):0.;
+            const double length=5.66+.042*endSide*endSide-lift+.44*std::sin(phase)+.28*std::cos(2.2*endSide);
+            const double bend=(cut==6?1.35:.63)+.32*std::cos(phase);
+            tube([&](double t){
+                const double depth=.42+(length-.42)*t;
+                const double lateral=endSide*(.71+.29*t)+bend*(1.-t)+.2*std::sin(3.14*t);
+                const double front=(male?16.1:15.05)-.073*lateral*lateral-
+                    .148*Sq(std::max(0.,5.36-depth))-.64*Smooth((t-.75)/.25)-.32*lift;
+                return Point{front,lateral,-depth};
+            },[&](double t){return (.128+.035*std::cos(phase))*(1.-t*t);},10,5,7,.82+.21*std::sin(phase));
+        }
+    }
     for(double side:{-1.,1.}){
         if(cut==4){
             for(int j=0;j<3;++j)tube([&](double t){
