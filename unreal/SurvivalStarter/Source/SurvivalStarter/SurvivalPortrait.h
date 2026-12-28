@@ -113,8 +113,14 @@ inline Tone Pigment(const Profile& p,int m,double s,double f,double z,Tone base,
         const double spot=Blend((s-(s>0?1.:-1.)*(male?2.93:2.88)+.105)/.138)*Blend((y+.115)/.13);
         return Mix({.004,.005,.008},{1.,1.,.98},spot);
     }
-    if(m==7)return ScaleTone(Mix(hair,{.026,.015,.011},.49),.72+.22*grain);
-    if(m>=10 && m<=13)return ScaleTone(hair,.84+.11*grain+.14*std::sin(s*4.+f*1.7));
+    if(m==7){
+        const double taper=Smooth((a-4.1)/2.25);
+        return ScaleTone(Mix(hair,{.026,.015,.011},.68),.66+.11*grain+.21*taper);
+    }
+    if(m>=10 && m<=13){
+        const double root=Smooth((d-3.)/6.)*Smooth((11.-d)/4.);
+        return ScaleTone(hair,.81-.22*root+.09*grain+.17*std::sin(s*4.+f*1.7));
+    }
     if((m!=0 && m!=8) || d>25 || f<4.)return base;
     const double blush=Blend((a-4.5)/3.25)*Blend((d-13.25)/2.6);
     const double socket=Blend(x/2.6)*Blend((y+.22)/1.66);
@@ -136,7 +142,12 @@ inline Tone Pigment(const Profile& p,int m,double s,double f,double z,Tone base,
         const double line=18.35-.76*a-.48*Blend(a/2.);
         const double beard=Smooth((d-line)*1.6)*Smooth((23.-d)*1.2)*Smooth((f-5.)/3.)*
             (1.-Smooth((1.42-contour)*2.));
-        c=Mix(c,hair,beard*((male?.68:.49)+.16*grain));
+        // Short roots cast a cool shadow. Limit the dye contribution on blond and grey hair.
+        const double light=.21*hair.r+.72*hair.g+.07*hair.b;
+        const double density=beard*(male?.58:.42)*(1.-.40*light)*(.88+.12*grain);
+        const Tone roots=Mix({.023,.019,.018},ScaleTone(hair,.24),.32);
+        const Tone shadow=Mix({skin.r*.38,skin.g*.47,skin.b*.57},roots,.56);
+        c=Mix(c,shadow,density);
     }
     return c;
 }

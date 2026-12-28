@@ -3321,17 +3321,28 @@ void ASurvivalCharacter::ReviewCreator()
             ChooseStyle(A::EyeOpening,5);
             if(IsValid(Preview))Preview->SetReviewAngle(15.);
         }
+        if(T==143){
+            Appearance.Set(A::Body,0);Appearance.Set(A::Hair,4);Appearance.Set(A::Beard,0);
+            Appearance.Set(A::Dye,1);Click(546,478);
+            if(IsValid(Preview))Preview->SetReviewAngle(-12.);
+        }
+        if(T==153){
+            Appearance.Set(A::Body,1);Appearance.Set(A::Hair,5);Appearance.Set(A::Beard,4);
+            Appearance.Set(A::Dye,2);Click(889,478);
+            if(IsValid(Preview))Preview->SetReviewAngle(25.);
+        }
         const bool Bad=(T==105 && (!bPortrait || Appearance.Value[A::EyeSpan]!=8 || Appearance.Value[A::Jaw]!=6)) ||
             (T==109 && (!ComparingStyle() || PreviewStyle().Value[A::EyeSpan]!=PreviousStyle.Value[A::EyeSpan])) ||
             (T==117 && (ComparingStyle() || Appearance.Value[A::EyeSpan]!=PreviousStyle.Value[A::EyeSpan])) ||
             (T==119 && (Appearance.Value[A::EyeSpan]!=8 || Appearance.Value[A::Jaw]!=6)) ||
-            (T==128 && (bPortrait || Appearance.Value[A::NeckWidth]!=7 || Appearance.Value[A::ForearmSize]!=7));
-        if(Bad || T==146){
+            (T==128 && (bPortrait || Appearance.Value[A::NeckWidth]!=7 || Appearance.Value[A::ForearmSize]!=7)) ||
+            (T==149 && Appearance.Value[A::EyeOpening]!=6) || (T==159 && Appearance.Value[A::Face]!=6);
+        if(Bad || T==163){
             UE_LOG(LogTemp,Display,TEXT("AtelierReview %s frame %d"),Bad?TEXT("FAIL"):TEXT("PASS"),T);
             FPlatformMisc::RequestExit(false);
         }
     }
-    if(T==27 || T==38 || T==54 || T==70 || T==84 || T==105 || T==109 || T==119 || T==128 || T==139)
+    if(T==27 || T==38 || T==54 || T==70 || T==84 || T==105 || T==109 || T==119 || T==128 || T==139 || T==149 || T==159)
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Creator-%d.png"),T),false,false);
 }
 

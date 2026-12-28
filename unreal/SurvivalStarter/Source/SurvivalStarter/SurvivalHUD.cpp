@@ -1150,7 +1150,11 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
     }
     if(Page==4){
         static const TCHAR* const Looks[]={TEXT("Delikatne"),TEXT("Wyraziste"),TEXT("Szerokie")};
-        for(int32 J=0;J<3;++J)Button(484+165*J,458,162,42,Looks[J]);
+        for(int32 J=0;J<3;++J){
+            auto Candidate=Profile;
+            A::facePreset(Candidate,J);
+            Button(484+165*J,458,162,42,Looks[J],std::equal(Profile.Value,Profile.Value+A::Count,Candidate.Value));
+        }
     }
     if(Page==3)Print(495,465,TEXT("Podgląd stroju bez pancerza i broni"),Muted);
     Button(484,520,121,42,TEXT("Cofnij"),false,Character.CanUndoStyle());
