@@ -3360,12 +3360,23 @@ void ASurvivalCharacter::ReviewCreator()
             (T==195 && (!bPortrait || Appearance.Value[A::NoseSpan]!=3 || Appearance.Value[A::LipVolume]!=6 ||
                 Appearance.Value[A::BrowArch]!=5 || Appearance.Value[A::Freckles]!=8 ||
                 Appearance.Value[A::FlushTone]!=6 || Appearance.Value[A::EyeShade]!=3));
-        if(Bad || T==199){
-            UE_LOG(LogTemp,Display,TEXT("AtelierReview %s frame %d"),Bad?TEXT("FAIL"):TEXT("PASS"),T);
+        if(T==197){Click(852,80);Click(58,629);}
+        if(T==204)Click(923,423);
+        if(T==212)Click(131,630);
+        if(T==221){
+            Appearance.Set(A::Body,1);Appearance.Set(A::Beard,0);Appearance.Set(A::Hair,1);
+            Appearance.Set(A::Dye,1);Appearance.Set(A::Freckles,0);
+            Click(710,478);Click(61,625);
+        }
+        if(T==230)Click(132,627);
+        const bool OvalFailed=(T==209 && (StyleRow!=A::FaceOval || Appearance.Value[A::FaceOval]!=8)) ||
+            (T==236 && Appearance.Value[A::FaceOval]!=3);
+        if(Bad || OvalFailed || T==240){
+            UE_LOG(LogTemp,Display,TEXT("AtelierReview %s frame %d"),(Bad || OvalFailed)?TEXT("FAIL"):TEXT("PASS"),T);
             FPlatformMisc::RequestExit(false);
         }
     }
-    if(T==27 || T==38 || T==54 || T==70 || T==84 || T==105 || T==109 || T==119 || T==128 || T==139 || T==149 || T==159 || T==163 || T==174 || T==182 || T==190)
+    if(T==27 || T==38 || T==54 || T==70 || T==84 || T==105 || T==109 || T==119 || T==128 || T==139 || T==149 || T==159 || T==163 || T==174 || T==182 || T==190 || T==202 || T==210 || T==218 || T==228 || T==237)
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Creator-%d.png"),T),false,false);
 }
 

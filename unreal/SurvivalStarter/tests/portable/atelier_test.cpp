@@ -43,6 +43,12 @@ int main(){
             assert(b.X==c.X && b.Y==-c.Y && b.Z==c.Z);
             p.Set(i,4);
         }
+        p.Set(FaceOval,0);
+        const auto lean=Studio::Sculpt(p,5.,9.,H-16.,0);
+        p.Set(FaceOval,8);
+        const auto rounder=Studio::Sculpt(p,5.,9.,H-16.,0);
+        assert(rounder.Y>lean.Y && rounder.X>lean.X);
+        p.Set(FaceOval,4);
         int previous=0;
         for(int level=0;level<=8;level++){
             p.Set(Freckles,level);
@@ -57,7 +63,7 @@ int main(){
             previous=marks;
         }
         p.Set(Freckles,0);
-        for(int i=FlushTone;i<Count;i++){
+        for(int i=FlushTone;i<FaceOval;i++){
             int changed=0;
             const int initial=p.Value[i];
             for(int v=0;v<120;v++){

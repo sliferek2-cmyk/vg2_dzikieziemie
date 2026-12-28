@@ -1063,8 +1063,9 @@ int32 ASurvivalHUD::StyleAt(float X,float Y,int32 Field,int32& Choice) const
     if(V>=404 && V<446)return A::Count+(U<88?0:U<174?1:U<302?15:U<398?2:3);
     if(V>=458 && V<502)return A::Count+4;
     const int32 Page=A::Page(Field);
-    if(V<0 || V>=65*(A::Starts[Page+1]-A::Starts[Page]))return -1;
-    const int32 I=A::Order[A::Starts[Page]+int32(V/65)];
+    const float RowHeight=Page==4?56.f:65.f;
+    if(V<0 || V>=RowHeight*(A::Starts[Page+1]-A::Starts[Page]))return -1;
+    const int32 I=A::Order[A::Starts[Page]+int32(V/RowHeight)];
     if(U>=192 && U<232)Choice=-2;
     if(U>=456)Choice=-3;
     if(U>=232 && U<456){
@@ -1120,14 +1121,15 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
         TEXT("Nogi / tułów"),TEXT("Klatka piersiowa"),TEXT("Biust"),TEXT("Kości policzkowe"),TEXT("Uda"),TEXT("Łydki"),
         TEXT("Szerokość szyi"),TEXT("Przedramiona"),TEXT("Rozstaw oczu"),TEXT("Otwarcie oczu"),
         TEXT("Wysokość brwi"),TEXT("Szerokość ust"),TEXT("Wysunięcie brody"),TEXT("Szerokość nosa"),
-        TEXT("Pełność ust"),TEXT("Łuk brwi"),TEXT("Piegi"),TEXT("Rumieniec"),TEXT("Cień pod oczami")};
+        TEXT("Pełność ust"),TEXT("Łuk brwi"),TEXT("Piegi"),TEXT("Rumieniec"),TEXT("Cień pod oczami"),TEXT("Owal twarzy")};
     static_assert(UE_ARRAY_COUNT(Names)==A::Count);
     for(int32 J=A::Starts[Page];J<A::Starts[Page+1];++J){
         const int32 I=A::Order[J],N=Profile.Value[I],Count=A::Options[I],Palette=A::PaletteIndex(I);
-        const float Top=116+(J-A::Starts[Page])*65;
-        const bool Hover=OverCell(StyleX,Y+Top*S,StyleW,StyleH);
-        Box(484,Top,496,61,I==Current?Active:Hover?FLinearColor(.055f,.11f,.106f):Panel);
-        if(I==Current)Box(484,Top,3,61,Gold);
+        const float RowHeight=Page==4?56.f:65.f;
+        const float Top=116+(J-A::Starts[Page])*RowHeight;
+        const bool Hover=OverCell(StyleX,Y+Top*S,StyleW,RowHeight*S);
+        Box(484,Top,496,RowHeight-4,I==Current?Active:Hover?FLinearColor(.055f,.11f,.106f):Panel);
+        if(I==Current)Box(484,Top,3,RowHeight-4,Gold);
         Print(498,Top+20,Names[I],Paper,1.04f);
         Print(689,Top+19,TEXT("<"),Gold,1.14f);
         Print(954,Top+19,TEXT(">"),Gold,1.14f);

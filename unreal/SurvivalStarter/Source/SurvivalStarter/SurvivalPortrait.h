@@ -37,13 +37,23 @@ inline Point Sculpt(const Profile& p,double s,double f,double z,int m){
         z-=.122*seam*volume;
         const double lowerFace=Smooth((f-6.)/5.)*Smooth((6.-a)/2.8);
         s+=s*.055*(p.Value[LipWidth]-4)*Blend((d-16.85)/2.5)*lowerFace;
-        f+=.25*(p.Value[ChinDepth]-4)*Blend((d-20.)/3.3)*lowerFace;
+        const double chinLine=male?20.85:19.6;
+        f+=.19*(p.Value[ChinDepth]-4)*Blend((d-chinLine)/4.3)*lowerFace;
         const double cheek=Blend((d-12.65)/3.2)*Blend((a-4.9)/3.3)*mask;
         const double jaw=Blend((d-17.8)/5.5)*mask;
         const double lip=Blend((d-16.75)/2.25)*Blend(s/4.5)*mask;
         z+=lip*((male?.10:.23)+.48*Smooth(a/2.5))+.16*cheek;
-        f+=.26*cheek-.16*jaw+.12*lip;
-        s*=1.+.021*cheek-(male?.021:.049)*jaw;
+        // Fill the hollow below the zygoma and ease the jaw into a rounded chin.
+        // Changes fade both toward the neck and toward the facial midline.
+        const double oval=(p.Value[FaceOval]-4)*.25;
+        const double sidePlane=Smooth((f-2.8)/4.8)*Smooth((8.5-a)/2.)*Smooth(a/3.8);
+        const double cushion=Blend((d-(male?16.45:15.8))/5.4)*sidePlane;
+        const double taper=Blend((d-chinLine)/4.65)*Smooth((f-4.)/6.);
+        const double chinPad=Blend(a/4.55)*taper;
+        f+=.095*cheek-.07*jaw+.10*lip+(.34+.23*oval)*cushion+.14*chinPad;
+        s*=1.+(.050+.061*oval)*cushion-(male?.044:.025)*taper+.014*oval*chinPad;
+        z-=.15*chinPad+.10*cushion;
+        z+=taper*Smooth(a/4.3)*(.22+.17*oval);
         if(m==7){
             z-=.15+.09*std::cos(a*1.1);
             f-=(male?.32:.12)*Smooth(a/2.);
@@ -77,7 +87,7 @@ inline Point Sculpt(const Profile& p,double s,double f,double z,int m){
     s*=1.+.029*outer+(male?.014:.032)*hip;
     f+=.039*outer*(f-4.)+.033*hip*(f-3.)-.54*calf;
     if(m==0 && male){
-        const double collar=Smooth((d-22.8)/3.)*Smooth((30.-d)/2.);
+        const double collar=Smooth((d-22.8)/3.)*Smooth((30.-d)/2.)*Smooth((12.-f)/4.);
         s*=1.-.27*collar;
         f=2.+(f-2.)*(1.-.19*collar);
         z-=1.65*collar;

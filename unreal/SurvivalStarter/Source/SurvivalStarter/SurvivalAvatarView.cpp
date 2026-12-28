@@ -1,6 +1,6 @@
 #include "SurvivalAvatarView.h"
 #include "SurvivalArt.h"
-#include "SurvivalPortrait.h"
+#include "SurvivalFaceSurface.h"
 #include "ProceduralMeshComponent.h"
 #include "Materials/MaterialInterface.h"
 
@@ -20,9 +20,11 @@ namespace SurvivalAvatar {
     }
 
     /** Share vertices within a material, keeping garment and face colours separate at seams. */
-    template<size_t N,size_t F>
-    static void Assemble(UProceduralMeshComponent& Mesh,const Profile& Style,const short (&Points)[N][3],const unsigned short (&Faces)[F][4],const Pose& PoseVertex)
+    static void Assemble(UProceduralMeshComponent& Mesh,const Profile& Style,const Studio::FaceSurface& Surface,const Pose& PoseVertex)
     {
+        const auto& Points=Surface.points;
+        const auto& Faces=Surface.triangles;
+        const int32 N=int32(Points.size()),F=int32(Faces.size());
         TArray<FVector> Positions,Normals;
         TArray<int32> Indices,Lookup;
         TArray<FColor> Colors;
@@ -118,8 +120,13 @@ namespace SurvivalAvatar {
     {
         auto* Shader=SurvivalArt::Find(TEXT("AvatarV1"));
         if(!Shader) return false;
-        if(Style.Value[Body]) Assemble(Mesh,Style,malePoints,maleFaces,PoseVertex);
-        else Assemble(Mesh,Style,femalePoints,femaleFaces,PoseVertex);
+        if(Style.Value[Body]){
+            static const Studio::FaceSurface MaleSurface(malePoints,maleFaces,Studio::HeightOf(Style));
+            Assemble(Mesh,Style,MaleSurface,PoseVertex);
+        }else{
+            static const Studio::FaceSurface FemaleSurface(femalePoints,femaleFaces,Studio::HeightOf(Style));
+            Assemble(Mesh,Style,FemaleSurface,PoseVertex);
+        }
         Mesh.SetMaterial(0,Shader);
         return true;
     }

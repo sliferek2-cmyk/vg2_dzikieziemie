@@ -3,9 +3,9 @@
 #include <cmath>
 
 namespace SurvivalAvatar {
-    enum Field { Body, Height, Build, Shoulders, Waist, Jaw, Face, Nose, Skin, Eyes, Hair, Dye, Beard, Tunic, Leather, Proportion, Chest, Bust, Cheeks, Thigh, Calf, NeckWidth, ForearmSize, EyeSpan, EyeOpening, BrowLift, LipWidth, ChinDepth, NoseSpan, LipVolume, BrowArch, Freckles, FlushTone, EyeShade, Count };
-    constexpr int Options[]={2,11,9,9,9,9,9,9,6,6,7,6,5,6,6,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9};
-    constexpr const char* Labels[]={"Body","Height","Build","Shoulders","Waist","Jaw","Face width","Nose","Skin","Eyes","Hair","Hair colour","Beard","Tunic","Leather","Legs / torso","Rib cage","Bust","Cheekbones","Thighs","Calves","Neck width","Forearms","Eye spacing","Eye opening","Brow height","Mouth width","Chin projection","Nose width","Lip fullness","Brow arch","Freckles","Cheek warmth","Eye shadow"};
+    enum Field { Body, Height, Build, Shoulders, Waist, Jaw, Face, Nose, Skin, Eyes, Hair, Dye, Beard, Tunic, Leather, Proportion, Chest, Bust, Cheeks, Thigh, Calf, NeckWidth, ForearmSize, EyeSpan, EyeOpening, BrowLift, LipWidth, ChinDepth, NoseSpan, LipVolume, BrowArch, Freckles, FlushTone, EyeShade, FaceOval, Count };
+    constexpr int Options[]={2,11,9,9,9,9,9,9,6,6,7,6,5,6,6,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9};
+    constexpr const char* Labels[]={"Body","Height","Build","Shoulders","Waist","Jaw","Face width","Nose","Skin","Eyes","Hair","Hair colour","Beard","Tunic","Leather","Legs / torso","Rib cage","Bust","Cheekbones","Thighs","Calves","Neck width","Forearms","Eye spacing","Eye opening","Brow height","Mouth width","Chin projection","Nose width","Lip fullness","Brow arch","Freckles","Cheek warmth","Eye shadow","Face oval"};
     /** A local visual profile. All sliders use bounded integral steps. */
     struct Profile {
         // Preview-only snapshot of head, torso, legs, feet, hands and cloak.
@@ -18,7 +18,7 @@ namespace SurvivalAvatar {
             if(M==0 && Worn[4] && std::abs(Side)>19 && T<.64) return 3;
             return M;
         }
-        int Value[Count]={0,5,4,4,4,4,4,4,2,2,3,1,0,0,1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,0,4,4};
+        int Value[Count]={0,5,4,4,4,4,4,4,2,2,3,1,0,0,1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,0,4,4,4};
         /** Reject invalid fields and wrap palette choices. */
         void Set(int I,int N) {
             if(I>=0 && I<Count) Value[I]=((N%Options[I])+Options[I])%Options[I];
@@ -57,19 +57,20 @@ namespace SurvivalAvatar {
         const double Rib=.023*(V[Chest]-4)*Blend((T-.711)/.113)*Blend(S/26.);
         const double Breast=.58*(V[Bust]-4)*Blend((T-.72)/.066)
             *Blend((std::abs(S)-8.)/9.)*Blend((F-16.)/15.);
-        const double Cheek=.16*(V[Cheeks]-4)*Blend((T-.918)/.023)
-            *Blend((std::abs(S)-5.)/5.)*Blend((F-11.)/10.);
+        const double Cheek=.105*(V[Cheeks]-4)*Blend((T-.918)/.032)
+            *Blend((std::abs(S)-5.)/4.85)*Blend((F-10.)/10.);
         return {Rib*(F-4.)+Breast+Cheek+LegDepth(P,T,F),Rib*S+(S<0?-Cheek:Cheek),Shift(T,V[Proportion])};
     }
     /** Deform in anatomical coordinates and convert to UE forward/right/up. */
     inline Point Fit(const Profile& P,double Side,double Front,double Z) {
         const auto* V=P.Value;
         const double H=V[Body]?174.813:160.542,T=Z/H,Scale=P.Cm()/H;
-        const double Head=Falloff((T-.94)/.08);
+        const double Head=Blend((T-.94)/.087);
+        const double Lower=Blend((H-Z-(V[Body]?18.:17.1))/6.45)*Blend((Front-8.)/12.);
         const double Torso=Falloff((T-.64)/.24)*Falloff(Side/46.);
         const double Width=1.+.025*(V[Build]-4)*Torso+.018*(V[Shoulders]-4)*Falloff((T-.78)/.12)
             +.025*(V[Waist]-4)*Falloff((T-.58)/.09)*Falloff(Side/33.)
-            +.021*(V[Face]-4)*Head+.025*(V[Jaw]-4)*Falloff((H-Z-17)/4.);
+            +.021*(V[Face]-4)*Head+.019*(V[Jaw]-4)*Lower;
         const double Tip=Falloff(Side/2.1)*Falloff((H-Z-13.5)/2.8)*Falloff((Front-(V[Body]?17.:15.5))/3.);
         const Point D=Shape(P,Side,Front,T);
         return {(D.X+Front*(1.+.026*(V[Build]-4)*Torso)+Tip*.23*(V[Nose]-4))*Scale,(Side*Width+D.Y)*Scale,(Z+H*D.Z)*Scale};
@@ -86,9 +87,9 @@ namespace SurvivalAvatar {
 
     inline constexpr int Order[]={Body,Height,Build,Shoulders,Waist,Proportion,
         Chest,Bust,Thigh,Calf,NeckWidth,ForearmSize, Jaw,Face,Nose,Cheeks,Skin,Eyes, Hair,Dye,Beard,Tunic,Leather,
-        EyeSpan,EyeOpening,BrowLift,LipWidth,ChinDepth,
+        EyeSpan,EyeOpening,BrowLift,LipWidth,ChinDepth,FaceOval,
         NoseSpan, LipVolume, BrowArch, Freckles, FlushTone, EyeShade};
-    inline constexpr int Starts[]={0,6,12,18,23,28,Count};
+    inline constexpr int Starts[]={0,6,12,18,23,29,Count};
     inline constexpr int Pages=sizeof(Starts)/sizeof(*Starts)-1;
     static_assert(sizeof(Order)/sizeof(*Order)==Count && sizeof(Options)/sizeof(*Options)==Count);
     inline constexpr int Page(int field){
@@ -100,10 +101,10 @@ namespace SurvivalAvatar {
         return Page(field)==2 || Page(field)>=4 || field==Hair || field==Dye || field==Beard;
     }
     inline void facePreset(Profile& p,int which){
-        constexpr int keys[]={Jaw,Face,Nose,Cheeks,EyeSpan,EyeOpening,BrowLift,LipWidth,ChinDepth};
-        constexpr int values[][9]={{2,3,3,5,5,6,5,4,3},{6,5,6,6,3,3,2,5,6},{4,6,4,6,5,4,4,6,3}};
+        constexpr int keys[]={Jaw,Face,Nose,Cheeks,EyeSpan,EyeOpening,BrowLift,LipWidth,ChinDepth,FaceOval};
+        constexpr int values[][10]={{3,3,3,5,5,6,5,4,3,6},{6,5,6,5,3,3,2,5,6,3},{4,6,4,5,5,4,4,6,3,7}};
         if(which<0 || which>=3)return;
-        for(int i=0;i<9;++i)p.Set(keys[i],values[which][i]);
+        for(int i=0;i<10;++i)p.Set(keys[i],values[which][i]);
     }
     inline int MoveField(int field,int delta){
         for(int j=0;j<Count;++j)if(Order[j]==field)return Order[(j+delta+Count)%Count];
