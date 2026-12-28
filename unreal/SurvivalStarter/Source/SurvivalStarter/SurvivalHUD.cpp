@@ -152,6 +152,17 @@ void ASurvivalHUD::DrawVital(const FString& Label,float Value,float Y,const FLin
 }
 
 /** Samples the local player's live component and displays four readable bars. */
+namespace {
+const TCHAR* RaceSkill(SurvivalAvatar::Ancestry Kind){
+    switch(Kind){
+        case SurvivalAvatar::Ancestry::Orc:return TEXT("Kamienna skóra");
+        case SurvivalAvatar::Ancestry::Elf:return TEXT("Podmuch");
+        case SurvivalAvatar::Ancestry::Gnome:return TEXT("Drugi oddech");
+        default:return TEXT("Pierwsza pomoc");
+    }
+}
+}
+
 void ASurvivalHUD::DrawHUD()
 {
 
@@ -318,6 +329,16 @@ void ASurvivalHUD::DrawHUD()
         return;
     }
     const FSurvivalVitals Data = Character->Vitals->GetVitals();
+    if(Character->GetNetMode()==NM_Standalone && Data.Health>0 && !Character->IsBuildMode() &&
+       !Character->bJournalOpen && !Character->RidingDemo && !Character->bClimbing){
+        const auto& Power=Character->RacePower;
+        const double Now=GetWorld()->GetTimeSeconds();
+        const bool Active=Power.until>Now;
+        const FString State=Active?FString::Printf(TEXT("aktywna %d s"),FMath::CeilToInt(float(Power.until-Now))):
+            Power.ready>Now?FString::Printf(TEXT("%d s"),FMath::CeilToInt(float(Power.ready-Now))):FString(TEXT("gotowa"));
+        LedgerBox(DzTree::Shadow,288,15,295,29);
+        LedgerText(FString::Printf(TEXT("T   %s   •   %s"),RaceSkill(Power.kind),*State),Active?DzTree::Gold:DzTree::Bone,296,20,nullptr,.94f);
+    }
     if(Character->Inventory && Character->OutsideView() && !Character->RidingDemo && !Character->bClimbing &&
         !Character->bJournalOpen && !Character->IsBuildMode() && !Character->BeltPointer && Character->Valley.IsValid()){
         // Leave the central silhouette and the ground around both feet clear.
@@ -1051,15 +1072,21 @@ int32 ASurvivalHUD::StyleAt(float X,float Y,int32 Field,int32& Choice) const
     const float S=StyleH/65.f;
     const float U=(X-StyleX)/S,V=(Y-StyleY)/S;
     if(V>=492 && V<530 && U>=-464 && U< -24)
-        return A::Count+(U< -244?6:5);
+        return A::Count+(U< -380?12:U< -316?13:U< -232?14:U< -143?6:5);
     if(U<0 || U>=496)return -1;
-    const int32 Col=int32(U/124);
-    if(V>=-54 && V< -10)return A::Order[A::Starts[Col]];
-    if(V>=404 && V<446)return A::Count+Col;
+
+    if(V>=-106 && V< -68){
+        if(U<164)return A::Count+10;
+        if(U>=169 && U<347)return A::Count+11;
+    }
+    if(V>=-54 && V< -10)return A::Order[A::Starts[int32(U*A::Pages/496.f)]];
+    if(A::Page(Field)==4 && V>=342 && V<384 && U<495)return A::Count+7+int32(U/165);
+    if(V>=404 && V<446)return A::Count+(U<88?0:U<174?1:U<302?15:U<398?2:3);
     if(V>=458 && V<502)return A::Count+4;
     const int32 Page=A::Page(Field);
-    if(V<0 || V>=65*(A::Starts[Page+1]-A::Starts[Page]))return -1;
-    const int32 I=A::Order[A::Starts[Page]+int32(V/65)];
+    const float RowHeight=A::RowHeight(Page);
+    if(V<0 || V>=RowHeight*(A::Starts[Page+1]-A::Starts[Page]))return -1;
+    const int32 I=A::Order[A::Starts[Page]+int32(V/RowHeight)];
     if(U>=192 && U<232)Choice=-2;
     if(U>=456)Choice=-3;
     if(U>=232 && U<456){
@@ -1086,46 +1113,72 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
         const bool Over=Enabled && OverCell(X+L*S,Y+T*S,W*S,H*S);
         Box(L,T,W,H,Over?FLinearColor(.09f,.24f,.20f):Selected?Active:Panel);
         if(Selected)Box(L,T+H-2,W,2,Gold);
-        Print(L+13,T+(H-18)*.5f,Caption,!Enabled?Muted:Selected?Gold:Paper,1.02f);
+        Print(L+(W<70?6:13),T+(H-18)*.5f,Caption,!Enabled?Muted:Selected?Gold:Paper,1.02f);
     };
     const auto& Profile=Character.AvatarStyle();
     const int32 Current=Character.AvatarRow(),Page=A::Page(Current);
     DrawRect(FLinearColor(.006f,.012f,.014f,Character.IsCreatingPlayer()?1.f:.89f),0,0,Canvas->SizeX,Canvas->SizeY);
     Box(0,0,1000,670,Dark);Box(0,0,1000,2,Gold);
     Print(20,18,TEXT("Kreator postaci"),Gold,1.55f);
-    Print(321,23,FString::Printf(TEXT("%d cm"),Profile.Cm()),Paper,1.1f);
-    Print(484,22,TEXT("Strzałki zmieniają cechę i wartość"),Muted);
+    Print(321,23,FString::Printf(TEXT("%d cm"),Character.PreviewStyle().Cm()),Paper,1.1f);
+    Button(484,10,164,38,Character.ComparingStyle()?TEXT("Po zmianach"):TEXT("Porównaj"),Character.ComparingStyle());
+    Button(653,10,178,38,TEXT("Resetuj cechę"));
     PreviewX=X+20*S; PreviewY=Y+56*S; PreviewW=440*S; PreviewH=550*S;
     if(auto* Image=Character.GetPreviewTexture())
         DrawTexture(Image,PreviewX,PreviewY,PreviewW,PreviewH,0,0,1,1,FLinearColor::White);
-    Button(20,608,218,38,TEXT("V    Obróć postać"));
-    Button(240,608,220,38,Character.FaceView()?TEXT("Z    Cała postać"):TEXT("Z    Zbliżenie twarzy"));
+    if(Character.ComparingStyle())Print(34,68,TEXT("Przed zmianami"),Gold);
+    Button(20,608,81,38,TEXT("Przód"));
+    Button(104,608,61,38,TEXT("3/4"));
+    Button(168,608,81,38,TEXT("Profil"));
+    Button(252,608,86,38,TEXT("V  Obrót"));
+    Button(341,608,119,38,Character.FaceView()?TEXT("Z  Sylwetka"):TEXT("Z  Twarz"));
     StyleX=X+484*S;StyleY=Y+116*S;StyleW=496*S;StyleH=65*S;
-    static const TCHAR* const Tabs[]={TEXT("Sylwetka"),TEXT("Proporcje"),TEXT("Twarz"),TEXT("Styl")};
-    for(int32 J=0;J<4;++J)Button(484+124*J,62,121,44,Tabs[J],Page==J);
+    static const TCHAR* const Tabs[]={TEXT("Ciało"),TEXT("Budowa"),TEXT("Twarz"),TEXT("Styl"),TEXT("Rysy"),TEXT("Detale"),TEXT("Kształt")};
+    static_assert(UE_ARRAY_COUNT(Tabs)==A::Pages);
+    for(int32 J=0;J<A::Pages;++J)Button(484+496.f*J/A::Pages,62,496.f/A::Pages-3,44,Tabs[J],Page==J);
     static const TCHAR* const Names[]={TEXT("Sylwetka"),TEXT("Wzrost"),TEXT("Budowa ciała"),TEXT("Barki"),
         TEXT("Talia"),TEXT("Szczęka"),TEXT("Szerokość twarzy"),TEXT("Nos"),TEXT("Skóra"),TEXT("Oczy"),
         TEXT("Fryzura"),TEXT("Kolor włosów"),TEXT("Zarost"),TEXT("Tunika"),TEXT("Skóra odzieży"),
-        TEXT("Nogi / tułów"),TEXT("Klatka piersiowa"),TEXT("Biust"),TEXT("Kości policzkowe"),TEXT("Uda"),TEXT("Łydki")};
+        TEXT("Nogi / tułów"),TEXT("Klatka piersiowa"),TEXT("Biust"),TEXT("Kości policzkowe"),TEXT("Uda"),TEXT("Łydki"),
+        TEXT("Szerokość szyi"),TEXT("Przedramiona"),TEXT("Rozstaw oczu"),TEXT("Otwarcie oczu"),
+        TEXT("Wysokość brwi"),TEXT("Szerokość ust"),TEXT("Wysunięcie brody"),TEXT("Szerokość nosa"),
+        TEXT("Pełność ust"),TEXT("Łuk brwi"),TEXT("Piegi"),TEXT("Rumieniec"),TEXT("Cień pod oczami"),TEXT("Owal twarzy"),
+        TEXT("Nachylenie oczu"),TEXT("Czubek nosa"),TEXT("Kąciki ust"),TEXT("Długość brody"),TEXT("Rasa")};
     static_assert(UE_ARRAY_COUNT(Names)==A::Count);
     for(int32 J=A::Starts[Page];J<A::Starts[Page+1];++J){
         const int32 I=A::Order[J],N=Profile.Value[I],Count=A::Options[I],Palette=A::PaletteIndex(I);
-        const float Top=116+(J-A::Starts[Page])*65;
-        const bool Hover=OverCell(StyleX,Y+Top*S,StyleW,StyleH);
-        Box(484,Top,496,61,I==Current?Active:Hover?FLinearColor(.055f,.11f,.106f):Panel);
-        if(I==Current)Box(484,Top,3,61,Gold);
+        const float RowHeight=A::RowHeight(Page);
+        const float Top=116+(J-A::Starts[Page])*RowHeight;
+        const bool Hover=OverCell(StyleX,Y+Top*S,StyleW,RowHeight*S);
+        Box(484,Top,496,RowHeight-4,I==Current?Active:Hover?FLinearColor(.055f,.11f,.106f):Panel);
+        if(I==Current)Box(484,Top,3,RowHeight-4,Gold);
+        if(I==A::Race){
+            static const TCHAR* const Races[]={TEXT("Człowiek"),TEXT("Ork"),TEXT("Elf"),TEXT("Gnom")};
+            static const TCHAR* const Passive[]={TEXT("+15% regeneracji energii"),TEXT("−12% obrażeń bezpośrednich"),
+                TEXT("+8% szybkości sprintu"),TEXT("+25% szybkości w kucki")};
+            static const TCHAR* const Power[]={TEXT("+25 zdrowia"),TEXT("−50% obrażeń przez 8 s"),
+                TEXT("+30% chodu i sprintu na 8 s"),TEXT("+60 energii, sprint za darmo 8 s")};
+            static_assert(UE_ARRAY_COUNT(Races)==A::Options[A::Race] && UE_ARRAY_COUNT(Passive)==A::Options[A::Race] &&
+                UE_ARRAY_COUNT(Power)==A::Options[A::Race]);
+            Print(496,Top+4,FString::Printf(TEXT("Rasa   %s"),Races[N]),Gold,1.02f);
+            Print(689,Top+4,TEXT("<"),Gold);
+            Print(716,Top+4,Passive[N],Paper,.90f);
+            Print(954,Top+4,TEXT(">"),Gold);
+            Print(496,Top+28,FString::Printf(TEXT("T   %s   •   %s   /   45 s"),RaceSkill(Profile.Kind()),Power[N]),Paper,.92f);
+            continue;
+        }
         Print(498,Top+20,Names[I],Paper,1.04f);
         Print(689,Top+19,TEXT("<"),Gold,1.14f);
         Print(954,Top+19,TEXT(">"),Gold,1.14f);
         if(Palette>=0){
             for(int32 K=0;K<Count;++K){
-                const unsigned C=A::Shades[Palette][K];
+                const unsigned C=A::SwatchColor(Profile,Palette,K);
                 const float L=716+224.f*K/Count;
                 if(K==N)Box(L+1,Top+12,35,37,Gold);
                 Box(L+4,Top+15,29,31,FLinearColor::FromSRGBColor(FColor((C>>16)&255,(C>>8)&255,C&255)));
             }
         }else if(A::Slider(I)){
-            Print(796,Top+7,I==A::Height?FString::Printf(TEXT("%d cm"),Profile.Cm()):FString::Printf(TEXT("%+d"),N-4),Gold);
+            Print(796,Top+7,I==A::Height?FString::Printf(TEXT("%d cm"),Profile.Cm()):I==A::Freckles?FString::Printf(TEXT("%d / 8"),N):FString::Printf(TEXT("%+d"),N-4),Gold);
             for(int32 K=0;K<Count;++K){
                 const float W=224.f/Count;
                 Box(716+K*W+1,Top+(K==N?30:35),W-3,K==N?18:8,K<=N?Gold:Muted*.4f);
@@ -1138,15 +1191,24 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
             Print(774,Top+20,Value,Gold,1.06f);
         }
     }
+    if(Page==4){
+        static const TCHAR* const Looks[]={TEXT("Delikatne"),TEXT("Wyraziste"),TEXT("Szerokie")};
+        for(int32 J=0;J<3;++J){
+            auto Candidate=Profile;
+            A::facePreset(Candidate,J);
+            Button(484+165*J,458,162,42,Looks[J],std::equal(Profile.Value,Profile.Value+A::Count,Candidate.Value));
+        }
+    }
     if(Page==3)Print(495,465,TEXT("Podgląd stroju bez pancerza i broni"),Muted);
-    Button(484,520,121,42,TEXT("Cofnij"),false,Character.CanUndoStyle());
-    Button(608,520,121,42,TEXT("Ponów"),false,Character.CanRedoStyle());
-    Button(732,520,121,42,TEXT("Losuj"));
-    Button(856,520,121,42,TEXT("Przywróć"));
+    Button(484,520,85,42,TEXT("Cofnij"),false,Character.CanUndoStyle());
+    Button(572,520,83,42,TEXT("Ponów"),false,Character.CanRedoStyle());
+    Button(658,520,125,42,TEXT("Losuj kartę"));
+    Button(786,520,93,42,TEXT("Losuj"));
+    Button(882,520,95,42,TEXT("Przywróć"));
     Button(484,574,493,44,Character.IsCreatingPlayer()?TEXT("Enter    Rozpocznij grę"):TEXT("P    Zapisz wygląd"),true);
     Print(484,630,Character.IsCreatingPlayer()?TEXT("F6   Wczytaj grę       Home   Importuj"):TEXT("Tab   Anuluj zmiany"),Muted,.99f);
     Print(853,22,TEXT("Esc   Menu"),Muted);
-    if(Character.IsCreatingPlayer() && Character.Inventory && Character.Inventory->NoticeFresh() &&
+    if(Character.Inventory && Character.Inventory->NoticeFresh() &&
        !Character.Inventory->GetNotice().StartsWith(TEXT("Find the mentor")))
         Print(20,649,Character.Inventory->GetNotice(),Gold,.8f);
 }

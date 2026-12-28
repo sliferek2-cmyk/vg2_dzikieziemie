@@ -9,6 +9,7 @@
 #include "SurvivalMovementModel.h"
 #include "SurvivalMotion.h"
 #include "SurvivalAvatarModel.h"
+#include "SurvivalAncestry.h"
 #include "SurvivalVitalsComponent.h"
 #include "SurvivalLadderModel.h"
 #include "SurvivalCombatModel.h"
@@ -170,6 +171,8 @@ protected:
 
 public:
     /** Working profile for the HUD and its isolated scene capture. */
+    SurvivalAvatar::RacialTraits ActiveTraits() const;
+    virtual FVector GetPawnViewLocation() const override;
     const SurvivalAvatar::Profile& AvatarStyle() const {return Appearance;}
     /** True until the initial appearance is accepted. */
     bool IsCreatingPlayer() const {return bStartingStyle;}
@@ -178,6 +181,8 @@ public:
     /** Camera zoom is deliberately excluded from the saved profile. */
     bool CanUndoStyle() const {return StyleHistory.pos>0;}
     bool CanRedoStyle() const {return StyleHistory.pos<StyleHistory.last;}
+    bool ComparingStyle() const {return StyleRow>=0 && bCompareStyle;}
+    const SurvivalAvatar::Profile& PreviewStyle() const {return ComparingStyle()?PreviousStyle:Appearance;}
     bool FaceView() const {return bPortrait;}
     /** Settlement overlay text is derived from the authoritative clock actor. */
     FString TownText() const;
@@ -324,6 +329,7 @@ private:
     void ChooseStyle(int32 Field,int32 Choice);
     void ReviewCreator();
     bool bPortrait=false;
+    bool bCompareStyle=false;
     /** Open the editor or commit a local profile. */
     void ToggleStyle();
     /** Turn on portrait framing without altering gameplay FOV. */
@@ -332,6 +338,10 @@ private:
     void EditStyle(int32 RowDelta,int32 ValueDelta);
     /** Persist only validated numeric preferences. */
     void StyleConfig(bool Save);
+    SurvivalAvatar::RacialPower RacePower;
+    bool CommitRace();
+    void ActivateRacePower();
+    bool CheckRaceMechanics();
     /** Opens the passive journal panel, mutually exclusive with the backpack. */
     void ToggleJournal();
     /** Enables free testing and freezes the narrative until restarting Play. */

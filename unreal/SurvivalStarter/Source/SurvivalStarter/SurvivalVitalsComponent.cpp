@@ -28,7 +28,9 @@ void USurvivalVitalsComponent::AdvanceVitals(float DeltaSeconds, bool bSprinting
     const float AliveTime = FMath::Min(DeltaSeconds,SafeTime+Vitals.Health/Training.Starvation());
     Vitals.Hunger = Bounded(Vitals.Hunger - AliveTime / FoodPeriod);
     Vitals.Thirst = Bounded(Vitals.Thirst - AliveTime / WaterPeriod);
-    Vitals.Stamina = Bounded(Vitals.Stamina + AliveTime * Training.Stamina(bSprinting));
+    const auto Traits=Player?Player->ActiveTraits():SurvivalAvatar::RacialTraits{};
+    const float Rate=Training.Stamina(bSprinting)*(bSprinting?Traits.sprintCost:Traits.regen);
+    Vitals.Stamina = Bounded(Vitals.Stamina + AliveTime * Rate);
     Vitals.Health = Bounded(Vitals.Health - HarmTime * Training.Starvation());
     OnVitalsUpdated.Broadcast();
 }
@@ -37,7 +39,8 @@ void USurvivalVitalsComponent::AdvanceVitals(float DeltaSeconds, bool bSprinting
 void USurvivalVitalsComponent::ApplySurvivalDamage(float Amount)
 {
     if (!FMath::IsFinite(Amount) || Amount <= 0.f) return;
-    Vitals.Health = Bounded(Vitals.Health - Amount);
+    const auto* Player=Cast<ASurvivalCharacter>(GetOwner());
+    Vitals.Health = Bounded(Vitals.Health - Amount*(Player?Player->ActiveTraits().damage:1.f));
     OnVitalsUpdated.Broadcast();
 }
 

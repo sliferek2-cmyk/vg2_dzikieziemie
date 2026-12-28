@@ -1,5 +1,6 @@
 #include "SurvivalCharacter.h"
 #include "SurvivalNocking.h"
+#include "Components/BoxComponent.h"
 #include "SurvivalBrood.h"
 #include "SurvivalForgeView.h"
 #include "SurvivalTreeChoice.h"
@@ -185,7 +186,7 @@ void ASurvivalCharacter::EnterWorld()
         else BuildClick();
         return;
     }
-    if(!bStartingStyle) return;
+    if(!bStartingStyle || !CommitRace()) return;
     if(!FParse::Param(FCommandLine::Get(),TEXT("DZCheck")) && !FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle"))) StyleConfig(true);
     StyleRow=-1;
     bPortrait=false;
@@ -215,6 +216,7 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
     PlayerInputComponent->BindKey(EKeys::F4,IE_Pressed,this,&ASurvivalCharacter::NextGoods);
     PlayerInputComponent->BindKey(EKeys::F7,IE_Pressed,this,&ASurvivalCharacter::UseTown);
     PlayerInputComponent->BindKey(EKeys::Enter,IE_Pressed,this,&ASurvivalCharacter::EnterWorld).bExecuteWhenPaused=true;
+    PlayerInputComponent->BindKey(EKeys::T,IE_Pressed,this,&ASurvivalCharacter::ActivateRacePower);
     PlayerInputComponent->BindKey(EKeys::P,IE_Pressed,this,&ASurvivalCharacter::ToggleStyle);
     PlayerInputComponent->BindKey(EKeys::Z,IE_Pressed,this,&ASurvivalCharacter::TogglePortrait).bExecuteWhenPaused=true;
     PlayerInputComponent->BindAxis(TEXT("MoveForward"), this, &ASurvivalCharacter::MoveForward);
@@ -327,7 +329,9 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     const bool bActiveSprint=SurvivalMovement::CanSprint(bSprintHeld,bCrouchHeld,bIsCrouched,bInventoryOpen,Vitals && Vitals->CanSprint(),GetVelocity().SizeSquared2D()>25.f);
     if (Vitals) Vitals->SetWantsSprint(bActiveSprint);
     const float Pace=Inventory?Inventory->HeroStats().Speed():1.f;
-    GetCharacterMovement()->MaxWalkSpeed = Pace*(bActiveSprint ? SurvivalMovement::SprintSpeed : SurvivalMovement::WalkSpeed);
+    const auto Traits=ActiveTraits();
+    GetCharacterMovement()->MaxWalkSpeed = Pace*Traits.pace*(bActiveSprint ? SurvivalMovement::SprintSpeed*Traits.sprint : SurvivalMovement::WalkSpeed);
+    GetCharacterMovement()->MaxWalkSpeedCrouched=SurvivalMovement::CrouchSpeed*Traits.sneak;
     if(HasAuthority() && Inventory && Vitals && Vitals->GetVitals().Health>0.f && !RidingDemo &&
        (GetNetMode()==NM_Standalone || LanBound) && GetCharacterMovement()->IsMovingOnGround() &&
        !GetCharacterMovement()->GetCurrentAcceleration().IsNearlyZero() && !FParse::Param(FCommandLine::Get(),TEXT("DuelArena"))){
@@ -1910,6 +1914,65 @@ void ASurvivalCharacter::ContinueGathering()
     if(StrokeState.Current==SurvivalHarvest::Tool::Hands) SwingTool();
 }
 
+SurvivalAvatar::RacialTraits ASurvivalCharacter::ActiveTraits() const
+{
+    if(!GetWorld() || GetNetMode()!=NM_Standalone || !bStyleStarted || bStartingStyle)return {};
+    return RacePower.at(GetWorld()->GetTimeSeconds());
+}
+
+void ASurvivalCharacter::ActivateRacePower()
+{
+    if(GetNetMode()!=NM_Standalone || !bStyleStarted || bStartingStyle || bInventoryOpen || StyleRow>=0 ||
+       MenuVisible || HeroSheetOpen || bBuildMode || bClimbing || RidingDemo || PlayerFall.active ||
+       DefeatView>0 || !Vitals || !Inventory || Vitals->Vitals.Health<=0.f)return;
+    const double Now=GetWorld()->GetTimeSeconds();
+    if(!RacePower.trigger(Now,Vitals->Vitals.Health)){
+        Inventory->SetNotice(Now<RacePower.ready?
+            FString::Printf(TEXT("Odnowienie za %d s"),FMath::CeilToInt(float(RacePower.ready-Now))):
+            FString(TEXT("Masz pełne zdrowie")));
+        return;
+    }
+    const auto Effect=RacePower.at(Now);
+    Vitals->Vitals.Health=FMath::Min(100.f,Vitals->Vitals.Health+Effect.healing);
+    Vitals->Vitals.Stamina=FMath::Min(100.f,Vitals->Vitals.Stamina+Effect.energy);
+    Vitals->OnVitalsUpdated.Broadcast();
+}
+
+FVector ASurvivalCharacter::GetPawnViewLocation() const
+{
+    return Super::GetPawnViewLocation()+FVector(0,0,BaseEyeHeight*(GetActorScale3D().Z-1.));
+}
+
+// Native crouch/uncrouch restores the class default unscaled capsule. Keep
+// that shape intact and scale the root uniformly so both stances stay fitted.
+bool ASurvivalCharacter::CommitRace()
+{
+    if(GetNetMode()!=NM_Standalone)return true;
+    auto* Capsule=GetCapsuleComponent();
+    const float Half=.5f*Appearance.Cm();
+    const float Scale=Half/Capsule->GetUnscaledCapsuleHalfHeight();
+    const float Current=Capsule->GetScaledCapsuleHalfHeight();
+    const FVector Centre=GetActorLocation()+FVector(0,0,Half-Current);
+    const auto Blocked=[&](const TCHAR* Message){
+        if(Inventory)Inventory->SetNotice(Message);
+        return false;
+    };
+    if(bIsCrouched || bCrouchHeld || RidingDemo || bClimbing)
+        return Blocked(TEXT("Wstań i zejdź z wierzchowca przed zmianą postaci"));
+    if(Half>Current && GetWorld()->OverlapBlockingTestByChannel(Centre,FQuat::Identity,
+        Capsule->GetCollisionObjectType(),FCollisionShape::MakeCapsule(Capsule->GetUnscaledCapsuleRadius()*Scale,Half),
+        FCollisionQueryParams(SCENE_QUERY_STAT(RaceClearance),false,this),
+        FCollisionResponseParams(Capsule->GetCollisionResponseToChannels())))
+        return Blocked(TEXT("Brak miejsca na taki wzrost. Wybierz niższą postać."));
+    if(!FMath::IsNearlyEqual(Half,Current)){
+        const FTransform Target(GetActorQuat(),Centre,FVector(Scale));
+        if(!SetActorTransform(Target,false,nullptr,ETeleportType::TeleportPhysics))
+            return Blocked(TEXT("Nie można zmienić wzrostu w tym miejscu"));
+    }
+    RacePower.select(Appearance.Kind());
+    return true;
+}
+
 /** Keep the appearance outside the files replaced by project updates. */
 void ASurvivalCharacter::StyleConfig(bool Save)
 {
@@ -1930,9 +1993,11 @@ void ASurvivalCharacter::ToggleStyle()
     if(!Inventory || !Vitals || Vitals->GetVitals().Health<=0.f) return;
     if(StyleRow<0) {
         if(!bInventoryOpen) ToggleInventory();
-        PreviousStyle=Appearance;StyleRow=0;StyleHistory.begin(Appearance);
+        bCompareStyle=false;PreviousStyle=Appearance;StyleRow=0;StyleHistory.begin(Appearance);
     } else {
-        if(!FParse::Param(FCommandLine::Get(),TEXT("DZCheck")) && !FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle"))) StyleConfig(true);StyleRow=-1;bPortrait=false;
+        if(!CommitRace())return;
+        if(!FParse::Param(FCommandLine::Get(),TEXT("DZCheck")) && !FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle"))) StyleConfig(true);
+        StyleRow=-1;bPortrait=false;
         Inventory->SetNotice(TEXT("Zapisano wygląd postaci"));
     }
     RefreshPreview();
@@ -1956,9 +2021,16 @@ void ASurvivalCharacter::ChooseStyle(int32 Field,int32 Choice)
 {
     namespace A=SurvivalAvatar;
     if(StyleRow<0 || Field<0)return;
+    if(Field>=A::Count+12 && Field<=A::Count+14){
+        constexpr double Angles[]={0.,42.,90.};
+        if(IsValid(Preview))Preview->SetReviewAngle(Angles[Field-A::Count-12]);
+        return;
+    }
+    if(Field==A::Count+10){bCompareStyle=!bCompareStyle;RefreshPreview();return;}
+    if(Field!=A::Count+5 && Field!=A::Count+6)bCompareStyle=false;
     if(Field<A::Count){
         if(A::Page(Field)!=A::Page(StyleRow) || (A::Page(Field)==3 && Field!=StyleRow))
-            bPortrait=A::Page(Field)==2 || Field==A::Hair || Field==A::Dye || Field==A::Beard;
+            bPortrait=A::PortraitField(Field);
         StyleRow=Field;
         if(Choice==-2 || Choice==-3)Choice=A::Step(Field,Appearance.Value[Field],Choice==-2?-1:1);
         if(Choice<0){RefreshPreview();return;}
@@ -1967,8 +2039,10 @@ void ASurvivalCharacter::ChooseStyle(int32 Field,int32 Choice)
         switch(Field-A::Count){
         case 0:StyleHistory.restore(Appearance,-1);RefreshPreview();return;
         case 1:StyleHistory.restore(Appearance,1);RefreshPreview();return;
-        case 2:
+        case 2:case 15:
             for(int32 I=1;I<A::Count;++I){
+                if(I==A::Race)continue;
+                if(Field==A::Count+15 && A::Page(I)!=A::Page(StyleRow))continue;
                 const int32 N=A::Options[I];
                 Appearance.Set(I,A::Slider(I)?(FMath::RandRange(0,N-1)+FMath::RandRange(0,N-1))/2:FMath::RandRange(0,N-1));
             }
@@ -1977,6 +2051,8 @@ void ASurvivalCharacter::ChooseStyle(int32 Field,int32 Choice)
         case 4:if(bStartingStyle)EnterWorld();else ToggleStyle();return;
         case 5:TogglePortrait();return;
         case 6:RotatePreview();return;
+        case 7:case 8:case 9:A::facePreset(Appearance,Field-A::Count-7);break;
+        case 11:Appearance.Set(StyleRow,PreviousStyle.Value[StyleRow]);break;
         default:return;
         }
     }
@@ -3221,12 +3297,103 @@ void ASurvivalCharacter::TreePointer(float X,float Y,bool Click)
     TrainHero();
 }
 
+// Disposable standalone review world only. Exercise the real capsule and
+// ability input handler in clear space, then test growth under a solid roof.
+bool ASurvivalCharacter::CheckRaceMechanics()
+{
+    namespace A=SurvivalAvatar;
+    auto* Capsule=GetCapsuleComponent();
+    SetActorLocation(GetActorLocation()+FVector(0,0,5000),false,nullptr,ETeleportType::TeleportPhysics);
+    const double FloorZ=GetActorLocation().Z-Capsule->GetScaledCapsuleHalfHeight();
+    bStartingStyle=false;bInventoryOpen=false;StyleRow=-1;
+    for(int RaceId=0;RaceId<4;++RaceId){
+        Appearance.Set(A::Race,RaceId);
+        for(int Step:{0,5,10}){
+            Appearance.Set(A::Height,Step);
+            if(!CommitRace() || FMath::Abs(2.*Capsule->GetScaledCapsuleHalfHeight()-Appearance.Cm())>.01 ||
+               FMath::Abs(GetActorLocation().Z-Capsule->GetScaledCapsuleHalfHeight()-FloorZ)>.01)return false;
+        }
+        RacePower.ready=0.;
+        Vitals->Vitals.Health=50.f;Vitals->Vitals.Stamina=20.f;
+        ActivateRacePower();
+        const auto Bonus=ActiveTraits();
+        if(RacePower.ready<=GetWorld()->GetTimeSeconds())return false;
+        ActivateRacePower();
+        if(RaceId==0 && Vitals->Vitals.Health!=75.f)return false;
+        if(RaceId==1){
+            Vitals->ApplySurvivalDamage(10.f);
+            if(FMath::Abs(Vitals->Vitals.Health-45.6f)>.01f)return false;
+        }
+        if(RaceId==2 && Bonus.pace<1.29f)return false;
+        if(RaceId==3 && (Vitals->Vitals.Stamina!=80.f || Bonus.sprintCost!=0.f))return false;
+    }
+    auto* Roof=GetWorld()->SpawnActor<AActor>();
+    if(!Roof)return false;
+    auto* Slab=NewObject<UBoxComponent>(Roof);
+    Roof->SetRootComponent(Slab);
+    Slab->InitBoxExtent(FVector(200,200,5));
+    Slab->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    Slab->SetCollisionResponseToAllChannels(ECR_Block);
+    Slab->SetWorldLocation(FVector(GetActorLocation().X,GetActorLocation().Y,FloorZ+160.));
+    Slab->RegisterComponent();
+    Appearance.Set(A::Race,1);
+    const bool Rejected=!CommitRace() && FMath::Abs(Capsule->GetScaledCapsuleHalfHeight()-70.f)<.01f &&
+        RacePower.kind==A::Ancestry::Gnome;
+    Roof->Destroy();
+    UE_LOG(LogTemp,Display,TEXT("RaceReview capsule heights, feet, powers and ceiling %s"),Rejected?TEXT("PASS"):TEXT("FAIL"));
+    return Rejected;
+}
+
 // Opt-in standalone check uses the same pointer path as a player. DZCheck suppresses config writes.
 void ASurvivalCharacter::ReviewCreator()
 {
     auto* PC=Cast<APlayerController>(Controller);
     if(!PC || !bStyleStarted)return;
     const int32 T=++CreatorFrame;
+    if(FParse::Param(FCommandLine::Get(),TEXT("DZRaceMovie"))){
+        namespace A=SurvivalAvatar;
+        const int Frame=T-24;
+        if(Frame<0)return;
+        if(Frame>=480){
+            UE_LOG(LogTemp,Display,TEXT("RaceMovie complete"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const int Shot=Frame/60,Local=Frame%60;
+        const bool CompareForms=FParse::Param(FCommandLine::Get(),TEXT("DZCompareForms"));
+        if(Local==0){
+            constexpr int Cuts[]={4,1,1,6,5,1,6,1};
+            constexpr int Beards[]={0,2,0,2,0,0,0,4};
+            Appearance=A::Profile{};
+            Appearance.Set(A::Race,Shot/2);
+            Appearance.Set(A::Body,Shot%2);
+            Appearance.Set(A::Hair,Cuts[Shot]);
+            Appearance.Set(A::Beard,Beards[Shot]);
+            Appearance.Set(A::Dye,Shot/2==2?4:Shot/2==3?2:1);
+            Appearance.Set(A::Eyes,Shot/2);
+            Appearance.Set(A::Tunic,Shot/2);
+            if(CompareForms){
+                Appearance.Set(A::Hair,1);
+                Appearance.Set(A::Beard,0);
+                Appearance.Set(A::Dye,1);
+                Appearance.Set(A::Eyes,1);
+                Appearance.Set(A::Tunic,0);
+            }
+            StyleRow=A::Race;
+            bPortrait=true;
+            StyleHistory.begin(Appearance);
+            RefreshPreview();
+        }
+        if(!IsValid(Preview))return;
+        if(CompareForms && Local==40){bPortrait=false;RefreshPreview();}
+        if(CompareForms){
+            const double Yaw=Local<40?86.*(.5-.5*FMath::Cos(3.14159265*Local/39.)):
+                36.*(.5-.5*FMath::Cos(3.14159265*(Local-40)/19.));
+            Preview->SetReviewAngle(Yaw);
+        }else Preview->SetReviewAngle(63.*(.5-.5*FMath::Cos(6.28318530718*Local/59.))*(Shot%2?-1.:1.));
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Face-%04d.png"),Frame),false,false);
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("DZPortraitMovie"))){
         namespace A=SurvivalAvatar;
         const int32 Frame=T-24;
@@ -3274,19 +3441,22 @@ void ASurvivalCharacter::ReviewCreator()
         InventoryClick();
         TestPointer=FVector2D(-1,-1);
     };
+    const auto ClickStylePage=[&](int Field){
+        Click(484.+496.*(SurvivalAvatar::Page(Field)+.5)/SurvivalAvatar::Pages,80);
+    };
     if(T==25)Click(909,210);
-    if(T==29)Click(635,80);
+    if(T==29)ClickStylePage(SurvivalAvatar::Chest);
     if(T==31)Click(903,145);
-    if(T==42)Click(776,80);
+    if(T==42)ClickStylePage(SurvivalAvatar::Jaw);
     if(T==44)Click(840,470);
     if(T==47)Click(900,145);
-    if(T==58)Click(911,82);
+    if(T==58)ClickStylePage(SurvivalAvatar::Hair);
     if(T==60)ChooseStyle(SurvivalAvatar::Hair,1);
     if(T==61)Click(805,147);
     if(T==63)Click(847,210);
     if(T==75)Click(810,342);
-    if(T==77)Click(92,628);
-    if(T==90)Click(888,541);
+    if(T==77)Click(278,628);
+    if(T==90)Click(925,541);
     if(T==92)Click(523,542);
     if(T==94)Click(633,542);
     if(T==96)Click(520,540);
@@ -3298,9 +3468,118 @@ void ASurvivalCharacter::ReviewCreator()
             Appearance.Value[SurvivalAvatar::Tunic]==2 && Appearance.Value[SurvivalAvatar::Dye]==3 &&
             Appearance.Value[SurvivalAvatar::Eyes]==3 && Appearance.Value[SurvivalAvatar::Chest]==7 && !bPortrait;
         UE_LOG(LogTemp,Display,TEXT("CreatorReview %s"),Ok?TEXT("PASS"):TEXT("FAIL"));
-        FPlatformMisc::RequestExit(false);
+        if(!Ok || !FParse::Param(FCommandLine::Get(),TEXT("DZAtelier")))FPlatformMisc::RequestExit(false);
     }
-    if(T==27 || T==38 || T==54 || T==70 || T==84)
+    if(T>=100 && FParse::Param(FCommandLine::Get(),TEXT("DZAtelier"))){
+        namespace A=SurvivalAvatar;
+        if(T==100){ClickStylePage(SurvivalAvatar::EyeSpan);if(IsValid(Preview))Preview->SetReviewAngle(0.);}
+        if(T==102)Click(700,478);
+        if(T==104)Click(917,145);
+        if(T==108)Click(534,28);
+        if(T==112)Click(534,28);
+        if(T==116)Click(716,28);
+        if(T==118)Click(539,540);
+        if(T==124)ClickStylePage(SurvivalAvatar::Chest);
+        if(T==125)Click(910,406);
+        if(T==126)Click(891,473);
+        if(T==132){
+            Appearance.Set(A::Body,1);Appearance.Set(A::Hair,6);Appearance.Set(A::Beard,2);
+            ChooseStyle(A::EyeOpening,5);
+            if(IsValid(Preview))Preview->SetReviewAngle(15.);
+        }
+        if(T==143){
+            Appearance.Set(A::Body,0);Appearance.Set(A::Hair,4);Appearance.Set(A::Beard,0);
+            Appearance.Set(A::Dye,1);Click(546,478);
+            if(IsValid(Preview))Preview->SetReviewAngle(-12.);
+        }
+        if(T==153){
+            Appearance.Set(A::Body,1);Appearance.Set(A::Hair,5);Appearance.Set(A::Beard,4);
+            Appearance.Set(A::Dye,2);Click(889,478);
+            if(IsValid(Preview))Preview->SetReviewAngle(25.);
+        }
+        if(T==162){ClickStylePage(SurvivalAvatar::NoseSpan);Click(125,628);}
+        if(T==164)Click(722,541);
+        if(T==166)Click(515,541);
+        if(T==168){
+            Appearance.Set(A::Body,0);Appearance.Set(A::Hair,4);Appearance.Set(A::Dye,2);
+            Appearance.Set(A::Beard,0);A::facePreset(Appearance,0);
+            Click(60,628);Click(807,145);Click(872,212);Click(861,270);
+            Click(924,342);Click(875,402);Click(799,474);
+        }
+        if(T==177)Click(202,628);
+        if(T==185)Click(125,628);
+        if(T==192){Click(722,541);Click(515,541);}
+        const bool Bad=(T==105 && (!bPortrait || Appearance.Value[A::EyeSpan]!=8 || Appearance.Value[A::Jaw]!=6)) ||
+            (T==109 && (!ComparingStyle() || PreviewStyle().Value[A::EyeSpan]!=PreviousStyle.Value[A::EyeSpan])) ||
+            (T==117 && (ComparingStyle() || Appearance.Value[A::EyeSpan]!=PreviousStyle.Value[A::EyeSpan])) ||
+            (T==119 && (Appearance.Value[A::EyeSpan]!=8 || Appearance.Value[A::Jaw]!=6)) ||
+            (T==128 && (bPortrait || Appearance.Value[A::NeckWidth]!=7 || Appearance.Value[A::ForearmSize]!=7)) ||
+            (T==149 && Appearance.Value[A::EyeOpening]!=6) || (T==159 && Appearance.Value[A::Face]!=6) ||
+            (T==165 && (Appearance.Value[A::Face]!=6 || Appearance.Value[A::Dye]!=2 || Appearance.Value[A::Body]!=1)) ||
+            (T==167 && Appearance.Value[A::Freckles]!=0) ||
+            (T==195 && (!bPortrait || Appearance.Value[A::NoseSpan]!=3 || Appearance.Value[A::LipVolume]!=6 ||
+                Appearance.Value[A::BrowArch]!=5 || Appearance.Value[A::Freckles]!=8 ||
+                Appearance.Value[A::FlushTone]!=6 || Appearance.Value[A::EyeShade]!=3));
+        if(T==197){ClickStylePage(SurvivalAvatar::FaceOval);Click(58,629);}
+        if(T==204)Click(923,423);
+        if(T==212)Click(131,630);
+        if(T==221){
+            Appearance.Set(A::Body,1);Appearance.Set(A::Beard,0);Appearance.Set(A::Hair,1);
+            Appearance.Set(A::Dye,1);Appearance.Set(A::Freckles,0);
+            Click(710,478);Click(61,625);
+        }
+        if(T==230)Click(132,627);
+        const bool OvalFailed=(T==209 && (StyleRow!=A::FaceOval || Appearance.Value[A::FaceOval]!=8)) ||
+            (T==236 && Appearance.Value[A::FaceOval]!=3);
+        if(T==241 || T==253){
+            Appearance=A::Profile{};
+            Appearance.Set(A::Body,T==241?0:1);
+            Appearance.Set(A::Hair,T==241?5:6);
+            Appearance.Set(A::Skin,T==241?3:4);
+            Appearance.Set(A::Dye,0);
+            Appearance.Set(A::Eyes,0);
+            ChooseStyle(A::EyeOpening,4);
+            Click(T==241?60:131,629);
+        }
+        if(T==262){
+            ClickStylePage(A::EyeTilt);
+            Click(923,145);Click(724,210);Click(872,275);Click(799,340);
+        }
+        if(T==264)Click(520,540);
+        const bool ShapeFailed=(T==263 && (!bPortrait || StyleRow!=A::ChinLength ||
+            Appearance.Value[A::EyeTilt]!=8 || Appearance.Value[A::NoseTipLift]!=0 ||
+            Appearance.Value[A::LipCorners]!=6 || Appearance.Value[A::ChinLength]!=3)) ||
+            (T==265 && (Appearance.Value[A::ChinLength]!=4 || Appearance.Value[A::LipCorners]!=6));
+        if(T==266){
+            Appearance=A::Profile{};
+            Appearance.Set(A::Hair,1);
+            StyleHistory.begin(Appearance);
+            ClickStylePage(A::Body);
+            Click(60,628);
+        }
+        if(T==268 || T==280 || T==292)Click(960,254);
+        if(T==269)Click(391,628);
+        if(T==299)Click(391,628);
+        if(T==307)Click(520,540);
+        if(T==310){
+            Click(960,144);
+            Click(391,628);
+            Click(125,628);
+        }
+        if(T==320)Click(690,254);
+        if(T==330){Click(960,254);Click(960,254);}
+        const bool RaceFailed=(T==274 && Appearance.Kind()!=A::Ancestry::Orc) ||
+            (T==286 && Appearance.Kind()!=A::Ancestry::Elf) ||
+            (T==298 && Appearance.Kind()!=A::Ancestry::Gnome) ||
+            (T==309 && Appearance.Kind()!=A::Ancestry::Elf) ||
+            (T==336 && (Appearance.Kind()!=A::Ancestry::Gnome || !Appearance.Value[A::Body]));
+        const bool MechanicsFailed=T==340 && !CheckRaceMechanics();
+        if(Bad || OvalFailed || ShapeFailed || RaceFailed || T==340){
+            UE_LOG(LogTemp,Display,TEXT("AtelierReview %s frame %d"),(Bad || OvalFailed || ShapeFailed || RaceFailed || MechanicsFailed)?TEXT("FAIL"):TEXT("PASS"),T);
+            FPlatformMisc::RequestExit(false);
+        }
+    }
+    if(T==27 || T==38 || T==54 || T==70 || T==84 || T==105 || T==109 || T==119 || T==128 || T==139 || T==149 || T==159 || T==163 || T==174 || T==182 || T==190 || T==202 || T==210 || T==218 || T==228 || T==237 || T==249 || T==261 || T==263 || T==274 || T==286 || T==298 || T==305 || T==316 || T==326 || T==336)
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Creator-%d.png"),T),false,false);
 }
 

@@ -86,10 +86,23 @@ ASurvivalPreviewActor::ASurvivalPreviewActor()
     Light->SetupAttachment(Root); Light->SetRelativeLocation(FVector(160,70,230)); Light->SetIntensity(7500.f); Light->SetAttenuationRadius(600.f);
     auto* Fill=CreateDefaultSubobject<UPointLightComponent>(TEXT("PreviewFill"));
     Fill->SetupAttachment(Root);
-    Fill->SetRelativeLocation(FVector(120,-85,56));
+    Fill->SetRelativeLocation(FVector(144,-102,108));
     Fill->SetIntensity(4700.f);
-    Fill->SetAttenuationRadius(280.f);
+    Fill->SetAttenuationRadius(360.f);
     Fill->SetCastShadows(false);
+    Light->SetSpecularScale(.045f);
+    Fill->SetSpecularScale(.012f);
+    Light->SetSourceRadius(18.f);
+    Fill->SetSourceRadius(24.f);
+    // A broad, diffuse edge light separates dark hair from the backdrop.
+    auto* HairLight=CreateDefaultSubobject<UPointLightComponent>(TEXT("PreviewHairLight"));
+    HairLight->SetupAttachment(Root);
+    HairLight->SetRelativeLocation(FVector(-72,-94,239));
+    HairLight->SetAttenuationRadius(236.f);
+    HairLight->SetIntensity(3400.f);
+    HairLight->SetSourceRadius(42.f);
+    HairLight->SetSpecularScale(.028f);
+    HairLight->SetCastShadows(false);
     Capture=CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("PreviewCapture")); Capture->SetupAttachment(Root);
     Capture->SetRelativeLocation(FVector(300,90,110));
     Capture->SetRelativeRotation((FVector(0,0,90)-FVector(300,90,110)).Rotation());
@@ -105,7 +118,7 @@ void ASurvivalPreviewActor::BeginPlay()
     Target=NewObject<UTextureRenderTarget2D>(this);
     Target->ClearColor=FLinearColor(.025f,.045f,.055f,1.f);
     Target->RenderTargetFormat=RTF_RGBA8;
-    Target->InitAutoFormat(640,800);
+    Target->InitAutoFormat(800,1000);
     Target->UpdateResourceImmediate(true);
     Capture->TextureTarget=Target;
     // A fixed studio background gives the dark trousers and hair a readable silhouette.
@@ -242,10 +255,10 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
     auto* Source=Character.GetMesh();
     const bool bProxy=!Source || !Source->GetSkeletalMeshAsset();
     // Both views prefer the same profile. Keep the skeletal mesh as a material fallback.
-    auto Style=Character.AvatarStyle();
+    auto Style=Character.PreviewStyle();
     for(int32 Slot=0;Slot<6;++Slot) Style.Worn[Slot]=Inventory.GetWorn(Slot)!=ESurvivalItem::None;
     const bool Editing=Character.AvatarRow()>=0;
-    if(Editing)Style.Worn[1]=Style.Worn[2]=Style.Worn[3]=true;
+    if(Editing){Style.Worn[4]=false;Style.Worn[1]=Style.Worn[2]=Style.Worn[3]=true;}
     const bool Custom=Editing?SurvivalAvatar::Rebuild(*Avatar,Style,[&](SurvivalAvatar::Point Q){
         return SurvivalAvatar::Studio::Rest(Q,Style.Cm());
     }):SurvivalAvatar::Rebuild(*Avatar,Style);
@@ -284,10 +297,15 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
         Clothing[8]->SetRelativeScale3D(FVector(.055,.54,1.10)*(H/175.));
     }
     const bool Close=Character.FaceView();
-    const double Focus=Close?Character.AvatarStyle().Cm()*.93:(Custom?Character.AvatarStyle().Cm()*.5:94.);
-    Capture->SetRelativeLocation(FVector(Close?91.:340.,0,Focus));
+    const double Focus=Close?Style.Cm()*.93:(Custom?Style.Cm()*.5:94.);
+    Capture->SetRelativeLocation(FVector(Close?91.*Style.Cm()/175.:(Editing?1.90*Style.Cm():340.),0,Focus));
     Capture->SetRelativeRotation(FRotator(0,180,0));
     Capture->FOVAngle=Close?28.f:32.f;
+    // The vertex-colour preview uses one glossy material for every surface.
+    // Suppress its broad white hotspots in the editor. Eye highlights are authored.
+    Capture->ShowFlags.SetDirectionalLights(!Editing);
+    Capture->ShowFlags.SetSpecular(!Editing);
+    Capture->ShowFlags.SetReflectionEnvironment(!Editing);
     Capture->ShowFlags.SetAtmosphere(false);
     Capture->ShowFlags.SetFog(false);
     if(FParse::Param(FCommandLine::Get(),TEXT("DZKitReview"))){
