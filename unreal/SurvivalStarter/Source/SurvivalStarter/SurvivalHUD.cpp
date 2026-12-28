@@ -1063,7 +1063,7 @@ int32 ASurvivalHUD::StyleAt(float X,float Y,int32 Field,int32& Choice) const
     if(V>=404 && V<446)return A::Count+(U<88?0:U<174?1:U<302?15:U<398?2:3);
     if(V>=458 && V<502)return A::Count+4;
     const int32 Page=A::Page(Field);
-    const float RowHeight=Page==4?56.f:65.f;
+    const float RowHeight=A::RowHeight(Page);
     if(V<0 || V>=RowHeight*(A::Starts[Page+1]-A::Starts[Page]))return -1;
     const int32 I=A::Order[A::Starts[Page]+int32(V/RowHeight)];
     if(U>=192 && U<232)Choice=-2;
@@ -1122,11 +1122,11 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
         TEXT("Szerokość szyi"),TEXT("Przedramiona"),TEXT("Rozstaw oczu"),TEXT("Otwarcie oczu"),
         TEXT("Wysokość brwi"),TEXT("Szerokość ust"),TEXT("Wysunięcie brody"),TEXT("Szerokość nosa"),
         TEXT("Pełność ust"),TEXT("Łuk brwi"),TEXT("Piegi"),TEXT("Rumieniec"),TEXT("Cień pod oczami"),TEXT("Owal twarzy"),
-        TEXT("Nachylenie oczu"),TEXT("Czubek nosa"),TEXT("Kąciki ust"),TEXT("Długość brody")};
+        TEXT("Nachylenie oczu"),TEXT("Czubek nosa"),TEXT("Kąciki ust"),TEXT("Długość brody"),TEXT("Rasa")};
     static_assert(UE_ARRAY_COUNT(Names)==A::Count);
     for(int32 J=A::Starts[Page];J<A::Starts[Page+1];++J){
         const int32 I=A::Order[J],N=Profile.Value[I],Count=A::Options[I],Palette=A::PaletteIndex(I);
-        const float RowHeight=Page==4?56.f:65.f;
+        const float RowHeight=A::RowHeight(Page);
         const float Top=116+(J-A::Starts[Page])*RowHeight;
         const bool Hover=OverCell(StyleX,Y+Top*S,StyleW,RowHeight*S);
         Box(484,Top,496,RowHeight-4,I==Current?Active:Hover?FLinearColor(.055f,.11f,.106f):Panel);
@@ -1136,7 +1136,7 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
         Print(954,Top+19,TEXT(">"),Gold,1.14f);
         if(Palette>=0){
             for(int32 K=0;K<Count;++K){
-                const unsigned C=A::Shades[Palette][K];
+                const unsigned C=A::SwatchColor(Profile,Palette,K);
                 const float L=716+224.f*K/Count;
                 if(K==N)Box(L+1,Top+12,35,37,Gold);
                 Box(L+4,Top+15,29,31,FLinearColor::FromSRGBColor(FColor((C>>16)&255,(C>>8)&255,C&255)));
@@ -1151,7 +1151,9 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
             static const TCHAR* const Cuts[]={TEXT("Brak"),TEXT("Krótkie"),TEXT("Kok"),TEXT("Długie"),TEXT("Warkocze"),TEXT("Kucyk"),TEXT("Zaczes")};
             static const TCHAR* const Beards[]={TEXT("Brak"),TEXT("Pełna broda"),TEXT("Kilkudniowy"),TEXT("Wąsy"),TEXT("Kozia bródka")};
             static_assert(UE_ARRAY_COUNT(Cuts)==A::Options[A::Hair] && UE_ARRAY_COUNT(Beards)==A::Options[A::Beard]);
-            const TCHAR* Value=I==A::Hair?Cuts[N]:I==A::Body?(N?TEXT("Mężczyzna"):TEXT("Kobieta")):Beards[N];
+            static const TCHAR* const Races[]={TEXT("Człowiek"),TEXT("Ork"),TEXT("Elf"),TEXT("Gnom")};
+            static_assert(UE_ARRAY_COUNT(Races)==A::Options[A::Race]);
+            const TCHAR* Value=I==A::Race?Races[N]:I==A::Hair?Cuts[N]:I==A::Body?(N?TEXT("Mężczyzna"):TEXT("Kobieta")):Beards[N];
             Print(774,Top+20,Value,Gold,1.06f);
         }
     }

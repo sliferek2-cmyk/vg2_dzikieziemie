@@ -5,11 +5,46 @@ int main(){
     static_assert(Calf==20 && NeckWidth==21);
     bool seen[Count]={};
     for(int i=0;i<Pages;i++){
-        assert(Starts[i+1]-Starts[i]<=6);
+        assert((Starts[i+1]-Starts[i])*RowHeight(i)<404);
         for(int j=Starts[i];j<Starts[i+1];j++){
             assert(!seen[Order[j]] && Page(Order[j])==i);
             seen[Order[j]]=true;
         }
+    }
+    static_assert(ChinLength==38 && Race==39 && Options[Race]==4);
+    for(int body:{0,1}){
+        Profile avatar;
+        avatar.Set(Body,body);
+        avatar.Set(Hair,0);
+        History changes;
+        changes.begin(avatar);
+        assert(avatar.Kind()==Ancestry::Human && avatar.Cm()==175);
+        for(int race=0;race<Options[Race];++race){
+            avatar.Set(Race,race);
+            changes.record(avatar);
+            const bool orc=avatar.Kind()==Ancestry::Orc;
+            assert((SwatchColor(avatar,0,2)!=Shades[0][2])==orc);
+            int count=0,last=0;
+            for(int i=0;i<Options[Height];++i){
+                avatar.Set(Height,i);
+                assert(avatar.Cm()>last && Fit(avatar,0,0,0).Z==0.);
+                last=avatar.Cm();
+            }
+            avatar.Set(Height,5);
+            Studio::Detail(avatar,[&](Point q,int m,double){
+                assert(m==4 && std::isfinite(q.X+q.Y+q.Z));
+                return count++;
+            },[&](int a,int b,int c){
+                assert(a>=0 && a<count && b>=0 && b<count && c>=0 && c<count);
+            });
+            assert(orc?count>0:count==0);
+            const auto ear=Studio::Sculpt(avatar,body?8.8:8.3,body?4.1:3.25,Studio::HeightOf(avatar)-11.1,0);
+            if(avatar.Kind()==Ancestry::Elf)assert(ear.Y>12.);
+        }
+        changes.restore(avatar,-1);
+        assert(avatar.Kind()==Ancestry::Elf && avatar.Cm()==183);
+        changes.restore(avatar,1);
+        assert(avatar.Kind()==Ancestry::Gnome && avatar.Cm()==125);
     }
     Profile p;
     History h;

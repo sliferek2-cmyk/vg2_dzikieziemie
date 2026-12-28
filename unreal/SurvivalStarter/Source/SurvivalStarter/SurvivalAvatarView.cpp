@@ -12,8 +12,8 @@ namespace SurvivalAvatar {
     static FColor Tint(int Material,const Profile& Style)
     {
         const int* V=Style.Value;
-        const uint32 Colors[]={Shades[0][V[Skin]],Shades[1][V[Tunic]],0x353035,Shades[2][V[Leather]],
-            0xeee5cd,Shades[3][V[Eyes]],0x120e0c,Shades[4][V[Dye]],0x994a40,0xcb9349};
+        const uint32 Colors[]={SwatchColor(Style,0,V[Skin]),Shades[1][V[Tunic]],0x353035,Shades[2][V[Leather]],
+            Style.Kind()==Ancestry::Orc?0xead6a7u:0xeee5cdu,Shades[3][V[Eyes]],0x120e0c,Shades[4][V[Dye]],0x994a40,0xcb9349};
         const uint32 C=Material==14?0xc2b59b:Material==15?0x827665:
             Material==16?0xaaa18d:Material==2?0x353035:Colors[Material<10?Material:7];
         return FLinearColor::FromSRGBColor(FColor((C>>16)&255,(C>>8)&255,C&255)).ToFColor(false);

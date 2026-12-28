@@ -19,6 +19,15 @@ inline Point Sculpt(const Profile& p,double s,double f,double z,int m){
     const double h=HeightOf(p),d=h-z,a=std::abs(s);
     if(d<26 && a<14){
         const double mask=Smooth((f-4.)/6.);
+        // Pull the upper helix out of the original ear, keeping its root attached.
+        if(m==0 && p.Kind()!=Ancestry::Human){
+            const double rim=Smooth((a-(male?7.46:7.13))/1.18)*Blend((f-(male?4.1:3.25))/3.1);
+            const double point=rim*Blend((d-11.12)/2.58);
+            const double reach=p.Kind()==Ancestry::Elf?4.65:p.Kind()==Ancestry::Orc?2.45:1.55;
+            s+=std::copysign(reach*point,s);
+            f-=.42*reach*point;
+            z+=(p.Kind()==Ancestry::Gnome?.33:.79)*reach*point;
+        }
         // Move eyelids, eye surfaces and their highlights in the same rest space.
         const double eyeLine=male?10.78:10.68;
         const double orbit=Smooth((f-5.)/5.)*Smooth(a/1.6)*Smooth((8.-a)/3.)*Smooth((4.3-std::abs(d-eyeLine))/2.1);
@@ -44,6 +53,15 @@ inline Point Sculpt(const Profile& p,double s,double f,double z,int m){
         const double tip=Blend(a/1.82)*Blend((d-(male?14.5:13.75))/1.85)*Smooth((f-10.)/3.);
         z+=.084*(p.Value[NoseTipLift]-4)*tip;
         s*=1.+.065*(p.Value[NoseSpan]-4)*wing;
+        if(p.Kind()==Ancestry::Orc){
+            s*=1.+.19*wing;
+            f+=.52*Blend((d-9.1)/1.44)*Blend((a-3.)/3.5)*mask;
+        }else if(p.Kind()==Ancestry::Gnome){
+            s*=1.+.16*wing;
+            f+=.72*tip;
+        }else if(p.Kind()==Ancestry::Elf){
+            z+=.21*Blend((a-4.45)/1.8)*lidBand*orbit;
+        }
         const double seam=d-(male?17.14:16.87);
         // Use rest coordinates across the lip/skin boundary, including facial hair.
         const double corner=Blend((a-2.37)/1.78)*Blend(seam/1.65)*mask;
@@ -278,6 +296,16 @@ void Detail(const Profile& p,Emit emit,Connect connect){
             previous=first;
         }
     };
+    // Ivory tusks start inside the lower lip and curve up past the corners.
+    if(p.Kind()==Ancestry::Orc){
+        for(double side:{-1.,1.}){
+            tube([&](double t){
+                const double depth=(male?17.95:17.65)-2.48*t;
+                const double front=(male?15.57:12.97)+2.05*std::sin(2.24*t);
+                return Point{front,side*(1.79+.56*t),-depth};
+            },[](double t){return .43*(1.-t*t);},16,12,4,.93);
+        }
+    }
     // Stagger the tips across the forehead. Start inside the cap, follow its
     // curvature and apply the same profile deformation as the base hairstyle.
     if(cut!=0){

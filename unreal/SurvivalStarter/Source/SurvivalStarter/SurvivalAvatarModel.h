@@ -3,9 +3,10 @@
 #include <cmath>
 
 namespace SurvivalAvatar {
-    enum Field { Body, Height, Build, Shoulders, Waist, Jaw, Face, Nose, Skin, Eyes, Hair, Dye, Beard, Tunic, Leather, Proportion, Chest, Bust, Cheeks, Thigh, Calf, NeckWidth, ForearmSize, EyeSpan, EyeOpening, BrowLift, LipWidth, ChinDepth, NoseSpan, LipVolume, BrowArch, Freckles, FlushTone, EyeShade, FaceOval, EyeTilt, NoseTipLift, LipCorners, ChinLength, Count };
-    constexpr int Options[]={2,11,9,9,9,9,9,9,6,6,7,6,5,6,6,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9};
-    constexpr const char* Labels[]={"Body","Height","Build","Shoulders","Waist","Jaw","Face width","Nose","Skin","Eyes","Hair","Hair colour","Beard","Tunic","Leather","Legs / torso","Rib cage","Bust","Cheekbones","Thighs","Calves","Neck width","Forearms","Eye spacing","Eye opening","Brow height","Mouth width","Chin projection","Nose width","Lip fullness","Brow arch","Freckles","Cheek warmth","Eye shadow","Face oval","Eye tilt","Nose tip height","Mouth corners","Chin length"};
+    enum class Ancestry { Human, Orc, Elf, Gnome };
+    enum Field { Body, Height, Build, Shoulders, Waist, Jaw, Face, Nose, Skin, Eyes, Hair, Dye, Beard, Tunic, Leather, Proportion, Chest, Bust, Cheeks, Thigh, Calf, NeckWidth, ForearmSize, EyeSpan, EyeOpening, BrowLift, LipWidth, ChinDepth, NoseSpan, LipVolume, BrowArch, Freckles, FlushTone, EyeShade, FaceOval, EyeTilt, NoseTipLift, LipCorners, ChinLength, Race, Count };
+    constexpr int Options[]={2,11,9,9,9,9,9,9,6,6,7,6,5,6,6,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,4};
+    constexpr const char* Labels[]={"Body","Height","Build","Shoulders","Waist","Jaw","Face width","Nose","Skin","Eyes","Hair","Hair colour","Beard","Tunic","Leather","Legs / torso","Rib cage","Bust","Cheekbones","Thighs","Calves","Neck width","Forearms","Eye spacing","Eye opening","Brow height","Mouth width","Chin projection","Nose width","Lip fullness","Brow arch","Freckles","Cheek warmth","Eye shadow","Face oval","Eye tilt","Nose tip height","Mouth corners","Chin length","Race"};
     /** A local visual profile. All sliders use bounded integral steps. */
     struct Profile {
         // Preview-only snapshot of head, torso, legs, feet, hands and cloak.
@@ -18,13 +19,21 @@ namespace SurvivalAvatar {
             if(M==0 && Worn[4] && std::abs(Side)>19 && T<.64) return 3;
             return M;
         }
-        int Value[Count]={0,5,4,4,4,4,4,4,2,2,3,1,0,0,1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,0,4,4,4,4,4,4,4};
+        int Value[Count]={0,5,4,4,4,4,4,4,2,2,3,1,0,0,1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,0,4,4,4,4,4,4,4,0};
         /** Reject invalid fields and wrap palette choices. */
         void Set(int I,int N) {
             if(I>=0 && I<Count) Value[I]=((N%Options[I])+Options[I])%Options[I];
         }
         /** Convert height selector to absolute standing height, independent of collision. */
-        int Cm() const {return 155+Value[Height]*4;}
+        Ancestry Kind() const {return static_cast<Ancestry>(Value[Race]);}
+        int Cm() const {
+            switch(Kind()){
+                case Ancestry::Orc:return 180+4*Value[Height];
+                case Ancestry::Elf:return 168+3*Value[Height];
+                case Ancestry::Gnome:return 110+3*Value[Height];
+                default:return 155+4*Value[Height];
+            }
+        }
         /** Filter cap, bun, loose hair and facial hair independently. */
         bool Show(int M) const {
             if(M==10) return Value[Hair]!=0;
@@ -73,7 +82,21 @@ namespace SurvivalAvatar {
             +.021*(V[Face]-4)*Head+.019*(V[Jaw]-4)*Lower;
         const double Tip=Falloff(Side/2.1)*Falloff((H-Z-13.5)/2.8)*Falloff((Front-(V[Body]?17.:15.5))/3.);
         const Point D=Shape(P,Side,Front,T);
-        return {(D.X+Front*(1.+.026*(V[Build]-4)*Torso)+Tip*.23*(V[Nose]-4))*Scale,(Side*Width+D.Y)*Scale,(Z+H*D.Z)*Scale};
+        Point result{(D.X+Front*(1.+.026*(V[Build]-4)*Torso)+Tip*.23*(V[Nose]-4))*Scale,(Side*Width+D.Y)*Scale,(Z+H*D.Z)*Scale};
+        // Apply the same frame to the body, hair, fitted kit and face details.
+        const double trunk=Blend((T-.68)/.22);
+        if(P.Kind()==Ancestry::Orc){
+            result.Y*=1.+.14*trunk+.125*Lower;
+            result.X*=1.+.095*trunk+.055*Lower;
+        }else if(P.Kind()==Ancestry::Elf){
+            result.Y*=1.-.065*trunk-.078*Lower;
+        }else if(P.Kind()==Ancestry::Gnome){
+            const double crown=Blend((T-.94)/.16);
+            result.Y*=1.+.14*trunk+.20*crown;
+            result.X*=1.+.14*trunk+.13*crown;
+            result.Z-=.15*(P.Cm()-result.Z)*crown;
+        }
+        return result;
     }
 }
 
@@ -85,12 +108,16 @@ namespace SurvivalAvatar {
             {0x513423,0x667344,0x397676,0x46709a,0x848682,0xab762b},
             {0x201916,0x382119,0x814429,0xc99454,0x867a6b,0xd4cabc}};
 
-    inline constexpr int Order[]={Body,Height,Build,Shoulders,Waist,Proportion,
+    inline unsigned SwatchColor(const Profile& p,int palette,int index){
+        constexpr unsigned orcSkin[]={0xacc58a,0x93af70,0x759953,0x64865b,0x507360,0x3e5541};
+        return palette==0 && p.Kind()==Ancestry::Orc?orcSkin[index]:Shades[palette][index];
+    }
+    inline constexpr int Order[]={Body,Height,Race,Build,Shoulders,Waist,Proportion,
         Chest,Bust,Thigh,Calf,NeckWidth,ForearmSize, Jaw,Face,Nose,Cheeks,Skin,Eyes, Hair,Dye,Beard,Tunic,Leather,
         EyeSpan,EyeOpening,BrowLift,LipWidth,ChinDepth,FaceOval,
         NoseSpan, LipVolume, BrowArch, Freckles, FlushTone, EyeShade,
         EyeTilt,NoseTipLift,LipCorners,ChinLength};
-    inline constexpr int Starts[]={0,6,12,18,23,29,35,Count};
+    inline constexpr int Starts[]={0,7,13,19,24,30,36,Count};
     inline constexpr int Pages=sizeof(Starts)/sizeof(*Starts)-1;
     static_assert(sizeof(Order)/sizeof(*Order)==Count && sizeof(Options)/sizeof(*Options)==Count);
     inline constexpr int Page(int field){
@@ -98,6 +125,7 @@ namespace SurvivalAvatar {
             if(Order[j]==field)return p;
         return -1;
     }
+    inline constexpr int RowHeight(int page){return page==0 || page==4?56:65;}
     inline bool PortraitField(int field){
         return Page(field)==2 || Page(field)>=4 || field==Hair || field==Dye || field==Beard;
     }

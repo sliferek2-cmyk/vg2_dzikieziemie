@@ -1976,6 +1976,7 @@ void ASurvivalCharacter::ChooseStyle(int32 Field,int32 Choice)
         case 1:StyleHistory.restore(Appearance,1);RefreshPreview();return;
         case 2:case 15:
             for(int32 I=1;I<A::Count;++I){
+                if(I==A::Race)continue;
                 if(Field==A::Count+15 && A::Page(I)!=A::Page(StyleRow))continue;
                 const int32 N=A::Options[I];
                 Appearance.Set(I,A::Slider(I)?(FMath::RandRange(0,N-1)+FMath::RandRange(0,N-1))/2:FMath::RandRange(0,N-1));
@@ -3393,12 +3394,35 @@ void ASurvivalCharacter::ReviewCreator()
             Appearance.Value[A::EyeTilt]!=8 || Appearance.Value[A::NoseTipLift]!=0 ||
             Appearance.Value[A::LipCorners]!=6 || Appearance.Value[A::ChinLength]!=3)) ||
             (T==265 && (Appearance.Value[A::ChinLength]!=4 || Appearance.Value[A::LipCorners]!=6));
-        if(Bad || OvalFailed || ShapeFailed || T==266){
-            UE_LOG(LogTemp,Display,TEXT("AtelierReview %s frame %d"),(Bad || OvalFailed || ShapeFailed)?TEXT("FAIL"):TEXT("PASS"),T);
+        if(T==266){
+            Appearance=A::Profile{};
+            Appearance.Set(A::Hair,1);
+            StyleHistory.begin(Appearance);
+            ClickStylePage(A::Body);
+            Click(60,628);
+        }
+        if(T==268 || T==280 || T==292)Click(960,254);
+        if(T==269)Click(391,628);
+        if(T==299)Click(391,628);
+        if(T==307)Click(520,540);
+        if(T==310){
+            Click(960,144);
+            Click(391,628);
+            Click(125,628);
+        }
+        if(T==320)Click(690,254);
+        if(T==330){Click(960,254);Click(960,254);}
+        const bool RaceFailed=(T==274 && Appearance.Kind()!=A::Ancestry::Orc) ||
+            (T==286 && Appearance.Kind()!=A::Ancestry::Elf) ||
+            (T==298 && Appearance.Kind()!=A::Ancestry::Gnome) ||
+            (T==309 && Appearance.Kind()!=A::Ancestry::Elf) ||
+            (T==336 && (Appearance.Kind()!=A::Ancestry::Gnome || !Appearance.Value[A::Body]));
+        if(Bad || OvalFailed || ShapeFailed || RaceFailed || T==340){
+            UE_LOG(LogTemp,Display,TEXT("AtelierReview %s frame %d"),(Bad || OvalFailed || ShapeFailed || RaceFailed)?TEXT("FAIL"):TEXT("PASS"),T);
             FPlatformMisc::RequestExit(false);
         }
     }
-    if(T==27 || T==38 || T==54 || T==70 || T==84 || T==105 || T==109 || T==119 || T==128 || T==139 || T==149 || T==159 || T==163 || T==174 || T==182 || T==190 || T==202 || T==210 || T==218 || T==228 || T==237 || T==249 || T==261 || T==263)
+    if(T==27 || T==38 || T==54 || T==70 || T==84 || T==105 || T==109 || T==119 || T==128 || T==139 || T==149 || T==159 || T==163 || T==174 || T==182 || T==190 || T==202 || T==210 || T==218 || T==228 || T==237 || T==249 || T==261 || T==263 || T==274 || T==286 || T==298 || T==305 || T==316 || T==326 || T==336)
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Creator-%d.png"),T),false,false);
 }
 
