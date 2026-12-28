@@ -22,11 +22,19 @@ inline Point Sculpt(const Profile& p,double s,double f,double z,int m){
         // Pull the upper helix out of the original ear, keeping its root attached.
         if(m==0 && p.Kind()!=Ancestry::Human){
             const double rim=Smooth((a-(male?7.46:7.13))/1.18)*Blend((f-(male?4.1:3.25))/3.1);
-            const double point=rim*Blend((d-11.12)/2.58);
-            const double reach=p.Kind()==Ancestry::Elf?4.65:p.Kind()==Ancestry::Orc?2.45:1.55;
-            s+=std::copysign(reach*point,s);
-            f-=.42*reach*point;
-            z+=(p.Kind()==Ancestry::Gnome?.33:.79)*reach*point;
+            if(p.Kind()==Ancestry::Gnome){
+                // Wide, round pinnae with a low lobe.
+                const double pad=rim*Blend((d-12.18)/4.3);
+                s+=std::copysign(2.18*pad,s);
+                z+=.58*(12.42-d)*pad;
+                f+=.65*pad;
+            }else{
+                const bool elf=p.Kind()==Ancestry::Elf;
+                const double point=rim*Blend((d-11.12)/(elf?2.54:3.26));
+                s+=std::copysign((elf?6.25:3.16)*point,s);
+                f-=(elf?3.85:1.55)*point;
+                z+=(elf?5.58:1.25)*point;
+            }
         }
         // Move eyelids, eye surfaces and their highlights in the same rest space.
         const double eyeLine=male?10.78:10.68;
@@ -34,6 +42,20 @@ inline Point Sculpt(const Profile& p,double s,double f,double z,int m){
         const double lidBand=Smooth((2.15-std::abs(d-eyeLine))/1.35);
         const double browBand=Blend((d-eyeLine+2.35)/1.63);
         s+=std::copysign(.13,s)*(p.Value[EyeSpan]-4)*orbit;
+        // Remap the socket, globe, iris and catchlight together in rest space.
+        const double eyeCentre=male?2.93:2.88;
+        const double across=a-eyeCentre;
+        if(p.Kind()==Ancestry::Gnome){
+            const double lens=orbit*Blend(across/2.95)*Blend((d-eyeLine)/2.65);
+            s+=std::copysign(.28,s)*orbit+.17*std::copysign(1.,s)*across*lens;
+            z+=.24*(eyeLine-d)*lens;
+        }else if(p.Kind()==Ancestry::Elf){
+            s+=.18*std::copysign(1.,s)*across*orbit*Blend(across/3.1);
+            z+=.156*across*orbit*lidBand;
+        }else if(p.Kind()==Ancestry::Orc){
+            f-=.37*orbit*Blend((d-eyeLine)/1.62);
+            z+=.095*across*orbit*lidBand;
+        }
         // The eyeball and its catchlight move together, never stretch with the lids.
         if(m>=4 && m<=6){
             z-=male?.095:.025;
@@ -53,14 +75,25 @@ inline Point Sculpt(const Profile& p,double s,double f,double z,int m){
         const double tip=Blend(a/1.82)*Blend((d-(male?14.5:13.75))/1.85)*Smooth((f-10.)/3.);
         z+=.084*(p.Value[NoseTipLift]-4)*tip;
         s*=1.+.065*(p.Value[NoseSpan]-4)*wing;
+        const double malar=Blend((a-4.72)/3.45)*Blend((d-13.35)/3.25)*mask;
+        const double brow=Blend((d-8.98)/1.58)*Blend((a-2.85)/3.48)*mask;
+        const double muzzleBand=Blend((d-17.84)/4.1)*Smooth((6.3-a)/3.8)*mask;
         if(p.Kind()==Ancestry::Orc){
-            s*=1.+.19*wing;
-            f+=.52*Blend((d-9.1)/1.44)*Blend((a-3.)/3.5)*mask;
+            // Recessed nasal bridge, shelf over the eyes and projecting lower jaw.
+            s*=1.+.35*wing+.145*muzzleBand;
+            f+=1.02*brow+.41*malar+1.32*muzzleBand-.85*tip
+                -.67*Blend(a/1.82)*Blend((d-12.15)/2.5)*mask;
+            z+=.48*wing-.32*brow-.36*muzzleBand;
+            z-=.12*(eyeLine-d)*lidBand*orbit;
         }else if(p.Kind()==Ancestry::Gnome){
-            s*=1.+.16*wing;
-            f+=.72*tip;
+            const double bulb=Blend(a/2.23)*Blend((d-14.)/2.15)*mask;
+            s*=1.+.245*wing+.073*malar-.10*muzzleBand;
+            f+=1.24*bulb+.46*tip+.91*malar-.29*muzzleBand;
+            z+=.42*tip+.58*muzzleBand+.17*malar;
         }else if(p.Kind()==Ancestry::Elf){
-            z+=.21*Blend((a-4.45)/1.8)*lidBand*orbit;
+            s*=1.-.17*wing+.064*malar-.064*muzzleBand;
+            f+=.52*malar+.34*Blend(a/1.32)*Blend((d-12.7)/2.65)*mask;
+            z+=.24*malar+.34*brow-.34*tip-.50*Blend(a/3.)*Blend((d-20.)/2.4)*mask;
         }
         const double seam=d-(male?17.14:16.87);
         // Use rest coordinates across the lip/skin boundary, including facial hair.
@@ -300,10 +333,10 @@ void Detail(const Profile& p,Emit emit,Connect connect){
     if(p.Kind()==Ancestry::Orc){
         for(double side:{-1.,1.}){
             tube([&](double t){
-                const double depth=(male?17.95:17.65)-2.48*t;
-                const double front=(male?15.57:12.97)+2.05*std::sin(2.24*t);
-                return Point{front,side*(1.79+.56*t),-depth};
-            },[](double t){return .43*(1.-t*t);},16,12,4,.93);
+                const double depth=(male?17.95:17.65)-3.36*t;
+                const double front=(male?15.57:12.97)+2.48*std::sin(2.06*t);
+                return Point{front,side*(1.84+.78*t),-depth};
+            },[](double t){return .54*(1.-t*t);},16,12,4,.93);
         }
     }
     // Stagger the tips across the forehead. Start inside the cap, follow its

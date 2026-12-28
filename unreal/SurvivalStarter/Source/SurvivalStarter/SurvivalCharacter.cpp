@@ -3360,6 +3360,7 @@ void ASurvivalCharacter::ReviewCreator()
             return;
         }
         const int Shot=Frame/60,Local=Frame%60;
+        const bool CompareForms=FParse::Param(FCommandLine::Get(),TEXT("DZCompareForms"));
         if(Local==0){
             constexpr int Cuts[]={4,1,1,6,5,1,6,1};
             constexpr int Beards[]={0,2,0,2,0,0,0,4};
@@ -3371,13 +3372,25 @@ void ASurvivalCharacter::ReviewCreator()
             Appearance.Set(A::Dye,Shot/2==2?4:Shot/2==3?2:1);
             Appearance.Set(A::Eyes,Shot/2);
             Appearance.Set(A::Tunic,Shot/2);
+            if(CompareForms){
+                Appearance.Set(A::Hair,1);
+                Appearance.Set(A::Beard,0);
+                Appearance.Set(A::Dye,1);
+                Appearance.Set(A::Eyes,1);
+                Appearance.Set(A::Tunic,0);
+            }
             StyleRow=A::Race;
             bPortrait=true;
             StyleHistory.begin(Appearance);
             RefreshPreview();
         }
         if(!IsValid(Preview))return;
-        Preview->SetReviewAngle(63.*(.5-.5*FMath::Cos(6.28318530718*Local/59.))*(Shot%2?-1.:1.));
+        if(CompareForms && Local==40){bPortrait=false;RefreshPreview();}
+        if(CompareForms){
+            const double Yaw=Local<40?86.*(.5-.5*FMath::Cos(3.14159265*Local/39.)):
+                36.*(.5-.5*FMath::Cos(3.14159265*(Local-40)/19.));
+            Preview->SetReviewAngle(Yaw);
+        }else Preview->SetReviewAngle(63.*(.5-.5*FMath::Cos(6.28318530718*Local/59.))*(Shot%2?-1.:1.));
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Face-%04d.png"),Frame),false,false);
         return;
     }

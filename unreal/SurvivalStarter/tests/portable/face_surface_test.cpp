@@ -30,6 +30,32 @@ template<class V,class T>void checkFace(int body,const V& vertices,const T& face
     assert(mesh.points.size()>std::size(vertices));
     assert(seams(faces)==seams(mesh.triangles));
     for(auto t:mesh.triangles)for(int j=1;j<=3;j++)assert(t[j]>=0 && std::size_t(t[j])<mesh.points.size());
+    // Compare proportions at equal normalized height, without colour or hair.
+    struct Metrics {double shoulders=0,chin=0,ears=0,nose=0,hips=0;};
+    Metrics sizes[4];
+    for(int race=0;race<Options[Race];++race){
+        Profile subject=profile;
+        subject.Set(Race,race);
+        auto& m=sizes[race];
+        const double h=HeightOf(subject);
+        for(const auto& tri:mesh.triangles){
+            if(tri[0]>2)continue;
+            const auto& q=mesh.points[tri[1]];
+            const double a=std::abs(q[0]*.01),d=h-q[2]*.01,t=q[2]*.01/h;
+            const auto v=Mul(Sculpt(subject,q[0]*.01,q[1]*.01,q[2]*.01,tri[0]),h/subject.Cm());
+            assert(std::isfinite(v.X+v.Y+v.Z));
+            if(t>.76 && t<.81 && a<23.)m.shoulders=std::max(m.shoulders,std::abs(v.Y));
+            if(t>.48 && t<.50)m.hips=std::max(m.hips,v.Z);
+            if(tri[0]!=0)continue;
+            if(d>17. && d<21. && q[1]>800)m.chin=std::max(m.chin,std::abs(v.Y));
+            if(d>10. && d<14.)m.ears=std::max(m.ears,std::abs(v.Y));
+            if(d>12. && d<15. && a<1.)m.nose=std::max(m.nose,v.X);
+        }
+    }
+    const auto& human=sizes[0];
+    assert(sizes[1].shoulders>human.shoulders*1.14 && sizes[1].chin>human.chin*1.1);
+    assert(sizes[2].chin<human.chin*.94 && sizes[2].ears>human.ears*1.4 && sizes[2].hips>human.hips+5.);
+    assert(sizes[3].nose>human.nose*1.2 && sizes[3].hips<human.hips-8.);
     static_assert(FaceOval==34 && EyeTilt==35);
     for(int field:{EyeTilt,NoseTipLift,LipCorners,ChinLength}){
         assert(profile.Value[field]==4 && Slider(field) && PortraitField(field));

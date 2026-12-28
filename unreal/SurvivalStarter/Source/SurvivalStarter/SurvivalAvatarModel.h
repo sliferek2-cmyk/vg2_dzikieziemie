@@ -84,17 +84,32 @@ namespace SurvivalAvatar {
         const Point D=Shape(P,Side,Front,T);
         Point result{(D.X+Front*(1.+.026*(V[Build]-4)*Torso)+Tip*.23*(V[Nose]-4))*Scale,(Side*Width+D.Y)*Scale,(Z+H*D.Z)*Scale};
         // Apply the same frame to the body, hair, fitted kit and face details.
+        if(P.Kind()==Ancestry::Human)return result;
+        // Coordinates are normalized before posing. Carry fabric, skin and hair
+        // through the same map, with no displacement at the sole or crown.
         const double trunk=Blend((T-.68)/.22);
+        const double shoulder=Blend((T-.786)/.105);
+        const double neck=Blend((T-.851)/.061)*Blend(Side/19.);
+        const double pelvis=Blend((T-.49)/.39);
+        const double leg=Blend((T-.255)/.31);
+        const double jaw=Blend((H-Z-(V[Body]?19.3:18.3))/5.3);
         if(P.Kind()==Ancestry::Orc){
-            result.Y*=1.+.14*trunk+.125*Lower;
-            result.X*=1.+.095*trunk+.055*Lower;
+            // Heavy shoulder girdle, raised trapezius, powerful neck and square mandible.
+            result.Y*=1.+.155*trunk+.125*shoulder+.31*neck+.075*leg+.19*jaw+.045*Head;
+            result.X*=1.+.15*trunk+.085*shoulder+.16*neck+.09*leg+.078*Lower;
+            result.Z+=P.Cm()*(.022*shoulder*Blend(Side/26.)-.017*pelvis);
         }else if(P.Kind()==Ancestry::Elf){
-            result.Y*=1.-.065*trunk-.078*Lower;
+            // Long legs, slim waist and a jaw tapering below the cheekbones.
+            result.Y*=1.-.092*trunk-.085*Blend((T-.60)/.112)-.085*leg-.156*jaw;
+            result.X*=1.-.075*trunk-.065*leg;
+            result.Z+=P.Cm()*.043*pelvis;
         }else if(P.Kind()==Ancestry::Gnome){
-            const double crown=Blend((T-.94)/.16);
-            result.Y*=1.+.14*trunk+.20*crown;
-            result.X*=1.+.14*trunk+.13*crown;
-            result.Z-=.15*(P.Cm()-result.Z)*crown;
+            // Lower the hips, keep the shoulders clear of the enlarged head.
+            const double crown=Blend((T-.94)/.176);
+            const double belly=Blend((T-.61)/.18);
+            result.Y*=1.+.19*trunk+.135*belly+.255*leg+.325*crown;
+            result.X*=1.+.19*trunk+.14*belly+.19*leg+.24*crown;
+            result.Z-=.29*(P.Cm()-result.Z)*crown+P.Cm()*(.064*pelvis+.034*shoulder);
         }
         return result;
     }
