@@ -27,6 +27,14 @@ int main(){
     for(int body=0;body<2;body++){
         p.Set(Body,body);
         const double H=Studio::HeightOf(p);
+        for(int m=4;m<=6;m++){
+            p.Set(EyeOpening,0);
+            auto q=Studio::Sculpt(p,3.,12.,H-10.45,m);
+            p.Set(EyeOpening,8);
+            auto r=Studio::Sculpt(p,3.,12.,H-10.45,m);
+            assert(q.X==r.X && q.Y==r.Y && q.Z==r.Z);
+            p.Set(EyeOpening,4);
+        }
         const double samples[][3]={{4,6,H-25},{.263*H,18,.623*H},{3,11,H-11},{3,11,H-11.4},
             {3,11,H-8.5},{2,11,H-16.85},{1,11,H-20},{1,12,H-14.15},{1,12,H-17},{4.1,12,H-8.5}};
         static_assert(ChinDepth==27 && NoseSpan==28);

@@ -3371,12 +3371,22 @@ void ASurvivalCharacter::ReviewCreator()
         if(T==230)Click(132,627);
         const bool OvalFailed=(T==209 && (StyleRow!=A::FaceOval || Appearance.Value[A::FaceOval]!=8)) ||
             (T==236 && Appearance.Value[A::FaceOval]!=3);
-        if(Bad || OvalFailed || T==240){
+        if(T==241 || T==253){
+            Appearance=A::Profile{};
+            Appearance.Set(A::Body,T==241?0:1);
+            Appearance.Set(A::Hair,T==241?5:6);
+            Appearance.Set(A::Skin,T==241?3:4);
+            Appearance.Set(A::Dye,0);
+            Appearance.Set(A::Eyes,0);
+            ChooseStyle(A::EyeOpening,4);
+            Click(T==241?60:131,629);
+        }
+        if(Bad || OvalFailed || T==266){
             UE_LOG(LogTemp,Display,TEXT("AtelierReview %s frame %d"),(Bad || OvalFailed)?TEXT("FAIL"):TEXT("PASS"),T);
             FPlatformMisc::RequestExit(false);
         }
     }
-    if(T==27 || T==38 || T==54 || T==70 || T==84 || T==105 || T==109 || T==119 || T==128 || T==139 || T==149 || T==159 || T==163 || T==174 || T==182 || T==190 || T==202 || T==210 || T==218 || T==228 || T==237)
+    if(T==27 || T==38 || T==54 || T==70 || T==84 || T==105 || T==109 || T==119 || T==128 || T==139 || T==149 || T==159 || T==163 || T==174 || T==182 || T==190 || T==202 || T==210 || T==218 || T==228 || T==237 || T==249 || T==261)
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Creator-%d.png"),T),false,false);
 }
 

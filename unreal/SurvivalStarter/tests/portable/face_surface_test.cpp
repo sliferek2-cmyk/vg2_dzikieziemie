@@ -25,6 +25,7 @@ template<class V,class T>void checkFace(int body,const V& vertices,const T& face
     Profile profile;
     profile.Set(Body,body);
     FaceSurface mesh(vertices,faces,HeightOf(profile));
+    for(auto anchor:mesh.brows)assert(anchor.a>=0 && anchor.u>=-1.e-6 && anchor.v>=-1.e-6 && anchor.w>=-1.e-6);
     assert(mesh.points.size()>std::size(vertices));
     assert(seams(faces)==seams(mesh.triangles));
     for(auto t:mesh.triangles)for(int j=1;j<=3;j++)assert(t[j]>=0 && std::size_t(t[j])<mesh.points.size());

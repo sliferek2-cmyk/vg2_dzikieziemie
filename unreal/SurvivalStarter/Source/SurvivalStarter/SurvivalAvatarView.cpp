@@ -42,7 +42,7 @@ namespace SurvivalAvatar {
         for(int I=0;I<17;++I)Swatch[I]=ToneOf(I);
         for(const auto& FaceData:Faces) {
             const int32 M=FaceData[0];
-            if(!Style.Show(M)) continue;
+            if(M==7 || !Style.Show(M)) continue;
             int32 Id[3];
             for(int32 I=0;I<3;++I) {
                 const int32 K=FaceData[I+1];
@@ -80,6 +80,30 @@ namespace SurvivalAvatar {
             Indices.Add(I);Indices.Add(K);Indices.Add(J);
         });
         for(auto& Normal:Normals) Normal.Normalize();
+        const int32 Rows=Studio::FaceSurface::BrowRows,Steps=Studio::FaceSurface::BrowSteps;
+        const auto RootTint=Studio::Mix(Swatch[7],{.034,.020,.013},.55);
+        const int32 BrowStart=Positions.Num();
+        for(const auto& Hit:Surface.brows){
+            if(Hit.a<0)break;
+            const int32 A=Lookup[Hit.a*14],B=Lookup[Hit.b*14],C=Lookup[Hit.c*14];
+            const FVector Normal=(Normals[A]*Hit.u+Normals[B]*Hit.v+Normals[C]*Hit.w).GetSafeNormal();
+            const FVector P=Positions[A]*Hit.u+Positions[B]*Hit.v+Positions[C]*Hit.w;
+            Positions.Add(P+Normal*(.018+.016*Hit.coverage));
+            Normals.Add(Normal);
+            const auto Under=[&](double X,double Y,double Z){
+                return (X*Hit.u+Y*Hit.v+Z*Hit.w)/255.;
+            };
+            const Studio::Tone SkinTone{Under(Colors[A].R,Colors[B].R,Colors[C].R),
+                Under(Colors[A].G,Colors[B].G,Colors[C].G),Under(Colors[A].B,Colors[B].B,Colors[C].B)};
+            Colors.Add(ToByte(Studio::Mix(SkinTone,RootTint,Hit.coverage)));
+        }
+        for(int32 Bank=0;Bank<2;++Bank)for(int32 J=1;J<Steps;++J)for(int32 K=1;K<Rows;++K){
+            const int32 D=BrowStart+(Bank*Steps+J)*Rows+K;
+            if(D>=Positions.Num())continue;
+            const int32 A=D-Rows-1,B=Bank?D-Rows:D-1,C=Bank?D-1:D-Rows;
+            Indices.Add(A);Indices.Add(B);Indices.Add(C);
+            Indices.Add(C);Indices.Add(B);Indices.Add(D);
+        }
         // Place soft-edged marks on the posed triangle, following its normal and skin colour.
         if(Style.Value[Freckles]){
             for(const auto& Tri:Faces){

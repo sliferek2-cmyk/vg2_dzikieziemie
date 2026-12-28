@@ -292,6 +292,9 @@ void ASurvivalPreviewActor::UpdatePreview(const ASurvivalCharacter& Character,co
     Capture->SetRelativeLocation(FVector(Close?91.*Style.Cm()/175.:(Editing?1.90*Style.Cm():340.),0,Focus));
     Capture->SetRelativeRotation(FRotator(0,180,0));
     Capture->FOVAngle=Close?28.f:32.f;
+    // The vertex-colour preview uses one glossy material for every surface.
+    // Suppress its broad white hotspots in the editor. Eye highlights are authored.
+    Capture->ShowFlags.SetSpecular(!Editing);
     Capture->ShowFlags.SetAtmosphere(false);
     Capture->ShowFlags.SetFog(false);
     if(FParse::Param(FCommandLine::Get(),TEXT("DZKitReview"))){

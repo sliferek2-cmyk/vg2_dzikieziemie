@@ -13,6 +13,51 @@ struct FaceSurface {
     std::vector<Vertex> points;
     std::vector<Triangle> triangles;
 
+    // Cache surface coordinates for the brow fibres. Their anchors follow
+    // the same posed triangles as the forehead, even with extreme sliders.
+    struct Anchor {
+        int a=-1,b=-1,c=-1;
+        double u=0,v=0,w=0,coverage=0;
+    };
+    static constexpr int BrowSteps=72,BrowRows=9;
+    std::array<Anchor,2*BrowSteps*BrowRows> brows{};
+    void bindBrows(double height){
+        const bool male=height>170.;
+        std::vector<Triangle> patch;
+        for(const auto& t:triangles){
+            const auto& q=points[t[1]];
+            if(t[0]==0 && q[1]>700 && std::abs(height-q[2]*.01-8.8)<3.)patch.push_back(t);
+        }
+        for(int bank=0;bank<2;++bank)for(int j=0;j<BrowSteps;++j){
+            const double t=double(j)/(BrowSteps-1),side=bank?1.:-1.;
+            const double centre=(male?9.32:9.12)-(male?.48:.62)*std::sin(3.55*t)+.07*side*t;
+            const double thick=(male?.392:.325)*(.52+.48*Smooth(t*8))*(1.-.85*Smooth((t-.42)/.6));
+            for(int r=0;r<BrowRows;++r){
+                auto& hit=brows[(bank*BrowSteps+j)*BrowRows+r];
+                const double y=2.*r/(BrowRows-1)-1.;
+                const double x=side*(1.00+4.83*t+.115*y*(1.-t));
+                const double z=height-centre+thick*y;
+                const double strand=.5+.5*std::sin(j*2.42-r*.47+side+.7*std::sin(j*7.));
+                hit.coverage=Smooth(t*8.)*Smooth((1.-t)*9.)*Smooth((1.-std::abs(y))/.55)*(.77+.23*strand);
+                double best=0;
+                for(const auto& tri:patch){
+                    const auto& a=points[tri[1]];const auto& b=points[tri[2]];const auto& c=points[tri[3]];
+                    const double bx=b[0]-a[0],bz=b[2]-a[2],cx=c[0]-a[0],cz=c[2]-a[2];
+                    const double det=bx*cz-cx*bz;
+                    if(std::abs(det)<1.e-6)continue;
+                    const double dx=x*100.-a[0],dz=z*100.-a[2];
+                    const double v=(dx*cz-dz*cx)/det,w=(bx*dz-bz*dx)/det,u=1.-v-w;
+                    if(std::min({u,v,w})< -1.e-6)continue;
+                    const double front=u*a[1]+v*b[1]+w*c[1];
+                    if(front>best){
+                        best=front;
+                        hit={tri[1],tri[2],tri[3],u,v,w,hit.coverage};
+                    }
+                }
+            }
+        }
+    }
+
     template<std::size_t N,std::size_t F>
     FaceSurface(const short (&src)[N][3],const unsigned short (&faces)[F][4],double height){
         points.reserve(N+9000);
@@ -105,6 +150,7 @@ struct FaceSurface {
                 triangles.push_back({0,c,y,x});triangles.push_back({0,a,b,x});triangles.push_back({0,a,x,y});
             }
         }
+        bindBrows(height);
     }
 };
 }
