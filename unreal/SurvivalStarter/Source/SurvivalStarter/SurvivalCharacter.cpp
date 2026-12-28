@@ -1,5 +1,6 @@
 #include "SurvivalCharacter.h"
 #include "SurvivalNocking.h"
+#include "Components/BoxComponent.h"
 #include "SurvivalBrood.h"
 #include "SurvivalForgeView.h"
 #include "SurvivalTreeChoice.h"
@@ -185,7 +186,7 @@ void ASurvivalCharacter::EnterWorld()
         else BuildClick();
         return;
     }
-    if(!bStartingStyle) return;
+    if(!bStartingStyle || !CommitRace()) return;
     if(!FParse::Param(FCommandLine::Get(),TEXT("DZCheck")) && !FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle"))) StyleConfig(true);
     StyleRow=-1;
     bPortrait=false;
@@ -215,6 +216,7 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
     PlayerInputComponent->BindKey(EKeys::F4,IE_Pressed,this,&ASurvivalCharacter::NextGoods);
     PlayerInputComponent->BindKey(EKeys::F7,IE_Pressed,this,&ASurvivalCharacter::UseTown);
     PlayerInputComponent->BindKey(EKeys::Enter,IE_Pressed,this,&ASurvivalCharacter::EnterWorld).bExecuteWhenPaused=true;
+    PlayerInputComponent->BindKey(EKeys::T,IE_Pressed,this,&ASurvivalCharacter::ActivateRacePower);
     PlayerInputComponent->BindKey(EKeys::P,IE_Pressed,this,&ASurvivalCharacter::ToggleStyle);
     PlayerInputComponent->BindKey(EKeys::Z,IE_Pressed,this,&ASurvivalCharacter::TogglePortrait).bExecuteWhenPaused=true;
     PlayerInputComponent->BindAxis(TEXT("MoveForward"), this, &ASurvivalCharacter::MoveForward);
@@ -327,7 +329,9 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
     const bool bActiveSprint=SurvivalMovement::CanSprint(bSprintHeld,bCrouchHeld,bIsCrouched,bInventoryOpen,Vitals && Vitals->CanSprint(),GetVelocity().SizeSquared2D()>25.f);
     if (Vitals) Vitals->SetWantsSprint(bActiveSprint);
     const float Pace=Inventory?Inventory->HeroStats().Speed():1.f;
-    GetCharacterMovement()->MaxWalkSpeed = Pace*(bActiveSprint ? SurvivalMovement::SprintSpeed : SurvivalMovement::WalkSpeed);
+    const auto Traits=ActiveTraits();
+    GetCharacterMovement()->MaxWalkSpeed = Pace*Traits.pace*(bActiveSprint ? SurvivalMovement::SprintSpeed*Traits.sprint : SurvivalMovement::WalkSpeed);
+    GetCharacterMovement()->MaxWalkSpeedCrouched=SurvivalMovement::CrouchSpeed*Traits.sneak;
     if(HasAuthority() && Inventory && Vitals && Vitals->GetVitals().Health>0.f && !RidingDemo &&
        (GetNetMode()==NM_Standalone || LanBound) && GetCharacterMovement()->IsMovingOnGround() &&
        !GetCharacterMovement()->GetCurrentAcceleration().IsNearlyZero() && !FParse::Param(FCommandLine::Get(),TEXT("DuelArena"))){
@@ -1910,6 +1914,65 @@ void ASurvivalCharacter::ContinueGathering()
     if(StrokeState.Current==SurvivalHarvest::Tool::Hands) SwingTool();
 }
 
+SurvivalAvatar::RacialTraits ASurvivalCharacter::ActiveTraits() const
+{
+    if(!GetWorld() || GetNetMode()!=NM_Standalone || !bStyleStarted || bStartingStyle)return {};
+    return RacePower.at(GetWorld()->GetTimeSeconds());
+}
+
+void ASurvivalCharacter::ActivateRacePower()
+{
+    if(GetNetMode()!=NM_Standalone || !bStyleStarted || bStartingStyle || bInventoryOpen || StyleRow>=0 ||
+       MenuVisible || HeroSheetOpen || bBuildMode || bClimbing || RidingDemo || PlayerFall.active ||
+       DefeatView>0 || !Vitals || !Inventory || Vitals->Vitals.Health<=0.f)return;
+    const double Now=GetWorld()->GetTimeSeconds();
+    if(!RacePower.trigger(Now,Vitals->Vitals.Health)){
+        Inventory->SetNotice(Now<RacePower.ready?
+            FString::Printf(TEXT("Odnowienie za %d s"),FMath::CeilToInt(float(RacePower.ready-Now))):
+            FString(TEXT("Masz pełne zdrowie")));
+        return;
+    }
+    const auto Effect=RacePower.at(Now);
+    Vitals->Vitals.Health=FMath::Min(100.f,Vitals->Vitals.Health+Effect.healing);
+    Vitals->Vitals.Stamina=FMath::Min(100.f,Vitals->Vitals.Stamina+Effect.energy);
+    Vitals->OnVitalsUpdated.Broadcast();
+}
+
+FVector ASurvivalCharacter::GetPawnViewLocation() const
+{
+    return Super::GetPawnViewLocation()+FVector(0,0,BaseEyeHeight*(GetActorScale3D().Z-1.));
+}
+
+// Native crouch/uncrouch restores the class default unscaled capsule. Keep
+// that shape intact and scale the root uniformly so both stances stay fitted.
+bool ASurvivalCharacter::CommitRace()
+{
+    if(GetNetMode()!=NM_Standalone)return true;
+    auto* Capsule=GetCapsuleComponent();
+    const float Half=.5f*Appearance.Cm();
+    const float Scale=Half/Capsule->GetUnscaledCapsuleHalfHeight();
+    const float Current=Capsule->GetScaledCapsuleHalfHeight();
+    const FVector Centre=GetActorLocation()+FVector(0,0,Half-Current);
+    const auto Blocked=[&](const TCHAR* Message){
+        if(Inventory)Inventory->SetNotice(Message);
+        return false;
+    };
+    if(bIsCrouched || bCrouchHeld || RidingDemo || bClimbing)
+        return Blocked(TEXT("Wstań i zejdź z wierzchowca przed zmianą postaci"));
+    if(Half>Current && GetWorld()->OverlapBlockingTestByChannel(Centre,FQuat::Identity,
+        Capsule->GetCollisionObjectType(),FCollisionShape::MakeCapsule(Capsule->GetUnscaledCapsuleRadius()*Scale,Half),
+        FCollisionQueryParams(SCENE_QUERY_STAT(RaceClearance),false,this),
+        FCollisionResponseParams(Capsule->GetCollisionResponseToChannels())))
+        return Blocked(TEXT("Brak miejsca na taki wzrost. Wybierz niższą postać."));
+    if(!FMath::IsNearlyEqual(Half,Current)){
+        const FTransform Target(GetActorQuat(),Centre,FVector(Scale));
+        if(!SetActorTransform(Target,false,nullptr,ETeleportType::TeleportPhysics))
+            return Blocked(TEXT("Nie można zmienić wzrostu w tym miejscu"));
+    }
+    RacePower.select(Appearance.Kind());
+    return true;
+}
+
 /** Keep the appearance outside the files replaced by project updates. */
 void ASurvivalCharacter::StyleConfig(bool Save)
 {
@@ -1932,7 +1995,9 @@ void ASurvivalCharacter::ToggleStyle()
         if(!bInventoryOpen) ToggleInventory();
         bCompareStyle=false;PreviousStyle=Appearance;StyleRow=0;StyleHistory.begin(Appearance);
     } else {
-        if(!FParse::Param(FCommandLine::Get(),TEXT("DZCheck")) && !FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle"))) StyleConfig(true);StyleRow=-1;bPortrait=false;
+        if(!CommitRace())return;
+        if(!FParse::Param(FCommandLine::Get(),TEXT("DZCheck")) && !FParse::Param(FCommandLine::Get(),TEXT("DZValleyBattle"))) StyleConfig(true);
+        StyleRow=-1;bPortrait=false;
         Inventory->SetNotice(TEXT("Zapisano wygląd postaci"));
     }
     RefreshPreview();
@@ -3232,12 +3297,90 @@ void ASurvivalCharacter::TreePointer(float X,float Y,bool Click)
     TrainHero();
 }
 
+// Disposable standalone review world only. Exercise the real capsule and
+// ability input handler in clear space, then test growth under a solid roof.
+bool ASurvivalCharacter::CheckRaceMechanics()
+{
+    namespace A=SurvivalAvatar;
+    auto* Capsule=GetCapsuleComponent();
+    SetActorLocation(GetActorLocation()+FVector(0,0,5000),false,nullptr,ETeleportType::TeleportPhysics);
+    const double FloorZ=GetActorLocation().Z-Capsule->GetScaledCapsuleHalfHeight();
+    bStartingStyle=false;bInventoryOpen=false;StyleRow=-1;
+    for(int RaceId=0;RaceId<4;++RaceId){
+        Appearance.Set(A::Race,RaceId);
+        for(int Step:{0,5,10}){
+            Appearance.Set(A::Height,Step);
+            if(!CommitRace() || FMath::Abs(2.*Capsule->GetScaledCapsuleHalfHeight()-Appearance.Cm())>.01 ||
+               FMath::Abs(GetActorLocation().Z-Capsule->GetScaledCapsuleHalfHeight()-FloorZ)>.01)return false;
+        }
+        RacePower.ready=0.;
+        Vitals->Vitals.Health=50.f;Vitals->Vitals.Stamina=20.f;
+        ActivateRacePower();
+        const auto Bonus=ActiveTraits();
+        if(RacePower.ready<=GetWorld()->GetTimeSeconds())return false;
+        ActivateRacePower();
+        if(RaceId==0 && Vitals->Vitals.Health!=75.f)return false;
+        if(RaceId==1){
+            Vitals->ApplySurvivalDamage(10.f);
+            if(FMath::Abs(Vitals->Vitals.Health-45.6f)>.01f)return false;
+        }
+        if(RaceId==2 && Bonus.pace<1.29f)return false;
+        if(RaceId==3 && (Vitals->Vitals.Stamina!=80.f || Bonus.sprintCost!=0.f))return false;
+    }
+    auto* Roof=GetWorld()->SpawnActor<AActor>();
+    if(!Roof)return false;
+    auto* Slab=NewObject<UBoxComponent>(Roof);
+    Roof->SetRootComponent(Slab);
+    Slab->InitBoxExtent(FVector(200,200,5));
+    Slab->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    Slab->SetCollisionResponseToAllChannels(ECR_Block);
+    Slab->SetWorldLocation(FVector(GetActorLocation().X,GetActorLocation().Y,FloorZ+160.));
+    Slab->RegisterComponent();
+    Appearance.Set(A::Race,1);
+    const bool Rejected=!CommitRace() && FMath::Abs(Capsule->GetScaledCapsuleHalfHeight()-70.f)<.01f &&
+        RacePower.kind==A::Ancestry::Gnome;
+    Roof->Destroy();
+    UE_LOG(LogTemp,Display,TEXT("RaceReview capsule heights, feet, powers and ceiling %s"),Rejected?TEXT("PASS"):TEXT("FAIL"));
+    return Rejected;
+}
+
 // Opt-in standalone check uses the same pointer path as a player. DZCheck suppresses config writes.
 void ASurvivalCharacter::ReviewCreator()
 {
     auto* PC=Cast<APlayerController>(Controller);
     if(!PC || !bStyleStarted)return;
     const int32 T=++CreatorFrame;
+    if(FParse::Param(FCommandLine::Get(),TEXT("DZRaceMovie"))){
+        namespace A=SurvivalAvatar;
+        const int Frame=T-24;
+        if(Frame<0)return;
+        if(Frame>=480){
+            UE_LOG(LogTemp,Display,TEXT("RaceMovie complete"));
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        const int Shot=Frame/60,Local=Frame%60;
+        if(Local==0){
+            constexpr int Cuts[]={4,1,1,6,5,1,6,1};
+            constexpr int Beards[]={0,2,0,2,0,0,0,4};
+            Appearance=A::Profile{};
+            Appearance.Set(A::Race,Shot/2);
+            Appearance.Set(A::Body,Shot%2);
+            Appearance.Set(A::Hair,Cuts[Shot]);
+            Appearance.Set(A::Beard,Beards[Shot]);
+            Appearance.Set(A::Dye,Shot/2==2?4:Shot/2==3?2:1);
+            Appearance.Set(A::Eyes,Shot/2);
+            Appearance.Set(A::Tunic,Shot/2);
+            StyleRow=A::Race;
+            bPortrait=true;
+            StyleHistory.begin(Appearance);
+            RefreshPreview();
+        }
+        if(!IsValid(Preview))return;
+        Preview->SetReviewAngle(63.*(.5-.5*FMath::Cos(6.28318530718*Local/59.))*(Shot%2?-1.:1.));
+        FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Face-%04d.png"),Frame),false,false);
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("DZPortraitMovie"))){
         namespace A=SurvivalAvatar;
         const int32 Frame=T-24;
@@ -3417,8 +3560,9 @@ void ASurvivalCharacter::ReviewCreator()
             (T==298 && Appearance.Kind()!=A::Ancestry::Gnome) ||
             (T==309 && Appearance.Kind()!=A::Ancestry::Elf) ||
             (T==336 && (Appearance.Kind()!=A::Ancestry::Gnome || !Appearance.Value[A::Body]));
+        const bool MechanicsFailed=T==340 && !CheckRaceMechanics();
         if(Bad || OvalFailed || ShapeFailed || RaceFailed || T==340){
-            UE_LOG(LogTemp,Display,TEXT("AtelierReview %s frame %d"),(Bad || OvalFailed || ShapeFailed || RaceFailed)?TEXT("FAIL"):TEXT("PASS"),T);
+            UE_LOG(LogTemp,Display,TEXT("AtelierReview %s frame %d"),(Bad || OvalFailed || ShapeFailed || RaceFailed || MechanicsFailed)?TEXT("FAIL"):TEXT("PASS"),T);
             FPlatformMisc::RequestExit(false);
         }
     }

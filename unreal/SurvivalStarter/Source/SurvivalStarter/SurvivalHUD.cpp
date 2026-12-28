@@ -152,6 +152,17 @@ void ASurvivalHUD::DrawVital(const FString& Label,float Value,float Y,const FLin
 }
 
 /** Samples the local player's live component and displays four readable bars. */
+namespace {
+const TCHAR* RaceSkill(SurvivalAvatar::Ancestry Kind){
+    switch(Kind){
+        case SurvivalAvatar::Ancestry::Orc:return TEXT("Kamienna skóra");
+        case SurvivalAvatar::Ancestry::Elf:return TEXT("Podmuch");
+        case SurvivalAvatar::Ancestry::Gnome:return TEXT("Drugi oddech");
+        default:return TEXT("Pierwsza pomoc");
+    }
+}
+}
+
 void ASurvivalHUD::DrawHUD()
 {
 
@@ -318,6 +329,16 @@ void ASurvivalHUD::DrawHUD()
         return;
     }
     const FSurvivalVitals Data = Character->Vitals->GetVitals();
+    if(Character->GetNetMode()==NM_Standalone && Data.Health>0 && !Character->IsBuildMode() &&
+       !Character->bJournalOpen && !Character->RidingDemo && !Character->bClimbing){
+        const auto& Power=Character->RacePower;
+        const double Now=GetWorld()->GetTimeSeconds();
+        const bool Active=Power.until>Now;
+        const FString State=Active?FString::Printf(TEXT("aktywna %d s"),FMath::CeilToInt(float(Power.until-Now))):
+            Power.ready>Now?FString::Printf(TEXT("%d s"),FMath::CeilToInt(float(Power.ready-Now))):FString(TEXT("gotowa"));
+        LedgerBox(DzTree::Shadow,288,15,295,29);
+        LedgerText(FString::Printf(TEXT("T   %s   •   %s"),RaceSkill(Power.kind),*State),Active?DzTree::Gold:DzTree::Bone,296,20,nullptr,.94f);
+    }
     if(Character->Inventory && Character->OutsideView() && !Character->RidingDemo && !Character->bClimbing &&
         !Character->bJournalOpen && !Character->IsBuildMode() && !Character->BeltPointer && Character->Valley.IsValid()){
         // Leave the central silhouette and the ground around both feet clear.
@@ -1131,6 +1152,21 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
         const bool Hover=OverCell(StyleX,Y+Top*S,StyleW,RowHeight*S);
         Box(484,Top,496,RowHeight-4,I==Current?Active:Hover?FLinearColor(.055f,.11f,.106f):Panel);
         if(I==Current)Box(484,Top,3,RowHeight-4,Gold);
+        if(I==A::Race){
+            static const TCHAR* const Races[]={TEXT("Człowiek"),TEXT("Ork"),TEXT("Elf"),TEXT("Gnom")};
+            static const TCHAR* const Passive[]={TEXT("+15% regeneracji energii"),TEXT("−12% obrażeń bezpośrednich"),
+                TEXT("+8% szybkości sprintu"),TEXT("+25% szybkości w kucki")};
+            static const TCHAR* const Power[]={TEXT("+25 zdrowia"),TEXT("−50% obrażeń przez 8 s"),
+                TEXT("+30% chodu i sprintu na 8 s"),TEXT("+60 energii, sprint za darmo 8 s")};
+            static_assert(UE_ARRAY_COUNT(Races)==A::Options[A::Race] && UE_ARRAY_COUNT(Passive)==A::Options[A::Race] &&
+                UE_ARRAY_COUNT(Power)==A::Options[A::Race]);
+            Print(496,Top+4,FString::Printf(TEXT("Rasa   %s"),Races[N]),Gold,1.02f);
+            Print(689,Top+4,TEXT("<"),Gold);
+            Print(716,Top+4,Passive[N],Paper,.90f);
+            Print(954,Top+4,TEXT(">"),Gold);
+            Print(496,Top+28,FString::Printf(TEXT("T   %s   •   %s   /   45 s"),RaceSkill(Profile.Kind()),Power[N]),Paper,.92f);
+            continue;
+        }
         Print(498,Top+20,Names[I],Paper,1.04f);
         Print(689,Top+19,TEXT("<"),Gold,1.14f);
         Print(954,Top+19,TEXT(">"),Gold,1.14f);
@@ -1151,9 +1187,7 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
             static const TCHAR* const Cuts[]={TEXT("Brak"),TEXT("Krótkie"),TEXT("Kok"),TEXT("Długie"),TEXT("Warkocze"),TEXT("Kucyk"),TEXT("Zaczes")};
             static const TCHAR* const Beards[]={TEXT("Brak"),TEXT("Pełna broda"),TEXT("Kilkudniowy"),TEXT("Wąsy"),TEXT("Kozia bródka")};
             static_assert(UE_ARRAY_COUNT(Cuts)==A::Options[A::Hair] && UE_ARRAY_COUNT(Beards)==A::Options[A::Beard]);
-            static const TCHAR* const Races[]={TEXT("Człowiek"),TEXT("Ork"),TEXT("Elf"),TEXT("Gnom")};
-            static_assert(UE_ARRAY_COUNT(Races)==A::Options[A::Race]);
-            const TCHAR* Value=I==A::Race?Races[N]:I==A::Hair?Cuts[N]:I==A::Body?(N?TEXT("Mężczyzna"):TEXT("Kobieta")):Beards[N];
+            const TCHAR* Value=I==A::Hair?Cuts[N]:I==A::Body?(N?TEXT("Mężczyzna"):TEXT("Kobieta")):Beards[N];
             Print(774,Top+20,Value,Gold,1.06f);
         }
     }
@@ -1174,7 +1208,7 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
     Button(484,574,493,44,Character.IsCreatingPlayer()?TEXT("Enter    Rozpocznij grę"):TEXT("P    Zapisz wygląd"),true);
     Print(484,630,Character.IsCreatingPlayer()?TEXT("F6   Wczytaj grę       Home   Importuj"):TEXT("Tab   Anuluj zmiany"),Muted,.99f);
     Print(853,22,TEXT("Esc   Menu"),Muted);
-    if(Character.IsCreatingPlayer() && Character.Inventory && Character.Inventory->NoticeFresh() &&
+    if(Character.Inventory && Character.Inventory->NoticeFresh() &&
        !Character.Inventory->GetNotice().StartsWith(TEXT("Find the mentor")))
         Print(20,649,Character.Inventory->GetNotice(),Gold,.8f);
 }

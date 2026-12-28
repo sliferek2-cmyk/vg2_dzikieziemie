@@ -9,6 +9,7 @@
 #include "SurvivalMovementModel.h"
 #include "SurvivalMotion.h"
 #include "SurvivalAvatarModel.h"
+#include "SurvivalAncestry.h"
 #include "SurvivalVitalsComponent.h"
 #include "SurvivalLadderModel.h"
 #include "SurvivalCombatModel.h"
@@ -170,6 +171,8 @@ protected:
 
 public:
     /** Working profile for the HUD and its isolated scene capture. */
+    SurvivalAvatar::RacialTraits ActiveTraits() const;
+    virtual FVector GetPawnViewLocation() const override;
     const SurvivalAvatar::Profile& AvatarStyle() const {return Appearance;}
     /** True until the initial appearance is accepted. */
     bool IsCreatingPlayer() const {return bStartingStyle;}
@@ -335,6 +338,10 @@ private:
     void EditStyle(int32 RowDelta,int32 ValueDelta);
     /** Persist only validated numeric preferences. */
     void StyleConfig(bool Save);
+    SurvivalAvatar::RacialPower RacePower;
+    bool CommitRace();
+    void ActivateRacePower();
+    bool CheckRaceMechanics();
     /** Opens the passive journal panel, mutually exclusive with the backpack. */
     void ToggleJournal();
     /** Enables free testing and freezes the narrative until restarting Play. */
