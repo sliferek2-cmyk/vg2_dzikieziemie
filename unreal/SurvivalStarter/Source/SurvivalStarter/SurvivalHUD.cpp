@@ -1092,7 +1092,7 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
         const bool Over=Enabled && OverCell(X+L*S,Y+T*S,W*S,H*S);
         Box(L,T,W,H,Over?FLinearColor(.09f,.24f,.20f):Selected?Active:Panel);
         if(Selected)Box(L,T+H-2,W,2,Gold);
-        Print(L+13,T+(H-18)*.5f,Caption,!Enabled?Muted:Selected?Gold:Paper,1.02f);
+        Print(L+(W<70?6:13),T+(H-18)*.5f,Caption,!Enabled?Muted:Selected?Gold:Paper,1.02f);
     };
     const auto& Profile=Character.AvatarStyle();
     const int32 Current=Character.AvatarRow(),Page=A::Page(Current);
@@ -1112,7 +1112,7 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
     Button(252,608,86,38,TEXT("V  Obrót"));
     Button(341,608,119,38,Character.FaceView()?TEXT("Z  Sylwetka"):TEXT("Z  Twarz"));
     StyleX=X+484*S;StyleY=Y+116*S;StyleW=496*S;StyleH=65*S;
-    static const TCHAR* const Tabs[]={TEXT("Ciało"),TEXT("Budowa"),TEXT("Twarz"),TEXT("Styl"),TEXT("Rysy"),TEXT("Detale")};
+    static const TCHAR* const Tabs[]={TEXT("Ciało"),TEXT("Budowa"),TEXT("Twarz"),TEXT("Styl"),TEXT("Rysy"),TEXT("Detale"),TEXT("Kształt")};
     static_assert(UE_ARRAY_COUNT(Tabs)==A::Pages);
     for(int32 J=0;J<A::Pages;++J)Button(484+496.f*J/A::Pages,62,496.f/A::Pages-3,44,Tabs[J],Page==J);
     static const TCHAR* const Names[]={TEXT("Sylwetka"),TEXT("Wzrost"),TEXT("Budowa ciała"),TEXT("Barki"),
@@ -1121,7 +1121,8 @@ void ASurvivalHUD::DrawStyle(const ASurvivalCharacter& Character)
         TEXT("Nogi / tułów"),TEXT("Klatka piersiowa"),TEXT("Biust"),TEXT("Kości policzkowe"),TEXT("Uda"),TEXT("Łydki"),
         TEXT("Szerokość szyi"),TEXT("Przedramiona"),TEXT("Rozstaw oczu"),TEXT("Otwarcie oczu"),
         TEXT("Wysokość brwi"),TEXT("Szerokość ust"),TEXT("Wysunięcie brody"),TEXT("Szerokość nosa"),
-        TEXT("Pełność ust"),TEXT("Łuk brwi"),TEXT("Piegi"),TEXT("Rumieniec"),TEXT("Cień pod oczami"),TEXT("Owal twarzy")};
+        TEXT("Pełność ust"),TEXT("Łuk brwi"),TEXT("Piegi"),TEXT("Rumieniec"),TEXT("Cień pod oczami"),TEXT("Owal twarzy"),
+        TEXT("Nachylenie oczu"),TEXT("Czubek nosa"),TEXT("Kąciki ust"),TEXT("Długość brody")};
     static_assert(UE_ARRAY_COUNT(Names)==A::Count);
     for(int32 J=A::Starts[Page];J<A::Starts[Page+1];++J){
         const int32 I=A::Order[J],N=Profile.Value[I],Count=A::Options[I],Palette=A::PaletteIndex(I);

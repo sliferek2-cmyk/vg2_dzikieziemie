@@ -3284,13 +3284,16 @@ void ASurvivalCharacter::ReviewCreator()
         InventoryClick();
         TestPointer=FVector2D(-1,-1);
     };
+    const auto ClickStylePage=[&](int Field){
+        Click(484.+496.*(SurvivalAvatar::Page(Field)+.5)/SurvivalAvatar::Pages,80);
+    };
     if(T==25)Click(909,210);
-    if(T==29)Click(635,80);
+    if(T==29)ClickStylePage(SurvivalAvatar::Chest);
     if(T==31)Click(903,145);
-    if(T==42)Click(697,80);
+    if(T==42)ClickStylePage(SurvivalAvatar::Jaw);
     if(T==44)Click(840,470);
     if(T==47)Click(900,145);
-    if(T==58)Click(774,82);
+    if(T==58)ClickStylePage(SurvivalAvatar::Hair);
     if(T==60)ChooseStyle(SurvivalAvatar::Hair,1);
     if(T==61)Click(805,147);
     if(T==63)Click(847,210);
@@ -3312,14 +3315,14 @@ void ASurvivalCharacter::ReviewCreator()
     }
     if(T>=100 && FParse::Param(FCommandLine::Get(),TEXT("DZAtelier"))){
         namespace A=SurvivalAvatar;
-        if(T==100){Click(858,80);if(IsValid(Preview))Preview->SetReviewAngle(0.);}
+        if(T==100){ClickStylePage(SurvivalAvatar::EyeSpan);if(IsValid(Preview))Preview->SetReviewAngle(0.);}
         if(T==102)Click(700,478);
         if(T==104)Click(917,145);
         if(T==108)Click(534,28);
         if(T==112)Click(534,28);
         if(T==116)Click(716,28);
         if(T==118)Click(539,540);
-        if(T==124)Click(628,78);
+        if(T==124)ClickStylePage(SurvivalAvatar::Chest);
         if(T==125)Click(910,406);
         if(T==126)Click(891,473);
         if(T==132){
@@ -3337,7 +3340,7 @@ void ASurvivalCharacter::ReviewCreator()
             Appearance.Set(A::Dye,2);Click(889,478);
             if(IsValid(Preview))Preview->SetReviewAngle(25.);
         }
-        if(T==162){Click(938,80);Click(125,628);}
+        if(T==162){ClickStylePage(SurvivalAvatar::NoseSpan);Click(125,628);}
         if(T==164)Click(722,541);
         if(T==166)Click(515,541);
         if(T==168){
@@ -3360,7 +3363,7 @@ void ASurvivalCharacter::ReviewCreator()
             (T==195 && (!bPortrait || Appearance.Value[A::NoseSpan]!=3 || Appearance.Value[A::LipVolume]!=6 ||
                 Appearance.Value[A::BrowArch]!=5 || Appearance.Value[A::Freckles]!=8 ||
                 Appearance.Value[A::FlushTone]!=6 || Appearance.Value[A::EyeShade]!=3));
-        if(T==197){Click(852,80);Click(58,629);}
+        if(T==197){ClickStylePage(SurvivalAvatar::FaceOval);Click(58,629);}
         if(T==204)Click(923,423);
         if(T==212)Click(131,630);
         if(T==221){
@@ -3381,12 +3384,21 @@ void ASurvivalCharacter::ReviewCreator()
             ChooseStyle(A::EyeOpening,4);
             Click(T==241?60:131,629);
         }
-        if(Bad || OvalFailed || T==266){
-            UE_LOG(LogTemp,Display,TEXT("AtelierReview %s frame %d"),(Bad || OvalFailed)?TEXT("FAIL"):TEXT("PASS"),T);
+        if(T==262){
+            ClickStylePage(A::EyeTilt);
+            Click(923,145);Click(724,210);Click(872,275);Click(799,340);
+        }
+        if(T==264)Click(520,540);
+        const bool ShapeFailed=(T==263 && (!bPortrait || StyleRow!=A::ChinLength ||
+            Appearance.Value[A::EyeTilt]!=8 || Appearance.Value[A::NoseTipLift]!=0 ||
+            Appearance.Value[A::LipCorners]!=6 || Appearance.Value[A::ChinLength]!=3)) ||
+            (T==265 && (Appearance.Value[A::ChinLength]!=4 || Appearance.Value[A::LipCorners]!=6));
+        if(Bad || OvalFailed || ShapeFailed || T==266){
+            UE_LOG(LogTemp,Display,TEXT("AtelierReview %s frame %d"),(Bad || OvalFailed || ShapeFailed)?TEXT("FAIL"):TEXT("PASS"),T);
             FPlatformMisc::RequestExit(false);
         }
     }
-    if(T==27 || T==38 || T==54 || T==70 || T==84 || T==105 || T==109 || T==119 || T==128 || T==139 || T==149 || T==159 || T==163 || T==174 || T==182 || T==190 || T==202 || T==210 || T==218 || T==228 || T==237 || T==249 || T==261)
+    if(T==27 || T==38 || T==54 || T==70 || T==84 || T==105 || T==109 || T==119 || T==128 || T==139 || T==149 || T==159 || T==163 || T==174 || T==182 || T==190 || T==202 || T==210 || T==218 || T==228 || T==237 || T==249 || T==261 || T==263)
         FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Creator-%d.png"),T),false,false);
 }
 

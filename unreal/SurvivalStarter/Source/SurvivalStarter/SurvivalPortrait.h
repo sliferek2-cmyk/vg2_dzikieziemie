@@ -30,6 +30,9 @@ inline Point Sculpt(const Profile& p,double s,double f,double z,int m){
             z-=male?.095:.025;
             return Fit(p,s,f,z);
         }
+        // Tilt the palpebral opening around the iris, keeping the globe stationary.
+        const double eyeOffset=a-(male?2.93:2.88);
+        z+=.032*(p.Value[EyeTilt]-4)*eyeOffset*Blend(eyeOffset/3.1)*orbit*lidBand;
         const double upper=Smooth((eyeLine+.1-d)/.45);
         const double lidRelax=male?.055*upper:-.075*upper+.033*(1.-upper);
         z+=orbit*((eyeLine-d)*.052*(p.Value[EyeOpening]-4)*lidBand+
@@ -38,8 +41,13 @@ inline Point Sculpt(const Profile& p,double s,double f,double z,int m){
         const double arch=Blend((a-4.1)/2.05)-.28*Blend((a-1.6)/1.25);
         z+=.115*(p.Value[BrowArch]-4)*arch*browBand*mask;
         const double wing=Blend((d-14.15)/2.1)*Smooth((3.45-a)/1.85)*Smooth((f-8.)/4.);
+        const double tip=Blend(a/1.82)*Blend((d-(male?14.5:13.75))/1.85)*Smooth((f-10.)/3.);
+        z+=.084*(p.Value[NoseTipLift]-4)*tip;
         s*=1.+.065*(p.Value[NoseSpan]-4)*wing;
         const double seam=d-(male?17.14:16.87);
+        // Use rest coordinates across the lip/skin boundary, including facial hair.
+        const double corner=Blend((a-2.37)/1.78)*Blend(seam/1.65)*mask;
+        z+=.084*(p.Value[LipCorners]-4)*corner;
         const double volume=Blend(seam/1.53)*Blend(a/3.6)*mask*(p.Value[LipVolume]-4);
         f+=.094*volume;
         z-=.122*seam*volume;
@@ -60,6 +68,7 @@ inline Point Sculpt(const Profile& p,double s,double f,double z,int m){
         const double chinPad=Blend(a/4.55)*taper;
         f+=.095*cheek-.07*jaw+.10*lip+(.34+.23*oval)*cushion+.14*chinPad;
         s*=1.+(.050+.061*oval)*cushion-(male?.044:.025)*taper+.014*oval*chinPad;
+        z-=.125*(p.Value[ChinLength]-4)*Blend((d-chinLine-.42)/3.35)*Blend(a/5.6)*mask;
         z-=.15*chinPad+.10*cushion;
         z+=taper*Smooth(a/4.3)*(.22+.17*oval);
         // Soften the philtrum, nose tip and transition into the lower lip.
